@@ -41,7 +41,50 @@ export function render(anim = '') {
     const priorHeading = root.querySelector('.ratingHeading[data-category]');
     const priorTitle = priorHeading?.querySelector('.categoryHeading');
     const priorRect = priorTitle?.getBoundingClientRect();
+    const previousTab = root.querySelector('.shellnav button.active');
+    const previousTabName = previousTab?.dataset.shell;
+    const previousTabRect = previousTab?.getBoundingClientRect();
     renderPage(anim);
+    const nextTab = root.querySelector('.shellnav button.active');
+    if (previousTabRect && nextTab && previousTabName !== nextTab.dataset.shell &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const nav = nextTab.closest('.shellnav');
+        const nextRect = nextTab.getBoundingClientRect();
+        const navRect = nav.getBoundingClientRect();
+        const style = getComputedStyle(nextTab);
+        const highlight = document.createElement('span');
+        highlight.setAttribute('aria-hidden', 'true');
+        Object.assign(highlight.style, {
+            position: 'absolute', pointerEvents: 'none',
+            left: (nextRect.left - navRect.left - nav.clientLeft) + 'px',
+            top: (nextRect.top - navRect.top - nav.clientTop) + 'px',
+            width: nextRect.width + 'px', height: nextRect.height + 'px',
+            background: style.backgroundColor, borderRadius: style.borderRadius,
+            zIndex: '0'
+        });
+        nextTab.style.background = 'transparent';
+        nav.prepend(highlight);
+        for (const button of nav.querySelectorAll('button')) {
+            button.style.position = 'relative';
+            button.style.zIndex = '1';
+        }
+        const slide = highlight.animate([
+            { transform: `translateX(${previousTabRect.left - nextRect.left}px)` },
+            { transform: 'translateX(0)' }
+        ], { duration: 240, easing: 'cubic-bezier(.2,.75,.25,1)' });
+        slide.onfinish = () => {
+            nextTab.style.removeProperty('background');
+            highlight.remove();
+        };
+        const direction = nextRect.left > previousTabRect.left ? 1 : -1;
+        for (let el = nav.nextElementSibling; el; el = el.nextElementSibling) {
+            if (['fixed', 'sticky'].includes(getComputedStyle(el).position)) continue;
+            el.animate([
+                { opacity: .45, translate: `${direction * 12}px 0` },
+                { opacity: 1, translate: '0 0' }
+            ], { duration: 220, easing: 'ease-out' });
+        }
+    }
     // Keep the activity action outside animated page ancestors.
     const activityAction = root.querySelector('.pp644activity > .pp643float');
     if (activityAction) {
