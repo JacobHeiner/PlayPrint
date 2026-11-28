@@ -89,7 +89,6 @@ export function pp660Search(
         const rows = await fetchGameMatches(query, query.toLowerCase());
         if (!current()) return;
         remote.push(...mapGameMatches(rows));
-        if (remote.some(g => relevance(g.name,q) >= 95) && remote.length >= 5) break;
       } catch { failed = true; }
     }
     if (!current()) return;
