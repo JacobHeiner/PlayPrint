@@ -1,5 +1,6 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+  ['6.9.6', 'Smarter game search', ['Match Roman numerals and regular numbers in game titles', 'Search by title and platform together', 'Preserve official release filters']],
   ['6.9.5', 'Official game search', ['Require recognized release classifications for search results', 'Filter previously cached unofficial or unclassified games without deleting reviews', 'Keep official originals, remakes and remasters']],
   ['6.9.4', 'Smooth navigation', ['Sliding selection highlight across the bottom navigation', 'Directional page transitions with reduced motion support']],
   ['6.9.3', 'More relevant game results', ['Exclude randomizers, fan adaptations and unofficial demos', 'Filter regional edition markers and nonstandard database categories', 'Keep legitimate original games, remakes and remasters']],
