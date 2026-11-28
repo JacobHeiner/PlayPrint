@@ -266,3 +266,6 @@ Compare guest entry, signed-in entry with saved account data, Browse and game pa
 
 ## Search (V6.9.0)
 `src/domain/search.ts` owns search-only normalization, aliases, fuzzy relevance and ID-based result merging. Persistent canonical names and game IDs are unchanged. `src/ui/game-search.ts` combines local and live results, with up to three sequential query variants. Tier pickers retain their existing library scope. The external Worker is unchanged.
+
+## Release URLs (V6.9.1)
+The newest release notes entry supplies the shell version and popup. npm run build stamps the HTML title, CSS URLs, entry module and import map for all compiled modules. Commit index.html and app output together. No new hosting service or storage migration is required.

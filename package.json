@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build": "tsc -p tsconfig.json && node scripts/stamp-release.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "stamp-release": "node scripts/stamp-release.mjs"
   },
   "devDependencies": {
     "firebase": "10.14.1",
