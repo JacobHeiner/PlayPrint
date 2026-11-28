@@ -1,5 +1,6 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+  ['6.9.0', 'Smarter game search', ['Search tolerates common typos and abbreviations', 'Local and live results are combined and ranked', 'Local results remain available when live search fails']],
     [
         '6.8.9',
         'Public player profiles',

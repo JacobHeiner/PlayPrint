@@ -1,3 +1,4 @@
+import { rankGames, searchQueries, relevance } from '../domain/search.js';
 import { community } from '../services/runtime.js';
 import { demoGames, gameFor } from '../services/catalog.js';
 import { ico } from './icons.js';
@@ -55,25 +56,34 @@ export function pp660Search(input, el, draw) {
         el.innerHTML = '<p class="muted">Enter at least two characters.</p>';
         return;
     }
-    el.innerHTML = '<div class="pp661loading" role="status"><span></span>Searching games…</div>';
-    job.timer = setTimeout(async () => {
-        try {
-            const rows = await fetchGameMatches(q, key);
-            if (pendingSearches.get(el) !== job || !el.isConnected || input.value.trim() !== q)
-                return;
-            const unique = mapGameMatches(rows);
-            unique.forEach(pp660Register);
-            draw(unique);
-        }
-        catch {
-            if (pendingSearches.get(el) === job && el.isConnected) {
-                const p = document.createElement('p');
-                p.className = 'muted';
-                p.textContent = 'Live search unavailable. Try again.';
-                el.replaceChildren(p);
-            }
-        }
-    }, 350);
+  const local = () => rankGames([...catalog, ...reviewLibrary.library.map(x => ({id: x.gameId || gameFor(x.name)?.id || 'custom:' + canonical(x.name), name: x.name}))], q);
+  const current = () => pendingSearches.get(el) === job && el.isConnected && input.value.trim() === q;
+  const initial = local();
+  if (initial.length) draw(initial);
+  else el.innerHTML = '<div class="pp661loading" role="status"><span></span>Searching games…</div>';
+  job.timer = setTimeout(async () => {
+    const remote = [];
+    let failed = false;
+    for (const query of searchQueries(q)) {
+      if (!current()) return;
+      try {
+        const rows = await fetchGameMatches(query, query.toLowerCase());
+        if (!current()) return;
+        remote.push(...mapGameMatches(rows));
+        if (remote.some(g => relevance(g.name,q) >= 95) && remote.length >= 5) break;
+      } catch { failed = true; }
+    }
+    if (!current()) return;
+    remote.forEach(pp660Register);
+    const results = rankGames([...local(), ...remote], q).slice(0, 60);
+    draw(results);
+    if (failed) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = results.length ? 'Some live results may be unavailable.' : 'Live search unavailable. Try again.';
+      el.append(p);
+    }
+  }, 350);
 }
 export function pp653Credit(full = false) {
     return ('<p class="pp653credit">' +

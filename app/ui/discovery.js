@@ -1,3 +1,4 @@
+import { rankGames } from '../domain/search.js';
 import { num } from '../domain/scoring.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
 import { canonical, catalog, gameFor, gameKey, pp653Meta } from '../services/catalog.js';
@@ -162,7 +163,7 @@ export function gameResults(q = '') {
         ])).values(),
     ];
     if (q.trim())
-        return pp661Rows(rows.filter((x) => canonical(x.name).includes(canonical(q))), 'data-pickgame');
+        return pp661Rows(rankGames(rows, q), 'data-pickgame');
     let played = pp64current().map((x) => ({ id: x.gameId, name: x.name })), reviewed = combined(reviewLibrary.library.slice().reverse()), ids = new Set(reviewed.map((x) => x.id));
     reviewed.sort((a, b) => Math.max(...b.reviews.map((x) => Number(x.saved || x.time || 0))) -
         Math.max(...a.reviews.map((x) => Number(x.saved || x.time || 0))));

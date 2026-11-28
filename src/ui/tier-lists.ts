@@ -1,3 +1,4 @@
+import { relevance } from '../domain/search.js';
 import { v626image, v625exportPreview } from './tier-export.js';
 interface TierDrag {
   el: HTMLElement;
@@ -253,7 +254,7 @@ function v6picker() {
   let ids = v6games().filter(
     (g) =>
       (!tierLists.v6pick!.scope || v6col(tierLists.v6pick!.scope)?.games.includes(g.id)) &&
-      g.name.toLowerCase().includes(v6query.toLowerCase()),
+      (!v6query.trim() || relevance(g.name, v6query) > 0),
   );
   return `<div class="v6"><h3>Select Games</h3>${tierLists.v6pick!.type !== 'collection' ? `<button data-v624="import">${v623svg('folder')} Import from GameShelf ›</button><button data-v624="allgames">Full Library</button>` : ''}<div class="v6tabs v61pickerbar ${tierLists.v6pick!.ids.length ? 'v623show' : ''}">${v6b('pickcancel', 'Cancel')}${v6b('pickdone', tierLists.v6pick!.ids.length === 1 ? 'Add Game' : 'Add ' + tierLists.v6pick!.ids.length + ' Games', true)}</div><input id="v6search" placeholder="Search games" value="${esc(v6query)}"><div id="v6results" class="v6grid">${ids.map((g) => v6tile(g.id, 'pick:' + g.id, tierLists.v6pick!.ids.includes(g.id))).join('')}</div></div>`;
 }

@@ -1,3 +1,4 @@
+import { rankGames } from '../domain/search.js';
 import { num } from '../domain/scoring.js';
 import type { Game } from '../domain/models.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
@@ -205,7 +206,7 @@ export function gameResults(q = '') {
   ];
   if (q.trim())
     return pp661Rows(
-      rows.filter((x) => canonical(x.name).includes(canonical(q))),
+      rankGames(rows, q),
       'data-pickgame',
     );
   let played = pp64current().map((x) => ({ id: x.gameId, name: x.name })),

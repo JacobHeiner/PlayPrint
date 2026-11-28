@@ -263,3 +263,6 @@ flowchart TD
 ## Behavior verification
 
 Compare guest entry, signed-in entry with saved account data, Browse and game pages, quick and detailed reviews, review history, custom tier drafts, and the main responsive layout. Exercise provider sign-in and community writes against a suitable Firebase environment when deploying changes to those integrations.
+
+## Search (V6.9.0)
+`src/domain/search.ts` owns search-only normalization, aliases, fuzzy relevance and ID-based result merging. Persistent canonical names and game IDs are unchanged. `src/ui/game-search.ts` combines local and live results, with up to three sequential query variants. Tier pickers retain their existing library scope. The external Worker is unchanged.
