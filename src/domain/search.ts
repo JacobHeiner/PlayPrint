@@ -83,6 +83,18 @@ export function eligibleRelease(label: string = '', name: string = '') {
     !/\bocarina of time\s*[-:]\s*gold quest\b|\btwilight princess multiplayer\b/i.test(name) &&
     !/\((?:spanish|dutch|french|german|italian|japanese|english|european|usa|japan|europe|español|nederlands)(?: version| edition)?\)\s*$/i.test(name);
 }
+
+function searchQuality(name: string, meta: unknown, q: string) {
+  const m = (meta as {platforms?: string[]; summary?: string; developers?: string[]} | undefined);
+  const platforms = m?.platforms || [];
+  const browserOnly = platforms.length > 0 && platforms.every(p => /^(web browser|browser)$/i.test(p));
+  const promotional = /\b(promotional (?:game|minigame|mini game)|advertising game|advergame|companion minigame)\b/i.test(m?.summary || '') ||
+    /\b(matching game|memory game|promotional minigame|promotional game)\b/i.test(name);
+  const exact = numberForm(name) === numberForm(splitPlatform(q).title);
+  if (browserOnly && promotional && !exact) return -1000;
+  return exact ? 0 : (browserOnly ? -12 : 0) + (promotional ? -18 : 0);
+}
+
 export function rankGames<T extends {id: string; name: string; meta?: unknown}>(games: T[],q: string): T[] {
   const unique=new Map<string,T>();
   for(const g of games) {
@@ -98,5 +110,5 @@ export function rankGames<T extends {id: string; name: string; meta?: unknown}>(
     const old = titles.get(key);
     if (!old || (!old.id.startsWith('igdb:') && g.id.startsWith('igdb:'))) titles.set(key,g);
   }
-  return [...titles.values()].map(g=>({g,score:relevance(g.name,q)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score || a.g.name.length-b.g.name.length || a.g.name.localeCompare(b.g.name)).map(x=>x.g);
+  return [...titles.values()].map(g=>({g,score:relevance(g.name,q)+searchQuality(g.name,g.meta,q)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score || a.g.name.length-b.g.name.length || a.g.name.localeCompare(b.g.name)).map(x=>x.g);
 }
