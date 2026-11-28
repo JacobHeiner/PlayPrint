@@ -89,7 +89,7 @@ export async function fetchGameMatches(q, key) {
 }
 export function mapGameMatches(rows) {
     const games = rows
-        .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string' && eligibleRelease(x.releaseLabel || x.game_type?.type || '', x.name))
+        .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string' && !x.version_parent && !x.parent_game && (typeof x.category !== 'number' || [0, 8, 9].includes(x.category)) && eligibleRelease(x.releaseLabel || x.game_type?.type || '', x.name))
         .map((x) => {
         const cover = /^[a-zA-Z0-9]+$/.test(x.cover?.image_id || '')
             ? 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + x.cover?.image_id + '.jpg'

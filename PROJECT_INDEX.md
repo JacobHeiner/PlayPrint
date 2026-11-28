@@ -272,3 +272,6 @@ The newest release notes entry supplies the shell version and popup. npm run bui
 
 ## Search eligibility (V6.9.2)
 Search filters known nonstandard release labels and deduplicates normalized titles for display only. Existing IDs and saved reviews are not migrated. Missing metadata remains eligible unless an explicit fan-project title marker is present.
+
+## Search eligibility (V6.9.3)
+Filter known unofficial title markers and regional edition suffixes. Use legacy IGDB category, parent_game and version_parent when supplied by the existing Worker. Worker source is not changed; absent metadata limits classification. Existing review identities remain unchanged.

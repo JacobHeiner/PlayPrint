@@ -50,7 +50,9 @@ export function relevance(name,q) {
 export function eligibleRelease(label = '', name = '') {
   const type = normalizeSearch(label);
   return (!type || ['main game','original release','game','remake','remaster'].includes(type)) &&
-    !/\b(fan game|fan remake|fan project|unofficial remake|unreal engine (?:4|5) (?:demo|remake)|virtual console)\b/i.test(name);
+    !/\b(fan game|fan remake|fan project|unofficial remake|unreal engine|virtual console|randomizer|rom hack|expansion disk|expansion disc|tech demo|translation patch|fan translation)\b/i.test(name) &&
+    !/\bocarina of time\s*[-:]\s*gold quest\b|\btwilight princess multiplayer\b/i.test(name) &&
+    !/\((?:spanish|dutch|french|german|italian|japanese|english|european|usa|japan|europe|español|nederlands)(?: version| edition)?\)\s*$/i.test(name);
 }
 export function rankGames(games,q) {
   const unique=new Map();
