@@ -1,0 +1,1053 @@
+import { hslRGB } from '../domain/color.js';
+import { activeKeys, balanced, bonus, calc, colors, descriptions, displayEarned, displayGroups, displayMax, groups, labels, name, normalize, num, score, tier, val as reviewRating, } from '../domain/scoring.js';
+import { catalog, gameKey } from '../services/catalog.js';
+import { pp654Cover } from './game-artwork.js';
+import { readPref, writePref } from '../services/preferences.js';
+import { navigation } from '../state/navigation.js';
+import { combined, reviewLibrary } from '../state/review-library.js';
+import { blank, detailView, groupReady, key, openDetail, reviewSession, set, visitGroup, } from '../state/review-session.js';
+import { cleanRich, esc, pp644date, root, v61dialog } from './dom.js';
+import { pp679History, saveSocial, social, socialView } from './feed.js';
+import { ico, pp633Icon, pp633Star, ppIcon, ppMissingKeys } from './icons.js';
+import { journalState, pp64entries } from './journal.js';
+import { favorites, prioritySliders, priorityWheel } from './settings.js';
+import { ppMissing, render, sectionPage } from './shell.js';
+import { tierLists, v624name, v624transition, v6newDraft } from './tier-lists.js';
+export const reviewView = { displayed: null, previousPrimaryIndex: null, reviewScroll: 0 };
+function val(key, review = reviewSession.d) {
+    return reviewRating(key, review);
+}
+let frame = 0;
+export const fmt = (x) => (num(x) ? String(Math.round(x)) : '·');
+export function track(v, c, h = 14) {
+    return `<div class="track" style="height:${h}px"><div class="fill" style="width:${Math.max(0, Math.min(100, v))}%;background:${c}"></div></div>`;
+}
+let compactState = false;
+const subCompact = false;
+export function bars(anim = '') {
+    let s = calc(reviewSession.d), html = reviewSession.d.deep
+        ? ''
+        : `<div class="eyebrow">OVERALL EXPERIENCE</div>${track(reviewSession.stage === 'overall' ? 0 : (reviewSession.d.overall ?? 0) * 20, '#7662bd')}`;
+    if (reviewSession.d.deep) {
+        html += `<div class="bars primaryProgress">${reviewSession.stage === 'group' ? `<div class="activeCategoryOutline" aria-hidden="true" style="--active-index:${reviewView.previousPrimaryIndex ?? reviewSession.g}"></div>` : ''}${groups
+            .map((q, i) => {
+            let z = s.groups[i];
+            return `<button type="button" data-primaryjump="${i}" class="cell primaryJump ${anim === 'main' ? 'reveal' : ''}" ${reviewSession.stage === 'group' && i === reviewSession.g ? 'aria-current="step"' : ''} style="animation-delay:${i * 65}ms"><div class="muted">${q.name}</div><strong class="expandedPoints">${z.known ? Math.round(z.earned) : '·'} / ${displayMax(reviewSession.d)[i]}</strong><strong class="compactPoints" data-earned="${Math.round(z.earned)}">${Math.round(z.earned)}</strong>${track((z.rate ?? 0) * 20, q.color)}</button>`;
+        })
+            .join('')}</div>`;
+    }
+    return html;
+}
+export const btn = (a, t, cl = 'plain', disabled = false) => `<button ${reviewSession.stage === 'group' && reviewSession.g < 2 && t.startsWith('Continue to ') ? `style="background:${groups[reviewSession.g + 1].color};color:white"` : ''} class="${cl}" data-a="${a}" ${disabled ? 'disabled' : ''}>${t}</button>`;
+export function rating(k) {
+    let v = val(k), b = reviewSession.d.awards[k] || 0;
+    if (k === 'o') {
+        let n = num(v) ? Math.round(v * 20) : 50;
+        return `<p class="description">${descriptions[name(k)]}</p><div class="quickvalue" id="quickvalue">${num(v) ? n : 'Choose a score'}</div><input id="quickslider" aria-label="Overall score" type="range" min="0" max="100" step="1" value="${n}" style="background:linear-gradient(to right,hsl(${n * 1.2},70%,45%) ${n}%,#8884 ${n}%)"><div class="row muted"><span>0</span><span>100</span></div><div class="points" id="points"></div>`;
+    }
+    return `<p class="description">${descriptions[name(k)]}</p><div class="ratingDescription">${num(v) ? labels[v] : v === 'NA' ? 'Excluded from score' : 'Select your rating'}</div><div class="ratings">${colors.map((c, i) => `<button class="rating ${v === i ? 'selected' : ''}" data-r="${i}" style="background:${c};color:${i === 3 || i === 4 ? '#161616' : 'white'}">${i}</button>`).join('')}</div>${k !== 'o' ? btn('na', v === 'NA' ? '✓ Not relevant / No opinion' : 'Not relevant / No opinion', v === 'NA' ? 'plain excluded' : 'plain') : ''}<div class="points" id="points"></div>`;
+}
+export function weights() {
+    return `<div class="panel reveal"><h2>Scoring Preferences</h2><p>Adjust the sliders to prioritize what matters most to you. The higher priority a category has, the more influence it has on your overall score.</p><p class="muted">Applies to this review only.</p><div id="reviewPriorityWheel">${priorityWheel(reviewSession.d.weights)}</div>${prioritySliders(reviewSession.d.weights, 'w')}<p class="muted">Excluded ratings redistribute their points across all applicable parts of the review.</p>${btn('resetweights', 'Use profile preferences')}${btn('weights', 'Done', 'primary')}</div>`;
+}
+export function rankPreview() {
+    if (score(reviewSession.d) === null)
+        return '<p class="muted">Choose a rating to preview your personal ranking.</p>';
+    let a = combined([...reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id), reviewSession.d]), i = a.findIndex((x) => x.id === gameKey(reviewSession.d));
+    return `<div class="ranking"><div class="row"><strong>Personal ranking</strong><strong>#${i + 1} of ${a.length}</strong></div>${a
+        .slice(Math.max(0, i - 1), i + 2)
+        .map((x) => `<div class="row rankrow ${x.id === gameKey(reviewSession.d) ? 'current' : ''}"><span>${a.indexOf(x) + 1}. ${esc(x.name || 'Current game')}</span><strong>${fmt(x.score)}</strong></div>`)
+        .join('')}</div>`;
+}
+export function written(x) {
+    return x.richNote ? cleanRich(x.richNote) : esc(x.note || '');
+}
+export function journalView() {
+    return `<div class="journalPanel"><h3>Play Journal</h3>${pp64entries(gameKey(reviewSession.d))}<button data-64="journalnew" data-id="${esc(gameKey(reviewSession.d))}">＋ New Journal Entry</button></div>`;
+}
+export function writing() {
+    return `<div class="panel writingPanel enter">${reviewBack()}<div class="eyebrow">WRITTEN REVIEW · OPTIONAL</div><h2>${esc(reviewSession.d.name)}</h2><div class="writingTools">${[
+        ['bold', 'B'],
+        ['italic', '<i>I</i>'],
+        ['underline', '<u>U</u>'],
+        ['insertUnorderedList', ppIcon('list')],
+        ['createLink', ppIcon('link')],
+        ['undo', ppIcon('undo')],
+        ['redo', ppIcon('redo')],
+    ]
+        .map(([c, l]) => `<button class="tag" data-format="${c}" aria-label="${c}">${l}</button>`)
+        .join('')}<button class="tag ppBook" data-a="journal" aria-label="Play Journal" aria-expanded="${journalState.journalOpen}">${ppIcon('book')}</button></div><div id="journalHost">${journalState.journalOpen ? journalView() : ''}</div><div id="richEditor" class="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Written review">${written(reviewSession.d)}</div>${btn('submitreview', 'Submit Review', 'primary')}${btn('draft', 'Save Draft')}${btn('discarddraft', 'Discard draft')}</div>`;
+}
+export function saveDraft() {
+    if (reviewSession.stage === 'summary' || reviewSession.stage === 'select' || !reviewSession.d.name)
+        return;
+    writePref('playprint.draft.v1', { d: reviewSession.d, stage: reviewSession.stage, g: reviewSession.g });
+}
+export function tracker() {
+    return `<div class="bonusTracker" aria-label="${bonus(reviewSession.d)} of ${!reviewSession.d.deep && reviewSession.d.ppNewFlow ? 2 : Math.min(2, activeKeys(reviewSession.d).filter((k) => val(k) === 5).length)} bonus points used">Bonus Points<div>${Array.from({
+        length: !reviewSession.d.deep && reviewSession.d.ppNewFlow
+            ? 2
+            : Math.min(2, activeKeys(reviewSession.d).filter((k) => val(k) === 5).length),
+    }, (_, i) => i)
+        .map((i) => `<span data-star-slot="${i}" class="${i < bonus(reviewSession.d) ? 'used' : ''}">${i < bonus(reviewSession.d) ? '★' : '☆'}</span>`)
+        .join('')}</div></div>`;
+}
+export function flyStar(rect) {
+    let t = root.querySelector(`[data-star-slot="${bonus(reviewSession.d) - 1}"]`);
+    if (!t || matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
+    let r = t.getBoundingClientRect(), e = document.createElement('span');
+    e.className = 'flyStar';
+    e.textContent = '★';
+    e.style.left = rect.left + rect.width / 2 + 'px';
+    e.style.top = rect.top + rect.height / 2 + 'px';
+    document.body.append(e);
+    let er = e.getBoundingClientRect();
+    e.style.left = rect.left + rect.width / 2 - er.width / 2 + 'px';
+    e.style.top = rect.top + rect.height / 2 - er.height / 2 + 'px';
+    t.textContent = '☆';
+    t.classList.remove('used');
+    let a = e.animate([
+        { transform: 'translate(0,0) scale(1.2)' },
+        {
+            transform: `translate(${r.left + r.width / 2 - rect.left - rect.width / 2}px,${r.top + r.height / 2 - rect.top - rect.height / 2}px) scale(.8)`,
+        },
+    ], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    a.onfinish = () => {
+        e.remove();
+        if (t.isConnected) {
+            t.textContent = '★';
+            t.classList.add('used', 'landing');
+        }
+    };
+}
+export function reviewRing(x, publicPoints = null) {
+    let z = publicPoints ? publicPoints.map((earned) => ({ earned })) : displayGroups(x), total = z.reduce((a, v) => a + v.earned, 0), offset = 0, shown = publicPoints ? balanced(publicPoints) : displayEarned(x);
+    return `<div class="finalchart"><svg viewBox="0 0 120 120" role="img" aria-label="${x.deep ? 'Weighted category contributions' : 'Overall rating distribution'}"><circle cx="60" cy="60" r="43" fill="none" stroke="#858585" stroke-width="24"/>${z
+        .map((v, i) => {
+        let len = (Math.max(0, Math.min(100, v.earned)) / 100) * 270.18, start = offset;
+        offset += len;
+        return `<circle cx="60" cy="60" r="43" fill="none" stroke="${groups[i].color}" stroke-width="24" stroke-dasharray="${len} ${270.18 - len}" stroke-dashoffset="${-start}" transform="rotate(-90 60 60)"/>`;
+    })
+        .join('')}</svg><div><small>${x.deep ? 'Weighted contributions' : 'Overall rating distribution'}</small>${groups.map((q, i) => `<div class="row"><span style="color:${q.color}">${q.name}</span><strong>${shown[i]}</strong></div>`).join('')}<small class="ringBonus">${bonus(x) ? `Bonus +${bonus(x)}` : '&nbsp;'}</small></div></div>`;
+}
+export function summary() {
+    let s = calc(reviewSession.d), chart = reviewRing(reviewSession.d);
+    return `<div class="panel finalscreen enter"><div class="eyebrow">REVIEW COMPLETE</div><h2>${esc(reviewSession.d.name || 'Your game')}</h2><div class="finalhero"><div class="score" id="finalscore">${fmt(s.score)}</div><strong class="finaltier" style="color:${tier(s.score) === 'S' ? '#d6a72b' : 'inherit'}">${tier(s.score)} Tier</strong>${Array.from({ length: 24 }, (_, i) => `<i class="confetti" style="left:${(i * 37) % 96}%;background:${['#d6a72b', '#3478bb', '#268b78', '#7662bd'][i % 4]};animation-delay:${i * 19}ms;transform:rotate(${i * 31}deg)"></i>`).join('')}</div>${chart}<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share>${pp633Icon('share')}Share</button></div>${btn('donefinal', 'Done', 'primary')}${btn('editreview', 'Edit review')}${reviewSession.d.deep ? groups.map((q, i) => `<button class="tag" data-edit="${i}">Edit ${q.name}</button>`).join('') : ''}</div>`;
+}
+export function ringReveal() {
+    let el = root.querySelector('.finalchart svg');
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
+    let t0 = performance.now() + 350;
+    function tick(t) {
+        if (!el.isConnected)
+            return;
+        let f = Math.max(0, Math.min(1, (t - t0) / 1000)), a = 360 * (f * f * (3 - 2 * f));
+        el.style.maskImage = `conic-gradient(black ${a}deg,transparent ${a}deg)`;
+        if (f < 1)
+            requestAnimationFrame(tick);
+        else
+            el.style.maskImage = 'none';
+    }
+    requestAnimationFrame(tick);
+}
+export function finalCount() {
+    ringReveal();
+    let el = root.querySelector('#finalscore'), target = score(reviewSession.d);
+    if (!el || target === null || matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
+    let start = performance.now();
+    function tick(t) {
+        if (!el.isConnected)
+            return;
+        let f = Math.min(1, (t - start) / 850);
+        el.textContent = fmt(target * (1 - (1 - f) ** 3));
+        if (f < 1)
+            requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+}
+export const expandedReviews = new Set();
+let commentScroll = 0;
+function pp632History(x) {
+    return reviewLibrary.library.filter((r) => gameKey(r) === gameKey(x)).sort((a, b) => a.saved - b.saved);
+}
+export function pp632Discarded() {
+    let q = v61dialog('<h3>Draft deleted!</h3><p>Would you like to start from scratch or return to your tier lists?</p><button data-start>Start from Scratch</button><button data-cancel>Return to Tier Lists</button>');
+    q.querySelector('[data-start]').onclick = () => {
+        q.close();
+        tierLists.v6draft = v6newDraft();
+        tierLists.v6tab = 'custom';
+        tierLists.v61editing = false;
+        v624transition();
+        v624name();
+    };
+    q.querySelector('[data-cancel]').onclick = () => q.close();
+}
+export function savedReviewPage() {
+    let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+    if (!x)
+        return sectionPage('Reviews', lib());
+    let h = pp632History(x), i = h.indexOf(x), points = h.map((r, j) => [35 + (j * 260) / Math.max(1, h.length - 1), 110 - (score(r) * 100) / 102]);
+    return `<div class="profileview profileScreen pp632review"><div class="sectionhead"><button class="profileback" data-reviewback aria-label="Back to reviews">${ico('Back')}</button><h2>Review Details</h2></div><div class="pp632hero"><div><h2>${esc(x.name)}</h2></div><strong id="historyScore" class="pp632score" style="${scoreStyle(h.reduce((a, r) => a + score(r), 0) / h.length)}">${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}${h.length > 1 ? '<small>Average</small>' : ''}</strong><span class="detailCover">${pp654Cover(gameKey(x), x.name)}</span></div><button class="plain pp633written" data-writtenlist>${pp633Icon('book')} View Written Review${writtenRows(x).length === 1 ? '' : 's'} (${writtenRows(x).length})</button>${h.length > 1 ? `<div class="pp632sticky"><div class="pp632nav"><button data-pp632step="-1" aria-label="Older review" ${i === 0 ? 'disabled' : ''}>‹</button><div><strong id="pp632number">Review ${i + 1} of ${h.length}</strong><small id="pp632navdate">${pp644date(x.saved)}</small></div><strong id="pp632navscore" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong><button data-pp632step="1" aria-label="Newer review" ${i === h.length - 1 ? 'disabled' : ''}>›</button></div></div><div class="pp632graph"><div class="row"><strong>Score over time</strong><small>Average ${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}</small></div><svg id="historyGraph" viewBox="0 0 320 135" role="img" aria-label="Review history">${[0, 50, 102].map((n) => `<text x="0" y="${114 - (n * 100) / 102}" fill="currentColor" font-size="10">${n}</text><path d="M30 ${110 - (n * 100) / 102}H305" stroke="currentColor" opacity=".15"/>`).join('')}<polyline points="${points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#3478bb" stroke-width="2"/><line id="pp632line" x1="${points[i][0]}" x2="${points[i][0]}" y1="5" y2="120" stroke="var(--themeAccent)" stroke-dasharray="4 4"/>${points.map((p, j) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" data-history-point="${j}" tabindex="0" role="button" aria-label="Review ${j + 1}" fill="#3478bb"/>`).join('')}<circle id="historyMarker" cx="${points[i][0]}" cy="${points[i][1]}" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>` : `<small class="muted">${pp644date(x.saved)}</small>`}<div id="pp632body"><div id="historyRing">${x.deep ? reviewRing(x) : ''}</div><div id="historySocial">${socialView(x)}</div><div id="historyDetails">${reviewDetails(x)}</div></div></div>`;
+}
+export function scoreStyle(n) {
+    if (!num(n))
+        return '';
+    let h = Math.max(0, Math.min(100, n)) * 1.35;
+    let rgb = hslRGB(h, 70, n < 20 ? 32 : 48);
+    let l = rgb
+        .map((v) => {
+        v /= 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    })
+        .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    return `background:rgb(${rgb.join(',')});color:${l > 0.179 ? '#000' : '#fff'}`;
+}
+export function reviewDetails(x, publicData = null) {
+    let earned = publicData ? publicData.points : displayEarned(x), icons = [
+        ['gamepad', 'settings', 'joystick', 'swords', 'map', 'trend'],
+        ['layers', 'book', 'users', 'globe', 'shapes', 'repeat'],
+        ['eye', 'palette', 'music', 'headphones', 'gauge', 'grid'],
+    ];
+    return `<div class="reviewdetails pp632details"><h3>Category Breakdown</h3>${!x.deep ? `<div class="pp632overall">Overall Score <strong class="pp632score" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong></div>` : ''}<div class="pp632columns">${groups
+        .map((q, i) => {
+        let direct = x.deep && !x.expanded[i], muted = !x.deep, star = x.deep && x.awards['g' + i] && x.direct[i] === 5 && !x.expanded[i];
+        return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]) : muted ? '·' : (earned[i] ?? '·')}</div><small>Points earned</small></div>${q.items
+            .map((name, j) => {
+            let r = x.details[i][j], actual = x.deep && x.expanded[i] && num(r), award = actual && r === 5 && x.awards['d' + i + ':' + j];
+            return `<div class="pp632item"><span class="pp632itemicon" style="color:${actual ? q.color : '#888'}">${pp633Icon(icons[i][j])}</span><small>${esc(name)}</small><span class="pp632rating ${award ? 'pp632gold' : ''}" style="${actual && !award ? scoreStyle(r * 20) : ''}">${award ? awarded(x, 'd' + i + ':' + j, r) : actual ? r : muted ? '·' : direct && num(x.direct[i]) ? (publicData ? x.direct[i] : earned[i] / 6).toFixed(1) : r === 'NA' || (direct && x.direct[i] === 'NA') ? 'N/A' : '·'}</span></div>`;
+        })
+            .join('')}</div>`;
+    })
+        .join('')}</div>${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+}
+export function lib() {
+    let a = [...reviewLibrary.library].sort((x, y) => reviewLibrary.sort === 'name'
+        ? x.name.localeCompare(y.name)
+        : reviewLibrary.sort === 'recent'
+            ? y.saved - x.saved
+            : reviewLibrary.sort === 'oldest'
+                ? x.saved - y.saved
+                : reviewLibrary.sort === 'low'
+                    ? score(x) - score(y)
+                    : score(y) - score(x));
+    return `<div class="row reviewtoolbar"><span class="muted">${a.length} saved reviews</span><span class="sortcompact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h11M4 18h6"/></svg><select id="sort" aria-label="Sort reviews">${[
+        ['recent', 'Newest first'],
+        ['oldest', 'Oldest first'],
+        ['score', 'Highest rated'],
+        ['low', 'Lowest rated'],
+        ['name', 'Alphabetical'],
+    ]
+        .map(([v, t]) => `<option value="${v}" ${reviewLibrary.sort === v ? 'selected' : ''}>${t}</option>`)
+        .join('')}</select></span></div>${a.map((x, i) => `<article class="reviewentry"><button class="reviewrow" data-expandreview="${esc(x.id)}" aria-label="Open review">${reviewLibrary.sort === 'score' || reviewLibrary.sort === 'low' ? `<span class="reviewRank">${i + 1}</span>` : ''}<span class="reviewcover">${pp654Cover(gameKey(x), x.name)}</span><span class="reviewtitle"><strong>${esc(x.name)} ${favorites.some((f) => f && f.toLowerCase() === x.name.toLowerCase()) ? '<span style="color:#d85b78">♥</span>' : ''}</strong><small>${pp644date(x.saved)}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(score(x))}">${fmt(score(x))}</span></span><strong class="tierletter" style="color:${{ S: '#d6a72b', A: '#58a64c', B: '#b19a29', C: '#d28a38', D: '#d05c43', F: '#c84242', 'N/A': 'inherit' }[tier(score(x))] || 'inherit'}">${tier(score(x))}</strong><span>›</span></button>${pp679History(x)}${expandedReviews.has(x.id) ? `<div class="written">${written(x)}</div>${reviewDetails(x)}` : ''}</article>`).join('') || '<p class="muted">No reviews yet.</p>'}${btn('new', 'Review a game', 'primary')}</div>`;
+}
+export function pointLabels() {
+    let el = root.querySelector('#points');
+    if (!el)
+        return;
+    if (reviewSession.stage === 'overall') {
+        el.remove();
+        return;
+    }
+    let z = calc(reviewSession.d).groups[reviewSession.g], max = detailView()
+        ? (z.parts.find((x) => x.j === reviewSession.d.cursor[reviewSession.g])?.max ?? 0)
+        : z.max;
+    el.textContent = val(key()) === 'NA' ? 'Points redistributed. No penalty.' : `Worth ${fmt(max)} points`;
+}
+export function animate(target) {
+    cancelAnimationFrame(frame);
+    if (target === null) {
+        reviewView.displayed = null;
+        let el = root.querySelector('#score');
+        if (el)
+            el.textContent = '·';
+        return;
+    }
+    let start = reviewView.displayed ?? 0, t0 = performance.now(), duration = Math.min(650, Math.max(45, Math.abs(target - start) * 7));
+    function tick(t) {
+        let f = Math.min(1, (t - t0) / duration);
+        reviewView.displayed = start + (target - start) * (1 - (1 - f) ** 2);
+        let el = root.querySelector('#score');
+        if (el)
+            el.textContent = fmt(reviewView.displayed);
+        if (f < 1)
+            frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+}
+export function sync(anim = '') {
+    cancelAnimationFrame(frame);
+    reviewView.displayed = score(reviewSession.d);
+    render(anim);
+}
+function particles(rect, n, c, star) {
+    let target = root.querySelector('#score');
+    if (!target || !n)
+        return;
+    let t = target.getBoundingClientRect();
+    for (let i = 0; i < n; i++) {
+        let el = document.createElement('span'), a = (i / n) * Math.PI * 2;
+        el.className = star ? 'particle bonusParticle' : 'particle';
+        el.textContent = star ? '★' : '●';
+        el.style.color = c;
+        el.style.left = rect.left + rect.width / 2 + 'px';
+        el.style.top = rect.top + rect.height / 2 + 'px';
+        el.style.setProperty('--bx', Math.cos(a) * (star ? 48 : 42) + 'px');
+        el.style.setProperty('--by', Math.sin(a) * (star ? 48 : 42) + 'px');
+        el.style.setProperty('--dx', t.left + t.width / 2 - rect.left - rect.width / 2 + 'px');
+        el.style.setProperty('--dy', t.top + t.height / 2 - rect.top - rect.height / 2 + 'px');
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1200);
+    }
+}
+export function update(rect, n, c, star) {
+    let prev = [...root.querySelectorAll('.namedbubble')].map((e) => e.className);
+    render();
+    root.querySelectorAll('.namedbubble').forEach((e, i) => {
+        if (e.classList.contains('done') && !prev[i]?.includes('done'))
+            e.classList.add('justdone');
+        if (e.classList.contains('na') && !prev[i]?.includes('na'))
+            e.classList.add('justna');
+    });
+    let b = root.querySelector('.selected');
+    if (b)
+        b.classList.add('bounce');
+    if (rect)
+        particles(rect, n, c, star);
+    animate(score(reviewSession.d));
+}
+export function move(fn, keepScoreAnimation = false) {
+    if (reviewSession.busy)
+        return;
+    reviewSession.busy = true;
+    (root.querySelector('.questionBody') || root.querySelectorAll('.panel')[1])?.classList.add('leave');
+    setTimeout(() => {
+        fn();
+        reviewSession.busy = false;
+        if (keepScoreAnimation)
+            render('enter');
+        else
+            sync('enter');
+    }, 180);
+}
+export let autoTimer;
+export function queueAdvance() {
+    clearTimeout(autoTimer);
+    if (reviewSession.stage !== 'group' || expActive() || val(key()) === null)
+        return;
+    if (detailView() && reviewSession.d.cursor[reviewSession.g] < 5)
+        move(() => reviewSession.d.cursor[reviewSession.g]++, true);
+    else if (groupReady(reviewSession.g))
+        next();
+    else if (detailView())
+        move(() => (reviewSession.d.cursor[reviewSession.g] = reviewSession.d.details[reviewSession.g].indexOf(null)), true);
+}
+export function collapseMotion(fn) {
+    if (reviewSession.busy)
+        return;
+    reviewSession.busy = true;
+    root.querySelector('.questionBody')?.classList.add('collapseMotion');
+    root
+        .querySelectorAll('.stickyScore > .bars:has(.namedbubble)')
+        .forEach((e) => e.classList.add('collapseMotion'));
+    setTimeout(() => {
+        fn();
+        reviewSession.busy = false;
+        sync();
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300);
+}
+export function next() {
+    if (!groupReady(reviewSession.g)) {
+        if (reviewSession.d.expanded[reviewSession.g]) {
+            openDetail();
+            reviewSession.d.cursor[reviewSession.g] = reviewSession.d.details[reviewSession.g].indexOf(null);
+            sync('sub');
+        }
+        return;
+    }
+    move(() => {
+        if (reviewSession.g < 2)
+            visitGroup(reviewSession.g + 1);
+        else
+            enterBonus();
+    });
+}
+export function complete() {
+    return ppMissingKeys().length === 0;
+}
+export function beginSharedReview(game) {
+    reviewSession.d = blank();
+    reviewSession.d.name = game.name;
+    reviewSession.d.gameId = game.id;
+    navigation.page = 'review';
+    reviewSession.stage = 'overall';
+    reviewSession.g = 0;
+    reviewSession.settings = false;
+    reviewSession.warning = false;
+    sync('enter');
+    pp639Choose();
+}
+function gameInput() {
+    return `<input type="text" id="name" list="gamecatalog" placeholder="Search games or enter a title" autocomplete="off" value="${esc(reviewSession.d.name)}"><datalist id="gamecatalog">${catalog.map((x) => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>`;
+}
+function rankings() {
+    return (combined()
+        .map((x, i) => `<div class="game row"><strong>${i + 1}. ${esc(x.name)}</strong><span>${fmt(x.score)} · ${tier(x.score)} · ${x.reviews.length} review(s)</span></div>`)
+        .join('') || '<p class="muted">No ranked games yet.</p>');
+}
+function awarded(x, k, v) {
+    return v === 5 && activeKeys(x).includes(k) && x.awards[k]
+        ? `<svg class="exceptional" viewBox="0 0 40 40" aria-label="Exceptional rating 6"><path fill="#efc44e" d="M20 1 26 13 39 15 29.5 25 32 38 20 31.5 8 38 10.5 25 1 15 14 13Z"/><text x="20" y="26" text-anchor="middle" fill="#111" font-size="19" font-weight="800">6</text></svg>`
+        : esc(v);
+}
+export function enterBonus() {
+    normalize(reviewSession.d);
+    reviewSession.stage =
+        (reviewSession.d.ppNewFlow && !reviewSession.d.deep) ||
+            activeKeys(reviewSession.d).some((k) => val(k) === 5)
+            ? 'bonus'
+            : 'writing';
+    window.scrollTo(0, 0);
+}
+export function bonusPage() {
+    if (reviewSession.d.ppNewFlow && !reviewSession.d.deep)
+        return pp639Bonus();
+    return `<div class="panel enter bonusPage">${reviewBack()}<div class="eyebrow">OPTIONAL BONUS POINTS</div><h2>Bonus Points</h2><div class="stickyScore"><div class="score" id="score">${fmt(score(reviewSession.d))}</div>${tracker()}</div><p>${activeKeys(reviewSession.d).filter((k) => val(k) === 5).length === 1 ? 'Award one bonus point to a category you rated as flawless that deserves extra recognition.' : 'Award up to two bonus points to categories you rated as flawless that deserve extra recognition.'}</p>${activeKeys(reviewSession.d)
+        .filter((k) => val(k) === 5)
+        .map((k) => `<button class="plain bonusChoice" data-awardkey="${k}" aria-pressed="${!!reviewSession.d.awards[k]}" ${bonus(reviewSession.d) >= 2 && !reviewSession.d.awards[k] ? 'disabled' : ''}><span>${name(k)}</span>${bonusChoiceContent(k)}</button>`)
+        .join('')}${btn('bonusnext', 'Continue to Written Review', 'primary')}</div>`;
+}
+function miniProgress() {
+    let z = calc(reviewSession.d);
+    return (track(z.score ?? 0, '#7662bd', 4) +
+        (reviewSession.d.deep
+            ? `<div class="miniRow">${groups.map((q, i) => track((z.groups[i].rate ?? 0) * 20, q.color, 5)).join('')}</div>`
+            : '') +
+        (reviewSession.stage === 'group' && detailView()
+            ? `<div class="miniRow">${reviewSession.d.details[reviewSession.g].map((v) => track(v === null ? 0 : 100, v === 'NA' ? '#888' : groups[reviewSession.g].color, 4)).join('')}</div>`
+            : ''));
+}
+export function dashboardState() {
+    let el = root.querySelector('.stickyScore:has(#bars)');
+    if (!el) {
+        compactState = false;
+        return;
+    }
+    let y = window.scrollY;
+    if (y > 100)
+        compactState = true;
+    else if (y < 18)
+        compactState = false;
+    el.classList.toggle('compact', compactState);
+}
+export function commitOverall(rect, fn) {
+    if (reviewSession.busy)
+        return;
+    reviewSession.busy = true;
+    let fill = root.querySelector('#bars .fill');
+    if (fill)
+        fill.style.width = (reviewSession.d.overall ?? 0) * 20 + '%';
+    particles(rect, 10, '#7662bd', false);
+    setTimeout(() => {
+        reviewSession.busy = false;
+        fn();
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
+}
+export function refreshMini() {
+    let e = root.querySelector('#miniProgress');
+    if (e)
+        e.innerHTML = miniProgress();
+}
+export function arrival(id) {
+    let el = [...root.querySelectorAll('[data-expandreview]')]
+        .find((e) => e.dataset.expandreview === id)
+        ?.closest('.reviewentry');
+    if (!el)
+        return;
+    let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let max = document.documentElement.scrollHeight - innerHeight;
+    window.scrollTo(0, max);
+    let start = window.scrollY, target = Math.max(0, Math.min(max, el.getBoundingClientRect().top + start - innerHeight / 2 + el.offsetHeight / 2)), cancel = false;
+    let stop = () => (cancel = true);
+    window.addEventListener('touchstart', stop, { once: true, passive: true });
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    let t0 = performance.now();
+    function tick(t) {
+        if (cancel || !el.isConnected) {
+            cleanup();
+            return;
+        }
+        let f = reduce ? 1 : Math.min(1, (t - t0) / 1400);
+        window.scrollTo(0, start + (target - start) * (1 - (1 - f) ** 3));
+        if (f < 1)
+            requestAnimationFrame(tick);
+        else {
+            cleanup();
+            el.classList.add('arrivalGlow');
+            setTimeout(() => el.classList.remove('arrivalGlow'), 1800);
+        }
+    }
+    function cleanup() {
+        window.removeEventListener('touchstart', stop);
+        window.removeEventListener('wheel', stop);
+    }
+    requestAnimationFrame(tick);
+}
+export function refreshTools() {
+    let ed = root.querySelector('#richEditor');
+    if (!ed || !ed.contains(getSelection()?.anchorNode))
+        return;
+    root.querySelectorAll('[data-format]').forEach((b) => {
+        let c = b.dataset.format;
+        if (['bold', 'italic', 'underline', 'insertUnorderedList'].includes(c)) {
+            let active = document.queryCommandState(c);
+            b.classList.toggle('toolactive', active);
+            b.setAttribute('aria-pressed', String(active));
+        }
+    });
+}
+function selectHistory(i) {
+    let old = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+    if (!old)
+        return;
+    let h = pp632History(old), x = h[i];
+    if (!x || x.id === navigation.selectedReview)
+        return;
+    let direction = i > h.indexOf(old) ? 1 : -1;
+    navigation.selectedReview = x.id;
+    let m = root.querySelector('#historyMarker'), line = root.querySelector('#pp632line'), px = 35 + (i * 260) / (h.length - 1), py = 110 - (score(x) * 100) / 102;
+    if (m) {
+        let dx = +m.getAttribute('cx') - px, dy = +m.getAttribute('cy') - py;
+        m.setAttribute('cx', String(px));
+        m.setAttribute('cy', String(py));
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+            m.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'translate(0,0)' }], {
+                duration: 180,
+            });
+        line.setAttribute('x1', String(px));
+        line.setAttribute('x2', String(px));
+    }
+    let date = pp644date(x.saved);
+    for (let id of ['pp632navdate'])
+        root.querySelector('#' + id).textContent = date;
+    root.querySelector('#pp632number').textContent = `Review ${i + 1} of ${h.length}`;
+    for (let id of ['pp632navscore']) {
+        let el = root.querySelector('#' + id);
+        el.textContent = fmt(score(x));
+        el.style.cssText = scoreStyle(score(x));
+    }
+    root.querySelector('[data-pp632step="-1"]').disabled = i === 0;
+    root.querySelector('[data-pp632step="1"]').disabled = i === h.length - 1;
+    root.querySelector('#historySocial').innerHTML = socialView(x);
+    root.querySelector('#historyRing').innerHTML = x.deep ? reviewRing(x) : '';
+    root.querySelector('#historyDetails').innerHTML = reviewDetails(x);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        root.querySelector('#pp632body').animate([
+            { transform: `translateX(${direction * 22}px)`, opacity: 0.3 },
+            { transform: 'translateX(0)', opacity: 1 },
+        ], { duration: 200, easing: 'ease-out' });
+}
+function graphPick(e, svg) {
+    let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+    if (!x)
+        return;
+    let n = reviewLibrary.library.filter((r) => gameKey(r) === gameKey(x)).length;
+    let p = svg.createSVGPoint();
+    p.x = e.clientX;
+    p.y = e.clientY;
+    let q = p.matrixTransform(svg.getScreenCTM().inverse());
+    selectHistory(Math.max(0, Math.min(n - 1, Math.round(((q.x - 35) / 260) * (n - 1)))));
+}
+export function stickyQuestions() {
+    if (expActive())
+        return '';
+    if (reviewSession.stage !== 'group')
+        return '';
+    return `${detailView()
+        ? `<div class="bars">${groups[reviewSession.g].items
+            .map((n, i) => {
+            let v = reviewSession.d.details[reviewSession.g][i];
+            return `<button class="bubble namedbubble ${v === 'NA' ? 'na' : num(v) ? 'done' : ''}" data-j="${i}" title="${n}" aria-label="${n}" style="outline:${i === reviewSession.d.cursor[reviewSession.g] ? '2px solid currentColor' : 'none'}"><span>${n}</span></button>`;
+        })
+            .join('')}</div>`
+        : ''}`;
+}
+// Scoring renderer: preserve persistent dashboard elements.
+export function renderScoring(markup) {
+    let t = document.createElement('template');
+    t.innerHTML = markup;
+    let old = root.querySelector('.stickyScore:has(#bars)'), fresh = t.content.querySelector('.stickyScore:has(#bars)');
+    if (!old || !fresh) {
+        root.replaceChildren(t.content);
+        return;
+    }
+    let oldBars = old.querySelector('#bars'), newBars = fresh.querySelector('#bars');
+    if (newBars.querySelectorAll('.primaryJump').length > 0 &&
+        oldBars.querySelectorAll('.primaryJump').length ===
+            newBars.querySelectorAll('.primaryJump').length) {
+        oldBars
+            .querySelectorAll('.collapseMotion')
+            .forEach((e) => e.classList.remove('collapseMotion'));
+        let os = oldBars.querySelectorAll('.primaryJump'), ns = newBars.querySelectorAll('.primaryJump');
+        os.forEach((el, i) => {
+            let n = ns[i];
+            if (n.hasAttribute('aria-current'))
+                el.setAttribute('aria-current', 'step');
+            else
+                el.removeAttribute('aria-current');
+            el.querySelector('.expandedPoints').textContent =
+                n.querySelector('.expandedPoints').textContent;
+            let p = el.querySelector('.compactPoints'), target = +n.querySelector('.compactPoints').dataset.earned;
+            let from = +p.textContent || 0;
+            p.dataset.earned = String(target);
+            let start = performance.now();
+            function tick(now) {
+                if (!p.isConnected || +p.dataset.earned !== target)
+                    return;
+                let f = Math.min(1, (now - start) / 220);
+                p.textContent = String(Math.round(from + (target - from) * f));
+                if (f < 1)
+                    requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+            el.querySelector('.fill').style.width =
+                n.querySelector('.fill').style.width;
+        });
+    }
+    else
+        oldBars.replaceChildren(...newBars.childNodes);
+    let ob = old.querySelector('.bars:has(.namedbubble)'), nb = fresh.querySelector('.bars:has(.namedbubble)');
+    if (ob &&
+        nb &&
+        ob.firstElementChild?.title ===
+            nb.firstElementChild?.title) {
+        [...ob.children].forEach((e, i) => {
+            let n = nb.children[i];
+            e.className = n.className;
+            e.style.outline = n.style.outline;
+        });
+    }
+    else {
+        ob?.remove();
+        if (nb)
+            old.append(nb);
+    }
+    let oldDock = old.querySelector('.expToggleDock'), dock = fresh.querySelector('.expToggleDock');
+    if (!dock)
+        oldDock?.remove();
+    else if (!oldDock)
+        old.append(dock);
+    old.querySelector('#score').textContent =
+        fresh.querySelector('#score').textContent;
+    let before = [...t.content.childNodes];
+    let idx = before.indexOf(fresh);
+    let prior = [...root.childNodes];
+    prior.forEach((n) => {
+        if (n !== old)
+            n.remove();
+    });
+    before.slice(0, idx).forEach((n) => root.insertBefore(n, old));
+    before.slice(idx + 1).forEach((n) => root.append(n));
+}
+function writtenRows(x) {
+    return reviewLibrary.library
+        .filter((r) => gameKey(r) === gameKey(x) &&
+        (() => {
+            let t = document.createElement('template');
+            t.innerHTML = written(r);
+            return !!t.content.textContent.trim();
+        })())
+        .sort((a, b) => b.saved - a.saved);
+}
+let writtenScroll = 0;
+let writtenListScroll = 0;
+let writtenId = null;
+function writtenPreview(r) {
+    let t = document.createElement('template');
+    t.innerHTML = written(r);
+    return esc(t.content.textContent.replace(/\s+/g, ' ').trim());
+}
+function writtenCounts(r) {
+    let v = social(r);
+    return `<span class="writtenCounts">${ico('Like')} ${(v.likers || []).length} ${ico('Comment')} ${v.comments.length}</span>`;
+}
+export function writtenPage() {
+    let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview), r = reviewLibrary.library.find((r) => r.id === writtenId);
+    if (!x)
+        return sectionPage('Reviews', lib());
+    let full = navigation.page === 'writtenfull' && r;
+    return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-writtenback aria-label="Back">${ico('Back')}</button><h2>${full ? 'Written Review' : 'Written Reviews'}</h2></div><h3>${esc(x.name)}</h3>${full
+        ? `<div class="row"><small>${pp644date(r.saved)}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${written(r)}</div>${writtenCounts(r)}`
+        : writtenRows(x)
+            .map((r) => `<article class="reviewentry"><button class="reviewrow writtenRow" data-writtenid="${esc(r.id)}"><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong><span class="reviewtitle"><strong>${pp644date(r.saved)}</strong><small class="writtenPreview">${writtenPreview(r)}</small>${writtenCounts(r)}</span><span>›</span></button></article>`)
+            .join('') || '<p class="muted">No written reviews yet.</p>'}</div>`;
+}
+export function reviewBack() {
+    return `<button class="reviewBack" data-a="reviewback" aria-label="Back" title="Back">${ico('Back')}</button>`;
+}
+export function bonusChoiceContent(k) {
+    return `<span class="bonusRating ${reviewSession.d.awards[k] ? 'awarded' : ''}">${awarded(reviewSession.d, k, 5)}</span><span class="bonusToggle ${reviewSession.d.awards[k] ? 'checked' : ''}">${reviewSession.d.awards[k] ? '✓' : '+1'}</span>`;
+}
+// EXPANDED REVIEW FEATURE: presentation only, shared scoring and persistence.
+export function expDefault() {
+    return readPref('playprint.reviewLayout', 'guided') === 'expanded';
+}
+export function expActive() {
+    return (navigation.page === 'review' &&
+        reviewSession.stage === 'group' &&
+        reviewSession.d.reviewLayout === 'expanded');
+}
+export function expEnable() {
+    reviewSession.d.reviewLayout = 'expanded';
+    reviewSession.d.deep = true;
+    reviewSession.d.expanded = [true, true, true];
+    reviewSession.d.collapsed = [false, false, false];
+    reviewSession.d.detailDefault = true;
+    reviewSession.stage = 'group';
+}
+function expFirst() {
+    for (let i = 0; i < 3; i++) {
+        let j = reviewSession.d.details[i].findIndex((v) => v === null);
+        if (j >= 0)
+            return [i, j];
+    }
+    return [2, 5];
+}
+export function expToggle(on) {
+    return `<button class="plain expToggle" data-exp="toggle" aria-label="${on ? 'Guided View' : 'Expanded View'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${on ? '<path d="M4 4l6 6M5 10h5V5M20 20l-6-6m0 5v-5h5"/>' : '<path d="M10 10L4 4m0 5V4h5m5 10 6 6m0-5v5h-5"/>'}</svg></button>`;
+}
+export function expPreference() {
+    return `<div class="panel"><h3>Preferred Review Layout</h3><div class="themechoices">${['guided', 'expanded'].map((m) => `<button class="plain ${(expDefault() ? 'expanded' : 'guided') === m ? 'chosen' : ''}" data-exp="pref:${m}">${m === 'guided' ? 'Guided View' : 'Expanded View'}</button>`).join('')}</div></div>`;
+}
+function expShort(n) {
+    return ({
+        Enjoyment: 'Fun, engagement and satisfaction.',
+        Mechanics: 'Quality of gameplay systems and ideas.',
+        Controls: 'Responsiveness, comfort and intuition.',
+        Challenge: 'Difficulty, balance and challenges.',
+        'Level Design': 'Design and structure of playable spaces.',
+        Progression: 'Advancement, rewards and development.',
+        Depth: 'Meaningful layers and possibilities.',
+        Story: 'Narrative quality and storytelling.',
+        Characters: 'Personalities and development.',
+        Worldbuilding: 'Setting, lore and environmental detail.',
+        Variety: 'Different experiences without repetition.',
+        Replayability: 'Reward and enjoyment of revisiting.',
+        Visuals: 'Graphics, lighting and visual effects.',
+        'Art Direction': 'Artistic identity and consistency.',
+        Music: 'Quality and effectiveness of the soundtrack.',
+        'Sound Design': 'Effects, ambience and voice acting.',
+        Performance: 'Stability, frame rate and optimization.',
+        'Menus & UI': 'Menus, navigation and information.',
+    }[n] || descriptions[n]);
+}
+function expRow(i, j) {
+    let n = groups[i].items[j], k = `d${i}:${j}`, v = val(k), max = calc(reviewSession.d).groups[i].parts.find((p) => p.j === j)?.max ?? 0;
+    return `<div class="expQuestion" id="expQ${i}_${j}"><strong>${esc(n)}</strong><div class="expDesc" title="${esc(descriptions[n])}">${esc(expShort(n))}</div><div class="ratings expRatings">${colors.map((c, r) => `<button class="rating ${v === r ? 'selected' : ''} ${v !== null && v !== r ? 'expFaded' : ''}" data-exp="rate:${i}:${j}:${r}" aria-pressed="${v === r}" style="--ratingColor:${c};background:${c};color:${r === 3 || r === 4 ? '#161616' : 'white'}">${r}</button>`).join('')}</div><div class="row"><button class="plain expNA ${v === 'NA' ? 'excluded' : ''}" data-exp="rate:${i}:${j}:NA" aria-pressed="${v === 'NA'}">${v === 'NA' ? '✓ ' : ''}Not relevant / No opinion</button><small class="muted">${v === 'NA' ? 'Redistributed' : `Worth ${fmt(max)} points`}</small></div></div>`;
+}
+export function expView() {
+    return `<div class="expView"><div class="row expControls">${reviewBack()}<button class="tag" data-exp="default">${expDefault() ? 'Default layout ✓' : 'Make default'}</button></div>${groups.map((q, i) => `<section class="expSection" id="expGroup${i}" style="--groupColor:${q.color}"><header class="expHeader"><h2>${q.name}</h2><div class="bars">${q.items.map((n, j) => `<button class="bubble namedbubble ${val(`d${i}:${j}`) === 'NA' ? 'na' : num(val(`d${i}:${j}`)) ? 'done' : ''}" data-exp="jump:${i}:${j}" title="${esc(n)}"><span>${esc(n)}</span></button>`).join('')}</div></header>${q.items.map((_, j) => expRow(i, j)).join('')}</section>`).join('')}<button class="primary" data-exp="finish"  >Continue to Bonus Points</button><p class="muted">${complete() ? 'All questions completed.' : 'Rate or exclude every question to continue.'}</p></div>`;
+}
+function expMeasure() {
+    let el = root.querySelector('.expView'), dash = root.querySelector('.stickyScore:has(#bars)');
+    if (!el || !dash)
+        return;
+    let h = Math.ceil(dash.getBoundingClientRect().height);
+    el.style.setProperty('--expTop', h + 'px');
+    let sections = [...el.querySelectorAll('.expSection')];
+    let active = 0;
+    sections.forEach((x, i) => {
+        if (x.getBoundingClientRect().top <= h + 8)
+            active = i;
+    });
+    reviewSession.g = active;
+    root.querySelectorAll('[data-primaryjump]').forEach((b, i) => {
+        if (i === reviewSession.g)
+            b.setAttribute('aria-current', 'step');
+        else
+            b.removeAttribute('aria-current');
+    });
+    root
+        .querySelector('.activeCategoryOutline')
+        ?.style.setProperty('--active-index', String(reviewSession.g));
+}
+export function expJump(i, j) {
+    let el = document.getElementById(j === undefined ? 'expGroup' + i : `expQ${i}_${j}`);
+    if (!el)
+        return;
+    let h = root.querySelector('.stickyScore')?.offsetHeight || 0;
+    let extra = j === undefined
+        ? 0
+        : el.closest('.expSection').querySelector('.expHeader').offsetHeight;
+    window.scrollTo({
+        top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - h - extra - 8),
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+}
+export function pp639Choose() {
+    let q = v61dialog('<h3>How deep do you want to go?</h3><p>Choose how you would like to review this game.</p><button data-kind="quick">Quick Review</button><button data-kind="detail">Detailed Review</button>');
+    q.classList.add('ppPopup', 'pp6310choose');
+    q.onclick = (e) => {
+        let kind = e.target.closest('[data-kind]')?.dataset.kind;
+        if (!kind)
+            return;
+        q.close();
+        reviewSession.d.reviewLayout = 'guided';
+        if (kind === 'detail') {
+            reviewSession.d.deep = true;
+            reviewSession.d.expanded = [true, true, true];
+            reviewSession.d.collapsed = [false, false, false];
+            reviewSession.d.detailDefault = true;
+            reviewSession.stage = 'group';
+            reviewSession.g = 0;
+            if (expDefault())
+                expEnable();
+        }
+        reviewSession.settings = readPref('playprint.askWeights', false);
+        sync('main');
+    };
+    q.addEventListener('cancel', () => {
+        reviewSession.d.reviewLayout = 'guided';
+        sync();
+    });
+}
+function pp639Bonus() {
+    let n = bonus(reviewSession.d);
+    return `<div class="panel enter bonusPage">${reviewBack()}<div class="eyebrow">OPTIONAL BONUS POINTS</div><h2>Bonus Points</h2><div class="stickyScore"><div class="score" id="score">${fmt(score(reviewSession.d))}</div>${tracker()}</div><h3 class="pp6310bonusTitle">Award Bonus Points</h3><p class="pp6310bonusTitle">Give this game up to two extra points.</p><div class="pp6310counter"><button data-quickbonus="-1" aria-label="Remove bonus point" ${n === 0 ? 'disabled' : ''}>−</button><output aria-live="polite">${n}</output><button data-quickbonus="1" aria-label="Add bonus point" ${n === 2 ? 'disabled' : ''}>+</button></div>${btn('bonusnext', 'Continue to Written Review', 'primary')}</div>`;
+}
+export function attachReviewEditor() {
+    document.addEventListener('selectionchange', refreshTools);
+    root.addEventListener('click', (e) => {
+        let a = e.target.closest('#richEditor a');
+        if (a) {
+            e.preventDefault();
+            if (confirm('Open ' + a.href + '?'))
+                window.open(a.href, '_blank', 'noopener,noreferrer');
+        }
+    });
+    window.addEventListener('scroll', () => dashboardState(), { passive: true });
+    root.addEventListener('click', (e) => {
+        let p = e.target.closest('[data-history-point]');
+        if (p)
+            selectHistory(+p.dataset.historyPoint);
+    });
+    root.addEventListener('keydown', (e) => {
+        let p = e.target.closest('[data-history-point]');
+        if (p && ['Enter', ' '].includes(e.key)) {
+            e.preventDefault();
+            selectHistory(+p.dataset.historyPoint);
+        }
+    });
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('button');
+        if (!b)
+            return;
+        let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+        if (!x)
+            return;
+        if (b.hasAttribute('data-like')) {
+            let list = root.querySelector('#likerList');
+            list.hidden = !list.hidden;
+            b.setAttribute('aria-expanded', String(!list.hidden));
+            if (!list.hidden)
+                list.animate([
+                    { opacity: 0, transform: 'translateY(-5px)' },
+                    { opacity: 1, transform: 'translateY(0)' },
+                ], { duration: 180 });
+        }
+        else if (b.hasAttribute('data-comments')) {
+            commentScroll = window.scrollY;
+            navigation.page = 'comments';
+            render();
+            window.scrollTo(0, 0);
+        }
+        else if (b.hasAttribute('data-commentback')) {
+            navigation.page = 'reviewdetail';
+            render();
+            window.scrollTo(0, commentScroll);
+        }
+        else if (b.hasAttribute('data-commentadd')) {
+            let t = root.querySelector('#commentText').value.trim();
+            if (t) {
+                let v = social(x);
+                v.comments.push({ text: t, time: Date.now() });
+                saveSocial(x, v);
+                render();
+            }
+        }
+    });
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('button');
+        if (!b)
+            return;
+        if (b.hasAttribute('data-writtenlist')) {
+            writtenScroll = window.scrollY;
+            navigation.page = 'writtenlist';
+            render();
+            window.scrollTo(0, 0);
+        }
+        else if (b.hasAttribute('data-writtenid')) {
+            writtenListScroll = window.scrollY;
+            writtenId = b.dataset.writtenid;
+            navigation.page = 'writtenfull';
+            render();
+            window.scrollTo(0, 0);
+        }
+        else if (b.hasAttribute('data-writtenback')) {
+            let full = navigation.page === 'writtenfull';
+            navigation.page = full ? 'writtenlist' : 'reviewdetail';
+            render();
+            window.scrollTo(0, full ? writtenListScroll : writtenScroll);
+        }
+    });
+}
+export function attachExpandedReview() {
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('[data-exp]');
+        let primary = e.target.closest('[data-primaryjump]');
+        if (!b && !(primary && expActive()))
+            return;
+        e.stopImmediatePropagation();
+        if (reviewSession.busy)
+            return;
+        if (primary) {
+            expJump(+primary.dataset.primaryjump);
+            return;
+        }
+        let [a, i, j, r] = b.dataset.exp.split(':');
+        if (a === 'pref') {
+            writePref('playprint.reviewLayout', i);
+            render();
+            return;
+        }
+        if (a === 'default') {
+            writePref('playprint.reviewLayout', 'expanded');
+            b.textContent = 'Default layout ✓';
+            return;
+        }
+        if (a === 'toggle') {
+            let [i, j] = expFirst();
+            if (expActive()) {
+                reviewSession.d.reviewLayout = 'guided';
+                reviewSession.g = i;
+                reviewSession.d.cursor[i] = j;
+                sync();
+                window.scrollTo(0, 0);
+            }
+            else {
+                expEnable();
+                reviewSession.g = i;
+                reviewSession.d.cursor[i] = j;
+                sync();
+                requestAnimationFrame(() => expJump(i, j));
+            }
+            return;
+        }
+        if (a === 'jump') {
+            expJump(+i, +j);
+            return;
+        }
+        if (a === 'finish') {
+            if (complete()) {
+                enterBonus();
+                sync('enter');
+            }
+            else
+                ppMissing(false);
+            return;
+        }
+        if (a === 'rate') {
+            let k = `d${i}:${j}`, v = r === 'NA' ? (val(k) === 'NA' ? null : 'NA') : +r, rect = b.getBoundingClientRect();
+            set(k, v);
+            normalize(reviewSession.d);
+            let y = window.scrollY;
+            render();
+            window.scrollTo(0, y);
+            animate(score(reviewSession.d));
+            let bubble = root.querySelector(`[data-exp="jump:${i}:${j}"]`);
+            if (bubble && v !== null) {
+                bubble.classList.remove('justdone', 'justna');
+                void bubble.offsetWidth;
+                bubble.classList.add(v === 'NA' ? 'justna' : 'justdone');
+            }
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+                particles(rect, typeof v === 'number' ? v : v === 'NA' ? 5 : 0, typeof v === 'number' ? colors[v] : '#888', false);
+            expMeasure();
+        }
+    }, true);
+    window.addEventListener('scroll', expMeasure, { passive: true });
+    window.addEventListener('resize', expMeasure);
+    new MutationObserver(() => {
+        requestAnimationFrame(expMeasure);
+    }).observe(root, { childList: true });
+}
+export function attachReviewHistory() {
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('[data-pp632step]');
+        if (!b)
+            return;
+        let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+        if (x)
+            selectHistory(pp632History(x).indexOf(x) + Number(b.dataset.pp632step));
+    });
+}
+export function attachQuickReviewActions() {
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('[data-quickbonus]');
+        if (!b || b.disabled)
+            return;
+        e.stopImmediatePropagation();
+        let delta = +b.dataset.quickbonus, n = bonus(reviewSession.d), rect = b.getBoundingClientRect(), old = root.querySelector(`[data-star-slot="${n - 1}"]`)?.getBoundingClientRect();
+        reviewSession.d.quickBonus = Math.max(0, Math.min(2, n + delta));
+        if (reviewSession.d.quickBonus === n)
+            return;
+        update(delta > 0 ? rect : null, 16, '#efbb29', true);
+        if (delta > 0)
+            flyStar(rect);
+        else if (old && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            let star = document.createElement('span');
+            star.className = 'flyStar';
+            star.textContent = '★';
+            document.body.append(star);
+            let r = star.getBoundingClientRect();
+            star.style.left = old.left + old.width / 2 - r.width / 2 + 'px';
+            star.style.top = old.top + old.height / 2 - r.height / 2 + 'px';
+            let anim = star.animate([
+                { transform: 'scale(.8)', opacity: 1 },
+                {
+                    transform: `translate(${rect.left + rect.width / 2 - old.left - old.width / 2}px,${rect.top + rect.height / 2 - old.top - old.height / 2}px) scale(1.2)`,
+                    opacity: 0,
+                },
+            ], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' });
+            anim.onfinish = () => star.remove();
+            anim.oncancel = () => star.remove();
+        }
+    }, true);
+    root.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-pp6310exit]'))
+            return;
+        e.stopImmediatePropagation();
+        if (reviewSession.busy)
+            return;
+        let q = v61dialog('<div class="pp631alert">!</div><h3>Exit review?</h3><p>Your current review progress will be lost. Are you sure you want to exit?</p><div class="v626buttons"><button data-cancel>Keep Reviewing</button><button data-exit>Exit Review</button></div>');
+        q.classList.add('pp6310exitDialog', 'pp631clearDialog');
+        q.querySelector('[data-cancel]').onclick = () => q.close();
+        q.querySelector('[data-exit]').onclick = () => {
+            q.close();
+            clearTimeout(autoTimer);
+            writePref('playprint.draft.v1', null);
+            reviewSession.d = blank();
+            navigation.page = 'review';
+            reviewSession.stage = 'select';
+            reviewSession.g = 0;
+            reviewSession.settings = false;
+            reviewSession.warning = false;
+            reviewSession.notice = '';
+            reviewSession.busy = false;
+            sync();
+            window.scrollTo(0, 0);
+        };
+    }, true);
+}

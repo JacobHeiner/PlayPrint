@@ -1,0 +1,166 @@
+import { root } from '../ui/dom.js';
+import { startApplication } from '../application.js';
+import { pp680Prepare, pp680Write } from './account-sync.js';
+import { pp653Load } from '../ui/game-search.js';
+import { pp652FeedRender, pp652Schedule } from './community-feed.js';
+import { pp651Init, pp651Refresh, pp651Schedule, pp651SearchRun, profileConnection } from './profiles.js';
+import { session } from './runtime.js';
+import { navigation } from '../state/navigation.js';
+import { screen, show } from '../ui/auth-screen.js';
+import { pp654Community } from '../ui/game-community.js';
+import { render } from '../ui/shell.js';
+export const authState = {};
+export let auth;
+export let api;
+export let user = null;
+export let started = false;
+export let scope = null;
+let guestMemory;
+const config = {
+    apiKey: 'AIzaSyAhTPZ_PJecOaGekQymBG_WfSmqYbuYQBA',
+    authDomain: 'playprint-4fae8.firebaseapp.com',
+    projectId: 'playprint-4fae8',
+    storageBucket: 'playprint-4fae8.firebasestorage.app',
+    messagingSenderId: '517401167965',
+    appId: '1:517401167965:web:37d82341db0c87679ca5b4',
+};
+function sessionGet() {
+    try {
+        return sessionStorage.getItem('pp650guest') === '1';
+    }
+    catch {
+        return false;
+    }
+}
+export function sessionSet(v) {
+    try {
+        if (v)
+            sessionStorage.setItem('pp650guest', '1');
+        else
+            sessionStorage.removeItem('pp650guest');
+    }
+    catch { }
+}
+export async function start(u) {
+    if (started)
+        return;
+    started = true;
+    await pp680Prepare(u);
+    user = u;
+    scope = u?.uid || null;
+    session.uid = scope;
+    session.defaultName = u?.displayName || 'Player ' + (scope || '').slice(0, 6);
+    session.guest = !u;
+    session.storage = {
+        read(k) {
+            return scope
+                ? localStorage.getItem('playprint.account.playprint-4fae8.' + scope + '.' + k)
+                : (guestMemory.get(k) ?? null);
+        },
+        write(k, v) {
+            if (scope) {
+                const key = 'playprint.account.playprint-4fae8.' + scope + '.' + k, old = localStorage.getItem(key);
+                localStorage.setItem(key, v);
+                if (old !== v)
+                    pp680Write(k, v);
+                if (old !== v && ['playprint.profile64', 'playprint.favorites', 'playprint.reviews.v1'].includes(k))
+                    pp651Schedule();
+                if (old !== v && ['playprint.profile64', 'playprint.reviews.v1', 'playprint.activity.v1'].includes(k))
+                    pp652Schedule();
+            }
+            else
+                guestMemory.set(k, v);
+        },
+    };
+    startApplication();
+    navigation.page = 'home';
+    render();
+    document.documentElement.classList.add('pp650ready');
+    root.inert = false;
+    screen.hidden = true;
+    pp653Load();
+    new MutationObserver(() => {
+        const el = document.querySelector('#pp651results');
+        if (el && !el.dataset.loaded) {
+            el.dataset.loaded = '1';
+            profileConnection.activeTab = 'Games';
+            pp651SearchRun();
+        }
+        const f = document.querySelector('#pp652feed');
+        if (f && !f.dataset.loaded) {
+            f.dataset.loaded = '1';
+            pp652FeedRender();
+        }
+        pp651Refresh();
+        const c = document.querySelector('#pp654community');
+        if (c && !c.dataset.loaded) {
+            c.dataset.loaded = '1';
+            pp654Community();
+        }
+    }).observe(root, { childList: true });
+    pp651Init();
+}
+export function guest() {
+    sessionSet(true);
+    if (!started)
+        start(null);
+    else {
+        screen.hidden = true;
+        root.inert = false;
+    }
+}
+export function gate(title) {
+    const d = document.createElement('dialog');
+    d.className = 'v61dialog ppPopup';
+    d.innerHTML =
+        '<h3>' +
+            title +
+            '</h3><p>Create an account to share your experiences and build your own PlayPrint.</p><button class="primary" data-sign>Sign In</button><button data-browse>Continue Browsing</button>';
+    document.body.append(d);
+    d.addEventListener('close', () => d.remove());
+    d.onclick = (e) => {
+        if (e.target.closest('[data-sign]')) {
+            d.close();
+            show();
+        }
+        else if (e.target.closest('[data-browse]'))
+            d.close();
+    };
+    d.showModal();
+}
+export function initializeAuthState() {
+    authState.mode = 'welcome';
+    authState.pending = false;
+    guestMemory = new Map();
+}
+export async function connectFirebaseAuth() {
+    try {
+        const [app, a] = await Promise.all([
+            import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+            import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
+        ]);
+        api = a;
+        auth = a.getAuth(app.initializeApp(config));
+        await a.setPersistence(auth, a.browserLocalPersistence);
+        a.onAuthStateChanged(auth, (u) => {
+            if (started) {
+                if ((u?.uid || null) !== scope) {
+                    sessionSet(false);
+                    location.reload();
+                }
+                return;
+            }
+            if (u) {
+                sessionSet(false);
+                start(u);
+            }
+            else if (sessionGet())
+                guest();
+            else
+                show();
+        }, () => show('welcome', 'Unable to check your session. You can browse as a guest.'));
+    }
+    catch (e) {
+        show('welcome', 'Firebase is unavailable. You can still browse as a guest.');
+    }
+}

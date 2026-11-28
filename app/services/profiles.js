@@ -1,0 +1,392 @@
+import { errorCode } from './firebase-types.js';
+import { auth, gate, scope } from './auth.js';
+import { cancelGameSearch } from '../ui/game-search.js';
+import { pp652FeedRender, pp652GameSearch, pp652Init } from './community-feed.js';
+import { readPref, writePref } from './preferences.js';
+import { community, session } from './runtime.js';
+import { combined, reviewLibrary } from '../state/review-library.js';
+import { pp63DNA, pp63Geometry, pp63History } from '../ui/artwork.js';
+import { esc, v61dialog } from '../ui/dom.js';
+import { feedView, pp657Bell } from '../ui/feed.js';
+import { pp64avatar, pp64profile } from '../ui/profile.js';
+import { pp651Open } from '../ui/public-profile.js';
+import { favorites } from '../ui/settings.js';
+export const profileConnection = {};
+export let socialState;
+export let fs;
+export let db;
+export let profiles;
+export let edges;
+let searchTimer;
+let searchEpoch = 0;
+let profileTimer;
+let lastPublic = '';
+let socialError = '';
+function pp651Status(msg) {
+    socialError = msg;
+    const el = document.querySelector('#pp651results');
+    if (el)
+        el.textContent = msg;
+}
+export function pp651Avatar(p) {
+    return pp64avatar({
+        icon: p.icon,
+        color: p.color,
+        iconColor: p.iconColor,
+        ringColor: p.ringColor,
+        image: p.avatarUrl,
+    });
+}
+function pp651Row(id, p) {
+    return ('<div class="pp651row"><button data-651open="' +
+        esc(id) +
+        '">' +
+        pp651Avatar(p) +
+        '<strong>' +
+        esc(p.displayName || 'Player') +
+        '</strong></button>' +
+        (id === scope
+            ? ''
+            : '<button class="pp651follow ' +
+                (socialState.following.has(id) ? 'on' : '') +
+                '" data-651follow="' +
+                esc(id) +
+                '">' +
+                (socialState.following.has(id) ? 'Following' : 'Follow') +
+                '</button>') +
+        '</div>');
+}
+export async function pp651SearchRun() {
+    const el = document.querySelector('#pp651results');
+    if (!el)
+        return;
+    const seq = ++searchEpoch;
+    if (profileConnection.activeTab === 'Games') {
+        pp652GameSearch(el);
+        return;
+    }
+    cancelGameSearch(el);
+    if (!db) {
+        el.textContent = socialError || 'Connecting to Firestore…';
+        return;
+    }
+    const q = (document.querySelector('#pp651query')?.value || '').trim().toLowerCase();
+    try {
+        const query = q
+            ? fs.query(profiles, fs.orderBy('searchName'), fs.startAt(q), fs.endAt(q + '\uf8ff'), fs.limit(50))
+            : fs.query(profiles, fs.orderBy('searchName'), fs.limit(50));
+        const snap = await fs.getDocs(query);
+        if (seq !== searchEpoch || !el.isConnected)
+            return;
+        el.innerHTML =
+            snap.docs
+                .filter((d) => d.id !== scope)
+                .map((d) => pp651Row(d.id, d.data()))
+                .join('') || '<p class="muted">No users found.</p>';
+    }
+    catch (e) {
+        if (seq === searchEpoch && el.isConnected)
+            el.textContent = 'Unable to load users. Check Firestore setup and published rules.';
+    }
+}
+function pp651Art() {
+    if (!reviewLibrary.library.length)
+        return '';
+    const art = pp63Geometry({ dna: pp63DNA() }, pp63History()), c = document.createElement('canvas');
+    c.width = c.height = 360;
+    const x = c.getContext('2d');
+    x.fillStyle = '#070d19';
+    x.fillRect(0, 0, 360, 360);
+    x.lineCap = 'round';
+    for (const l of art.lines) {
+        x.beginPath();
+        l.pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
+        if (l.fill) {
+            x.closePath();
+            x.fillStyle = l.fill;
+            x.globalAlpha = 0.13;
+            x.fill();
+        }
+        x.strokeStyle = l.color;
+        x.globalAlpha = l.alpha;
+        x.lineWidth = l.width;
+        x.stroke();
+    }
+    for (const d of art.dots) {
+        x.globalAlpha = d.a;
+        x.fillStyle = d.c;
+        x.beginPath();
+        x.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        x.fill();
+    }
+    x.globalAlpha = 1;
+    const data = c.toDataURL('image/jpeg', 0.72);
+    return data.length <= 200000 ? data : '';
+}
+async function pp685Image(value) {
+    if (!value)
+        return '';
+    if (!/^data:image\/(png|jpeg|webp);base64,/.test(value))
+        throw Error('Invalid avatar');
+    if (value.length <= 150000)
+        return value;
+    const im = new Image();
+    im.src = value;
+    await im.decode();
+    const canvas = document.createElement('canvas');
+    for (const size of [320, 256, 192, 128]) {
+        canvas.width = canvas.height = size;
+        canvas.getContext('2d').drawImage(im, 0, 0, size, size);
+        for (const quality of [0.85, 0.7, 0.5]) {
+            const data = canvas.toDataURL('image/jpeg', quality);
+            if (data.length <= 150000)
+                return data;
+        }
+    }
+    throw Error('Avatar too large');
+}
+async function pp651Publish() {
+    if (!scope || !db)
+        return;
+    try {
+        const p = pp64profile(), name = String(p.name || session.defaultName).slice(0, 80), reviewSummary = combined()
+            .slice(0, 100)
+            .map((x) => ({ name: String(x.name).slice(0, 200), score: Math.round(x.score) }));
+        const payload = {
+            displayName: name,
+            searchName: name.toLowerCase(),
+            bio: String(p.bio || '').slice(0, 80),
+            avatarUrl: await pp685Image(p.image),
+            icon: Number(p.icon) || 0,
+            color: p.color || '#8265bd',
+            iconColor: p.iconColor || '#ffffff',
+            ringColor: p.ringColor || p.color || '#8265bd',
+            favorites: favorites.filter((x) => typeof x === 'string').slice(0, 4),
+            reviewCount: reviewLibrary.library.length,
+            reviewSummary,
+            artwork: pp651Art(),
+        };
+        const key = JSON.stringify(payload);
+        if (key === lastPublic)
+            return;
+        await fs.setDoc(fs.doc(profiles, scope), payload);
+        lastPublic = key;
+    }
+    catch (e) {
+        console.warn('PlayPrint public profile sync failed', errorCode(e));
+        pp651Status('Profile sync unavailable. Check Firestore rules.');
+    }
+}
+export function pp651Schedule() {
+    clearTimeout(profileTimer);
+    profileTimer = setTimeout(pp651Publish, 600);
+}
+async function pp651List(id, kind) {
+    if (!db)
+        return;
+    const d = v61dialog('<h3>' + kind + '</h3><div data-651listbody>Loading…</div><button data-651back>Back</button>');
+    d.classList.add('pp651dialog');
+    try {
+        const snap = await fs.getDocs(fs.query(edges, fs.where(kind === 'Following' ? 'from' : 'to', '==', id)));
+        const ids = snap.docs.map((x) => x.data()[kind === 'Following' ? 'to' : 'from']);
+        const rows = await Promise.all(ids.map(async (uid) => {
+            const p = await fs.getDoc(fs.doc(profiles, uid));
+            return p.exists() ? pp651Row(uid, p.data()) : '';
+        }));
+        if (d.isConnected)
+            d.querySelector('[data-651listbody]').innerHTML =
+                rows.join('') || '<p class="muted">No accounts yet.</p>';
+    }
+    catch (e) {
+        if (d.isConnected)
+            d.querySelector('[data-651listbody]').textContent = 'Unable to load accounts.';
+    }
+}
+export function pp651Refresh() {
+    pp657Bell();
+    document.querySelectorAll('[data-651follow]').forEach((b) => {
+        const on = socialState.following.has(b.dataset['651follow']);
+        b.classList.toggle('on', on);
+        b.textContent = on ? 'Following' : 'Follow';
+    });
+    document
+        .querySelectorAll('#app [data-651list]:not(.pp689public [data-651list])')
+        .forEach((b) => {
+        b.querySelector('strong').textContent = String((b.dataset['651list'] === 'Following' ? socialState.following : socialState.followers).size);
+    });
+}
+export async function pp651Init() {
+    try {
+        fs = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+        db = fs.getFirestore(auth.app);
+        profiles = fs.collection(db, 'apps', 'playprint', 'profiles');
+        edges = fs.collection(db, 'apps', 'playprint', 'follows');
+        pp652Init();
+        if (scope) {
+            const ref = fs.doc(profiles, scope), remote = await fs.getDoc(ref);
+            if (remote.exists() && !readPref('playprint.profile64', null)) {
+                const p = remote.data();
+                writePref('playprint.profile64', {
+                    name: p.displayName,
+                    bio: p.bio,
+                    icon: p.icon,
+                    color: p.color,
+                    iconColor: p.iconColor,
+                    ringColor: p.ringColor,
+                    image: p.avatarUrl,
+                });
+                lastPublic = '';
+            }
+            pp651Schedule();
+            fs.onSnapshot(fs.query(edges, fs.where('from', '==', scope)), (s) => {
+                socialState.following = new Set(s.docs.map((x) => x.data().to));
+                pp651Refresh();
+                pp652FeedRender();
+            }, () => pp651Status('Following unavailable. Check Firestore rules.'));
+            fs.onSnapshot(fs.query(edges, fs.where('to', '==', scope)), (s) => {
+                socialState.followers = new Set(s.docs.map((x) => x.data().from));
+                Promise.all(s.docs.map(async (x) => {
+                    let v = x.data(), p = await fs.getDoc(fs.doc(profiles, v.from));
+                    return {
+                        id: 'follow:' + x.id,
+                        name: p.data()?.displayName || 'Player',
+                        message: 'followed you',
+                        time: v.createdAt?.toMillis() || 0,
+                    };
+                }))
+                    .then((rows) => {
+                    feedView.pp657Notifications = rows.sort((a, b) => b.time - a.time);
+                    pp657Bell();
+                })
+                    .catch(() => { });
+                pp651Refresh();
+            }, () => pp651Status('Followers unavailable. Check Firestore rules.'));
+        }
+        pp651SearchRun();
+    }
+    catch (e) {
+        pp651Status('Firestore unavailable. Check database setup and published rules.');
+    }
+}
+let pp685Profiles;
+let pp685Loading;
+export function pp652SearchSafe() {
+    pp651SearchRun();
+}
+export function initializeFollowGraph() {
+    socialState = community.followGraph = { following: new Set(), followers: new Set() };
+    profileConnection.activeTab = 'Games';
+}
+export function attachSocialSearchAndFollowing() {
+    document.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-651tab],[data-651open],[data-651follow],[data-651list],[data-651back]');
+        if (!b)
+            return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (b.hasAttribute('data-651back')) {
+            b.closest('dialog')?.close();
+            return;
+        }
+        if (b.hasAttribute('data-651tab')) {
+            profileConnection.activeTab = b.dataset['651tab'];
+            b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('chosen', x === b));
+            document.querySelector('#pp651query').placeholder =
+                profileConnection.activeTab === 'Games' ? 'Search games' : 'Search usernames';
+            pp651SearchRun();
+            return;
+        }
+        if (b.hasAttribute('data-651open')) {
+            pp651Open(b.dataset['651open']);
+            return;
+        }
+        if (b.hasAttribute('data-651list')) {
+            pp651List(b.dataset.uid || scope, b.dataset['651list']);
+            return;
+        }
+        if (!scope) {
+            gate('Sign in to follow users');
+            return;
+        }
+        if (!db)
+            return;
+        const id = b.dataset['651follow'];
+        if (id === scope)
+            return;
+        b.disabled = true;
+        try {
+            const ref = fs.doc(edges, scope + '_' + id);
+            if (socialState.following.has(id)) {
+                await fs.deleteDoc(ref);
+                socialState.following.delete(id);
+            }
+            else {
+                await fs.setDoc(ref, { from: scope, to: id, createdAt: fs.serverTimestamp() });
+                socialState.following.add(id);
+            }
+            pp651Refresh();
+            const dialog = b.closest('.pp651public');
+            if (dialog) {
+                dialog.close();
+                pp651Open(id);
+            }
+        }
+        catch (e) {
+            alert('Unable to update following. Check your connection and Firestore rules.');
+        }
+        finally {
+            b.disabled = false;
+        }
+    }, true);
+    document.addEventListener('input', (e) => {
+        if (e.target.id === 'pp651query') {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(pp651SearchRun, 250);
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-651list]')) {
+            e.preventDefault();
+            e.target.click();
+        }
+    });
+}
+export function registerFeedAvatars() {
+    community.refreshFeed = () => pp652FeedRender();
+    pp685Profiles = new Map();
+    pp685Loading = new Set();
+    community.avatar = (x) => {
+        const uid = x.authorId;
+        if (!uid || !db)
+            return pp651Avatar(x);
+        const cached = pp685Profiles.get(uid);
+        if (!pp685Loading.has(uid) && (!cached || Date.now() - cached.time > 60000)) {
+            pp685Loading.add(uid);
+            fs.getDoc(fs.doc(profiles, uid))
+                .then((s) => {
+                const p = s.exists() ? s.data() : null;
+                pp685Profiles.set(uid, { p, time: Date.now() });
+                document.querySelectorAll('[data-pp685-avatar]').forEach((el) => {
+                    if (el.dataset.pp685Avatar === uid && p) {
+                        const t = document.createElement('template');
+                        t.innerHTML = pp651Avatar(p);
+                        const avatar = t.content.firstElementChild;
+                        if (avatar) {
+                            avatar.dataset.pp685Avatar = uid;
+                            el.replaceWith(avatar);
+                        }
+                    }
+                });
+            })
+                .catch((e) => console.warn('Avatar lookup failed', errorCode(e)))
+                .finally(() => pp685Loading.delete(uid));
+        }
+        return pp651Avatar(cached?.p || x).replace('<span class="pp64avatar"', '<span data-pp685-avatar="' + esc(uid) + '" class="pp64avatar"');
+    };
+}
+export function registerSearchRefresh() {
+    community.refreshSearch = () => {
+        if (profileConnection.activeTab === 'Games')
+            pp651SearchRun();
+    };
+}

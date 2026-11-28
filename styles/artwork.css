@@ -1,0 +1,89 @@
+.pp63 {
+  max-width: 650px;
+  margin: auto;
+}
+.pp63art {
+  background: #070d19;
+  border-radius: 20px;
+  overflow: hidden;
+  color: white;
+  text-align: center;
+  padding-bottom: 18px;
+}
+.pp63art canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.pp63caption strong {
+  display: block;
+  font-size: 24px;
+}
+.pp63caption span {
+  color: #b0bdcf;
+  font-size: 14px;
+}
+.pp63controls {
+  padding: 12px 0;
+}
+.pp63row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+}
+.pp63row input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.pp63row button,
+.pp63milestones button {
+  border: 1px solid #8885;
+  border-radius: 12px;
+  padding: 10px;
+  background: transparent;
+  color: inherit;
+}
+.pp63row button[data-pp63='play'] {
+  background: var(--accent);
+  color: #07151b;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+}
+.pp63milestones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+}
+.pp63milestones small {
+  display: block;
+  font-size: 10px;
+}
+.pp63milestones button:disabled {
+  opacity: 0.35;
+}
+.pp63full,
+.pp63:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #070d19;
+  color: white;
+  overflow: auto;
+  padding: 16px;
+  max-width: none;
+}
+.pp63full .pp63art,
+.pp63:fullscreen .pp63art {
+  max-width: min(70vh, 650px);
+  margin: auto;
+}
+.pp63full .pp63controls,
+.pp63:fullscreen .pp63controls {
+  max-width: 650px;
+  margin: auto;
+}

@@ -1,0 +1,265 @@
+# PlayPrint project index
+
+PlayPrint is a static, browser-native app for reviewing, ranking, discovering, and sharing games. Start with this index to locate the owner of a change, then follow the imports from that module. The source of the browser app is `src/`. The checked-in JavaScript in `app/` lets GitHub Pages serve the same project URL from a branch.
+
+## Run and build
+
+```sh
+npm ci
+npm run typecheck
+npm run build
+python3 -m http.server 8000
+```
+
+Open [localhost:8000](http://localhost:8000/) in a browser. Run the server from the repository root so the browser can resolve the native ES modules, styles, manifest, and assets. Firebase and IGDB use the configured application endpoints at runtime. Guest mode can be used to check public screens. Use an authorized environment or fixtures when testing writes.
+
+Rebuild `app/` with `npm run build` after changing TypeScript. Commit the regenerated JavaScript with its source. The browser imports use `.js` extensions so the same paths resolve in the compiled output. Firebase's npm package supplies compile-time types. The browser loads the pinned Firebase SDK from the CDN.
+
+## Directory structure
+
+```text
+PlayPrint/
+├── .github/
+│   └── workflows/
+│       └── rawg-refresh.yml
+├── app/
+│   ├── domain/
+│   │   ├── color.js
+│   │   ├── models.js
+│   │   └── scoring.js
+│   ├── services/
+│   │   ├── account-sync.js
+│   │   ├── auth.js
+│   │   ├── catalog.js
+│   │   ├── comments.js
+│   │   ├── community-feed.js
+│   │   ├── firebase-types.js
+│   │   ├── preferences.js
+│   │   ├── profiles.js
+│   │   ├── reactions.js
+│   │   └── runtime.js
+│   ├── state/
+│   │   ├── navigation.js
+│   │   ├── review-library.js
+│   │   └── review-session.js
+│   ├── ui/
+│   │   ├── activity.js
+│   │   ├── artwork.js
+│   │   ├── auth-screen.js
+│   │   ├── avatar-editor.js
+│   │   ├── backlog.js
+│   │   ├── brand.js
+│   │   ├── discovery.js
+│   │   ├── dom.js
+│   │   ├── feed.js
+│   │   ├── game-artwork.js
+│   │   ├── game-community.js
+│   │   ├── game-search.js
+│   │   ├── gestures.js
+│   │   ├── icons.js
+│   │   ├── journal.js
+│   │   ├── profile.js
+│   │   ├── public-profile.js
+│   │   ├── release-notes.js
+│   │   ├── review-events.js
+│   │   ├── review-export.js
+│   │   ├── reviews.js
+│   │   ├── settings.js
+│   │   ├── shell.js
+│   │   ├── tier-export.js
+│   │   └── tier-lists.js
+│   ├── application.js
+│   └── main.js
+├── assets/
+│   ├── playprint-symbol.png
+│   ├── playprint-word-play.png
+│   └── playprint-word-print.png
+├── functions/
+│   ├── index.js
+│   └── package.json
+├── rawg-games/
+│   ├── 1019942.json
+│   ├── 1020787.json
+│   ├── 1020791.json
+│   ├── 1020817.json
+│   ├── 1020821.json
+│   ├── 1020960.json
+│   ├── 1020961.json
+│   ├── 1020962.json
+│   ├── 11164.json
+│   ├── 22511.json
+│   ├── 257377.json
+│   ├── 25924.json
+│   ├── 27015.json
+│   ├── 28.json
+│   ├── 28026.json
+│   ├── 28589.json
+│   ├── 327239.json
+│   ├── 37130.json
+│   ├── 54528.json
+│   ├── 58751.json
+│   ├── 619533.json
+│   ├── 968329.json
+│   ├── 972995.json
+│   ├── 976564.json
+│   └── index.json
+├── scripts/
+│   └── rawg_refresh.py
+├── src/
+│   ├── domain/
+│   │   ├── color.ts
+│   │   ├── models.ts
+│   │   └── scoring.ts
+│   ├── services/
+│   │   ├── account-sync.ts
+│   │   ├── auth.ts
+│   │   ├── catalog.ts
+│   │   ├── comments.ts
+│   │   ├── community-feed.ts
+│   │   ├── firebase-cdn.d.ts
+│   │   ├── firebase-types.ts
+│   │   ├── preferences.ts
+│   │   ├── profiles.ts
+│   │   ├── reactions.ts
+│   │   └── runtime.ts
+│   ├── state/
+│   │   ├── navigation.ts
+│   │   ├── review-library.ts
+│   │   └── review-session.ts
+│   ├── ui/
+│   │   ├── activity.ts
+│   │   ├── artwork.ts
+│   │   ├── auth-screen.ts
+│   │   ├── avatar-editor.ts
+│   │   ├── backlog.ts
+│   │   ├── brand.ts
+│   │   ├── discovery.ts
+│   │   ├── dom.ts
+│   │   ├── feed.ts
+│   │   ├── game-artwork.ts
+│   │   ├── game-community.ts
+│   │   ├── game-search.ts
+│   │   ├── gestures.ts
+│   │   ├── icons.ts
+│   │   ├── journal.ts
+│   │   ├── profile.ts
+│   │   ├── public-profile.ts
+│   │   ├── release-notes.ts
+│   │   ├── review-events.ts
+│   │   ├── review-export.ts
+│   │   ├── reviews.ts
+│   │   ├── settings.ts
+│   │   ├── shell.ts
+│   │   ├── tier-export.ts
+│   │   └── tier-lists.ts
+│   ├── application.ts
+│   └── main.ts
+├── styles/
+│   ├── actions.css
+│   ├── appearance.css
+│   ├── artwork.css
+│   ├── auth-community.css
+│   ├── base.css
+│   ├── community.css
+│   ├── engagement.css
+│   ├── layout-overrides.css
+│   ├── onboarding-discovery.css
+│   ├── profile-activity.css
+│   ├── review-flow.css
+│   ├── reviews.css
+│   ├── tier-layout.css
+│   └── tiers.css
+├── .gitignore
+├── PROJECT_INDEX.md
+├── README.md
+├── firebase.json
+├── firestore.rules
+├── icon.svg
+├── index.html
+├── manifest.webmanifest
+├── package-lock.json
+├── package.json
+└── tsconfig.json
+```
+
+## Browser modules
+
+| Source | Responsibility |
+| --- | --- |
+| `src/main.ts` | Entry point. Mounts auth, wires the pre-session handlers, and connects Firebase Auth. |
+| `src/application.ts` | Starts the app after an account or guest storage adapter is ready. Loads saved data and registers delegated handlers in their required order. |
+| `src/domain/models.ts` | Shared application and persistence types for reviews, games, profiles, journals, activity, and tier lists. |
+| `src/domain/scoring.ts` | Pure scoring, exclusions, estimation, bonus rules, category display totals, and tier thresholds. |
+| `src/domain/color.ts` | Color conversion and contrast calculations. |
+| `src/state/navigation.ts` | Active route, profile section, selected review, and game-page return state. |
+| `src/state/review-session.ts` | Active review draft, category cursor, scoring preferences, and rating updates. |
+| `src/state/review-library.ts` | Load and save reviews, read the saved draft, and calculate per-game rankings. |
+| `src/services/account-sync.ts` | Reconciles account preferences between local storage and Firestore, including backup and conflict handling. |
+| `src/services/auth.ts` | Session resolution, guest storage, Firebase Auth loading, and app startup. |
+| `src/services/catalog.ts` | Game IDs, seeded catalog, IGDB search requests, result mapping, and catalog persistence. |
+| `src/services/comments.ts` | Comment subscriptions, the comment dialog, and Firestore writes. |
+| `src/services/community-feed.ts` | Shared catalog and community feed subscriptions, projection, and publishing. |
+| `src/services/firebase-cdn.d.ts` | Associates pinned browser imports with Firebase's npm declarations. |
+| `src/services/firebase-types.ts` | Firebase type aliases and error code extraction. |
+| `src/services/preferences.ts` | JSON read/write API over the active session's storage adapter. |
+| `src/services/profiles.ts` | Public profile search, follow graph, publishing, and feed avatar lookups. |
+| `src/services/reactions.ts` | Reaction subscriptions, gesture picker, and Firebase transactions. |
+| `src/services/runtime.ts` | Typed session identity, preference storage adapter, and community hooks used by browser modules. |
+| `src/ui/activity.ts` | Play status, status dialogs, activity navigation, and image crop/drawing controls. |
+| `src/ui/artwork.ts` | Generates the player's PlayPrint canvas and handles the evolution timeline. |
+| `src/ui/auth-screen.ts` | Sign-in, enrollment, password reset, guest controls, and account gating. |
+| `src/ui/avatar-editor.ts` | Profile image chooser, avatar icon editor, and color swatches. |
+| `src/ui/backlog.ts` | Backlog order, sorting, add/remove controls, and play-status shortcuts. |
+| `src/ui/brand.ts` | Shared PlayPrint brand markup used by sign-in and the app shell. |
+| `src/ui/discovery.ts` | Browse screens, recommendations, statistics, and the game detail shell. |
+| `src/ui/dom.ts` | App root, escaping, rich text sanitization, date formatting, and dialog creation. |
+| `src/ui/feed.ts` | Feed cards, review details, local engagement, notification UI, and unseen indicators. |
+| `src/ui/game-artwork.ts` | Game cover markup, artwork resolution and caching, and lazy image hydration. |
+| `src/ui/game-community.ts` | Game community tab, public ratings and history, and game-page actions. |
+| `src/ui/game-search.ts` | Debounces live search, discards stale results, and renders results with IGDB credit. |
+| `src/ui/gestures.ts` | Touch overscroll behavior. |
+| `src/ui/icons.ts` | Icon markup and the missing-rating selector used by review validation. |
+| `src/ui/journal.ts` | Journal entry dialog, lists, book pagination, and swipe navigation. |
+| `src/ui/profile.ts` | Personal profile, current play status, avatar display, and profile navigation. |
+| `src/ui/public-profile.ts` | Read-only player profiles, summaries, and public activity. |
+| `src/ui/release-notes.ts` | Version history and its disclosure control. |
+| `src/ui/review-events.ts` | Delegated review and preference controls, draft actions, and review submission. |
+| `src/ui/review-export.ts` | Canvas exports and sharing dialogs for reviews and PlayPrint artwork. |
+| `src/ui/reviews.ts` | Review templates, history, score animation, and guided and expanded review flows. |
+| `src/ui/settings.ts` | Onboarding, score preferences, theme, accent, and favorites. |
+| `src/ui/shell.ts` | Main app shell, screen dispatch, and entrance transitions. |
+| `src/ui/tier-export.ts` | Renders tier lists to images and handles their share/download preview. |
+| `src/ui/tier-lists.ts` | Game Shelf, automatic rankings, custom tier lists, drafts, and drag-to-reorder handling. |
+
+## HTML, assets, and backend
+
+- `index.html` declares page metadata, stylesheet order, the app mount, and the JavaScript entry point.
+- `styles/` contains app-wide styles followed by screen and component rules. The order in `index.html` preserves the cascade from the original page. Firebase community setup enables `engagement.css` at runtime.
+- `assets/` contains the original logo and wordmark images. `icon.svg` and `manifest.webmanifest` support site and installed app icons and metadata.
+- `firebase.json` locates the Firebase Functions source and Firestore rules. `firestore.rules` governs the Firestore document paths used by PlayPrint.
+- `functions/index.js` and `functions/package.json` define the deployed Firebase Functions package. The root TypeScript build covers the browser app.
+- `rawg-games/index.json` lists the legacy metadata records in `rawg-games/`. `scripts/rawg_refresh.py` refreshes these records. `.github/workflows/rawg-refresh.yml` schedules that job.
+
+## Data flow and dependency rules
+
+```mermaid
+flowchart TD
+    Auth["Auth resolves session"] --> Storage["Install preference storage"]
+    Storage --> Boot["Load state and attach handlers"]
+    Boot --> Screen["Render screen"]
+    Screen --> Action["Dispatch user action"]
+    Action --> State["Update feature state"]
+    State --> Score["Calculate or persist state"]
+    Score --> Screen
+```
+
+- Keep scoring and shared models independent of DOM, Firebase, and browser storage. UI code calls the domain functions with the current review object.
+- Keep navigation and active review data in their state modules. Review persistence goes through `preferences.ts`. Keep the existing account prefix, Firestore paths, preference keys, and saved-record format when reorganizing code.
+- Keep IGDB fetch and catalog keys in `services/catalog.ts`. Picker debounce and markup belong to `ui/game-search.ts`. Cover-loading events belong to `ui/game-artwork.ts`.
+- The community controllers coordinate Firestore writes with feed, profile, and comment rendering. Their shared session hooks are declared in `services/runtime.ts`. Some screen controllers import `ui/shell.ts` for rerendering, and the shell imports their render functions. Use those links at handler time, after startup.
+- Shared click handlers depend on listener phase and registration order. Keep template and style work in the feature files. Coordinate changes to selectors, route names, event ordering, and shared models before editing more than one feature.
+- For parallel work, assign separate feature paths from the table and coordinate any shared contract changes first. One workstream can regenerate the matching `app/` files after integration.
+
+## Behavior verification
+
+Compare guest entry, signed-in entry with saved account data, Browse and game pages, quick and detailed reviews, review history, custom tier drafts, and the main responsive layout. Exercise provider sign-in and community writes against a suitable Firebase environment when deploying changes to those integrations.

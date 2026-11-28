@@ -1,0 +1,810 @@
+import type { Game } from '../domain/models.js';
+type ImagePoint = [number, number];
+type ImageStroke = { ink: string; points: ImagePoint[] };
+import type { ActivityEvent } from '../domain/models.js';
+import type { ActivityPost } from '../domain/models.js';
+import { pp660Search, pp661Rows } from './game-search.js';
+import { readPref, writePref } from '../services/preferences.js';
+import { community } from '../services/runtime.js';
+import { navigation } from '../state/navigation.js';
+import { reviewLibrary } from '../state/review-library.js';
+import { reviewSession } from '../state/review-session.js';
+import { pp644backlog, pp654Backlog } from './backlog.js';
+import { esc, pp644date, pp644time, pp64ago, root, v61dialog } from './dom.js';
+import { pp645comments, pp645social, pp64home, saveSocial, social } from './feed.js';
+import { pp633Icon, pp64icons, pp64svg } from './icons.js';
+import { pp645entries, pp645id, pp645journalList, pp645newId, pp645refresh, pp64entries } from './journal.js';
+import { pp64current, pp64events, pp64mark, pp64meta, pp64statusCard, pp64word } from './profile.js';
+import { ringReveal } from './reviews.js';
+import { render } from './shell.js';
+import { v6cover, v6game, v6games } from './tier-lists.js';
+
+export const activityView = {} as { pp656Selected: ActivityPost | null; pp656Scroll: number };
+
+function pp64profileGames() {
+  return ['Playing', 'Completed']
+    .map((st) => {
+      let a = pp64current().filter(
+        (x) => x.status === st && (st !== 'Completed' || Date.now() - x.time < 604800000),
+      );
+      return a.length
+        ? `<h3>${st === 'Playing' ? 'Currently Playing' : 'Recently Completed'}</h3>${a.map((x) => pp64row(x, true)).join('')}`
+        : '';
+    })
+    .join('');
+}
+
+function pp64row(x: ActivityEvent, current = false) {
+  return `<div class="pp64row">${v6cover(x.gameId)}<div><div class="pp642rowtitle"><strong>${esc(x.name)}</strong><span class="pp641tag">${pp64mark(x.status)}<span>${esc(pp64word(x, current))}</span></span></div><small>${pp64ago(x.time)}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}</div><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3')}</button>${current ? `<button data-64="status" data-id="${esc(x.gameId)}" aria-label="New status">›</button>` : ''}</div>`;
+}
+
+export function pp64pick(callback: (id: string) => unknown, suggest = false) {
+  let dlg = v61dialog(
+    `<h3>Select a game</h3><input placeholder="Search for a game..." id="pp64search"><div id="pp64results"></div><button data-close>Cancel</button>`,
+  );
+  dlg.classList.add('pp64dialog');
+  let draw = () => {
+    let q = dlg.querySelector('input')!.value.toLowerCase(),
+      a = v6games().filter((x) => x.name.toLowerCase().includes(q)),
+      ids = suggest
+        ? pp64current()
+            .filter((x) => ['Playing', 'Paused'].includes(x.status))
+            .map((x) => x.gameId)
+        : [];
+    let row = (x: Game) =>
+      `<button class="pp64pick pp642suggest" style="--status:${pp64meta(pp64current().find((y) => y.gameId === x.id)?.status!)[0]}" data-game="${esc(x.id)}">${v6cover(x.id)}<span>${esc(x.name)}<small>${esc(pp64current().find((y) => y.gameId === x.id)?.status || '')}</small></span>›</button>`;
+    dlg.querySelector<HTMLElement>('#pp64results')!.innerHTML =
+      (!q && ids.length
+        ? '<small>Suggested games</small>' +
+          a
+            .filter((x) => ids.includes(x.id))
+            .map(row)
+            .join('') +
+          '<small>All Games</small>'
+        : '') +
+      (!q && suggest ? pp644backlog(a, ids) : '') +
+      '<div class="pp642covers">' +
+      a
+        .filter((x) => q || !ids.includes(x.id))
+        .map(
+          (x) =>
+            `<button data-game="${esc(x.id)}" aria-label="${esc(x.name)}">${v6cover(x.id)}<small>${esc(x.name)}</small></button>`,
+        )
+        .join('') +
+      '</div>';
+  };
+  draw();
+  dlg.querySelector('input')!.oninput = () => {
+    draw();
+    pp660Search(dlg.querySelector('input'), dlg.querySelector<HTMLElement>('#pp64results'), (rows) => {
+      dlg.querySelector<HTMLElement>('#pp64results')!.innerHTML = pp661Rows(rows, 'data-game', true);
+    });
+  };
+  dlg.onclick = (e) => {
+    let b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-close')) dlg.close();
+    if (b.dataset.game) {
+      dlg.close();
+      callback(b.dataset.game);
+    }
+  };
+}
+
+export function pp64update(
+  id: string | null,
+  edit: ActivityEvent | null = null,
+  initial: string | null = null,
+) {
+  if (!id) return pp64pick(pp64update, true);
+  let game = v6game(id),
+    old = pp64current().find((x) => x.gameId === id),
+    st = initial || edit?.status || old?.status || 'Playing',
+    dlg = v61dialog(
+      `<h3>Update Play Status</h3><button id="pp64change" class="pp64pick">${v6cover(id)}<span>${esc(game.name)}</span>⌄</button><div class="pp64states">${['Playing', 'Paused', 'Completed', 'Dropped'].map((x) => `<button data-state="${x}">${pp64mark(x)}<small>${x}</small></button>`).join('')}</div><textarea placeholder="Anything you'd like to share? (Optional)">${esc(edit?.note || '')}</textarea><button class="pp64primary" id="pp64post">${edit ? 'Save Changes' : 'Update Status'}</button>${edit ? '<button data-remove style="color:#dc2626">Delete Status</button>' : ''}<button data-close>Cancel</button>`,
+    );
+  dlg.classList.add('pp64dialog');
+  let refresh = () =>
+    dlg
+      .querySelectorAll<HTMLElement>('[data-state]')
+      .forEach((b) => b.classList.toggle('chosen', b.dataset.state === st));
+  refresh();
+  dlg.onclick = (e) => {
+    let b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    if (b.dataset.state) {
+      st = b.dataset.state;
+      refresh();
+    }
+    if (b.hasAttribute('data-close')) dlg.close();
+    if (b.id === 'pp64change') {
+      dlg.close();
+      pp64pick((next) => pp64update(next, edit), true);
+    }
+    if (b.hasAttribute('data-remove') && edit) {
+      dlg.close();
+      let q = v61dialog(
+        '<h3>Delete status?</h3><p>This cannot be undone.</p><button data-cancel>Cancel</button><button data-delete style="background:#c82f38;color:white">Delete Status</button>',
+      );
+      q.classList.add('pp64dialog');
+      q.onclick = (e) => {
+        if ((e.target as HTMLElement).closest<HTMLElement>('[data-cancel]')) q.close();
+        if ((e.target as HTMLElement).closest<HTMLElement>('[data-delete]')) {
+          writePref(
+            'playprint.activity.v1',
+            pp64events().filter((x) => x.gameId !== edit.gameId || x.time !== edit.time),
+          );
+          q.close();
+          render();
+        }
+      };
+      return;
+    }
+    if (b.id === 'pp64post') {
+      if (edit || old?.status !== st) {
+        let prior = edit ? pp64events().find((x) => x.gameId === id && x.time < edit.time) : old;
+        let action =
+          st === 'Playing'
+            ? { Paused: 'Resumed playing', Dropped: 'Started playing again', Completed: 'Started replaying' }[
+                prior?.status!
+              ] || 'Started playing'
+            : pp64word({ status: st });
+        writePref('playprint.activity.v1', [
+          {
+            id: edit ? pp645id(edit) : pp645newId(),
+            gameId: id,
+            name: game.name,
+            status: st,
+            action,
+            time: edit?.time || Date.now(),
+            note: dlg.querySelector('textarea')!.value.trim(),
+          },
+          ...pp64events().filter((x) => !edit || x.gameId !== edit.gameId || x.time !== edit.time),
+        ]);
+      }
+      if (st === 'Playing' || st === 'Paused') {
+        let a = pp654Backlog();
+        if (a.includes(id) || initial) writePref('playprint.backlog.v1', [...new Set([...a, id])]);
+      } else if (st === 'Completed' || st === 'Dropped')
+        writePref(
+          'playprint.backlog.v1',
+          pp654Backlog().filter((x) => x !== id),
+        );
+      dlg.close();
+      render();
+    }
+  };
+}
+
+export function pp64activity() {
+  let tab = readPref('playprint.activityTab', 'Activity'),
+    id = readPref('playprint.journalGame', ''),
+    book = readPref('playprint.journalMode', 'Book') === 'Book',
+    a = pp64current().filter((x) => ['Playing', 'Paused'].includes(x.status));
+  return `<div class="pp644activity">${
+    tab === 'Journal' && id
+      ? `<div class="pp644journalhead"><button data-64="journalback" aria-label="Back">${pp64svg('M19 12H5m7-7-7 7 7 7')}</button><h2>${esc(v6game(id).name)}</h2><span></span></div><p class="pp644count">${pp645entries(id).length} journal entries</p><div class="pp64tabs pp644modes">${['Book', 'List'].map((x) => `<button data-644mode="${x}" class="${(book ? 'Book' : 'List') === x ? 'chosen' : ''}">${pp64svg(x === 'Book' ? 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' : 'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1')}${x}</button>`).join('')}</div>${pp64entries(id, book)}`
+      : `<div class="pp64tabs">${['Activity', 'My Games', 'Journal'].map((x) => `<button data-64="tab" data-id="${x}" class="${tab === x ? 'chosen' : ''}">${pp64svg({ Activity: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2', 'My Games': pp64icons()[3], Journal: 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' }[x]!)}${x}</button>`).join('')}</div>${
+          tab === 'Activity'
+            ? pp64events()
+                .map((x) => pp64row(x))
+                .join('') || '<p class="muted">No activity yet.</p>'
+            : tab === 'My Games'
+              ? a.map((x) => pp64row(x, true)).join('') || '<p class="muted">No games in progress.</p>'
+              : pp645journalList() || '<p class="muted">No journals yet.</p>'
+        }`
+  }<button class="v624maker pp643float ${tab === 'Journal' ? 'pp644blue' : ''}" data-64="${tab === 'Journal' ? 'journalnew' : 'status'}" ${tab === 'Journal' && id ? `data-id="${esc(id)}"` : ''}>${tab === 'Journal' ? pp64svg('M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z') : pp633Icon('play')} ${tab === 'Journal' ? 'New Journal Entry' : 'Update Status'}</button></div>`;
+}
+
+export let pp655Tab = 'Friends';
+
+export function pp655Icon(t: string) {
+  return (
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    {
+      Friends:
+        '<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6m2 3a6 6 0 0 1 4 6v2"/>',
+      Popular: '<path d="M12 2c2 6 7 7 7 13a7 7 0 0 1-14 0c0-3 2-6 4-8 0 4 2 5 2 5 2-3 2-6 1-10z"/>',
+      Global: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+    }[t] +
+    '</svg>'
+  );
+}
+
+export function pp655Switch(id: string) {
+  const tabs = ['Friends', 'Popular', 'Global'],
+    old = pp655Tab;
+  if (!tabs.includes(id) || old === id) return;
+  const home = document.querySelector<HTMLElement>('.pp642home'),
+    bar = home?.querySelector<HTMLElement>('.pp642feedtabs'),
+    body = home?.querySelector<HTMLElement>('.pp655body');
+  if (!body || !bar) return;
+  const dir = Math.sign(tabs.indexOf(id) - tabs.indexOf(old));
+  pp655Tab = id;
+  writePref('playprint.feed642', id);
+  bar.style.setProperty('--feed-index', String(tabs.indexOf(id)));
+  bar.querySelectorAll('button').forEach((b) => {
+    b.classList.toggle('chosen', b.dataset.id === id);
+    b.setAttribute('aria-selected', String(b.dataset.id === id));
+  });
+  const tmp = document.createElement('div');
+  tmp.innerHTML = pp64home();
+  const next = tmp.querySelector<HTMLElement>('.pp655body');
+  const ghost = body.cloneNode(true) as HTMLElement;
+  ghost.querySelectorAll<HTMLElement>('[id]').forEach((e) => e.removeAttribute('id'));
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.classList.add('pp655ghost');
+  ghost.style.top = body.offsetTop + 'px';
+  home!.querySelectorAll<HTMLElement>('.pp655ghost').forEach((e) => e.remove());
+  body.replaceWith(next!);
+  home!.insertBefore(ghost, next);
+  community.refreshFeed?.();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    ghost.remove();
+    return;
+  }
+  const easing = 'cubic-bezier(.42,0,.22,1)';
+  ghost
+    .animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + -dir * 105 + '%)' }], {
+      duration: 360,
+      easing,
+    })
+    .finished.then(
+      () => ghost.remove(),
+      () => ghost.remove(),
+    );
+  next!.animate([{ transform: 'translateX(' + dir * 105 + '%)' }, { transform: 'translateX(0)' }], {
+    duration: 360,
+    easing,
+  });
+  setTimeout(() => {
+    if (next!.isConnected)
+      next!
+        .querySelectorAll<HTMLElement>('.pp64post')
+        .forEach((card, i) =>
+          card.animate(
+            [
+              { transform: 'translateX(' + dir * 22 + 'px) rotate(' + dir * 0.6 + 'deg)' },
+              { transform: 'translateX(' + -dir * 5 + 'px) rotate(' + -dir * 0.2 + 'deg)', offset: 0.7 },
+              { transform: 'none' },
+            ],
+            { duration: 320, delay: Math.min(i, 7) * 32, easing: 'ease-in-out' },
+          ),
+        );
+  }, 50);
+}
+
+export let pp656Posts: Map<string, ActivityPost>;
+
+export function pp657Burst(b: HTMLElement, on: boolean) {
+  if (!b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let svg = b.querySelector('svg');
+  svg?.animate(
+    on
+      ? [
+          { transform: 'scale(.7)' },
+          { transform: 'scale(1.55) rotate(-12deg)' },
+          { transform: 'scale(.9)' },
+          { transform: 'scale(1)' },
+        ]
+      : [{ transform: 'scale(1)' }, { transform: 'scale(.75)' }, { transform: 'scale(1)' }],
+    { duration: 480, easing: 'ease-out' },
+  );
+  if (!on) return;
+  let r = (svg || b).getBoundingClientRect();
+  for (let i = 0; i < 12; i++) {
+    let p = document.createElement('i'),
+      a = (i * Math.PI) / 6;
+    p.className = 'pp657spark';
+    p.style.left = r.left + r.width / 2 + 'px';
+    p.style.top = r.top + r.height / 2 + 'px';
+    document.body.append(p);
+    p.animate(
+      [
+        { transform: 'rotate(' + a + 'rad) translateY(-12px) scale(.4)', opacity: 0 },
+        { transform: 'rotate(' + a + 'rad) translateY(-37px) scale(1.2)', opacity: 1, offset: 0.25 },
+        { transform: 'rotate(' + a + 'rad) translateY(-76px) scale(.65)', opacity: 0.8, offset: 0.65 },
+        { transform: 'rotate(' + a + 'rad) translateY(-90px) scale(0)', opacity: 0 },
+      ],
+      { duration: 650, easing: 'ease-out' },
+    ).finished.then(
+      () => p.remove(),
+      () => p.remove(),
+    );
+  }
+}
+
+export function profileStatus() {
+  return pp64statusCard();
+}
+
+function profileActivity() {
+  return pp64profileGames();
+}
+
+function pp641event(id: string, t: number) {
+  let x = pp64events().find((x) => x.gameId === id && x.time === t);
+  if (!x) return;
+  let q = v61dialog(
+    `<h3>${esc(x.name)}</h3><p>${esc(pp64word(x))}</p><button data-edit>Edit Status</button><button data-delete style="color:#e45b60">Delete Status</button><button data-cancel>Cancel</button>`,
+  );
+  q.classList.add('pp64dialog');
+  q.querySelector<HTMLElement>('[data-cancel]')!.onclick = () => q.close();
+  q.querySelector<HTMLElement>('[data-edit]')!.onclick = () => {
+    q.close();
+    pp64update(id, x);
+  };
+  q.querySelector<HTMLElement>('[data-delete]')!.onclick = () => {
+    q.close();
+    let c = v61dialog(
+      '<h3>Delete status?</h3><p>This cannot be undone.</p><button data-cancel>Cancel</button><button data-delete style="background:#c82f38;color:white">Delete Status</button>',
+    );
+    c.classList.add('pp64dialog');
+    c.querySelector<HTMLElement>('[data-cancel]')!.onclick = () => c.close();
+    c.querySelector<HTMLElement>('[data-delete]')!.onclick = () => {
+      writePref(
+        'playprint.activity.v1',
+        pp64events().filter((y) => y.gameId !== id || y.time !== t),
+      );
+      c.close();
+      render();
+    };
+  };
+}
+
+export async function pp641image(source: string | Blob, save: (data: string) => void) {
+  let im: HTMLImageElement | ImageBitmap;
+  if (typeof source === 'string') {
+    im = new Image();
+    im.src = source;
+    await im.decode();
+  } else im = await createImageBitmap(source);
+  let q = v61dialog(
+    `<h3>Edit Profile Picture</h3><canvas class="pp641canvas" width="320" height="320"></canvas><label>Zoom <input type="range" min="1" max="4" step=".01" value="1"></label><div class="pp641tools"><button data-tool="move" class="chosen">Crop</button><button data-tool="rotate">Rotate</button><button data-tool="draw">Draw</button><button data-tool="undo">Undo</button><button data-tool="reset">Reset</button></div><div class="pp641palette">${['#ffffff', '#111111', '#ef5555', '#efbd46', '#4cce79', '#4b9aff', '#ad72ec'].map((c) => `<button data-ink="${c}" class="${c === '#ffffff' ? 'chosen' : ''}" style="background:${c}" aria-label="Ink ${c}"></button>`).join('')}</div><button class="pp64primary" data-save>Save Image</button><button data-cancel>Cancel</button>`,
+  );
+  q.classList.add('pp64dialog');
+  let c = q.querySelector('canvas'),
+    ctx = c!.getContext('2d'),
+    zoom = 1,
+    angle = 0,
+    x = 0,
+    y = 0,
+    mode = 'move',
+    ink = '#ffffff',
+    strokes: ImageStroke[] = [],
+    active: ImageStroke | null = null,
+    last: ImagePoint | null = null;
+  function paint() {
+    ctx!.fillStyle = '#222';
+    ctx!.fillRect(0, 0, 320, 320);
+    ctx!.save();
+    ctx!.translate(160 + x, 160 + y);
+    ctx!.rotate(angle);
+    let k = (320 / Math.min(im.width, im.height)) * zoom;
+    ctx!.drawImage(im, (-im.width * k) / 2, (-im.height * k) / 2, im.width * k, im.height * k);
+    ctx!.restore();
+    for (let s of strokes) {
+      ctx!.strokeStyle = s.ink;
+      ctx!.lineWidth = 4;
+      ctx!.lineCap = 'round';
+      ctx!.lineJoin = 'round';
+      ctx!.beginPath();
+      ctx!.moveTo(...s.points[0]);
+      for (let p of s.points) ctx!.lineTo(...p);
+      if (s.points.length === 1) ctx!.lineTo(s.points[0][0] + 0.1, s.points[0][1]);
+      ctx!.stroke();
+    }
+  }
+  function point(e: PointerEvent): ImagePoint {
+    let r = c!.getBoundingClientRect();
+    return [((e.clientX - r.left) * 320) / r.width, ((e.clientY - r.top) * 320) / r.height];
+  }
+  let pointers = new Map<number, ImagePoint>(),
+    pinch: { mx: number; my: number; d: number; zoom: number; x: number; y: number } | null = null;
+  function pair() {
+    let [a, b] = [...pointers.values()];
+    return {
+      mx: (a[0] + b[0]) / 2,
+      my: (a[1] + b[1]) / 2,
+      d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])),
+    };
+  }
+  c!.onpointerdown = (e) => {
+    c!.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, point(e));
+    if (pointers.size === 2) {
+      if (active && active.points.length === 1) strokes.pop();
+      active = null;
+      pinch = { ...pair(), zoom, x, y };
+      last = null;
+    } else if (pointers.size === 1) {
+      last = point(e);
+      if (mode === 'draw') {
+        active = { ink, points: [last] };
+        strokes.push(active);
+      }
+    }
+    paint();
+  };
+  c!.onpointermove = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    let p = point(e);
+    pointers.set(e.pointerId, p);
+    if (pointers.size >= 2 && pinch) {
+      let a = pair();
+      zoom = Math.max(1, Math.min(4, (pinch.zoom * a.d) / pinch.d));
+      let k = zoom / pinch.zoom;
+      x = a.mx - 160 - (pinch.mx - 160 - pinch.x) * k;
+      y = a.my - 160 - (pinch.my - 160 - pinch.y) * k;
+      q.querySelector('input')!.value = String(zoom);
+    } else if (last) {
+      if (active) active.points.push(p);
+      else if (mode === 'move') {
+        x += p[0] - last[0];
+        y += p[1] - last[1];
+      }
+      last = p;
+    }
+    paint();
+  };
+  c!.onpointerup =
+    c!.onpointercancel =
+    c!.onlostpointercapture =
+      (e) => {
+        pointers.delete(e.pointerId);
+        pinch = null;
+        active = null;
+        last = pointers.size === 1 && mode === 'move' ? [...pointers.values()][0] : null;
+      };
+  q.querySelector('input')!.oninput = (e) => {
+    zoom = +(e.target as HTMLInputElement).value;
+    paint();
+  };
+  q.onclick = (e) => {
+    let b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    let t = b.dataset.tool;
+    if (t === 'move' || t === 'draw') mode = t;
+    if (t === 'rotate') angle += Math.PI / 2;
+    if (t === 'undo') strokes.pop();
+    if (t === 'reset') {
+      x = y = angle = 0;
+      zoom = 1;
+      strokes = [];
+      q.querySelector('input')!.value = '1';
+    }
+    if (b.dataset.ink) {
+      ink = b.dataset.ink;
+      mode = 'draw';
+    }
+    q.querySelectorAll<HTMLElement>('[data-tool]').forEach((z) =>
+      z.classList.toggle('chosen', z.dataset.tool === mode),
+    );
+    q.querySelectorAll<HTMLElement>('[data-ink]').forEach((z) =>
+      z.classList.toggle('chosen', z.dataset.ink === ink),
+    );
+    paint();
+    if (b.hasAttribute('data-save')) {
+      let image = c!.toDataURL('image/jpeg', 0.85);
+      for (const quality of [0.7, 0.5, 0.3]) {
+        if (image.length <= 150000) break;
+        image = c!.toDataURL('image/jpeg', quality);
+      }
+      if (image.length > 150000) {
+        alert('Image too large. Please try another image.');
+        return;
+      }
+      save(image);
+      q.close();
+    }
+    if (b.hasAttribute('data-cancel')) q.close();
+  };
+  paint();
+}
+
+let pp643origin: { scroll: number; feed: string } | null = null;
+
+export function pp643slide(reverse = false) {
+  let el = root.querySelector<HTMLElement>('.profileview');
+  if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    el.animate(
+      [
+        { transform: `translateX(${reverse ? -35 : 35}px)`, opacity: 0.4 },
+        { transform: 'translateX(0)', opacity: 1 },
+      ],
+      { duration: 260, easing: 'ease-out' },
+    );
+}
+
+function pp643open(id: string) {
+  if (!reviewLibrary.library.some((x) => x.id === id)) return;
+  pp643origin = { scroll: window.scrollY, feed: readPref('playprint.feed642', 'Friends') };
+  navigation.selectedReview = id;
+  navigation.page = 'reviewdetail';
+  render();
+  window.scrollTo(0, 0);
+  pp643slide();
+  ringReveal();
+  root.querySelector<HTMLElement>('#historyMarker')?.classList.add('pp643flash');
+}
+
+export function pp645statusCard(x: ActivityEvent) {
+  return `<article class="journalEntry pp645statuscard" style="--status:${pp64meta(x.status)[0]}"><header>${pp64mark(x.status)}<div><strong>${esc(pp64word(x))}</strong><small>${pp644date(x.time)} · ${pp644time(x.time)}</small></div></header>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}<div class="pp64actions"><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button></div></article>`;
+}
+
+let pp646busy = false;
+
+async function pp646pin(b: HTMLButtonElement) {
+  if (pp646busy) return;
+  pp646busy = true;
+  let id = b.dataset['645pin'],
+    pins = readPref<string[]>('playprint.journalPins', []),
+    on = pins.includes(id!),
+    reduce = matchMedia('(prefers-reduced-motion: reduce)').matches,
+    svg = b.querySelector('svg'),
+    host = b.closest<HTMLElement>('.pp644activity');
+  try {
+    if (!reduce && svg) {
+      let frames = on
+        ? [
+            { transform: 'rotate(0deg) scale(1)', color: '#e34b50' },
+            { transform: 'translateY(3px) scale(.82)', offset: 0.22 },
+            { transform: 'translateY(-9px) rotate(-45deg) scale(1.12)', offset: 0.6 },
+            { transform: 'rotate(-90deg)', color: 'var(--pp646pin)' },
+          ]
+        : [
+            { transform: 'rotate(-90deg)', color: 'var(--pp646pin)' },
+            { transform: 'translateY(-9px) rotate(0deg) scale(1.12)', color: '#e34b50', offset: 0.4 },
+            { transform: 'translateY(4px) rotate(0deg) scale(.88)', offset: 0.72 },
+            { transform: 'rotate(0deg) scale(1)', color: '#e34b50' },
+          ];
+      await svg
+        .animate(frames, { duration: 340, easing: 'ease-in-out', fill: 'forwards' })
+        .finished.catch(() => {});
+    }
+    let old = new Map(
+        [...root.querySelectorAll<HTMLElement>('.pp645pinrow')].map((r) => [
+          r.querySelector<HTMLElement>('[data-645pin]')!.dataset['645pin'],
+          r.getBoundingClientRect(),
+        ]),
+      ),
+      y = window.scrollY;
+    writePref('playprint.journalPins', on ? pins.filter((x) => x !== id) : [...pins, id]);
+    if (!host?.isConnected) return;
+    pp645refresh();
+    window.scrollTo({ top: y, behavior: 'instant' });
+    if (reduce) return;
+    let animations = [];
+    for (let r of root.querySelectorAll<HTMLElement>('.pp645pinrow')) {
+      let k = r.querySelector<HTMLElement>('[data-645pin]')!.dataset['645pin'],
+        a = old.get(k),
+        z = r.getBoundingClientRect();
+      if (!a) continue;
+      let dy = a.top - z.top;
+      if (k === id) {
+        r.style.zIndex = '2';
+        r.style.position = 'relative';
+        animations.push(
+          r
+            .animate(
+              [
+                { transform: `translateY(${dy}px) scale(1)` },
+                { transform: `translateY(${dy * 0.88 - 5}px) scale(1.025)`, offset: 0.18 },
+                { transform: 'translateY(0) scale(1)' },
+              ],
+              { duration: 650, easing: 'cubic-bezier(.42,0,.22,1)' },
+            )
+            .finished.catch(() => {})
+            .finally(() => {
+              r.style.zIndex = '';
+              r.style.position = '';
+            }),
+        );
+      } else if (Math.abs(dy) > 1)
+        animations.push(
+          r
+            .animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], {
+              duration: 650,
+              easing: 'cubic-bezier(.42,0,.22,1)',
+            })
+            .finished.catch(() => {}),
+        );
+    }
+    await Promise.all(animations);
+  } finally {
+    pp646busy = false;
+  }
+}
+
+export function resetActivityView() {
+  pp656Posts = new Map();
+  activityView.pp656Selected = null;
+  activityView.pp656Scroll = 0;
+}
+
+export function attachActivityNavigation() {
+  document.addEventListener(
+    'click',
+    (e) => {
+      let b = (e.target as HTMLElement).closest<HTMLButtonElement>(
+        '[data-643jump],[data-643review],[data-643sample],[data-reviewback],[data-shell]',
+      );
+      if (!b) return;
+      if (b.hasAttribute('data-shell')) {
+        pp643origin = null;
+        return;
+      }
+      if (b.hasAttribute('data-reviewback') && pp643origin) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        let o = pp643origin;
+        pp643origin = null;
+        writePref('playprint.feed642', o.feed);
+        navigation.page = 'home';
+        render();
+        window.scrollTo(0, o.scroll);
+        pp643slide(true);
+        return;
+      }
+      if (b.hasAttribute('data-643review')) {
+        e.stopImmediatePropagation();
+        pp643open(b.dataset['643review']!);
+        return;
+      }
+      if (b.hasAttribute('data-643sample')) {
+        e.stopImmediatePropagation();
+        let q = v61dialog(
+          '<h3>Example community review</h3><p>PixelKnight · Super Mario Odyssey</p><h2>96</h2><p>One of the most creative platformers I have played.</p><p class="muted">Sample account. Full review history will be available with community accounts.</p><button data-close>Back</button>',
+        );
+        q.classList.add('pp64dialog');
+        q.querySelector('button')!.onclick = () => q.close();
+        return;
+      }
+      if (b.hasAttribute('data-643jump')) {
+        e.stopImmediatePropagation();
+        let i = +b.dataset['643jump']!;
+        if (
+          navigation.page === 'review' &&
+          reviewSession.stage !== 'select' &&
+          reviewSession.stage !== 'summary'
+        )
+          return;
+        navigation.page = i === 0 ? 'profile' : 'section';
+        navigation.section = i === 0 ? '' : 'Play Activity';
+        if (i !== 0) {
+          writePref('playprint.activityTab', i === 2 ? 'Journal' : 'Activity');
+          writePref('playprint.journalGame', '');
+        }
+        render();
+        window.scrollTo(0, 0);
+        pp643slide();
+        let el = root.querySelector<HTMLElement>(
+          i === 0 ? '.pp64avatarButton' : i === 2 ? '.pp64tabs' : '.pp643float',
+        );
+        if (el) {
+          el.scrollIntoView({ block: 'nearest' });
+          el.animate([{ outline: '3px solid var(--accent)' }, { outline: '3px solid transparent' }], {
+            duration: 1200,
+          });
+        }
+      }
+    },
+    true,
+  );
+  document.addEventListener('keydown', (e) => {
+    if (
+      (e.key === 'Enter' || e.key === ' ') &&
+      (e.target as HTMLElement).matches('[data-643review],[data-643sample]')
+    ) {
+      e.preventDefault();
+      (e.target as HTMLElement).click();
+    }
+  });
+}
+
+export function attachActivityActions() {
+  document.addEventListener(
+    'click',
+    (e) => {
+      let b = (e.target as HTMLElement).closest<HTMLButtonElement>(
+        '[data-645pin],[data-645like],[data-645comment]',
+      );
+      if (!b) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (b.hasAttribute('data-645pin')) {
+        pp646pin(b);
+      } else if (b.hasAttribute('data-645like')) {
+        let id = b.dataset['645like'],
+          v = social({ id });
+        v.liked = !v.liked;
+        v.likers = v.liked
+          ? [...new Set([...(v.likers || []), 'You'])]
+          : (v.likers || []).filter((n) => n !== 'You');
+        saveSocial({ id }, v);
+        pp645refresh();
+      } else pp645comments(b.dataset['645comment']!);
+    },
+    true,
+  );
+  document.addEventListener(
+    'click',
+    (e) => {
+      let b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-646jump]');
+      if (!b) return;
+      e.stopImmediatePropagation();
+      if (
+        navigation.page === 'review' &&
+        reviewSession.stage !== 'select' &&
+        reviewSession.stage !== 'summary'
+      )
+        return;
+      let i = +b.dataset['646jump']!;
+      navigation.page = i === 0 ? 'section' : 'home';
+      navigation.section = i === 0 ? 'Play Activity' : '';
+      if (i === 0) {
+        writePref('playprint.activityTab', 'Journal');
+        writePref('playprint.journalGame', '');
+      }
+      render();
+      window.scrollTo(0, 0);
+      pp643slide();
+      let el = root.querySelector<HTMLElement>(i === 0 ? '.pp645pinrow' : '.pp64post');
+      el?.animate([{ outline: '3px solid var(--accent)' }, { outline: '3px solid transparent' }], {
+        duration: 1200,
+      });
+    },
+    true,
+  );
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!(e.target as HTMLElement).closest<HTMLElement>('[data-647jump]')) return;
+      e.stopImmediatePropagation();
+      if (
+        navigation.page === 'review' &&
+        reviewSession.stage !== 'select' &&
+        reviewSession.stage !== 'summary'
+      )
+        return;
+      navigation.page = 'home';
+      render();
+      window.scrollTo(0, 0);
+      pp643slide();
+      let b = root.querySelector<HTMLElement>('.pp643float');
+      if (b) {
+        b.classList.remove('shine');
+        void b.offsetWidth;
+        b.classList.add('shine');
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!(e.target as HTMLElement).closest<HTMLElement>('[data-648jump]')) return;
+      e.stopImmediatePropagation();
+      if (
+        navigation.page === 'review' &&
+        reviewSession.stage !== 'select' &&
+        reviewSession.stage !== 'summary'
+      )
+        return;
+      navigation.page = 'section';
+      navigation.section = 'Play Activity';
+      writePref('playprint.activityTab', 'Journal');
+      writePref('playprint.journalGame', '');
+      render();
+      window.scrollTo(0, 0);
+      pp643slide();
+      root
+        .querySelector<HTMLElement>('.pp648action')
+        ?.animate([{ outline: '3px solid var(--accent)' }, { outline: '3px solid transparent' }], {
+          duration: 1200,
+        });
+    },
+    true,
+  );
+}
