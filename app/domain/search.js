@@ -49,8 +49,8 @@ export function relevance(name,q) {
 }
 export function eligibleRelease(label = '', name = '') {
   const type = normalizeSearch(label);
-  return (!type || ['main game','original release','game','remake','remaster'].includes(type)) &&
-    !/\b(fan game|fan remake|fan project|unofficial remake|unreal engine|virtual console|randomizer|rom hack|expansion disk|expansion disc|tech demo|translation patch|fan translation)\b/i.test(name) &&
+  return (['main game','original release','game','remake','remaster'].includes(type)) &&
+    !/\b(fan game|fan remake|fan project|unofficial remake|unreal engine|virtual console|randomizers?|randomiser[s]?|rom hacks?|rom modifications?|rom mods?|fan mods?|fan made|fanmade|unofficial mod|expansion disk|expansion disc|tech demo|translation patch|fan translation)\b/i.test(name) &&
     !/\bocarina of time\s*[-:]\s*gold quest\b|\btwilight princess multiplayer\b/i.test(name) &&
     !/\((?:spanish|dutch|french|german|italian|japanese|english|european|usa|japan|europe|español|nederlands)(?: version| edition)?\)\s*$/i.test(name);
 }
@@ -58,7 +58,7 @@ export function rankGames(games,q) {
   const unique=new Map();
   for(const g of games) {
     const label = g.meta?.label || '';
-    if (!eligibleRelease(label,g.name)) continue;
+    if (!eligibleRelease(label || (/^game-\d+$/.test(g.id) ? 'Main Game' : ''),g.name)) continue;
     if(!unique.has(g.id) || g.meta) unique.set(g.id,g);
   }
   const titles = new Map();
