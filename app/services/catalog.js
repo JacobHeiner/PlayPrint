@@ -6,7 +6,7 @@ export let pp653Meta;
 let pp660Cache;
 export function pp660Restore() {
     for (const x of readPref('playprint.igdbCatalog', []) || []) {
-        if (!x.id?.startsWith('igdb:'))
+        if (!x.id?.startsWith('igdb:') || !eligibleRelease(x.meta?.label || '', x.name))
             continue;
         pp660Register(x);
     }
@@ -89,7 +89,7 @@ export async function fetchGameMatches(q, key) {
 }
 export function mapGameMatches(rows) {
     const games = rows
-        .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string' && !x.version_parent && !x.parent_game && (typeof x.category !== 'number' || [0, 8, 9].includes(x.category)) && eligibleRelease(x.releaseLabel || x.game_type?.type || '', x.name))
+        .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string' && !x.version_parent && (!x.parent_game || x.category === 8 || x.category === 9 || /^(remake|remaster)$/i.test(x.game_type?.type || x.releaseLabel || '')) && (typeof x.category !== 'number' || [0, 8, 9].includes(x.category)) && eligibleRelease(x.game_type?.type || x.releaseLabel || (x.category === 0 ? 'Main Game' : x.category === 8 ? 'Remake' : x.category === 9 ? 'Remaster' : ''), x.name))
         .map((x) => {
         const cover = /^[a-zA-Z0-9]+$/.test(x.cover?.image_id || '')
             ? 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + x.cover?.image_id + '.jpg'
@@ -110,7 +110,7 @@ export function mapGameMatches(rows) {
                 genres: (x.genres || []).map((y) => y.name),
                 platforms: (x.platforms || []).map((y) => y.name),
                 summary: x.summary || '',
-                label: x.releaseLabel || x.game_type?.type || '',
+                label: x.game_type?.type || x.releaseLabel || (x.category === 0 ? 'Main Game' : x.category === 8 ? 'Remake' : x.category === 9 ? 'Remaster' : ''),
             },
         };
     });
