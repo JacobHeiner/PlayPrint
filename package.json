@@ -1,0 +1,13 @@
+{
+  "name": "playprint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "firebase": "10.14.1",
+    "typescript": "5.9.3"
+  }
+}

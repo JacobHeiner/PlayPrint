@@ -1,0 +1,92 @@
+.pp6710author {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pp6710author img,
+.pp6710author svg {
+  width: 24px;
+  height: 24px;
+}
+.pp679reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.pp679reactions[hidden] {
+  display: none;
+}
+.pp679reactions span {
+  padding: 5px 9px;
+  border-radius: 30px;
+  background: #8882;
+  font-size: 13px;
+}
+.pp679comments {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+  gap: 6px;
+  padding: 12px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: #8881;
+  overflow: hidden;
+}
+.pp679preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pp679preview span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp679comments small {
+  align-self: flex-end;
+  opacity: 0.7;
+}
+[data-656like] {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.pp677picker {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 40px;
+  background: #25232c;
+  color: white;
+  box-shadow: 0 5px 24px #0007;
+  pointer-events: none;
+  animation: pp677in 0.18s ease-out;
+}
+.pp677picker span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-size: 27px;
+  transition: transform 0.14s;
+  transform-origin: bottom;
+}
+.pp677picker span.active {
+  transform: translateY(-12px) scale(1.45);
+}
+@keyframes pp677in {
+  from {
+    opacity: 0;
+    transform: scale(0.8) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}

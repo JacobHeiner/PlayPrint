@@ -1,0 +1,697 @@
+import { activeKeys, bonus, colors, importance, normalize, score, val as reviewRating, } from '../domain/scoring.js';
+import { canonical, catalog, demoGames, gameFor, gameKey } from '../services/catalog.js';
+import { pp660Search, pp661Rows } from './game-search.js';
+import { readPref, writePref } from '../services/preferences.js';
+import { community } from '../services/runtime.js';
+import { navigation } from '../state/navigation.js';
+import { persist, reviewLibrary } from '../state/review-library.js';
+import { blank, collapseDetail, detailView, key, openDetail, reviewSession, set, visitGroup, } from '../state/review-session.js';
+import { gameResults, pp654Open } from './discovery.js';
+import { cleanRich, root, safeLink } from './dom.js';
+import { journalState } from './journal.js';
+import { pp635log } from './release-notes.js';
+import { animate, arrival, autoTimer, bars, collapseMotion, commitOverall, complete, enterBonus, expActive, expDefault, expEnable, flyStar, journalView, move, next, pointLabels, pp639Choose, queueAdvance, rankPreview, refreshMini, refreshTools, reviewView, ringReveal, saveDraft, sync, update, } from './reviews.js';
+import { favoriteResults, favorites, pp668FavGrid, prefPreview, priorityWheel, refreshAppearance, refreshPreferencePanel, settingsState, toggleThemeDisclosure, } from './settings.js';
+import { ppMissing, render } from './shell.js';
+import { refreshBonus, tierLists, v625back, v625stash, v6game } from './tier-lists.js';
+function val(key, review = reviewSession.d) {
+    return reviewRating(key, review);
+}
+export function attachReviewEventHandlers() {
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('button');
+        if (!b || reviewSession.busy)
+            return;
+        clearTimeout(autoTimer);
+        if (b.hasAttribute('data-663start') && settingsState.onboarding) {
+            e.stopImmediatePropagation();
+            settingsState.pp663Intro = false;
+            render();
+            window.scrollTo(0, 0);
+            return;
+        }
+        if (b.hasAttribute('data-prefsave') || b.hasAttribute('data-prefbalanced')) {
+            e.stopImmediatePropagation();
+            if (b.hasAttribute('data-prefbalanced')) {
+                settingsState.prefDraft = [2, 2, 2];
+                if (settingsState.onboarding)
+                    render();
+                else
+                    refreshPreferencePanel();
+                return;
+            }
+            reviewSession.profileWeights = [...settingsState.prefDraft];
+            writePref('playprint.scorePreferences', reviewSession.profileWeights);
+            if (settingsState.onboarding) {
+                settingsState.onboarding = false;
+                navigation.page = 'home';
+                reviewSession.d.weights = [...reviewSession.profileWeights];
+                writePref('playprint.lastWelcome', pp635log[0][0]);
+            }
+            else {
+                settingsState.prefEditing = false;
+                refreshPreferencePanel();
+                return;
+            }
+            render();
+            window.scrollTo(0, 0);
+            return;
+        }
+        if (settingsState.onboarding) {
+            e.stopImmediatePropagation();
+            return;
+        }
+        if (b.dataset.pickgame !== undefined || b.hasAttribute('data-customgame')) {
+            e.stopImmediatePropagation();
+            let n = b.dataset.pickgame ?? root.querySelector('#gamesearch').value.trim();
+            if (!n)
+                return;
+            if (b.hasAttribute('data-customgame') && !gameFor(n) && community.addGame && !community.addingGame) {
+                community.addGame(n, () => {
+                    community.addingGame = true;
+                    try {
+                        b.click();
+                    }
+                    finally {
+                        community.addingGame = false;
+                    }
+                });
+                return;
+            }
+            if (b.hasAttribute('data-customgame') && !gameFor(n)) {
+                let item = { id: 'custom:' + canonical(n), name: n };
+                catalog.push(item);
+                demoGames.push(n);
+                writePref('playprint.customGames', catalog.filter((x) => x.id.startsWith('custom:')));
+            }
+            reviewSession.d = blank();
+            reviewSession.d.name = gameFor(n)?.name || n;
+            reviewSession.d.gameId = gameFor(n)?.id;
+            reviewSession.stage = 'overall';
+            reviewSession.g = 0;
+            reviewSession.settings = false;
+            reviewSession.warning = false;
+            sync('enter');
+            pp639Choose();
+            return;
+        }
+        if (b.dataset.expandreview !== undefined) {
+            e.stopImmediatePropagation();
+            let id = b.dataset.expandreview;
+            reviewView.reviewScroll = window.scrollY;
+            navigation.selectedReview = id;
+            navigation.page = 'reviewdetail';
+            render();
+            window.scrollTo(0, 0);
+            ringReveal();
+            return;
+        }
+        if (b.hasAttribute('data-reviewback')) {
+            e.stopImmediatePropagation();
+            navigation.page = 'library';
+            render();
+            window.scrollTo(0, reviewView.reviewScroll);
+            return;
+        }
+        if (b.dataset.delete !== undefined && !confirm('Delete this review?')) {
+            e.stopImmediatePropagation();
+            return;
+        }
+        if (b.hasAttribute('data-themetoggle') || b.hasAttribute('data-prefedit')) {
+            e.stopImmediatePropagation();
+            if (b.hasAttribute('data-themetoggle')) {
+                settingsState.themeExpanded = !settingsState.themeExpanded;
+                toggleThemeDisclosure();
+            }
+            else {
+                settingsState.prefEditing = true;
+                settingsState.prefDraft = [...reviewSession.profileWeights];
+                refreshPreferencePanel();
+            }
+            return;
+        }
+        if (b.dataset.accentchoice !== undefined) {
+            e.stopImmediatePropagation();
+            settingsState.themeIndex = +b.dataset.accentchoice;
+            writePref('playprint.accent', settingsState.themeIndex);
+            refreshAppearance();
+            return;
+        }
+        if (b.dataset.themechoice) {
+            e.stopImmediatePropagation();
+            settingsState.theme = b.dataset.themechoice;
+            document.documentElement.dataset.theme = settingsState.theme;
+            writePref('playprint.theme', settingsState.theme);
+            refreshAppearance();
+            return;
+        }
+        if (b.dataset.favslot !== undefined) {
+            e.stopImmediatePropagation();
+            let slot = +b.dataset.favslot;
+            settingsState.favoriteSlot = settingsState.favoriteSlot === slot ? -1 : slot;
+            settingsState.pp668FavMode = favorites[slot] ? 'menu' : 'picker';
+            render();
+            root.querySelector('#favsearch')?.focus();
+            return;
+        }
+        if (b.dataset['668fav']) {
+            e.stopImmediatePropagation();
+            let a = b.dataset['668fav'];
+            if (a === 'view') {
+                let n = favorites[settingsState.favoriteSlot], g = gameFor(n) || v6game(n);
+                settingsState.favoriteSlot = -1;
+                pp654Open(g);
+                return;
+            }
+            settingsState.pp668FavMode = a === 'edit' ? 'edit' : 'picker';
+            render();
+            root.querySelector('#favsearch')?.focus();
+            return;
+        }
+        if (b.dataset.favgame !== undefined ||
+            b.hasAttribute('data-favremove') ||
+            b.hasAttribute('data-favcancel')) {
+            e.stopImmediatePropagation();
+            if (settingsState.favoriteSlot >= 0 && !b.hasAttribute('data-favcancel')) {
+                favorites[settingsState.favoriteSlot] = b.dataset.favgame ?? null;
+                writePref('playprint.favorites', favorites);
+            }
+            settingsState.favoriteSlot = -1;
+            render();
+            return;
+        }
+        if (b.hasAttribute('data-profileback')) {
+            e.stopImmediatePropagation();
+            if (v625back())
+                return;
+            navigation.page = 'profile';
+            navigation.section = '';
+            render();
+            root.querySelector('.profileview')?.classList.add('profileReturn');
+            window.scrollTo(0, 0);
+        }
+        else if (b.dataset.shell) {
+            e.stopImmediatePropagation();
+            if (navigation.page === 'section' &&
+                navigation.section === 'Rankings' &&
+                tierLists.v6tab === 'custom') {
+                v625stash();
+                tierLists.v6tab = 'auto';
+                tierLists.v6pick = null;
+            }
+            navigation.page = b.dataset.shell;
+            navigation.section = '';
+            sync();
+            window.scrollTo(0, 0);
+        }
+        else if (b.dataset.section) {
+            e.stopImmediatePropagation();
+            if (b.dataset.section === 'Reviews') {
+                navigation.page = 'library';
+                reviewLibrary.sort = 'recent';
+            }
+            else {
+                navigation.section = b.dataset.section;
+                navigation.page = 'section';
+                if (navigation.section === 'Settings') {
+                    settingsState.prefEditing = false;
+                    settingsState.themeExpanded = false;
+                    settingsState.prefDraft = [...reviewSession.profileWeights];
+                }
+            }
+            render();
+            window.scrollTo(0, 0);
+        }
+    }, true);
+    root.addEventListener('input', (e) => {
+        if (e.target.id === 'quickslider') {
+            let n = +e.target.value;
+            set('o', n / 20);
+            normalize(reviewSession.d);
+            e.target.style.background =
+                `linear-gradient(to right,hsl(${n * 1.2},70%,45%) ${n}%,#8884 ${n}%)`;
+            root.querySelector('#quickvalue').textContent = String(n);
+            root.querySelector('[data-a=finish]').disabled = false;
+            root.querySelector('#bars').innerHTML = bars();
+            refreshMini();
+            pointLabels();
+            animate(score(reviewSession.d));
+            saveDraft();
+            return;
+        }
+        if (e.target.id === 'richEditor') {
+            reviewSession.d.richNote = cleanRich(e.target.innerHTML);
+            reviewSession.d.note = e.target.innerText;
+            saveDraft();
+            return;
+        }
+        if (e.target.id === 'gamesearch') {
+            root.querySelector('#gameresults').innerHTML = gameResults(e.target.value);
+            pp660Search(e.target, root.querySelector('#gameresults'), (rows) => {
+                root.querySelector('#gameresults').innerHTML = pp661Rows(rows, 'data-pickgame');
+            });
+            return;
+        }
+        if (e.target.dataset.pref !== undefined) {
+            settingsState.prefDraft[+e.target.dataset.pref] = +e.target
+                .value;
+            root.querySelector('#prefpreview').innerHTML = prefPreview();
+            root.querySelector('#prefimp' + e.target.dataset.pref).textContent =
+                importance[+e.target.value];
+            return;
+        }
+        if (e.target.id === 'favsearch') {
+            root.querySelector('#favresults').innerHTML = favoriteResults(e.target.value);
+            pp660Search(e.target, root.querySelector('#favresults'), (rows) => {
+                root.querySelector('#favresults').innerHTML = pp668FavGrid(rows);
+            });
+            return;
+        }
+        if (e.target.id === 'name') {
+            reviewSession.d.name = e.target.value;
+            reviewSession.d.gameId = gameFor(reviewSession.d.name)?.id;
+            let b = root.querySelector('[data-a=save]');
+            if (b)
+                b.disabled = !reviewSession.d.name.trim() || score(reviewSession.d) === null;
+            let n = root.querySelector('#currentname');
+            if (n)
+                n.textContent = reviewSession.d.name || 'New game review';
+            if (root.querySelector('#rank'))
+                root.querySelector('#rank').innerHTML = rankPreview();
+        }
+        if (e.target.id === 'note')
+            reviewSession.d.note = e.target.value;
+        if (e.target.dataset.w !== undefined) {
+            let i = +e.target.dataset.w;
+            reviewSession.d.weights[i] = +e.target.value;
+            root.querySelector('#imp' + i).textContent = importance[reviewSession.d.weights[i]];
+            root.querySelector('#reviewPriorityWheel').innerHTML = priorityWheel(reviewSession.d.weights);
+            root.querySelector('#bars').innerHTML = bars();
+            refreshMini();
+            if (root.querySelector('#rank'))
+                root.querySelector('#rank').innerHTML = rankPreview();
+            animate(score(reviewSession.d));
+            saveDraft();
+        }
+    });
+    root.addEventListener('change', (e) => {
+        if (e.target.id === 'sort') {
+            reviewLibrary.sort = e.target.value;
+            render();
+        }
+    });
+    root.addEventListener('mousedown', (e) => {
+        if (e.target.closest('[data-format]'))
+            e.preventDefault();
+    });
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('button');
+        if (!b || b.disabled || reviewSession.busy)
+            return;
+        let a = b.dataset.a, k = key(), rect = b.getBoundingClientRect();
+        clearTimeout(autoTimer);
+        reviewSession.notice = '';
+        if (b.dataset.awardkey !== undefined) {
+            let k = b.dataset.awardkey;
+            if (val(k) !== 5 || !activeKeys(reviewSession.d).includes(k))
+                return;
+            if (reviewSession.d.awards[k])
+                delete reviewSession.d.awards[k];
+            else if (bonus(reviewSession.d) < 2)
+                reviewSession.d.awards[k] = 1;
+            else
+                return;
+            refreshBonus(k, b);
+            return;
+        }
+        if (b.dataset.format) {
+            let scroll = window.scrollY;
+            root.querySelector('#richEditor')?.focus({ preventScroll: true });
+            let cmd = b.dataset.format;
+            if (cmd === 'createLink') {
+                let selection = getSelection();
+                if (!selection || selection.isCollapsed) {
+                    alert('Select the text you want to link first.');
+                    return;
+                }
+                let range = selection.getRangeAt(0).cloneRange(), url = prompt('Enter URL (https://…)');
+                if (!url)
+                    return;
+                let href = safeLink(url);
+                if (!href) {
+                    alert('Enter a valid HTTP or HTTPS URL.');
+                    return;
+                }
+                selection.removeAllRanges();
+                selection.addRange(range);
+                document.execCommand(cmd, false, href);
+            }
+            else {
+                let states = ['bold', 'italic', 'underline'].map((c) => [c, document.queryCommandState(c)]);
+                document.execCommand(cmd, false, null);
+                if (cmd === 'insertUnorderedList' && getSelection()?.isCollapsed)
+                    for (let [c, on] of states)
+                        if (document.queryCommandState(c) !== on)
+                            document.execCommand(c, false, null);
+            }
+            window.scrollTo(0, scroll);
+            b.classList.add('toolflash');
+            setTimeout(() => b.classList.remove('toolflash'), 250);
+            refreshTools();
+            let ed = root.querySelector('#richEditor');
+            reviewSession.d.richNote = cleanRich(ed.innerHTML);
+            reviewSession.d.note = ed.innerText;
+            saveDraft();
+            return;
+        }
+        if (b.dataset.r !== undefined) {
+            let n = +b.dataset.r;
+            if (reviewSession.stage === 'group' && !detailView() && reviewSession.d.expanded[reviewSession.g]) {
+                if (reviewSession.d.details[reviewSession.g].some((v) => v !== null) &&
+                    !confirm('Use a single rating for this category instead? Your detailed ratings will be retained if you expand again.'))
+                    return;
+                reviewSession.d.expanded[reviewSession.g] = false;
+            }
+            set(k, n);
+            normalize(reviewSession.d);
+            reviewSession.warning = false;
+            update(rect, n, colors[n], false);
+            queueAdvance();
+            return;
+        }
+        if (b.dataset.primaryjump !== undefined) {
+            let i = +b.dataset.primaryjump;
+            if (reviewSession.stage === 'group' && i !== reviewSession.g) {
+                reviewSession.settings = false;
+                move(() => visitGroup(i));
+            }
+            return;
+        }
+        if (b.dataset.j !== undefined) {
+            move(() => (reviewSession.d.cursor[reviewSession.g] = +b.dataset.j));
+            return;
+        }
+        if (b.dataset.remove !== undefined) {
+            delete reviewSession.d.awards[b.dataset.remove];
+            reviewSession.warning = false;
+            sync();
+            return;
+        }
+        if (b.dataset.edit !== undefined) {
+            reviewSession.g = +b.dataset.edit;
+            reviewSession.stage = 'group';
+            sync('enter');
+            return;
+        }
+        if (b.dataset.open !== undefined) {
+            reviewSession.d = JSON.parse(JSON.stringify(reviewLibrary.library.find((x) => x.id === b.dataset.open)));
+            navigation.page = 'review';
+            reviewSession.stage = 'writing';
+            reviewSession.settings = false;
+            sync();
+            return;
+        }
+        if (b.dataset.delete !== undefined) {
+            let id = b.dataset.delete;
+            writePref('playprint.deletedReviewIds', [
+                ...new Set([...readPref('playprint.deletedReviewIds', []), id]),
+            ]);
+            reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== id);
+            persist();
+            community.scheduleFeedSync?.();
+            if (navigation.page === 'reviewdetail')
+                navigation.page = 'library';
+            render();
+            return;
+        }
+        switch (a) {
+            case 'reviewback':
+                if (expActive() && !reviewSession.settings) {
+                    if (reviewSession.d.ppNewFlow) {
+                        reviewSession.stage = 'overall';
+                        reviewSession.d.deep = false;
+                        reviewSession.d.reviewLayout = 'guided';
+                    }
+                    else {
+                        reviewSession.d.reviewLayout = 'guided';
+                        reviewSession.stage = 'overall';
+                    }
+                    sync();
+                    break;
+                }
+                if (reviewSession.settings) {
+                    reviewSession.settings = false;
+                    sync();
+                    break;
+                }
+                if (reviewSession.stage === 'writing') {
+                    if ((reviewSession.d.ppNewFlow && !reviewSession.d.deep) ||
+                        activeKeys(reviewSession.d).some((k) => val(k) === 5)) {
+                        reviewSession.stage = 'bonus';
+                        sync();
+                        break;
+                    }
+                    reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+                    reviewSession.g = 2;
+                    sync();
+                    break;
+                }
+                if (reviewSession.stage === 'bonus') {
+                    reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+                    reviewSession.g = reviewSession.d.deep ? 2 : 0;
+                    sync();
+                    break;
+                }
+                if (reviewSession.stage === 'overall') {
+                    reviewSession.stage = 'select';
+                    sync();
+                    break;
+                }
+                if (reviewSession.stage === 'group' && !detailView() && reviewSession.g === 0) {
+                    reviewSession.stage = 'overall';
+                    sync();
+                    break;
+                }
+                a = 'back';
+            case 'back':
+                if (detailView() && reviewSession.d.cursor[reviewSession.g] > 0)
+                    move(() => reviewSession.d.cursor[reviewSession.g]--);
+                else if (detailView() && reviewSession.d.ppNewFlow) {
+                    if (reviewSession.g > 0)
+                        move(() => {
+                            reviewSession.g--;
+                            reviewSession.d.cursor[reviewSession.g] = 5;
+                        });
+                    else {
+                        reviewSession.stage = 'overall';
+                        reviewSession.d.deep = false;
+                        sync('enter');
+                    }
+                }
+                else if (detailView())
+                    collapseMotion(collapseDetail);
+                else if (reviewSession.g > 0)
+                    move(() => {
+                        reviewSession.g--;
+                        if (detailView())
+                            reviewSession.d.cursor[reviewSession.g] = 5;
+                    });
+                break;
+            case 'backbonus':
+                enterBonus();
+                if (reviewSession.stage === 'writing') {
+                    reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+                    reviewSession.g = 0;
+                }
+                sync('enter');
+                break;
+            case 'bonusnext':
+                reviewSession.stage = 'writing';
+                sync('enter');
+                window.scrollTo(0, 0);
+                break;
+            case 'star':
+                if (reviewSession.d.awards[k]) {
+                    delete reviewSession.d.awards[k];
+                    update();
+                    return;
+                }
+                if (bonus(reviewSession.d) >= 2) {
+                    reviewSession.warning = true;
+                    render();
+                    return;
+                }
+                reviewSession.d.awards[k] = 1;
+                update(rect, 16, '#efbb29', true);
+                flyStar(rect);
+                queueAdvance();
+                return;
+            case 'na':
+                if (reviewSession.stage === 'group' && !detailView() && reviewSession.d.expanded[reviewSession.g]) {
+                    if (reviewSession.d.details[reviewSession.g].some((v) => v !== null) &&
+                        !confirm('Exclude this category instead? Your detailed ratings will be retained if you expand again.'))
+                        return;
+                    reviewSession.d.expanded[reviewSession.g] = false;
+                }
+                set(k, val(k) === 'NA' ? null : 'NA');
+                normalize(reviewSession.d);
+                update(rect, val(k) === 'NA' ? 5 : 0, '#888', false);
+                if (val(k) === 'NA')
+                    queueAdvance();
+                return;
+            case 'dismiss':
+                reviewSession.warning = false;
+                sync();
+                break;
+            case 'weights':
+                reviewSession.settings = !reviewSession.settings;
+                sync();
+                break;
+            case 'resetweights':
+                reviewSession.d.weights = [...reviewSession.profileWeights];
+                sync();
+                break;
+            case 'expandOverall':
+                commitOverall(rect, () => {
+                    reviewSession.d.deep = true;
+                    reviewSession.stage = 'group';
+                    reviewSession.g = 0;
+                    if (reviewSession.d.ppNewFlow) {
+                        reviewSession.d.expanded = [true, true, true];
+                        reviewSession.d.collapsed = [false, false, false];
+                        reviewSession.d.detailDefault = true;
+                        reviewSession.d.reviewLayout = expDefault() ? 'expanded' : 'guided';
+                        reviewSession.d.quickBonus = 0;
+                    }
+                    else if (expDefault())
+                        expEnable();
+                    normalize(reviewSession.d);
+                    sync('main');
+                });
+                break;
+            case 'expand':
+                openDetail();
+                normalize(reviewSession.d);
+                sync('sub');
+                break;
+            case 'collapse':
+                collapseMotion(collapseDetail);
+                break;
+            case 'nextdetail':
+                if (reviewSession.d.cursor[reviewSession.g] < 5)
+                    move(() => reviewSession.d.cursor[reviewSession.g]++);
+                else if (reviewSession.d.details[reviewSession.g].includes(null)) {
+                    reviewSession.d.cursor[reviewSession.g] = reviewSession.d.details[reviewSession.g].indexOf(null);
+                    reviewSession.notice = 'Rate or exclude the remaining categories.';
+                    sync();
+                }
+                else
+                    next();
+                break;
+            case 'nextgroup':
+                next();
+                break;
+            case 'finish':
+                commitOverall(rect, () => {
+                    reviewSession.d.deep = false;
+                    enterBonus();
+                    sync('enter');
+                });
+                break;
+            case 'editreview':
+                reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+                reviewSession.g = 0;
+                sync('enter');
+                break;
+            case 'submitreview':
+                if (!complete()) {
+                    ppMissing(true);
+                    return;
+                }
+                if (!reviewSession.d.name.trim() || score(reviewSession.d) === null)
+                    return;
+                let match = gameFor(reviewSession.d.name);
+                reviewSession.d.name = match?.name || reviewSession.d.name.trim();
+                reviewSession.d.gameId = match?.id || 'custom:' + canonical(reviewSession.d.name);
+                reviewSession.d.id =
+                    reviewSession.d.id || globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
+                reviewSession.d.saved = Date.now();
+                reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
+                reviewLibrary.library.push(JSON.parse(JSON.stringify(reviewSession.d)));
+                persist();
+                writePref('playprint.draft.v1', null);
+                reviewSession.stage = 'summary';
+                sync('enter');
+                window.scrollTo(0, 0);
+                break;
+            case 'donefinal': {
+                let id = reviewSession.d.id;
+                navigation.page = 'library';
+                reviewSession.stage = 'select';
+                reviewSession.d = blank();
+                reviewLibrary.sort = 'score';
+                render();
+                arrival(id);
+                break;
+            }
+            case 'draft':
+                saveDraft();
+                navigation.page = 'profile';
+                render();
+                break;
+            case 'discarddraft':
+                if (confirm('Discard this draft?')) {
+                    writePref('playprint.draft.v1', null);
+                    reviewSession.d = blank();
+                    reviewSession.stage = 'select';
+                    sync();
+                }
+                break;
+            case 'journal':
+                journalState.journalOpen = !journalState.journalOpen;
+                b.setAttribute('aria-expanded', String(journalState.journalOpen));
+                let host = root.querySelector('#journalHost');
+                if (journalState.journalOpen) {
+                    host.innerHTML = journalView();
+                    host.classList.remove('collapseMotion');
+                    host.classList.add('reveal');
+                }
+                else {
+                    host.classList.add('collapseMotion');
+                    setTimeout(() => {
+                        if (!journalState.journalOpen)
+                            host.innerHTML = '';
+                        host.classList.remove('collapseMotion', 'reveal');
+                    }, 300);
+                }
+                break;
+            case 'journaladd': {
+                let t = root.querySelector('#journalText').value.trim();
+                if (t) {
+                    journalState.journalEntries.push({ gameId: gameKey(reviewSession.d), time: Date.now(), text: t });
+                    writePref('playprint.journal.v1', journalState.journalEntries);
+                    root.querySelector('#journalHost').innerHTML = journalView();
+                }
+                break;
+            }
+            case 'library':
+                navigation.page = 'library';
+                render();
+                break;
+            case 'review':
+                navigation.page = 'review';
+                sync();
+                break;
+            case 'new':
+                writePref('playprint.draft.v1', null);
+                reviewSession.d = blank();
+                navigation.page = 'review';
+                reviewSession.stage = 'select';
+                reviewSession.g = 0;
+                reviewSession.settings = false;
+                reviewSession.warning = false;
+                sync();
+                break;
+        }
+    });
+}

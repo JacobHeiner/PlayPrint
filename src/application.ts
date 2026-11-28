@@ -1,0 +1,74 @@
+import { attachReviewExport } from './ui/review-export.js';
+import { attachSearchPersistence } from './ui/game-search.js';
+import { score } from './domain/scoring.js';
+import { loadReviewDraft, loadReviewLibrary } from './state/review-library.js';
+import { reviewSession } from './state/review-session.js';
+import { reviewView } from './ui/reviews.js';
+import { loadGameCatalog } from './services/catalog.js';
+import { observeGameArtwork } from './ui/game-artwork.js';
+import { resetActivityView, attachActivityNavigation, attachActivityActions } from './ui/activity.js';
+import { observeArtworkScreen } from './ui/artwork.js';
+import { attachBacklogHandlers } from './ui/backlog.js';
+import { attachFeedNotifications, attachFeedActions } from './ui/feed.js';
+import { registerSocialIcons } from './ui/icons.js';
+import { loadJournal, attachJournalNavigation } from './ui/journal.js';
+import { observeProfileStatus, attachProfileHandlers } from './ui/profile.js';
+import { attachReleaseNotes } from './ui/release-notes.js';
+import { attachReviewEventHandlers } from './ui/review-events.js';
+import {
+  attachReviewEditor,
+  attachExpandedReview,
+  attachReviewHistory,
+  attachQuickReviewActions,
+} from './ui/reviews.js';
+import { loadAppearanceAndPreferences, attachFavoritesDismissal } from './ui/settings.js';
+import { attachShellHandlers } from './ui/shell.js';
+import {
+  loadTierListsAndAttachHandlers,
+  loadTierDraftsAndAttachHandlers,
+  attachFloatingTierActions,
+} from './ui/tier-lists.js';
+
+// These handlers share delegated DOM events. The order preserves capture-phase
+// precedence and keeps preference reads after the account storage adapter is installed.
+export function startApplication() {
+  loadJournal();
+  registerSocialIcons();
+  loadAppearanceAndPreferences();
+  loadGameCatalog();
+  attachSearchPersistence();
+  loadReviewLibrary();
+  observeGameArtwork();
+  attachBacklogHandlers();
+  observeProfileStatus();
+  resetActivityView();
+  attachFeedNotifications();
+  attachFavoritesDismissal();
+  attachFeedActions();
+  attachReviewEventHandlers();
+  restoreDraft();
+  attachReviewEditor();
+  loadTierListsAndAttachHandlers();
+  attachExpandedReview();
+  loadTierDraftsAndAttachHandlers();
+  attachShellHandlers();
+  observeArtworkScreen();
+  attachFloatingTierActions();
+  attachReviewHistory();
+  attachReviewExport();
+  attachReleaseNotes();
+  attachQuickReviewActions();
+  attachProfileHandlers();
+  attachActivityNavigation();
+  attachJournalNavigation();
+  attachActivityActions();
+}
+
+function restoreDraft() {
+  const draft = loadReviewDraft();
+  if (!draft) return;
+  reviewSession.d = draft.d;
+  reviewSession.stage = draft.stage;
+  reviewSession.g = draft.g || 0;
+  reviewView.displayed = score(draft.d);
+}

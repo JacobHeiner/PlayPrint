@@ -1,0 +1,314 @@
+import { brand } from './brand.js';
+import { activeKeys, groups, name, normalize, num, val as reviewRating } from '../domain/scoring.js';
+import { pp654Cover } from './game-artwork.js';
+import { readPref, writePref } from '../services/preferences.js';
+import { community, session } from '../services/runtime.js';
+import { navigation } from '../state/navigation.js';
+import { reviewLibrary } from '../state/review-library.js';
+import { detailView, groupReady, key, reviewSession, set } from '../state/review-session.js';
+import { selectionPage } from './discovery.js';
+import { esc, root, v61dialog } from './dom.js';
+import { commentsPage } from './feed.js';
+import { ico, ppMissingKeys } from './icons.js';
+import { profilePage } from './profile.js';
+import { pp635log } from './release-notes.js';
+import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, saveDraft, savedReviewPage, stickyQuestions, summary, sync, weights, writing, writtenPage, } from './reviews.js';
+import { applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
+import { tierLists, v624tips } from './tier-lists.js';
+function val(key, review = reviewSession.d) {
+    return reviewRating(key, review);
+}
+// Screen identity and entrance policy are shared by the renderer.
+let lastRenderScreen = null;
+function screenIdentity() {
+    return settingsState.onboarding
+        ? 'onboarding'
+        : JSON.stringify([
+            navigation.page,
+            navigation.section,
+            navigation.page === 'review' ? reviewSession.stage : '',
+            navigation.page === 'review' && reviewSession.stage === 'group' ? reviewSession.g : null,
+        ]);
+}
+function entrancePolicy(anim) {
+    let screen = screenIdentity(), same = screen === lastRenderScreen;
+    lastRenderScreen = screen;
+    return same && !anim;
+}
+export function render(anim = '') {
+    let suppressEntrance = entrancePolicy(anim);
+    let existing = new Set(root.querySelectorAll('.enter,.reveal,.profileScreen'));
+    const priorHeading = root.querySelector('.ratingHeading[data-category]');
+    const priorTitle = priorHeading?.querySelector('.categoryHeading');
+    const priorRect = priorTitle?.getBoundingClientRect();
+    renderPage(anim);
+    // Keep the activity action outside animated page ancestors.
+    const activityAction = root.querySelector('.pp644activity > .pp643float');
+    if (activityAction) {
+        activityAction.classList.add('pp648action');
+        root.append(activityAction);
+    }
+    if (navigation.page === 'review' &&
+        ['overall', 'group', 'bonus', 'writing'].includes(reviewSession.stage) &&
+        !settingsState.onboarding) {
+        let exit = document.createElement('button');
+        exit.type = 'button';
+        exit.className = 'pp6310exit';
+        exit.dataset.pp6310exit = '';
+        exit.textContent = 'Exit Review';
+        root.append(exit);
+    }
+    const nextHeading = root.querySelector('.ratingHeading[data-category]');
+    if (priorRect &&
+        nextHeading &&
+        priorHeading.dataset.category === nextHeading.dataset.category &&
+        priorHeading.className !== nextHeading.className &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let title = nextHeading.querySelector('.categoryHeading'), r = title.getBoundingClientRect();
+        title.animate([
+            { transform: `translate(${priorRect.left - r.left}px,${priorRect.top - r.top}px)` },
+            { transform: 'translate(0,0)' },
+        ], { duration: 300, easing: 'ease-out' });
+    }
+    if (suppressEntrance)
+        root.querySelectorAll('.enter,.reveal,.profileScreen').forEach((el) => {
+            if (!existing.has(el))
+                el.classList.add('steadyEntrance');
+        });
+}
+function renderPage(anim = '') {
+    root.classList.toggle('pp652review', navigation.page === 'review');
+    applyAccent();
+    saveDraft();
+    root.style.setProperty('--accent', navigation.page === 'review' && reviewSession.stage === 'group'
+        ? groups[reviewSession.g].color
+        : themeAccent());
+    root.classList.toggle('pp663onboarding', settingsState.onboarding);
+    if (settingsState.onboarding) {
+        root.innerHTML = settingsState.pp663Intro
+            ? '<section class="pp663welcome"><img src="./icon.svg" alt="PlayPrint" width="88" height="88"><h1>Welcome to the PlayPrint community.</h1><p>Everyone values different things in games. Before we get started, let’s find out what matters most to you.</p><button class="primary" data-663start>Let’s get started →</button></section>'
+            : '<section class="pp663preferences">' + preferencesPanel(true) + '</section>';
+        if (settingsState.pp663Intro && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            let h = root.querySelector('.pp663welcome h1'), p = root.querySelector('.pp663welcome p');
+            for (const [el, delay] of [
+                [h, 0],
+                [p, 900],
+            ]) {
+                let str = el.textContent;
+                el.setAttribute('aria-label', str);
+                el.textContent = '';
+                let i = 0;
+                setTimeout(function type() {
+                    if (!el.isConnected)
+                        return;
+                    el.textContent = str.slice(0, ++i);
+                    if (i < str.length)
+                        setTimeout(type, 22);
+                }, delay);
+            }
+        }
+        return;
+    }
+    let nav = shell();
+    if (navigation.page !== 'review' || reviewSession.stage !== 'group')
+        reviewView.previousPrimaryIndex = null;
+    if (navigation.page === 'review' && reviewSession.stage === 'select') {
+        root.innerHTML = nav + selectionPage();
+        return;
+    }
+    if (navigation.page !== 'review') {
+        root.innerHTML =
+            nav +
+                (navigation.page === 'library'
+                    ? sectionPage('Reviews', lib())
+                    : navigation.page === 'reviewdetail'
+                        ? savedReviewPage()
+                        : navigation.page === 'comments'
+                            ? commentsPage()
+                            : navigation.page === 'writtenlist' || navigation.page === 'writtenfull'
+                                ? writtenPage()
+                                : profilePage());
+        return;
+    }
+    if (reviewSession.stage === 'overall' &&
+        !reviewSession.d.ppNewFlow &&
+        reviewSession.d.reviewLayout === null &&
+        expDefault()) {
+        expEnable();
+        saveDraft();
+    }
+    let body = '', v = val(key());
+    if (reviewSession.stage === 'overall')
+        body = `<div class="panel enter"><div class="eyebrow">QUICK REVIEW</div><div class="ratingHeading">${reviewBack()}<h2>Overall Experience</h2>${reviewSession.d.ppNewFlow ? '' : expToggle(false)}</div><p class="muted">${esc(reviewSession.d.name)}</p>${rating('o')}${btn('expandOverall', 'Dive deeper ▾', 'blue')}${btn('finish', 'Submit Score and Continue', 'primary', !num(reviewSession.d.overall))}</div>`;
+    if (reviewSession.stage === 'group') {
+        let q = groups[reviewSession.g], j = reviewSession.d.cursor[reviewSession.g];
+        body = `<div class="panel ${anim === 'sub' ? 'reveal' : ''}"><div class="ratingHeading ${detailView() ? 'detailedHeading' : 'simpleHeading'}" data-category="${reviewSession.g}">${reviewBack()}<div class="categoryHeading" style="color:${q.color}">${q.name}</div></div><div class="questionBody ${anim === 'enter' ? 'enter' : ''}"><div class="expQuestionHeading">${detailView() ? `<h2>${q.items[j]}</h2>` : `<span></span>`}${expToggle(false)}</div>${rating(key())}${detailView() ? (j === 5 ? btn('nextdetail', reviewSession.g === 2 ? 'Continue to Bonus Points' : 'Continue to ' + groups[reviewSession.g + 1].name, 'primary', v === null) : v !== null ? btn('nextdetail', 'Continue ›', 'primary') : '') + (reviewSession.d.ppNewFlow ? '' : btn('collapse', 'Collapse ' + q.name + ' ▴', 'red')) : btn('expand', 'Dive deeper ▾', 'blue') + btn('nextgroup', reviewSession.g === 2 ? 'Finish review' : 'Continue to ' + groups[reviewSession.g + 1].name, 'primary', !groupReady(reviewSession.g))}</div></div>`;
+    }
+    if (reviewSession.stage === 'overall' || reviewSession.stage === 'group') {
+        if (expActive())
+            body = expView();
+        else
+            body = body.replace('</div><div class="questionBody', '</div><div class="questionBody');
+    }
+    if (reviewSession.stage === 'bonus') {
+        root.innerHTML = nav + bonusPage();
+        return;
+    }
+    if (reviewSession.stage === 'writing') {
+        root.innerHTML = nav + writing();
+        return;
+    }
+    if (reviewSession.stage === 'summary' && !reviewSession.settings) {
+        root.innerHTML = nav + summary();
+        finalCount();
+        return;
+    }
+    if (reviewSession.stage === 'summary')
+        body = summary();
+    renderScoring(nav +
+        `<div class="stickyScore"><div class="eyebrow">GAME SCORE</div><div class="score"><span id="score">${fmt(reviewView.displayed)}</span></div><div id="bars">${bars(anim)}</div>${stickyQuestions()}${!reviewSession.settings && expActive() ? `<div class="expToggleDock">${expToggle(true)}</div>` : ''}</div><div class="panel scoreMeta"><div class="row">${reviewSession.settings ? reviewBack() : ''}${reviewSession.d.name ? `<span class="pp662reviewcover">${pp654Cover(reviewSession.d.gameId || reviewSession.d.name)}</span>` : ''}<span class="muted" id="currentname">${esc(reviewSession.d.name || 'New game review')}</span>${btn('weights', '⚙', 'tag')}</div></div>` +
+        (reviewSession.settings ? weights() : body) +
+        (reviewSession.warning
+            ? `<div class="panel"><strong>Both bonus points have been used.</strong>${activeKeys(reviewSession.d)
+                .filter((k) => reviewSession.d.awards[k])
+                .map((k) => `<div class="row">★ ${name(k)}<button class="tag" data-remove="${k}">Remove one</button></div>`)
+                .join('')}${btn('dismiss', 'Cancel')}</div>`
+            : '') +
+        `<p class="muted">${esc(reviewSession.notice)}</p>`);
+    pointLabels();
+    let outline = root.querySelector('.activeCategoryOutline');
+    if (outline) {
+        let target = reviewSession.g;
+        reviewView.previousPrimaryIndex = reviewSession.g;
+        outline.getBoundingClientRect();
+        outline.style.setProperty('--active-index', String(target));
+    }
+    else
+        reviewView.previousPrimaryIndex = null;
+    dashboardState();
+}
+function shell() {
+    return `<div class="row">${brand}<button class="pp657bell" data-657bell aria-label="Notifications"><svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 32Q15 27 15 17a9 9 0 0 1 18 0q0 10 5 15Z"/><path d="M20 36q4 7 8 0"/><text data-657count x="24" y="26" text-anchor="middle" stroke="none" fill="currentColor" font-size="13" font-weight="bold"></text></svg></button><button class="tag pp635version" type="button" aria-expanded="false">V6.8.9 Dev</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Search' : n}</button>`).join('')}</nav>`;
+}
+export function profileCounters() {
+    return `<div class="profileCounters" aria-label="Profile statistics">${[
+        [reviewLibrary.library.length, 'Reviews'],
+        [community.followGraph?.following.size || 0, 'Following'],
+        [community.followGraph?.followers.size || 0, 'Followers'],
+    ]
+        .map(([count, label]) => `<div class="profileCounter" ${label === 'Reviews' ? '' : `role="button" tabindex="0" data-651list="${label}"`}><strong>${count}</strong><span>${label}</span></div>`)
+        .join('')}</div>`;
+}
+export function sectionPage(n, content) {
+    return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-profileback aria-label="Back to profile">${ico('Back')}</button><h2>${esc(n === 'Playprint' ? 'My PlayPrint' : n)}</h2></div>${content}</div>`;
+}
+export function ppMissing(save) {
+    let keys = ppMissingKeys();
+    let dlg = v61dialog(`<h3>Missing scores</h3><p>It looks like you have <strong>${keys.length} unanswered ${keys.length === 1 ? 'category' : 'categories'}.</strong> Would you like to finish rating them or mark the remaining scores as zero?</p><button data-fill="go">Take me to missing scores</button><button data-fill="zero">Mark remaining as zero</button>`);
+    dlg.classList.add('ppPopup');
+    dlg.onclick = (e) => {
+        let a = e.target.closest('[data-fill]')?.dataset.fill;
+        if (!a)
+            return;
+        dlg.close();
+        if (a === 'zero') {
+            ppMissingKeys().forEach((k) => set(k, 0));
+            normalize(reviewSession.d);
+            if (save) {
+                root.querySelector('[data-a="submitreview"]')?.click();
+            }
+            else {
+                enterBonus();
+                sync('enter');
+            }
+            return;
+        }
+        let k = ppMissingKeys()[0];
+        if (!k) {
+            enterBonus();
+            sync('enter');
+            return;
+        }
+        if (k === 'o')
+            reviewSession.stage = 'overall';
+        else {
+            reviewSession.stage = 'group';
+            reviewSession.g = +k[1];
+            if (k[0] === 'd')
+                reviewSession.d.cursor[reviewSession.g] = +k.split(':')[1];
+        }
+        let targetG = reviewSession.g, targetJ = reviewSession.d.cursor[reviewSession.g];
+        sync('enter');
+        if (expActive())
+            requestAnimationFrame(() => expJump(targetG, targetJ));
+    };
+}
+function ppBrand() {
+    let t = document.createElement('template');
+    t.innerHTML = shell();
+    return t.content.querySelector('.brand');
+}
+export async function ppDrawBrand(ctx, w, y, scale, load) {
+    let brand = ppBrand();
+    let holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;visibility:hidden;left:0;top:0';
+    holder.append(brand);
+    document.body.append(holder);
+    let r = brand.getBoundingClientRect();
+    let specs = [...brand.children].map((el) => {
+        let a = el.getBoundingClientRect(), css = getComputedStyle(el), src = el instanceof HTMLImageElement ? el.src : css.maskImage.replace(/^url\(["']?|["']?\)$/g, '');
+        return { x: a.left - r.left, y: a.top - r.top, w: a.width, h: a.height, src, tint: el.tagName !== 'IMG' };
+    });
+    holder.remove();
+    for (let a of specs) {
+        let im = await load(a.src);
+        if (!im)
+            continue;
+        let ratio = Math.min(a.w / im.width, a.h / im.height), iw = im.width * ratio, ih = im.height * ratio;
+        let c = document.createElement('canvas');
+        c.width = im.width;
+        c.height = im.height;
+        let q = c.getContext('2d');
+        q.drawImage(im, 0, 0);
+        q.globalCompositeOperation = 'source-in';
+        q.fillStyle = a.tint ? themeAccent() : '#fff';
+        q.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(c, (w - r.width * scale) / 2 + (a.x + (a.w - iw) / 2) * scale, y + (a.y + (a.h - ih) / 2) * scale, iw * scale, ih * scale);
+    }
+}
+function ppWelcome() {
+    if (session.guest || settingsState.onboarding)
+        return;
+    let version = pp635log[0][0];
+    if (readPref('playprint.lastWelcome', '') === version ||
+        document.querySelector('dialog.ppWelcome'))
+        return;
+    let dlg = v61dialog('<div class="ppWelcomeLogo"></div><h3>Welcome back!</h3><p>What’s new in V' +
+        esc(version) +
+        '</p><ul>' +
+        pp635log[0][2].map((t) => '<li>' + esc(t) + '</li>').join('') +
+        '</ul><button data-ok>Awesome!</button>');
+    dlg.classList.add('ppWelcome', 'ppPopup', 'v624tip');
+    dlg.querySelector('.ppWelcomeLogo').append(ppBrand());
+    let seen = () => writePref('playprint.lastWelcome', version);
+    dlg.querySelector('button').onclick = () => {
+        seen();
+        dlg.close();
+        tierLists.v624lastTip = '';
+        v624tips();
+    };
+    dlg.addEventListener('cancel', seen);
+}
+function ppKeyboard() {
+    let v = window.visualViewport, a = document.activeElement;
+    if (!v || !a?.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable=true]'))
+        return;
+    let r = a.getBoundingClientRect();
+    if (innerHeight - v.height > 80 && (r.bottom > v.offsetTop + v.height - 24 || r.top < v.offsetTop))
+        a.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+export function attachShellHandlers() {
+    window.visualViewport?.addEventListener('resize', ppKeyboard);
+    document.addEventListener('focusin', () => setTimeout(ppKeyboard, 100));
+    setTimeout(ppWelcome, 50);
+}

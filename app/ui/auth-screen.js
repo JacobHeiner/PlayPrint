@@ -1,0 +1,232 @@
+import { api, auth, authState, gate, guest, scope, sessionSet, started, user } from '../services/auth.js';
+import { session } from '../services/runtime.js';
+import { navigation } from '../state/navigation.js';
+import { brand } from './brand.js';
+import { render } from './shell.js';
+export function pp651Logout() {
+    return '<button class="pp650logout" data-650logout><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3m9-9h7v18h-7"/></svg>Log Out</button>';
+}
+export let screen;
+function error(msg) {
+    const e = screen.querySelector('.pp650error');
+    if (e)
+        e.textContent = msg;
+}
+function message(e) {
+    const c = e?.code || '';
+    const messages = {
+        'auth/operation-not-allowed': 'This sign in provider is not enabled in Firebase yet.',
+        'auth/unauthorized-domain': 'This website must be authorized in Firebase Authentication.',
+        'auth/popup-closed-by-user': 'Sign in was cancelled.',
+        'auth/invalid-credential': 'Check your email and password and try again.',
+        'auth/email-already-in-use': 'An account already exists for this email. Sign in instead.',
+        'auth/weak-password': 'Choose a password with at least six characters.',
+        'auth/network-request-failed': 'Connection failed. Check your internet connection.',
+        'auth/account-exists-with-different-credential': 'Sign in using your original account provider.',
+    };
+    return messages[c] || 'Unable to complete sign in. Please try again.';
+}
+export function show(m = 'welcome', notice = '') {
+    authState.mode = m;
+    screen.hidden = false;
+    document.querySelector('#app').inert = true;
+    let email = m === 'email' || m === 'create' || m === 'reset';
+    let heading = m === 'create'
+        ? 'Create your account'
+        : m === 'reset'
+            ? 'Reset your password'
+            : m === 'email'
+                ? 'Sign in with email'
+                : 'Welcome to PlayPrint';
+    screen.innerHTML =
+        '<div class="pp650wrap">' +
+            brand +
+            '<h1>' +
+            heading
+                .split(' ')
+                .map((w, i) => '<span style="--i:' + i + '">' + w + '</span>')
+                .join(' ') +
+            '</h1><div class="pp650body"><p>' +
+            (email ? 'Use your email address' : 'Sign in to continue') +
+            '</p><div class="pp650error" role="status"></div>' +
+            (email
+                ? '<form id="pp650form"><input type="email" name="email" autocomplete="email" placeholder="Email address" required>' +
+                    (m === 'reset'
+                        ? ''
+                        : '<input type="password" name="password" autocomplete="' +
+                            (m === 'create' ? 'new-password' : 'current-password') +
+                            '" placeholder="Password" required minlength="6">') +
+                    '<button class="pp650primary" type="submit">' +
+                    (m === 'create' ? 'Create Account' : m === 'reset' ? 'Send Reset Email' : 'Sign In') +
+                    '</button></form>' +
+                    (m === 'email'
+                        ? '<button data-auth="create">Create Account</button><button class="pp650link" data-auth="reset">Forgot password?</button>'
+                        : '') +
+                    '<button class="pp650link" data-auth="welcome">Back</button>'
+                : '<button data-auth="google"><span style="color:#4285f4;font-size:23px;font-weight:800">G</span>Continue with Google</button><button data-auth="apple"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 12c0-2 1-3 3-4-1-2-3-3-5-3-1 0-2 1-3 1s-2-1-4-1c-3 0-5 3-5 6 0 5 3 10 6 10 1 0 2-1 3-1s2 1 3 1c2 0 4-3 5-6-2-1-3-2-3-3zM12 5c0-3 2-4 4-5 0 3-2 5-4 5z"/></svg>Continue with Apple</button><button data-auth="email">Continue with Email</button><button class="pp650link" data-auth="guest">Continue as Guest</button>') +
+            '</div></div>';
+    error(notice);
+    if (!auth)
+        screen
+            .querySelectorAll('button:not([data-auth="guest"])')
+            .forEach((b) => (b.disabled = true));
+}
+export function mountAuthScreen() {
+    screen = document.createElement('div');
+    screen.id = 'pp650screen';
+    screen.innerHTML = '<div class="pp650wrap"><p>Checking your session…</p></div>';
+    document.body.append(screen);
+}
+export function attachAuthActions() {
+    document.addEventListener('click', (e) => {
+        if (!started || screen.contains(e.target))
+            return;
+        const b = e.target.closest('button,[role="button"]');
+        if (!b)
+            return;
+        if (b.hasAttribute('data-650logout')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (confirm('Log out of PlayPrint?')) {
+                sessionSet(false);
+                api.signOut(auth).catch(() => alert('Unable to log out. Try again.'));
+            }
+            return;
+        }
+        if (b.hasAttribute('data-650jump')) {
+            e.stopImmediatePropagation();
+            if (user)
+                document.querySelector('[data-650logout]')?.scrollIntoView({ behavior: 'smooth' });
+            else
+                gate('Sign in to access account features');
+            return;
+        }
+        if (b.hasAttribute('data-651jump')) {
+            e.stopImmediatePropagation();
+            if (b.dataset['651jump'] === '0') {
+                navigation.page = 'browse';
+                render();
+                setTimeout(() => document.querySelector('[data-651tab="Games"]')?.click(), 0);
+            }
+            else if (b.dataset['651jump'] === '1' && user) {
+                navigation.page = 'profile';
+                render();
+            }
+            else if (user) {
+                navigation.page = 'section';
+                navigation.section = 'Settings';
+                render();
+                document.querySelector('[data-650logout]')?.scrollIntoView({ behavior: 'smooth' });
+            }
+            else
+                gate('Sign in to access settings');
+            return;
+        }
+        if (b.hasAttribute('data-651follow') && !scope) {
+            e.stopImmediatePropagation();
+            gate('Sign in to follow users');
+            return;
+        }
+        if (!session.guest)
+            return;
+        const nav = b.dataset.shell;
+        if (b.hasAttribute('data-656comment') ||
+            b.hasAttribute('data-656detail') ||
+            b.hasAttribute('data-656expand') ||
+            b.hasAttribute('data-656back') ||
+            b.hasAttribute('data-656game') ||
+            b.hasAttribute('data-sign') ||
+            b.hasAttribute('data-browse') ||
+            b.hasAttribute('data-652gameview') ||
+            b.hasAttribute('data-651open') ||
+            b.hasAttribute('data-651tab') ||
+            b.hasAttribute('data-651list') ||
+            b.hasAttribute('data-651back') ||
+            b.hasAttribute('data-651view') ||
+            nav === 'home' ||
+            nav === 'browse' ||
+            b.classList.contains('pp635version') ||
+            b.hasAttribute('data-643sample') ||
+            b.dataset['64'] === 'feed' ||
+            b.hasAttribute('data-close') ||
+            b.hasAttribute('data-ok') ||
+            b.hasAttribute('data-reviewback'))
+            return;
+        if (!b.closest('#app') && !b.closest('dialog'))
+            return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        gate(nav === 'review'
+            ? 'Sign in to leave a review'
+            : nav === 'profile'
+                ? 'Sign in to access your profile'
+                : /like/i.test(b.textContent)
+                    ? 'Sign in to like a post'
+                    : /comment/i.test(b.textContent)
+                        ? 'Sign in to comment'
+                        : 'Sign in to continue');
+    }, true);
+    screen.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-auth]');
+        if (!b || authState.pending)
+            return;
+        const a = b.dataset.auth;
+        if (a === 'guest') {
+            guest();
+            return;
+        }
+        if (['welcome', 'email', 'create', 'reset'].includes(a)) {
+            show(a);
+            return;
+        }
+        if (!auth)
+            return;
+        authState.pending = true;
+        b.disabled = true;
+        try {
+            const p = a === 'google' ? new api.GoogleAuthProvider() : new api.OAuthProvider('apple.com');
+            if (a === 'apple') {
+                p.addScope('email');
+                p.addScope('name');
+            }
+            await api.signInWithPopup(auth, p);
+        }
+        catch (e) {
+            error(message(e));
+        }
+        finally {
+            authState.pending = false;
+            b.disabled = false;
+        }
+    });
+    screen.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (authState.pending || !auth)
+            return;
+        authState.pending = true;
+        const f = e.target, b = f.querySelector('button'), data = new FormData(f);
+        b.disabled = true;
+        try {
+            if (authState.mode === 'reset') {
+                await api.sendPasswordResetEmail(auth, data.get('email'));
+                show('email', 'If an account exists, a reset email will be sent.');
+            }
+            else if (authState.mode === 'create') {
+                const c = await api.createUserWithEmailAndPassword(auth, data.get('email'), data.get('password'));
+                try {
+                    await api.sendEmailVerification(c.user);
+                }
+                catch { }
+            }
+            else
+                await api.signInWithEmailAndPassword(auth, data.get('email'), data.get('password'));
+        }
+        catch (e) {
+            error(message(e));
+        }
+        finally {
+            authState.pending = false;
+            b.disabled = false;
+        }
+    });
+}
