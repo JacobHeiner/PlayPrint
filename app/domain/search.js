@@ -47,8 +47,24 @@ export function relevance(name,q) {
   }
   return 45+35*total/words.length;
 }
+export function eligibleRelease(label = '', name = '') {
+  const type = normalizeSearch(label);
+  return (!type || ['main game','original release','game','remake','remaster'].includes(type)) &&
+    !/\b(fan game|fan remake|fan project|unofficial remake|unreal engine (?:4|5) (?:demo|remake)|virtual console)\b/i.test(name);
+}
 export function rankGames(games,q) {
   const unique=new Map();
-  for(const g of games) if(!unique.has(g.id) || g.meta) unique.set(g.id,g);
-  return [...unique.values()].map(g=>({g,score:relevance(g.name,q)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score || a.g.name.length-b.g.name.length || a.g.name.localeCompare(b.g.name)).map(x=>x.g);
+  for(const g of games) {
+    const label = g.meta?.label || '';
+    if (!eligibleRelease(label,g.name)) continue;
+    if(!unique.has(g.id) || g.meta) unique.set(g.id,g);
+  }
+  const titles = new Map();
+  for (const g of unique.values()) {
+    const label = normalizeSearch(g.meta?.label || '');
+    const key = normalizeSearch(g.name) + (['remake','remaster'].includes(label) ? ':'+label : '');
+    const old = titles.get(key);
+    if (!old || (!old.id.startsWith('igdb:') && g.id.startsWith('igdb:'))) titles.set(key,g);
+  }
+  return [...titles.values()].map(g=>({g,score:relevance(g.name,q)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score || a.g.name.length-b.g.name.length || a.g.name.localeCompare(b.g.name)).map(x=>x.g);
 }

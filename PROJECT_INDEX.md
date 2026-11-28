@@ -269,3 +269,6 @@ Compare guest entry, signed-in entry with saved account data, Browse and game pa
 
 ## Release URLs (V6.9.1)
 The newest release notes entry supplies the shell version and popup. npm run build stamps the HTML title, CSS URLs, entry module and import map for all compiled modules. Commit index.html and app output together. No new hosting service or storage migration is required.
+
+## Search eligibility (V6.9.2)
+Search filters known nonstandard release labels and deduplicates normalized titles for display only. Existing IDs and saved reviews are not migrated. Missing metadata remains eligible unless an explicit fan-project title marker is present.

@@ -1,3 +1,4 @@
+import { eligibleRelease } from '../domain/search.js';
 interface SearchResult {
   id: number;
   name: string;
@@ -112,7 +113,7 @@ export async function fetchGameMatches(q: string, key: string) {
 
 export function mapGameMatches(rows: SearchResult[]): Game[] {
   const games = rows
-    .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string')
+    .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string' && eligibleRelease(x.releaseLabel || x.game_type?.type || '', x.name))
     .map((x) => {
       const cover = /^[a-zA-Z0-9]+$/.test(x.cover?.image_id || '')
         ? 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + x.cover?.image_id + '.jpg'

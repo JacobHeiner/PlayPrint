@@ -1,3 +1,4 @@
+import { eligibleRelease } from '../domain/search.js';
 import { readPref, writePref } from './preferences.js';
 export let catalog;
 export let demoGames;
@@ -88,7 +89,7 @@ export async function fetchGameMatches(q, key) {
 }
 export function mapGameMatches(rows) {
     const games = rows
-        .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string')
+        .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string' && eligibleRelease(x.releaseLabel || x.game_type?.type || '', x.name))
         .map((x) => {
         const cover = /^[a-zA-Z0-9]+$/.test(x.cover?.image_id || '')
             ? 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + x.cover?.image_id + '.jpg'
