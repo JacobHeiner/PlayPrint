@@ -1,5 +1,6 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.9.9', 'Reliable application updates', ['Reorganized source and generated application files to keep future updates consistent', 'Added automated build and synchronization checks', 'Preserved existing reviews, scoring and discovery features']],
     ['6.9.8', 'Find and game discovery', ['Find replaces Search in navigation', 'Explore five community discovery categories', 'Live catalog search and four column cover grids in Game Shelf and Rankings']],
     ['6.9.7', 'Cleaner search relevance', ['Hide recognizable promotional browser minigames from broad searches', 'Prioritize standalone releases while preserving legitimate browser and arcade games', 'Keep exact title searches available']],
     ['6.9.6', 'Smarter game search', ['Match Roman numerals and regular numbers in game titles', 'Search by title and platform together', 'Preserve official release filters']],
