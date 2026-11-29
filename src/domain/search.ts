@@ -98,7 +98,9 @@ function searchQuality(name: string, meta: unknown, q: string) {
 export function rankGames<T extends {id: string; name: string; meta?: unknown}>(games: T[],q: string): T[] {
   const unique=new Map<string,T>();
   for(const g of games) {
-    const label = (g.meta as {label?: string} | undefined)?.label || '';
+    const meta = g.meta as {label?: string; excludedFromSearch?: boolean} | undefined;
+    const label = meta?.label || '';
+    if (meta?.excludedFromSearch) continue;
     if (!matchesPlatform(g.meta,splitPlatform(q).platform)) continue;
     if (!eligibleRelease(label || (/^game-\d+$/.test(g.id) ? 'Main Game' : ''),g.name)) continue;
     if(!unique.has(g.id) || g.meta) unique.set(g.id,g);

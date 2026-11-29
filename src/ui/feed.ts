@@ -31,7 +31,7 @@ import {
   val as reviewRating,
 } from '../domain/scoring.js';
 import { catalog, gameKey } from '../services/catalog.js';
-import { pp654Cover } from './game-artwork.js';
+import { gameTitle, pp654Cover } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
@@ -332,7 +332,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false) {
     '</button><div class="pp665cardtext" ' +
     (x.type === 'review' && !expanded ? 'data-656expand="' + esc(id) + '" role="button" tabindex="0"' : '') +
     '><strong>' +
-    esc(x.name) +
+    gameTitle(x.gameId || x.name || '', x.name) +
     '</strong>' +
     (note ? '<div class="pp656note ' + (expanded ? 'full' : '') + '">' + note + '</div>' : '') +
     '</div>' +
@@ -450,7 +450,7 @@ export function pp656Expanded() {
     '</strong></button><small>' +
     esc(pp64ago(x.time)) +
     '</small></div><div class="pp632hero"><div><h2>' +
-    esc(x.name) +
+    gameTitle(x.gameId || x.name || '', x.name) +
     '</h2></div><strong class="pp632score" style="' +
     scoreStyle(x.score) +
     '">' +

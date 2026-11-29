@@ -4,7 +4,8 @@ import { score } from './domain/scoring.js';
 import { loadReviewDraft, loadReviewLibrary } from './state/review-library.js';
 import { reviewSession } from './state/review-session.js';
 import { reviewView } from './ui/reviews.js';
-import { loadGameCatalog } from './services/catalog.js';
+import { loadGameCatalog, pp660Restore, recoverSavedGameMetadata } from './services/catalog.js';
+import { observeGameDetails } from './ui/discovery.js';
 import { observeGameArtwork } from './ui/game-artwork.js';
 import { resetActivityView, attachActivityNavigation, attachActivityActions } from './ui/activity.js';
 import { observeArtworkScreen } from './ui/artwork.js';
@@ -36,9 +37,11 @@ export function startApplication() {
   registerSocialIcons();
   loadAppearanceAndPreferences();
   loadGameCatalog();
+  pp660Restore();
   attachSearchPersistence();
   loadReviewLibrary();
   observeGameArtwork();
+  observeGameDetails();
   attachBacklogHandlers();
   observeProfileStatus();
   resetActivityView();
@@ -62,6 +65,7 @@ export function startApplication() {
   attachActivityNavigation();
   attachJournalNavigation();
   attachActivityActions();
+  recoverSavedGameMetadata();
 }
 
 function restoreDraft() {

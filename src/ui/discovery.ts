@@ -1,9 +1,9 @@
-import { rankGames } from '../domain/search.js';
+import { eligibleRelease, rankGames } from '../domain/search.js';
 import { num } from '../domain/scoring.js';
 import type { Game } from '../domain/models.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
-import { canonical, catalog, gameFor, gameKey, pp653Meta } from '../services/catalog.js';
-import { pp654Cover } from './game-artwork.js';
+import { canonical, catalog, gameFor, gameKey, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
+import { gameTitle, pp654Cover } from './game-artwork.js';
 import { pp653Credit, pp661Rows } from './game-search.js';
 import { navigation } from '../state/navigation.js';
 import { combined, reviewLibrary } from '../state/review-library.js';
@@ -115,7 +115,8 @@ export function pp669Recommendations() {
         weights.set(genre, (weights.get(genre) || 0) + 0.5);
     }
   return catalog
-    .filter((x) => !d.seen.has(x.id))
+    .filter(x => !d.seen.has(x.id) && !x.meta?.excludedFromSearch &&
+      (!x.exactOnly || eligibleRelease(x.meta?.label || '', x.name)))
     .map((x) => ({
       x,
       w: [...new Set(pp669Genres(x.id, x.name))].reduce((s, g) => s + (weights.get(g) || 0), 0),
@@ -198,7 +199,7 @@ export function pp670Stats() {
 export function gameResults(q = '') {
   let rows = [
     ...new Map(
-      [...catalog, ...reviewLibrary.library.map((x) => ({ id: gameKey(x), name: x.name }))].map((x) => [
+      [...reviewLibrary.library.map((x) => ({ id: gameKey(x), name: x.name })), ...catalog].map((x) => [
         x.id,
         x,
       ]),
@@ -233,6 +234,7 @@ export function pp654Open(game: Game) {
   navigation.pp654Origin = navigation.page;
   navigation.pp654Scroll = window.scrollY;
   navigation.pp654Game = game;
+  void recoverGameMetadata(game.id, game.name);
   navigation.pp654Tab = 'Friends';
   navigation.page = 'gameprofile';
   render();
@@ -252,15 +254,16 @@ export function pp654GamePage() {
     '</button><div class="pp654hero">' +
     pp654Cover(x.id) +
     '</div><h2>' +
-    esc(x.name) +
-    '</h2><div class="pp665meta">' +
+    gameTitle(x.id, x.name) +
+    '</h2><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
     [
-      ['Released', m?.released],
-      ['Developer', m?.developers?.join(', ')],
-      ['Genre', m?.genres?.join(', ')],
-      ['Platform', m?.platforms?.join(', ')],
+      ['Released', 'released', m?.released],
+      ['Developer', 'developers', m?.developers?.filter(Boolean).join(', ')],
+      ['Genre', 'genres', m?.genres?.filter(Boolean).join(', ')],
+      ['Platform', 'platforms', m?.platforms?.filter(Boolean).join(', ')],
     ]
-      .map(([k, v]) => '<div><small>' + k + '</small><span>' + esc(v || 'Unknown') + '</span></div>')
+      .map(([label, field, value]) => '<div><small>' + label + '</small><span data-game-field="' +
+        field + '">' + esc(value || 'Unknown') + '</span></div>')
       .join('') +
     '</div><div class="pp656scores pp665scores"><span>Personal score <strong style="' +
     (mine.length ? scoreStyle(mine.reduce((a, r) => a + score(r)!, 0) / mine.length) : '') +
@@ -303,6 +306,17 @@ export function pp654GamePage() {
       .join('') +
     '</div><div id="pp654community">Loading reviews…</div></div>'
   );
+}
+
+export function observeGameDetails() {
+  onGameMetadata(game => {
+    for (const node of document.querySelectorAll<HTMLElement>(
+      `[data-game-details="${game.id}"] [data-game-field]`,
+    )) {
+      const value = game.meta?.[node.dataset.gameField || ''];
+      node.textContent = (Array.isArray(value) ? value.filter(Boolean).join(', ') : String(value || '')) || 'Unknown';
+    }
+  });
 }
 
 export function selectionPage() {

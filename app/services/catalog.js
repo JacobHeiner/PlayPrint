@@ -1,34 +1,60 @@
 import { eligibleRelease } from '../domain/search.js';
+import { IGDB_CATALOG_KEY, coverUrl, igdbId, mergeCatalogPreferences, mergeGameMetadata, needsGameMetadata, validTitle } from '../domain/game-metadata.js';
+const worker = 'https://playprint-api.jaheiner18.workers.dev';
 import { readPref, writePref } from './preferences.js';
 export let catalog;
 export let demoGames;
 export let pp653Meta;
 let pp660Cache;
+const metadataListeners = new Set();
+export function onGameMetadata(listener) {
+    metadataListeners.add(listener);
+}
 export function pp660Restore() {
-    for (const x of readPref('playprint.igdbCatalog', []) || []) {
-        if (!x.id?.startsWith('igdb:') || !eligibleRelease(x.meta?.label || '', x.name))
+    if (!catalog)
+        return;
+    const stored = readPref(IGDB_CATALOG_KEY, []);
+    if (!Array.isArray(stored))
+        return;
+    for (const game of stored) {
+        if (typeof game?.id !== 'string' || igdbId(game.id) === undefined)
             continue;
-        pp660Register(x);
+        const name = typeof game.name === 'string' && game.name ? game.name : game.id;
+        pp660Register({ ...game, name, exactOnly: game.exactOnly || !eligibleRelease(game.meta?.label || '', name) });
     }
 }
 export function pp660Register(x) {
-    let old = catalog.find((y) => y.id === x.id);
+    const old = catalog.find((y) => y.id === x.id);
+    const previousName = old?.name;
+    const previousMeta = old?.meta;
+    const next = old && igdbId(x.id) !== undefined ? mergeGameMetadata(old, x) : x;
+    if (old && JSON.stringify(old) === JSON.stringify(next))
+        return old;
     if (old)
-        Object.assign(old, x);
-    else {
-        catalog.push(x);
-        demoGames.push(x.name);
+        Object.assign(old, next);
+    else
+        catalog.push(next);
+    if (previousName && previousName !== next.name && !catalog.some(g => g.name === previousName)) {
+        const index = demoGames.indexOf(previousName);
+        if (index >= 0)
+            demoGames.splice(index, 1);
+        if (pp653Meta.get(canonical(previousName)) === previousMeta)
+            pp653Meta.delete(canonical(previousName));
     }
-    pp653Meta.set(x.id, x.meta);
-    if (!pp653Meta.has(canonical(x.name)))
-        pp653Meta.set(canonical(x.name), x.meta);
-    return old || x;
+    if (!next.exactOnly && !demoGames.includes(next.name))
+        demoGames.push(next.name);
+    pp653Meta.set(next.id, next.meta);
+    const key = canonical(next.name);
+    if (!pp653Meta.get(key) || pp653Meta.get(key) === previousMeta)
+        pp653Meta.set(key, next.meta);
+    const game = old || next;
+    if (igdbId(game.id) !== undefined)
+        for (const listener of metadataListeners)
+            listener(game);
+    return game;
 }
 export function pp660Save() {
-    writePref('playprint.igdbCatalog', catalog
-        .filter((x) => x.id.startsWith('igdb:'))
-        .map((x) => ({ ...x, meta: pp653Meta.get(x.id) || x.meta }))
-        .slice(-500));
+    writePref(IGDB_CATALOG_KEY, JSON.parse(mergeCatalogPreferences(JSON.stringify(catalog.filter(x => igdbId(x.id) !== undefined)), JSON.stringify(readPref(IGDB_CATALOG_KEY, [])))));
 }
 export const canonical = (n) => n
     .trim()
@@ -36,10 +62,12 @@ export const canonical = (n) => n
     .replace(/[’']/g, '')
     .replace(/^the legend of zelda: /, '');
 export function gameFor(n) {
-    return catalog.find((x) => x.id === n) || catalog.find((x) => canonical(x.name) === canonical(n));
+    return catalog.find((x) => x.id === n) || (/^igdb:/i.test(n) ? undefined : catalog.find((x) => !x.exactOnly && canonical(x.name) === canonical(n)));
 }
 export function gameKey(x) {
-    return x.gameId || gameFor(x.name)?.id || 'custom:' + canonical(x.name);
+    const game = x.gameId ? undefined : gameFor(x.name);
+    return x.gameId || (game?.exactOnly ? undefined : game?.id) ||
+        'custom:' + canonical(x.name);
 }
 export function loadGameCatalog() {
     catalog = [
@@ -72,10 +100,10 @@ export function loadGameCatalog() {
     pp653Meta = new Map();
     pp660Cache = new Map();
 }
-export async function fetchGameMatches(q, key) {
+export async function fetchGameMatches(q, key, signal) {
     let rows = pp660Cache.get(key);
     if (!rows) {
-        const res = await fetch('https://playprint-api.jaheiner18.workers.dev/search?q=' + encodeURIComponent(q));
+        const res = await fetch(worker + '/search?q=' + encodeURIComponent(q), { signal });
         if (!res.ok)
             throw Error('search');
         rows = await res.json();
@@ -90,31 +118,9 @@ export async function fetchGameMatches(q, key) {
 }
 export function mapGameMatches(rows) {
     const games = rows
-        .filter((x) => Number.isInteger(x.id) && typeof x.name === 'string' && !x.version_parent && (!x.parent_game || x.category === 8 || x.category === 9 || /^(remake|remaster)$/i.test(x.game_type?.type || x.releaseLabel || '')) && (typeof x.category !== 'number' || [0, 8, 9].includes(x.category)) && eligibleRelease(x.game_type?.type || x.releaseLabel || (x.category === 0 ? 'Main Game' : x.category === 8 ? 'Remake' : x.category === 9 ? 'Remaster' : ''), x.name))
-        .map((x) => {
-        const cover = /^[a-zA-Z0-9]+$/.test(x.cover?.image_id || '')
-            ? 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + x.cover?.image_id + '.jpg'
-            : '';
-        return {
-            id: 'igdb:' + x.id,
-            name: x.name,
-            cover,
-            meta: {
-                image: cover,
-                released: x.first_release_date
-                    ? new Date(x.first_release_date * 1000).toISOString().slice(0, 10)
-                    : '',
-                developers: (x.involved_companies || [])
-                    .filter((y) => y.developer)
-                    .map((y) => y.company?.name)
-                    .filter(Boolean),
-                genres: (x.genres || []).map((y) => y.name),
-                platforms: (x.platforms || []).map((y) => y.name),
-                summary: x.summary || '',
-                label: x.game_type?.type || x.releaseLabel || (x.category === 0 ? 'Main Game' : x.category === 8 ? 'Remake' : x.category === 9 ? 'Remaster' : ''),
-            },
-        };
-    });
+        .filter(x => Number.isSafeInteger(x?.id) && x.id > 0 && typeof x.name === 'string' &&
+        !excludedRelease(x) && eligibleRelease(releaseLabel(x), x.name))
+        .map(mapGame);
     const names = new Set();
     const unique = games.filter((x) => {
         const k = x.id;
@@ -124,4 +130,177 @@ export function mapGameMatches(rows) {
         return true;
     });
     return unique;
+}
+function releaseLabel(row) {
+    return row.game_type?.type || row.releaseLabel ||
+        (row.category === 0 ? 'Main Game' : row.category === 8 ? 'Remake' : row.category === 9 ? 'Remaster' : '');
+}
+function excludedRelease(row) {
+    const standaloneType = row.category === 8 || row.category === 9 || /^(remake|remaster)$/i.test(releaseLabel(row));
+    return Boolean(row.version_parent || (row.parent_game && !standaloneType) ||
+        (typeof row.category === 'number' && ![0, 8, 9].includes(row.category)));
+}
+function mapGame(row) {
+    const id = 'igdb:' + row.id;
+    const cover = /^[a-zA-Z0-9]+$/.test(row.cover?.image_id || '')
+        ? 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + row.cover?.image_id + '.jpg'
+        : '';
+    const date = new Date(Number(row.first_release_date) * 1000);
+    const names = (items) => Array.isArray(items) ? items.map(item => item?.name).filter((name) => typeof name === 'string' && Boolean(name.trim())) : [];
+    const developers = Array.isArray(row.involved_companies)
+        ? row.involved_companies.filter(item => item?.developer === true).map(item => item.company || {})
+        : [];
+    return {
+        id,
+        name: validTitle(row.name, id) ? row.name : id,
+        cover,
+        meta: {
+            image: cover,
+            released: typeof row.first_release_date === 'number' && Number.isFinite(date.getTime())
+                ? date.toISOString().slice(0, 10) : '',
+            developers: names(developers),
+            genres: names(row.genres),
+            platforms: names(row.platforms),
+            summary: typeof row.summary === 'string' ? row.summary : '',
+            label: typeof releaseLabel(row) === 'string' ? releaseLabel(row) : '',
+            ...(excludedRelease(row) ? { excludedFromSearch: true } : {}),
+        },
+    };
+}
+const recoveryJobs = new Map();
+const queue = [];
+let queueTimer;
+let recoveryActive = 0;
+let recoveryResumeAt = 0;
+const retryAfter = new Map();
+const cooldownKey = 'playprint.igdbRecovery.v1';
+const day = 24 * 60 * 60 * 1000;
+function drainRecoveryQueue() {
+    if (!queue.length || queueTimer !== undefined || recoveryActive >= 2)
+        return;
+    queueTimer = setTimeout(() => {
+        queueTimer = undefined;
+        if (Date.now() < recoveryResumeAt) {
+            drainRecoveryQueue();
+            return;
+        }
+        recoveryActive++;
+        queue.shift()();
+        drainRecoveryQueue();
+    }, Math.max(300, recoveryResumeAt - Date.now()));
+}
+export function queueRecovery(load) {
+    return new Promise((resolve, reject) => {
+        queue.push(() => {
+            load().then(resolve, reject).finally(() => {
+                recoveryActive--;
+                drainRecoveryQueue();
+            });
+        });
+        drainRecoveryQueue();
+    });
+}
+async function lookupExact(numericId) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const response = await queueRecovery(async () => {
+                const result = await fetch(worker + '/game?id=' + numericId, { signal: AbortSignal.timeout(8000) });
+                if (result.status === 429) {
+                    const header = result.headers.get('Retry-After');
+                    const seconds = Number(header);
+                    const delay = header && Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header || '') - Date.now();
+                    recoveryResumeAt = Math.max(recoveryResumeAt, Date.now() + Math.max(5000, delay || 0));
+                }
+                return result;
+            });
+            if (response.status === 404 || (response.status >= 400 && response.status < 500 &&
+                response.status !== 408 && response.status !== 429))
+                return;
+            if (!response.ok)
+                throw Error('Game lookup failed');
+            const row = await response.json();
+            return row?.id === numericId ? mapGame(row) : undefined;
+        }
+        catch {
+            if (attempt === 1)
+                throw Error('Game lookup temporarily unavailable');
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+    }
+}
+export function recoverGameMetadata(id, fallback = id) {
+    const numericId = igdbId(id);
+    const game = gameFor(id);
+    if (numericId === undefined || (game && !needsGameMetadata(game)))
+        return Promise.resolve(game);
+    const existing = recoveryJobs.get(id);
+    if (existing)
+        return existing;
+    const cooldowns = readPref(cooldownKey, {});
+    if (Date.now() < Math.max(retryAfter.get(id) || 0, cooldowns[id] || 0))
+        return Promise.resolve(game);
+    const job = (async () => {
+        try {
+            const recovered = await lookupExact(numericId);
+            if (recovered) {
+                const current = gameFor(id);
+                const base = current
+                    ? { ...current, exactOnly: current.exactOnly || !validTitle(current.name, id) ||
+                            !eligibleRelease(current.meta?.label || '', current.name) }
+                    : { id, name: fallback, exactOnly: true };
+                const merged = mergeGameMetadata(base, recovered);
+                if (current ? JSON.stringify(current) !== JSON.stringify(merged) : validTitle(merged.name, id) ||
+                    coverUrl(merged.cover) || Object.values(merged.meta || {}).some(value => Array.isArray(value) ? value.length > 0 : Boolean(value))) {
+                    pp660Register(merged);
+                    pp660Save();
+                }
+            }
+            const stored = gameFor(id);
+            if (!stored || needsGameMetadata(stored)) {
+                const until = Date.now() + day;
+                retryAfter.set(id, until);
+                const active = Object.entries(readPref(cooldownKey, {}))
+                    .filter(([, expiry]) => expiry > Date.now());
+                writePref(cooldownKey, { ...Object.fromEntries(active), [id]: until });
+            }
+            return stored;
+        }
+        catch {
+            retryAfter.set(id, Date.now() + 5 * 60 * 1000);
+            return gameFor(id);
+        }
+    })().finally(() => recoveryJobs.delete(id));
+    recoveryJobs.set(id, job);
+    return job;
+}
+export function recoverSavedGameMetadata() {
+    function visit(value) {
+        if (typeof value === 'string') {
+            if (igdbId(value) !== undefined)
+                void recoverGameMetadata(value);
+            return;
+        }
+        if (Array.isArray(value)) {
+            value.forEach(visit);
+            return;
+        }
+        if (!value || typeof value !== 'object')
+            return;
+        const record = value;
+        const id = record.gameId || record.id;
+        if (typeof id === 'string' && igdbId(id) !== undefined) {
+            void recoverGameMetadata(id, typeof record.name === 'string' ? record.name : id);
+        }
+        for (const key of ['games', 'tiers', 'pool', 'list', 'd', 'cover', 'coverId']) {
+            const entry = record[key];
+            if (key === 'tiers' && entry && typeof entry === 'object')
+                Object.values(entry).forEach(visit);
+            else
+                visit(entry);
+        }
+    }
+    for (const key of ['reviews.v1', 'draft.v1', 'activity.v1', 'backlog.v1', 'favorites',
+        'journal.v1', 'journalPins', 'collections.v6', 'tierlists.v6', 'tierDrafts', 'customGames']) {
+        visit(readPref('playprint.' + key, []));
+    }
 }

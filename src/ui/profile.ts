@@ -1,3 +1,4 @@
+import { gameTitle } from './game-artwork.js';
 import type { ActivityEvent } from '../domain/models.js';
 import type { PlayerProfile } from '../domain/models.js';
 import { gameKey } from '../services/catalog.js';
@@ -218,7 +219,7 @@ export function pp64statusCard() {
     playing = a.filter((x) => x.status === 'Playing'),
     x = playing[0] || a.find((x) => Date.now() - x.time < 172800000);
   return x
-    ? `<button class="pp64status" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}">${pp64mark(x.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(x, true))}</strong><span class="pp688viewport"><strong class="pp688title">${esc(x.name)}</strong></span></span></button>`
+    ? `<button class="pp64status" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}">${pp64mark(x.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(x, true))}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(x.gameId, x.name)}</strong></span></span></button>`
     : '';
 }
 

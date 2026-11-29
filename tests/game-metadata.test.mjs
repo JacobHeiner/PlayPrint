@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mergeCatalogPreferences, needsGameMetadata } from '../app/domain/game-metadata.js';
+import { rankGames } from '../app/domain/search.js';
+import {
+  gameFor, gameKey, loadGameCatalog, mapGameMatches, onGameMetadata,
+  pp660Restore, recoverGameMetadata, recoverSavedGameMetadata,
+} from '../app/services/catalog.js';
+import { session } from '../app/services/runtime.js';
+import { combined, loadReviewLibrary } from '../app/state/review-library.js';
+
+const catalogKey = 'playprint.igdbCatalog';
+const cover = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co123.jpg';
+const record = (id, overrides = {}) => ({
+  id, name: 'Saved game', cover,
+  meta: { image: cover, released: '2001-01-01', developers: ['Studio'], genres: ['Action'],
+    platforms: ['PC'], summary: 'Description', label: 'Main Game' },
+  ...overrides,
+});
+const workerRow = (id, overrides = {}) => ({
+  id, name: 'Recovered ' + id, cover: { image_id: 'co123' }, first_release_date: 978307200,
+  involved_companies: [{ developer: true, company: { name: 'Studio' } }],
+  genres: [{ name: 'Action' }], platforms: [{ name: 'PC' }], summary: 'Description',
+  game_type: { type: 'Main Game' },
+  ...overrides,
+});
+
+test('account merge preserves unrelated IDs, fills blanks, and keeps valid fields', () => {
+  const a = [record('igdb:1', { name: 'igdb:1', meta: { genres: ['Existing'], summary: '' } }), record('igdb:2')];
+  const b = [record('igdb:1'), record('igdb:3')];
+  const merged = JSON.parse(mergeCatalogPreferences(JSON.stringify(a), JSON.stringify(b)));
+  assert.deepEqual(merged.map(game => game.id), ['igdb:1', 'igdb:2', 'igdb:3']);
+  assert.equal(merged[0].name, 'Saved game');
+  assert.equal(merged[0].meta.summary, 'Description');
+  assert.deepEqual(merged[0].meta.genres, ['Existing']);
+  assert.equal(mergeCatalogPreferences(JSON.stringify(merged), JSON.stringify(b)), JSON.stringify(merged));
+});
+
+test('recovery uses exact identity, deduplicates views, preserves reviews, and survives reload', async t => {
+  const getReview = (gameId, name) => ({
+    id: gameId, gameId, name, saved: 1, overall: 7, deep: false, weights: [],
+    details: [], direct: [], awards: {}, note: '', cursor: [], collapsed: [], expanded: [],
+  });
+  const reviews = [getReview('igdb:1020', 'igdb:1020'), getReview('igdb:1021', 'Already named')];
+  const storedReviews = JSON.stringify(reviews);
+  const prefs = new Map([
+    ['playprint.reviews.v1', storedReviews],
+    ['playprint.tierlists.v6', JSON.stringify([{ tiers: { S: ['igdb:1022'] }, pool: [] }])],
+    [catalogKey, JSON.stringify([
+      record('igdb:1020', { name: 'igdb:1020', cover: '', meta: {} }),
+      record('igdb:1021', { name: 'Already named', meta: { developers: ['Existing studio'] } }),
+      record('igdb:1023'),
+    ])],
+  ]);
+  session.storage = { read: key => prefs.get(key) ?? null, write: (key, value) => prefs.set(key, value) };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async value => {
+    const url = new URL(value);
+    assert.equal(url.pathname, '/game');
+    const id = Number(url.searchParams.get('id'));
+    requests.push(id);
+    if (id === 1024) return new Response(null, { status: 404 });
+    if (id === 1025) return Response.json(workerRow(2000));
+    if (id === 1026 && requests.filter(value => value === id).length === 1) throw Error('offline');
+    if (id === 1027) return Response.json({ id, name: '', genres: null });
+    return Response.json(workerRow(id, id === 1022 ? { game_type: { type: 'DLC Addon' } } : {}));
+  });
+  loadGameCatalog();
+  pp660Restore();
+  loadReviewLibrary();
+  const ranking = combined();
+  recoverSavedGameMetadata();
+
+  const coverUpdates = [];
+  const titleUpdates = [];
+  onGameMetadata(game => { if (game.id === 'igdb:1020') coverUpdates.push(game.cover); });
+  onGameMetadata(game => { if (game.id === 'igdb:1020') titleUpdates.push(game.name); });
+  const first = recoverGameMetadata('igdb:1020');
+  assert.equal(first, recoverGameMetadata('igdb:1020'));
+  const [recovered] = await Promise.all([
+    first, recoverGameMetadata('igdb:1021'), recoverGameMetadata('igdb:1022'),
+    recoverGameMetadata('igdb:1023'), recoverGameMetadata('igdb:1024'),
+    recoverGameMetadata('igdb:1025'), recoverGameMetadata('igdb:1026'),
+    recoverGameMetadata('igdb:1027'), recoverGameMetadata('igdb:invalid'),
+  ]);
+
+  assert.equal(recovered.name, 'Recovered 1020');
+  assert.equal(needsGameMetadata(recovered), false);
+  assert.deepEqual(coverUpdates, [cover]);
+  assert.deepEqual(titleUpdates, ['Recovered 1020']);
+  assert.equal(gameFor('igdb:1021').name, 'Already named');
+  assert.equal(gameFor('igdb:1021').meta.summary, 'Description');
+  assert.deepEqual(gameFor('igdb:1021').meta.developers, ['Existing studio']);
+  assert.equal(gameFor('igdb:1022').meta.label, 'DLC Addon');
+  assert.equal(gameFor('igdb:1024'), undefined);
+  assert.equal(gameFor('igdb:1025'), undefined);
+  assert.equal(gameFor('igdb:1027'), undefined);
+  assert.ok(gameFor('igdb:1026'));
+  assert.equal(gameKey({ name: 'Recovered 1022' }), 'custom:recovered 1022');
+  assert.deepEqual(combined(), ranking);
+  assert.equal(prefs.get('playprint.reviews.v1'), storedReviews);
+
+  loadGameCatalog();
+  pp660Restore();
+  assert.equal(gameFor('igdb:1020').meta.image, cover);
+  assert.ok(gameFor('igdb:1022'));
+  const search = rankGames([gameFor('igdb:1020'), gameFor('igdb:1022')], 'Recovered');
+  assert.deepEqual(search.map(game => game.id), ['igdb:1020']);
+  assert.deepEqual(mapGameMatches([workerRow(4), workerRow(5, { category: 1 })]).map(game => game.id), ['igdb:4']);
+  await recoverGameMetadata('igdb:1020');
+  await recoverGameMetadata('igdb:1024');
+  assert.deepEqual(requests.sort((a, b) => a - b), [1020, 1021, 1022, 1024, 1025, 1026, 1026, 1027]);
+});

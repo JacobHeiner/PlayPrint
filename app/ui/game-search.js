@@ -2,14 +2,13 @@ import { rankGames, searchQueries, relevance } from '../domain/search.js';
 import { community } from '../services/runtime.js';
 import { demoGames, gameFor } from '../services/catalog.js';
 import { ico } from './icons.js';
-import { canonical, catalog, fetchGameMatches, mapGameMatches, pp653Meta, pp660Register, pp660Restore, pp660Save, } from '../services/catalog.js';
+import { canonical, catalog, fetchGameMatches, mapGameMatches, pp653Meta, pp660Register, pp660Save, } from '../services/catalog.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { esc } from './dom.js';
 import { gameResults } from './discovery.js';
-import { pp654Cover } from './game-artwork.js';
+import { gameTitle, pp654Cover } from './game-artwork.js';
 const pendingSearches = new WeakMap();
 export async function pp653Load() {
-    pp660Restore();
     const el = document.querySelector('#gameresults');
     if (el)
         el.innerHTML = gameResults(document.querySelector('#gamesearch')?.value || '');
@@ -27,7 +26,7 @@ export function pp661Rows(rows, attr, byId = false) {
                     '">' +
                     pp654Cover(x.id) +
                     '<span class="pp661text"><strong>' +
-                    esc(x.name) +
+                    gameTitle(x.id, x.name) +
                     '</strong><small>' +
                     esc([m.released?.slice(0, 4), m.label === 'Main Game' ? 'Original release' : m.label]
                         .filter(Boolean)
