@@ -1,3 +1,4 @@
+import { pp660Search, pp653Credit } from './game-search.js';
 import { relevance } from '../domain/search.js';
 import { v626image, v625exportPreview } from './tier-export.js';
 import { bonus, groups, num, score, tier } from '../domain/scoring.js';
@@ -172,10 +173,14 @@ export function v6newDraft() {
         pool: [],
     };
 }
+let pickerRows = null;
+function pickerTiles(rows) {
+    return rows.map(g => '<div class="v6tile"><button data-v6="pick:' + esc(g.id) + '" aria-label="' + esc(g.name) + '">' + v6cover(g.id, tierLists.v6pick.ids.includes(g.id)) + '</button></div>').join('');
+}
 function v6picker() {
     let ids = v6games().filter((g) => (!tierLists.v6pick.scope || v6col(tierLists.v6pick.scope)?.games.includes(g.id)) &&
         (!v6query.trim() || relevance(g.name, v6query) > 0));
-    return `<div class="v6"><h3>Select Games</h3>${tierLists.v6pick.type !== 'collection' ? `<button data-v624="import">${v623svg('folder')} Import from GameShelf ›</button><button data-v624="allgames">Full Library</button>` : ''}<div class="v6tabs v61pickerbar ${tierLists.v6pick.ids.length ? 'v623show' : ''}">${v6b('pickcancel', 'Cancel')}${v6b('pickdone', tierLists.v6pick.ids.length === 1 ? 'Add Game' : 'Add ' + tierLists.v6pick.ids.length + ' Games', true)}</div><input id="v6search" placeholder="Search games" value="${esc(v6query)}"><div id="v6results" class="v6grid">${ids.map((g) => v6tile(g.id, 'pick:' + g.id, tierLists.v6pick.ids.includes(g.id))).join('')}</div></div>`;
+    return `<div class="v6"><h3>Select Games</h3>${tierLists.v6pick.type !== 'collection' ? `<button data-v624="import">${v623svg('folder')} Import from GameShelf ›</button><button data-v624="allgames">Full Library</button>` : ''}<div class="v6tabs v61pickerbar ${tierLists.v6pick.ids.length ? 'v623show' : ''}">${v6b('pickcancel', 'Cancel')}${v6b('pickdone', tierLists.v6pick.ids.length === 1 ? 'Add Game' : 'Add ' + tierLists.v6pick.ids.length + ' Games', true)}</div><input id="v6search" placeholder="Search games" value="${esc(v6query)}"><div id="v6results" class="v6grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${pickerTiles(v6query.trim() && pickerRows ? pickerRows : ids)}</div></div>`;
 }
 function v624LegacyRank() {
     if (tierLists.v6pick)
@@ -251,6 +256,7 @@ function v6refresh() {
 function v6openPicker(type, ids = [], scope = '') {
     tierLists.v6pick = { type, ids: [...ids], scope };
     v6query = '';
+    pickerRows = null;
     v6refresh();
 }
 let v6hold = null;
@@ -1162,10 +1168,17 @@ export function loadTierListsAndAttachHandlers() {
             tierLists.v6draft.name = e.target.value;
         if (e.target.id === 'v6search') {
             v6query = e.target.value;
+            pickerRows = null;
             let tmp = document.createElement('div');
             tmp.innerHTML = v6picker();
             root.querySelector('#v6results').innerHTML =
                 tmp.querySelector('#v6results').innerHTML;
+            const el = root.querySelector('#v6results');
+            if (!tierLists.v6pick.scope) pp660Search(e.target, el, rows => {
+                pickerRows = rows;
+                el.innerHTML = pickerTiles(rows) || '<p class="muted">No matching games found.</p>';
+                if (rows.length) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1">' + pp653Credit() + '</div>');
+            });
         }
     }, true);
     root.addEventListener('change', (e) => {
