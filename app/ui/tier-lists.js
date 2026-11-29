@@ -1174,11 +1174,13 @@ export function loadTierListsAndAttachHandlers() {
             root.querySelector('#v6results').innerHTML =
                 tmp.querySelector('#v6results').innerHTML;
             const el = root.querySelector('#v6results');
-            if (!tierLists.v6pick.scope) pp660Search(e.target, el, rows => {
-                pickerRows = rows;
-                el.innerHTML = pickerTiles(rows) || '<p class="muted">No matching games found.</p>';
-                if (rows.length) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1">' + pp653Credit() + '</div>');
-            });
+            if (!tierLists.v6pick.scope)
+                pp660Search(e.target, el, rows => {
+                    pickerRows = rows;
+                    el.innerHTML = pickerTiles(rows) || '<p class="muted">No matching games found.</p>';
+                    if (rows.length)
+                        el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1">' + pp653Credit() + '</div>');
+                });
         }
     }, true);
     root.addEventListener('change', (e) => {
