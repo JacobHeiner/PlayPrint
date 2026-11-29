@@ -805,6 +805,15 @@ html:not([data-theme='light']) .pp64status strong {
   align-items: center;
   gap: 6px;
 }
+.pp642home #pp652feed .pp64post {
+  background-color: var(--feed-card-background, var(--pp646card));
+  color: var(--pp646ink);
+  border-radius: 16px;
+  border: 0;
+  margin: 10px 0;
+  padding: 12px;
+  box-sizing: border-box;
+}
 .pp645pinrow .pp64pick {
   flex: 1;
   min-width: 0;
@@ -892,7 +901,6 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
   background: transparent !important;
   color: var(--pp646ink);
 }
-.pp642home .pp64post,
 .pp644activity .pp64row,
 .pp645pinrow,
 .v6shelves .v6box,

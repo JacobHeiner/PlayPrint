@@ -1,3 +1,4 @@
+import { highlightReview, observeFeedHighlights } from './feed-highlights.js';
 import type { Page, Rating } from '../domain/models.js';
 interface LocalEngagement {
   liked: boolean;
@@ -197,94 +198,6 @@ function pp679Extras(id: string, comments = false) {
   );
 }
 
-const pp686Week = 604800000;
-
-let pp686Cache: Map<string, Map<string, number>>;
-
-let pp686Watching: Map<HTMLElement, { start: number; timer: number | null }>;
-
-function pp686Store(): [string, Map<string, number>] {
-  const key = 'playprint.seenFeed.v1.' + (session.uid || 'guest');
-  if (!pp686Cache.has(key)) {
-    let rows: [string, number][] = [];
-    try {
-      rows = JSON.parse(localStorage.getItem(key) || '[]');
-    } catch {}
-    pp686Cache.set(
-      key,
-      new Map(
-        Array.isArray(rows)
-          ? rows.filter(
-              (x) =>
-                Array.isArray(x) &&
-                typeof x[0] === 'string' &&
-                Number.isFinite(x[1]) &&
-                Date.now() - x[1] < pp686Week,
-            )
-          : [],
-      ),
-    );
-  }
-  return [key, pp686Cache.get(key)!];
-}
-
-function pp686New(x: ActivityPost, id: string) {
-  const t = Number(x.time);
-  return (
-    !x.local &&
-    x.authorId !== session.uid &&
-    Number.isFinite(t) &&
-    t <= Date.now() &&
-    Date.now() - t < pp686Week &&
-    !pp686Store()[1]!.has(id)
-  );
-}
-
-function pp686Seen(id: string) {
-  const [key, m] = pp686Store();
-  m!.set(id, Date.now());
-  for (const [k, t] of m!) if (Date.now() - t >= pp686Week) m!.delete(k);
-  while (m!.size > 2000) m!.delete(m!.keys().next().value!);
-  try {
-    localStorage.setItem(key, JSON.stringify([...m]));
-  } catch {}
-  document.querySelectorAll<HTMLElement>('[data-686new]').forEach((el) => {
-    if (el.dataset['686new'] === id) {
-      el.classList.remove('pp686new');
-      el.removeAttribute('data-686new');
-      pp686Stop(el);
-    }
-  });
-}
-
-function pp686Stop(el: HTMLElement) {
-  const s = pp686Watching.get(el);
-  if (s) {
-    clearTimeout(s.timer!);
-    pp686Watching.delete(el);
-    pp686Observer.unobserve(el);
-  }
-}
-
-let pp686Observer: IntersectionObserver;
-
-function pp686Scan() {
-  for (const el of pp686Watching.keys())
-    if (!el.isConnected || !el.closest<HTMLElement>('.pp642home') || !el.hasAttribute('data-686new'))
-      pp686Stop(el);
-  document.querySelectorAll<HTMLElement>('.pp642home [data-686new]').forEach((el) => {
-    if (pp686Store()[1]!.has(el.dataset['686new']!)) {
-      el.classList.remove('pp686new');
-      el.removeAttribute('data-686new');
-      return;
-    }
-    if (!pp686Watching.has(el)) {
-      pp686Watching.set(el, { start: 0, timer: null });
-      pp686Observer.observe(el);
-    }
-  });
-}
-
 export function pp656Card(x: ActivityPost, expanded = false, history = false) {
   let id = x.local
     ? x.type === 'review'
@@ -302,7 +215,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false) {
   return (
     '<article class="pp64post pp656card ' +
     (expanded ? 'pp665expanded' : 'pp665compact') +
-    (!expanded && pp686New(x, id!) ? ' pp686new" data-686new="' + esc(id) : '') +
+    (!expanded && !history && highlightReview(x, id!) ? ' pp686new" data-686new="' + esc(id) : '') +
     '"><div class="pp656head"><button class="pp656author" ' +
     (x.local ? 'data-656self' : 'data-651open="' + esc(x.authorId) + '"') +
     '>' +
@@ -487,16 +400,9 @@ function pp656Refresh() {
 }
 
 export function pp64home() {
-  let p = pp64profile(),
-    feed = pp655Tab,
-    rows = [
-      ...pp64events().map((x) => ({ ...x, type: 'status' as const })),
-      ...reviewLibrary.library
-        .slice()
-        .sort((a, b) => b.saved - a.saved)
-        .map((x) => ({ ...x, time: x.saved, type: 'review' as const })),
-    ].sort((a, b) => b.time - a.time);
-  return `<div class="profileview pp642home"><div class="pp642feedbar"><div class="pp64tabs pp642feedtabs" role="tablist" style="--feed-index:${['Friends', 'Popular', 'Global'].indexOf(feed)}">${['Friends', 'Popular', 'Global'].map((x) => `<button role="tab" aria-selected="${feed === x}" data-64="feed" data-id="${x}" class="${feed === x ? 'chosen' : ''}">${pp655Icon(x)}<span>${x}</span></button>`).join('')}</div></div><div class="pp655body"><div id="pp652feed" aria-live="polite">Connecting to community…</div>${feed === 'Friends' ? rows.map((x) => pp656Card({ ...x, displayName: p.name, local: true, gameId: x.type === 'review' ? gameKey(x) : x.gameId, score: x.type === 'review' ? score(x) : 0 }, false)).join('') : ''}</div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
+  const feed = pp655Tab;
+  const tabs = ['Friends', 'Popular', 'Global'];
+  return `<div class="profileview pp642home"><div class="pp642feedbar"><div class="pp64tabs pp642feedtabs" role="tablist" style="--feed-index:${tabs.indexOf(feed)}">${tabs.map((x) => `<button role="tab" aria-selected="${feed === x}" data-64="feed" data-id="${x}" class="${feed === x ? 'chosen' : ''}">${pp655Icon(x)}<span>${x}</span></button>`).join('')}</div><div class="feed-new-wrap"><button type="button" data-feed-new hidden></button></div></div><div class="pp655body"><div id="pp652feed">Connecting to community…</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
 }
 
 // Local social data boundary; future account integration belongs here.
@@ -629,40 +535,7 @@ export function attachFeedNotifications() {
     },
     true,
   );
-  pp686Cache = new Map();
-  pp686Watching = new Map();
-  pp686Observer = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        const el = e.target as HTMLElement,
-          s = pp686Watching.get(el);
-        if (!s) continue;
-        const visible =
-          e.isIntersecting &&
-          e.intersectionRect.height >=
-            Math.min(e.boundingClientRect.height, e.rootBounds?.height || innerHeight) * 0.5;
-        if (visible && !document.hidden) {
-          if (!s.start) {
-            s.start = performance.now();
-            s.timer = setTimeout(() => {
-              if (el.isConnected && !document.hidden && el.dataset['686new']) pp686Seen(el.dataset['686new']);
-            }, 30000);
-          }
-        } else if (s.start) {
-          clearTimeout(s.timer!);
-          if (!document.hidden && performance.now() - s.start >= 1000 && el.dataset['686new'])
-            pp686Seen(el.dataset['686new']);
-          s.start = 0;
-        }
-      }
-    },
-    { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] },
-  );
-  new MutationObserver(pp686Scan).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('visibilitychange', () => {
-    for (const el of [...pp686Watching.keys()]) pp686Stop(el);
-    if (!document.hidden) pp686Scan();
-  });
+  observeFeedHighlights();
 }
 
 export function attachFeedActions() {
@@ -708,7 +581,6 @@ export function attachFeedActions() {
         x = pp656Posts.get(id!);
       if (!x) return;
       if (b.hasAttribute('data-656expand') || b.hasAttribute('data-656detail')) {
-        if (pp686New(x, id!)) pp686Seen(id!);
         activityView.pp656Selected = x;
         pp665Return = navigation.page;
         activityView.pp656Scroll = window.scrollY;

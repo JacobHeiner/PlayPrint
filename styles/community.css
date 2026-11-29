@@ -119,13 +119,6 @@
   position: relative;
   min-width: 0;
 }
-.pp655ghost {
-  position: absolute;
-  left: 0;
-  right: 0;
-  pointer-events: none;
-  z-index: 1;
-}
 @media (prefers-reduced-motion: reduce) {
   .pp642feedtabs:before {
     transition: none;
@@ -565,3 +558,53 @@
 html {
   overscroll-behavior-y: none;
 }
+
+.feed-new-wrap {
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.feed-new-wrap button {
+  margin-top: 6px;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: #1659b8;
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 3px 12px #0004;
+  pointer-events: auto;
+}
+
+.feed-divider {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  margin: 16px 0;
+}
+
+.feed-next-page {
+  display: block;
+  margin: 16px auto;
+}
+
+#pp652feed .pp656card {
+  --feed-highlight: color-mix(in srgb, #4186ed 14%, var(--pp646card));
+  --feed-pulse: color-mix(in srgb, #4186ed 34%, var(--pp646card));
+  transition: background-color 450ms ease;
+}
+
+#pp652feed .pp656card.pp686new {
+  --feed-card-background: var(--feed-highlight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pp652feed .pp656card {
+    transition: none;
+  }
+}
+
+.feed-new-wrap button[hidden] { display: none; }

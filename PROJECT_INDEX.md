@@ -275,3 +275,26 @@ Search filters known nonstandard release labels and deduplicates normalized titl
 
 ## Search eligibility (V6.9.3)
 Filter known unofficial title markers and regional edition suffixes. Use legacy IGDB category, parent_game and version_parent when supplied by the existing Worker. Worker source is not changed; absent metadata limits classification. Existing review identities remain unchanged.
+
+## Community feeds (V6.9.11)
+
+`src/services/review-feeds.ts` owns cursor pagination. Global reads the activity
+timeline in bounded pages. Friends needs one indexed head lookup per followed
+account to order every friend's latest review, and loads older reviews only after
+that group. `src/services/community-feed.ts` caches the loaded pages and checks
+the rank index for new publications. `src/ui/feed-highlights.ts` tracks visibility
+and persists viewed review IDs locally per account.
+
+Popular uses server-maintained review ranks. Before enabling the full feed in
+production, deploy Firestore rules and indexes and the two ranking functions.
+Wait for indexes to finish building, then backfill ranks with an authorized
+Application Default Credentials account from the repository root.
+
+```sh
+firebase deploy --project playprint-4fae8 --only firestore:rules,firestore:indexes,functions:syncNewReviewRank,functions:syncReviewReactionRank
+npm install --prefix functions
+node functions/backfill-review-ranks.js playprint-4fae8
+```
+
+The backfill is safe to restart. It recomputes each rank from existing posts and
+reactions without changing those records.

@@ -68,6 +68,10 @@ service cloud.firestore {
       allow delete: if owner(resource.data.from);
     }
 
+    match /apps/playprint/reviewRanks/{postId} {
+      allow read: if true;
+    }
+
     match /apps/playprint/activity/{postId} {
       allow read: if true;
       function validPost() {

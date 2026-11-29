@@ -1,6 +1,12 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.11', 'A better community feed', [
+    'See each friend’s latest review first, then your own latest review and older reviews from friends',
+    'Browse more reviews as you scroll Global and see recent favorites ranked by likes in Popular',
+    'Choose when to load new reviews and spot them with a blue highlight that fades as you read',
+    'Switch feed tabs with a smooth slide and pick up where you left off',
+  ]],
   ['6.9.10', 'Automatic game metadata recovery', [
     'Restore missing titles, covers, and game details using saved IGDB IDs',
     'Share recovered game details across signed-in devices',

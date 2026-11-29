@@ -1,3 +1,6 @@
+import { friendsOrder, newest, popularOrder, reviewWeek } from '../domain/feed-order.js';
+import { activityPost, ReviewPager } from './review-feeds.js';
+import { pulseFeedReviews } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
 import { groups, score } from '../domain/scoring.js';
 import { gate, scope } from './auth.js';
@@ -55,9 +58,8 @@ function exploreResults(index) {
 }
 let sharedGames;
 export let publicFeed;
+let reviewRanks;
 let feedRows = [];
-let feedReady = false;
-let feedFailure = '';
 let gameReady = false;
 export function pp652GameSearch(el) {
     const input = document.querySelector('#pp651query'), q = input?.value.trim() || '';
@@ -135,29 +137,209 @@ export async function pp652Add(n, done) {
         alert('Unable to add game to shared catalog. Check Firestore rules.');
     }
 }
+const caches = new Map();
+const arrivals = new Map();
+const accepted = new Map();
+let friendKey = '';
+let contentObserver;
+let applying = false;
+function cacheFor(tab) {
+    if (tab === 'Friends') {
+        const key = JSON.stringify([...socialState.following].sort());
+        if (key !== friendKey) {
+            friendKey = key;
+            caches.delete(tab);
+        }
+    }
+    if (!caches.has(tab)) {
+        caches.set(tab, { pager: new ReviewPager(tab, fs, publicFeed, reviewRanks, scope, socialState.following),
+            rows: new Map(), loading: false,
+            loaded: false, more: true, error: false });
+    }
+    return caches.get(tab);
+}
+function newReviews(tab, cache) {
+    return [...arrivals.values()].filter(row => {
+        const id = row.postId;
+        return !cache.rows.has(id) && !accepted.get(tab)?.has(id) &&
+            (tab !== 'Friends' || socialState.following.has(row.authorId)) &&
+            (tab !== 'Popular' || row.time >= Date.now() - reviewWeek);
+    });
+}
+function paintReviewButton(tab, cache) {
+    const button = document.querySelector('[data-feed-new]');
+    if (!button)
+        return;
+    const count = cache.loaded && !applying ? newReviews(tab, cache).length : 0;
+    button.toggleAttribute('aria-busy', cache.loading);
+    button.disabled = cache.loading;
+    button.hidden = !count;
+    if (count)
+        button.textContent = count + (count === 1 ? ' new review available' : ' new reviews available');
+}
+async function loadFeedPage(tab, cache) {
+    if (!publicFeed || cache.loading || !cache.more)
+        return;
+    cache.loading = true;
+    cache.error = false;
+    if (pp655Tab === tab)
+        paintReviewButton(tab, cache);
+    try {
+        cache.more = await cache.pager.page(cache.rows, row => {
+            if (cache.loaded && arrivals.has(row.postId) && !accepted.get(tab)?.has(row.postId)) {
+                return false;
+            }
+            return true;
+        });
+        cache.loaded = true;
+    }
+    catch (error) {
+        console.warn('Review feed page', tab, error);
+        cache.error = true;
+    }
+    finally {
+        cache.loading = false;
+        if (pp655Tab === tab && caches.get(tab) === cache)
+            pp652FeedRender();
+    }
+}
 export function pp652FeedRender() {
     const el = document.querySelector('#pp652feed');
-    if (!el)
+    if (!el || !publicFeed)
         return;
     const tab = pp655Tab;
-    let rows = feedRows
-        .filter((x) => tab !== 'Friends' || socialState.following.has(x.authorId))
-        .filter((x) => tab !== 'Friends' || x.authorId !== scope);
-    if (tab === 'Popular')
-        rows = rows.filter((x) => x.type === 'review').sort((a, b) => b.time - a.time);
-    else
-        rows.sort((a, b) => b.time - a.time);
-    el.innerHTML =
-        rows.map((x) => pp656Card(x)).join('') ||
-            '<p class="muted">' +
-                esc(feedFailure ||
-                    (!feedReady
-                        ? 'Connecting to community…'
-                        : tab === 'Friends'
-                            ? 'Follow users to see their activity here.'
-                            : 'No public activity yet.')) +
-                '</p>';
+    const cache = cacheFor(tab);
+    const rows = [...cache.rows.values()];
+    const divider = '<hr class="feed-divider">';
+    let cards;
+    if (tab === 'Friends') {
+        // Keep a recent sample available while the Friends index is being built.
+        const fallback = cache.error && !rows.length;
+        const source = fallback ? feedRows.filter(row => row.type === 'review' &&
+            row.authorId !== scope && socialState.following.has(row.authorId)).slice(0, 20) : rows;
+        const { latest, older } = friendsOrder(source);
+        const own = reviewLibrary.library.reduce((recent, review) => !recent || review.saved > recent.saved ? review : recent, undefined);
+        const ownCard = own && pp656Card({ ...own, type: 'review', time: own.saved, displayName: pp64profile().name,
+            authorId: scope || undefined, postId: scope ? encodeURIComponent(scope + ':review:' + own.id) : undefined,
+            local: true, gameId: gameKey(own), score: score(own) });
+        cards = latest.map(row => pp656Card(row)).join('') +
+            (ownCard ? (latest.length ? divider : '') + ownCard : '') +
+            (older.length && (fallback || cache.pager.friendHeadsDone) ? divider + older.map(row => pp656Card(row)).join('') : '');
+    }
+    else {
+        cards = rows.sort(tab === 'Global' ? newest : popularOrder(cache.pager.cutoff))
+            .map(row => pp656Card(row)).join('');
+    }
+    const message = !cache.loaded ? 'Connecting to community…' :
+        tab === 'Friends' ? 'Follow users to see their reviews here.' : 'No public reviews yet.';
+    const html = (cards || '<p class="muted">' + message + '</p>') +
+        (cache.error ? '<p class="muted">Couldn’t load reviews.</p><button data-feed-page>Try again</button>' :
+            cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more reviews</button>' : '');
+    if (el.dataset.feedMarkup !== html) {
+        el.innerHTML = html;
+        el.dataset.feedMarkup = html;
+        contentObserver?.disconnect();
+        const sentinel = el.querySelector('[data-feed-page]');
+        if (sentinel && !cache.error) {
+            contentObserver ??= new IntersectionObserver(entries => {
+                for (const entry of entries) {
+                    if (entry.isIntersecting && entry.target.isConnected && !applying) {
+                        const active = pp655Tab;
+                        void loadFeedPage(active, cacheFor(active));
+                    }
+                }
+            }, { rootMargin: '0px 0px 180px 0px' });
+            contentObserver.observe(sentinel);
+        }
+    }
+    paintReviewButton(tab, cache);
     pp651Refresh();
+    if (!cache.loaded && !cache.error)
+        void loadFeedPage(tab, cache);
+}
+function watchNewReviews() {
+    const started = fs.Timestamp.now();
+    let cursor;
+    let busy = false;
+    const probe = async () => {
+        if (busy || document.hidden || navigation.page !== 'home')
+            return;
+        busy = true;
+        try {
+            let size;
+            do {
+                const position = cursor ? fs.startAfter(cursor) : fs.startAfter(started);
+                const snapshot = await fs.getDocsFromServer(fs.query(reviewRanks, fs.orderBy('indexedAt', 'asc'), position, fs.limit(30)));
+                size = snapshot.size;
+                await Promise.all(snapshot.docs.filter(doc => doc.data().authorId !== scope && doc.data().publishedAt.toMillis() >= started.toMillis()).map(async (rank) => {
+                    const doc = await fs.getDoc(fs.doc(publicFeed, rank.id));
+                    if (doc.exists() && doc.data().type === 'review') {
+                        arrivals.set(rank.id, { ...activityPost(doc), time: rank.data().time, feedLikes: rank.data().likes });
+                    }
+                }));
+                cursor = snapshot.docs.at(-1) ?? cursor;
+            } while (size === 30 && !document.hidden && navigation.page === 'home');
+            const active = pp655Tab;
+            paintReviewButton(active, cacheFor(active));
+        }
+        catch (error) {
+            console.warn('New reviews check', error);
+        }
+        finally {
+            busy = false;
+        }
+    };
+    window.setInterval(probe, 15000);
+    document.addEventListener('visibilitychange', probe);
+    window.addEventListener('online', probe);
+}
+async function scrollToFeedTop(tab, list) {
+    const start = window.scrollY;
+    if (!start || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+    }
+    await new Promise(resolve => {
+        const begun = performance.now();
+        const step = (now) => {
+            if (!list.isConnected || tab !== pp655Tab)
+                return resolve();
+            const t = Math.min(1, (now - begun) / 500);
+            window.scrollTo({ top: start * (1 + Math.cos(Math.PI * t)) / 2, behavior: 'instant' });
+            if (t < 1)
+                requestAnimationFrame(step);
+            else
+                resolve();
+        };
+        requestAnimationFrame(step);
+    });
+}
+async function applyNewReviews() {
+    const tab = pp655Tab;
+    const cache = cacheFor(tab);
+    const list = document.getElementById('pp652feed');
+    const updates = newReviews(tab, cache);
+    if (!list || !updates.length || applying || cache.loading)
+        return;
+    applying = true;
+    paintReviewButton(tab, cache);
+    if (!accepted.has(tab))
+        accepted.set(tab, new Set());
+    for (const row of updates) {
+        accepted.get(tab).add(row.postId);
+        cache.rows.set(row.postId, row);
+    }
+    try {
+        pp652FeedRender();
+        await scrollToFeedTop(tab, list);
+        if (list.isConnected && pp655Tab === tab)
+            pulseFeedReviews(list, updates);
+    }
+    finally {
+        applying = false;
+        const active = pp655Tab;
+        paintReviewButton(active, cacheFor(active));
+    }
 }
 let feedTimer;
 let feedBusy = false;
@@ -322,6 +504,7 @@ export function pp652Init() {
     pp677PickerInit();
     sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
     publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
+    reviewRanks = fs.collection(db, 'apps', 'playprint', 'reviewRanks');
     let reactionFrame = 0;
     new MutationObserver(() => {
         if (!reactionFrame)
@@ -353,17 +536,16 @@ export function pp652Init() {
         gameReady = false;
     });
     fs.onSnapshot(fs.query(publicFeed, fs.orderBy('time', 'desc'), fs.limit(100)), (snap) => {
-        feedReady = true;
         feedRows = snap.docs.map((d) => ({ ...d.data(), postId: d.id }));
-        pp652FeedRender();
+        if (pp655Tab === 'Friends' && caches.get('Friends')?.error)
+            pp652FeedRender();
         if (profileConnection.activeTab === 'Games' &&
             !document.querySelector('#pp651query')?.value &&
             document.querySelector('#pp651results'))
             pp651SearchRun();
-    }, () => {
-        feedFailure = 'Community unavailable. Check published Firestore rules.';
-        pp652FeedRender();
-    });
+    }, error => console.warn('Discovery activity unavailable', error));
+    watchNewReviews();
+    pp652FeedRender();
     if (scope)
         pp652Schedule();
 }
@@ -372,13 +554,25 @@ export function registerSharedCatalog() {
 }
 export function attachFeedSyncAndDelete() {
     community.requireAccount = () => gate('Sign in to continue');
+    document.addEventListener('click', event => {
+        const target = event.target;
+        if (target.closest('[data-feed-new]'))
+            void applyNewReviews();
+        if (target.closest('[data-feed-page]')) {
+            const tab = pp655Tab;
+            void loadFeedPage(tab, cacheFor(tab));
+        }
+    });
     document.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-664delete]');
         if (!b)
             return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        const post = feedRows.find((x) => x.postId === b.dataset['664delete']);
+        const id = b.dataset['664delete'];
+        const key = decodeURIComponent(id);
+        const ownPrefix = scope + ':review:';
+        const post = key.startsWith(ownPrefix) ? { postId: id, authorId: scope, type: 'review' } : undefined;
         if (!scope || !post || post.authorId !== scope || post.type !== 'review')
             return;
         if (!confirm('Permanently delete this review from PlayPrint?'))

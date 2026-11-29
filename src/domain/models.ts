@@ -129,6 +129,7 @@ export interface PublicPlayerProfile {
 export interface ActivityPost extends PublicPlayerProfile {
   id?: string;
   postId?: string;
+  feedLikes?: number;
   type: string;
   authorId?: string;
   name?: string;

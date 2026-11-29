@@ -34,3 +34,16 @@ exports.recordFollow=onDocumentCreated(root+'/follows/{edgeId}',async e=>{
 });
 // Comments and speed awards require additional abuse controls and timestamp validation.
 // Backfill must use retained source records and the same identity keys.
+
+const {onDocumentWritten}=require('firebase-functions/v2/firestore');
+const {syncReviewRank}=require('./review-ranks.js');
+exports.syncNewReviewRank=onDocumentWritten({document:root+'/activity/{postId}',retry:true},e=>{
+  const before=e.data?.before.data();
+  const after=e.data?.after.data();
+  if ((before?.type==='review') === (after?.type==='review')) return;
+  return syncReviewRank(db,e.params.postId);
+});
+exports.syncReviewReactionRank=onDocumentWritten({document:root+'/activity/{postId}/reactions/{uid}',retry:true},e=>{
+  if (e.data?.before.exists === e.data?.after.exists) return;
+  return syncReviewRank(db,e.params.postId);
+});

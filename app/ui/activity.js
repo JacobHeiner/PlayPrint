@@ -7,7 +7,7 @@ import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
 import { pp644backlog, pp654Backlog } from './backlog.js';
 import { esc, pp644date, pp644time, pp64ago, root, v61dialog } from './dom.js';
-import { pp645comments, pp645social, pp64home, saveSocial, social } from './feed.js';
+import { pp645comments, pp645social, saveSocial, social } from './feed.js';
 import { pp633Icon, pp64icons, pp64svg } from './icons.js';
 import { pp645entries, pp645id, pp645journalList, pp645newId, pp645refresh, pp64entries } from './journal.js';
 import { pp64current, pp64events, pp64mark, pp64meta, pp64statusCard, pp64word } from './profile.js';
@@ -165,59 +165,36 @@ export function pp655Icon(t) {
         }[t] +
         '</svg>');
 }
+const feedScroll = new Map();
 export function pp655Switch(id) {
-    const tabs = ['Friends', 'Popular', 'Global'], old = pp655Tab;
+    const tabs = ['Friends', 'Popular', 'Global'];
+    const old = pp655Tab;
     if (!tabs.includes(id) || old === id)
         return;
-    const home = document.querySelector('.pp642home'), bar = home?.querySelector('.pp642feedtabs'), body = home?.querySelector('.pp655body');
+    const home = document.querySelector('.pp642home');
+    const bar = home?.querySelector('.pp642feedtabs');
+    const body = home?.querySelector('.pp655body');
     if (!body || !bar)
         return;
     const dir = Math.sign(tabs.indexOf(id) - tabs.indexOf(old));
+    feedScroll.set(old, window.scrollY);
     pp655Tab = id;
     writePref('playprint.feed642', id);
     bar.style.setProperty('--feed-index', String(tabs.indexOf(id)));
-    bar.querySelectorAll('button').forEach((b) => {
-        b.classList.toggle('chosen', b.dataset.id === id);
-        b.setAttribute('aria-selected', String(b.dataset.id === id));
+    bar.querySelectorAll('button').forEach((button) => {
+        button.classList.toggle('chosen', button.dataset.id === id);
+        button.setAttribute('aria-selected', String(button.dataset.id === id));
     });
-    const tmp = document.createElement('div');
-    tmp.innerHTML = pp64home();
-    const next = tmp.querySelector('.pp655body');
-    const ghost = body.cloneNode(true);
-    ghost.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
-    ghost.inert = true;
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.classList.add('pp655ghost');
-    ghost.style.top = body.offsetTop + 'px';
-    home.querySelectorAll('.pp655ghost').forEach((e) => e.remove());
-    body.replaceWith(next);
-    home.insertBefore(ghost, next);
+    const list = document.createElement('div');
+    list.id = 'pp652feed';
+    list.dataset.loaded = '1';
+    body.replaceChildren(list);
     community.refreshFeed?.();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        ghost.remove();
-        return;
+    window.scrollTo({ top: feedScroll.get(id) ?? 0, behavior: 'instant' });
+    body.getAnimations().forEach(animation => animation.cancel());
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        body.animate([{ transform: 'translateX(' + dir * 45 + 'px)' }, { transform: 'translateX(0)' }], { duration: 270, easing: 'cubic-bezier(.42,0,.22,1)' });
     }
-    const easing = 'cubic-bezier(.42,0,.22,1)';
-    ghost
-        .animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + -dir * 105 + '%)' }], {
-        duration: 360,
-        easing,
-    })
-        .finished.then(() => ghost.remove(), () => ghost.remove());
-    next.animate([{ transform: 'translateX(' + dir * 105 + '%)' }, { transform: 'translateX(0)' }], {
-        duration: 360,
-        easing,
-    });
-    setTimeout(() => {
-        if (next.isConnected)
-            next
-                .querySelectorAll('.pp64post')
-                .forEach((card, i) => card.animate([
-                { transform: 'translateX(' + dir * 22 + 'px) rotate(' + dir * 0.6 + 'deg)' },
-                { transform: 'translateX(' + -dir * 5 + 'px) rotate(' + -dir * 0.2 + 'deg)', offset: 0.7 },
-                { transform: 'none' },
-            ], { duration: 320, delay: Math.min(i, 7) * 32, easing: 'ease-in-out' }));
-    }, 50);
 }
 export let pp656Posts;
 export function pp657Burst(b, on) {

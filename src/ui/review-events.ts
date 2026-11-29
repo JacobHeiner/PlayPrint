@@ -671,7 +671,7 @@ export function attachReviewEventHandlers() {
         reviewSession.d.gameId = match?.id || 'custom:' + canonical(reviewSession.d.name);
         reviewSession.d.id =
           reviewSession.d.id || globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
-        reviewSession.d.saved = Date.now();
+        reviewSession.d.saved = reviewLibrary.library.find((x) => x.id === reviewSession.d.id)?.saved || Date.now();
         reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
         reviewLibrary.library.push(JSON.parse(JSON.stringify(reviewSession.d)));
         persist();
