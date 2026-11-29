@@ -78,7 +78,8 @@ export function render(anim = '') {
         };
         const direction = nextRect.left > previousTabRect.left ? 1 : -1;
         for (let el = nav.nextElementSibling; el; el = el.nextElementSibling) {
-            if (['fixed', 'sticky'].includes(getComputedStyle(el).position)) continue;
+            if (['fixed', 'sticky'].includes(getComputedStyle(el).position))
+                continue;
             el.animate([
                 { opacity: .45, translate: `${direction * 12}px 0` },
                 { opacity: 1, translate: '0 0' }
