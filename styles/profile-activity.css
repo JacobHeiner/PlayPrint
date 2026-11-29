@@ -666,12 +666,17 @@ html:not([data-theme='light']) .pp64status strong {
 .pp644activity .pp64pick,
 .pp64post,
 .pp644journalcard {
-  background: var(--pp631field) !important;
   border: 1px solid #8882 !important;
   border-radius: 16px !important;
   padding: 12px !important;
   margin: 10px 0 !important;
   box-shadow: none !important;
+}
+.pp644activity .pp64row,
+.pp644activity .pp64pick,
+.pp64post:not(#pp652feed .pp64post),
+.pp644journalcard {
+  background: var(--pp631field) !important;
 }
 .pp644blue {
   background: #087cc1 !important;

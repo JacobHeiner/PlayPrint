@@ -122,6 +122,12 @@ export function observeFeedHighlights() {
       measure(performance.now());
     } else schedule();
   });
+  schedule();
+}
+
+export function unseenForPulse(posts: ActivityPost[]) {
+  loadSeen();
+  return posts.filter(post => !seen.has('public:' + post.authorId + ':' + post.postId));
 }
 
 export function pulseFeedReviews(feed: HTMLElement, posts: ActivityPost[]) {

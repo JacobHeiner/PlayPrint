@@ -130,6 +130,11 @@ export function observeFeedHighlights() {
         else
             schedule();
     });
+    schedule();
+}
+export function unseenForPulse(posts) {
+    loadSeen();
+    return posts.filter(post => !seen.has('public:' + post.authorId + ':' + post.postId));
 }
 export function pulseFeedReviews(feed, posts) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches)

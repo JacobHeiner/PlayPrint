@@ -2,7 +2,7 @@ import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { friendsOrder, newest, popularOrder, reviewWeek } from '../domain/feed-order.js';
 import { activityPost, ReviewPager } from './review-feeds.js';
 import type { FeedTab } from './review-feeds.js';
-import { pulseFeedReviews } from '../ui/feed-highlights.js';
+import { pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
 import type { ActivityPost } from '../domain/models.js';
 import { groups, score } from '../domain/scoring.js';
@@ -76,6 +76,7 @@ let feedRows: ActivityPost[] = [];
 let gameReady = false;
 
 export function pp652GameSearch(el: HTMLElement) {
+  watchDiscoveryActivity();
   const input = document.querySelector<HTMLInputElement>('#pp651query'),
     q = input?.value.trim() || '';
   if (!q) {
@@ -232,6 +233,7 @@ async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
   } catch (error) {
     console.warn('Review feed page', tab, error);
     cache.error = true;
+    if (tab === 'Friends') watchDiscoveryActivity();
   } finally {
     cache.loading = false;
     if (pp655Tab === tab && caches.get(tab) === cache) pp652FeedRender();
@@ -351,6 +353,7 @@ async function applyNewReviews() {
   const list = document.getElementById('pp652feed');
   const updates = newReviews(tab, cache);
   if (!list || !updates.length || applying || cache.loading) return;
+  const pulse = unseenForPulse(updates);
   applying = true;
   paintReviewButton(tab, cache);
   if (!accepted.has(tab)) accepted.set(tab, new Set());
@@ -361,7 +364,7 @@ async function applyNewReviews() {
   try {
     pp652FeedRender();
     await scrollToFeedTop(tab, list);
-    if (list.isConnected && pp655Tab === tab) pulseFeedReviews(list, updates);
+    if (list.isConnected && pp655Tab === tab) pulseFeedReviews(list, pulse);
   } finally {
     applying = false;
     const active = pp655Tab as FeedTab;
@@ -535,6 +538,30 @@ async function pp652Publish() {
   }
 }
 
+let discoveryWatching = false;
+
+function watchDiscoveryActivity() {
+  if (discoveryWatching || !publicFeed) return;
+  discoveryWatching = true;
+  fs.onSnapshot(
+    fs.query(publicFeed, fs.orderBy('time', 'desc'), fs.limit(100)),
+    (snap) => {
+      feedRows = snap.docs.map((d) => ({ ...d.data(), postId: d.id }) as ActivityPost);
+      if (pp655Tab === 'Friends' && caches.get('Friends')?.error) pp652FeedRender();
+      if (
+        profileConnection.activeTab === 'Games' &&
+        !document.querySelector<HTMLInputElement>('#pp651query')?.value &&
+        document.querySelector<HTMLElement>('#pp651results')
+      )
+        pp651SearchRun();
+    },
+    error => {
+      discoveryWatching = false;
+      console.warn('Discovery activity unavailable', error);
+    },
+  );
+}
+
 export function pp652Init() {
   pp677PickerInit();
   sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
@@ -573,20 +600,6 @@ export function pp652Init() {
     () => {
       gameReady = false;
     },
-  );
-  fs.onSnapshot(
-    fs.query(publicFeed, fs.orderBy('time', 'desc'), fs.limit(100)),
-    (snap) => {
-      feedRows = snap.docs.map((d) => ({ ...d.data(), postId: d.id }) as ActivityPost);
-      if (pp655Tab === 'Friends' && caches.get('Friends')?.error) pp652FeedRender();
-      if (
-        profileConnection.activeTab === 'Games' &&
-        !document.querySelector<HTMLInputElement>('#pp651query')?.value &&
-        document.querySelector<HTMLElement>('#pp651results')
-      )
-        pp651SearchRun();
-    },
-    error => console.warn('Discovery activity unavailable', error),
   );
   watchNewReviews();
   pp652FeedRender();
