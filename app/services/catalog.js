@@ -125,5 +125,4 @@ export function mapGameMatches(rows) {
     });
     return unique;
 }
-
 // Diagnostic compiler parity test.
