@@ -1259,12 +1259,7 @@ export function loadTierListsAndAttachHandlers() {
         tmp.innerHTML = v6picker();
         root.querySelector<HTMLElement>('#v6results')!.innerHTML =
           tmp.querySelector<HTMLElement>('#v6results')!.innerHTML;
-        const el = root.querySelector<HTMLElement>('#v6results')!;
-        if (!tierLists.v6pick!.scope) pp660Search(e.target as HTMLInputElement, el, rows => {
-          pickerRows = rows;
-          el.innerHTML = pickerTiles(rows) || '<p class="muted">No matching games found.</p>';
-          if (rows.length) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1">' + pp653Credit() + '</div>');
-        });
+
         root.querySelector<HTMLElement>('.v61pickerbar')!.innerHTML =
           tmp.querySelector<HTMLElement>('.v61pickerbar')!.innerHTML;
         root
@@ -1329,6 +1324,12 @@ export function loadTierListsAndAttachHandlers() {
         tmp.innerHTML = v6picker();
         root.querySelector<HTMLElement>('#v6results')!.innerHTML =
           tmp.querySelector<HTMLElement>('#v6results')!.innerHTML;
+        const el = root.querySelector<HTMLElement>('#v6results')!;
+        if (!tierLists.v6pick!.scope) pp660Search(e.target as HTMLInputElement, el, rows => {
+          pickerRows = rows;
+          el.innerHTML = pickerTiles(rows) || '<p class="muted">No matching games found.</p>';
+          if (rows.length) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1">' + pp653Credit() + '</div>');
+        });
       }
     },
     true,
