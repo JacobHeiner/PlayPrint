@@ -1,3 +1,4 @@
+import { IGDB_CATALOG_KEY } from '../domain/game-metadata.js';
 import { root } from '../ui/dom.js';
 import { startApplication } from '../application.js';
 import { pp680Prepare, pp680Write } from './account-sync.js';
@@ -34,6 +35,10 @@ const config = {
   appId: '1:517401167965:web:37d82341db0c87679ca5b4',
 };
 
+function guestCatalogKey(key: string) {
+  return key === IGDB_CATALOG_KEY || key === 'playprint.igdbRecovery.v1' ? 'playprint.guest.' + key : '';
+}
+
 function sessionGet() {
   try {
     return sessionStorage.getItem('pp650guest') === '1';
@@ -60,9 +65,9 @@ export async function start(u: Account | null) {
   session.guest = !u;
   session.storage = {
     read(k) {
-      return scope
-        ? localStorage.getItem('playprint.account.playprint-4fae8.' + scope + '.' + k)
-        : (guestMemory.get(k) ?? null);
+      if (scope) return localStorage.getItem('playprint.account.playprint-4fae8.' + scope + '.' + k);
+      const key = guestCatalogKey(k);
+      return guestMemory.get(k) ?? (key ? localStorage.getItem(key) : null);
     },
     write(k, v) {
       if (scope) {
@@ -74,7 +79,11 @@ export async function start(u: Account | null) {
           pp651Schedule();
         if (old !== v && ['playprint.profile64', 'playprint.reviews.v1', 'playprint.activity.v1'].includes(k))
           pp652Schedule();
-      } else guestMemory.set(k, v);
+      } else {
+        guestMemory.set(k, v);
+        const key = guestCatalogKey(k);
+        if (key) localStorage.setItem(key, v);
+      }
     },
   };
   startApplication();

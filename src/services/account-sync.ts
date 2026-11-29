@@ -1,3 +1,5 @@
+import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
+import { pp660Restore } from './catalog.js';
 import { auth } from './auth.js';
 import type { Account, Firestore, FirestoreApi } from './firebase-types.js';
 
@@ -44,8 +46,8 @@ export async function pp680Prepare(u: Account | null) {
         const v = remote.get(k);
         if (typeof v !== 'string') continue;
         pp680Base.set(k, v);
-        if (k === 'playprint.seenTips') {
-          const merged = pp681Merge(v, local);
+        if (k === 'playprint.seenTips' || k === IGDB_CATALOG_KEY) {
+          const merged = k === IGDB_CATALOG_KEY ? mergeCatalogPreferences(v, local) : pp681Merge(v, local);
           localStorage.setItem(pp680Local(k), merged);
           localStorage.setItem(pp680Local(k) + '.syncBase', v);
           if (merged !== v) pp680Pending.set(k, merged);
@@ -71,6 +73,17 @@ export async function pp680Prepare(u: Account | null) {
       }
     }
     for (const k of pp680Pending.keys()) pp680Flush(k);
+    window.addEventListener('online', () => pp680Flush(IGDB_CATALOG_KEY));
+    pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
+      const value = snap.data()?.value;
+      if (typeof value !== 'string') return;
+      const key = pp680Local(IGDB_CATALOG_KEY);
+      const local = localStorage.getItem(key);
+      const merged = mergeCatalogPreferences(local, value);
+      if (merged === local) return;
+      localStorage.setItem(key, merged);
+      pp660Restore();
+    }, error => console.warn('Catalog sync subscription', error));
   } catch (e) {
     console.warn('Account sync startup', e);
     alert('Cloud storage unavailable. Local data is preserved. Reopen PlayPrint when connected.');
@@ -101,9 +114,13 @@ async function pp680Flush(k: string) {
       const ref = pp680Ref(k),
         d = await t.get(ref),
         current = d.exists() ? d.data().value : null;
-      if (k === 'playprint.seenTips') v = pp681Merge(current, requested!);
+      if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
+      else if (k === 'playprint.seenTips') v = pp681Merge(current, requested!);
       else if (current !== base && current !== v) throw Error('Cloud conflict');
-      t.set(ref, { value: v, updatedAt: pp680FS.serverTimestamp() });
+      if (k === IGDB_CATALOG_KEY && new TextEncoder().encode(v).length > 850000)
+        throw Error('Catalog exceeds cloud document size');
+      if (k !== IGDB_CATALOG_KEY || current !== v)
+        t.set(ref, { value: v, updatedAt: pp680FS.serverTimestamp() });
     });
     pp680Base.set(k, v!);
     localStorage.setItem(pp680Local(k) + '.syncBase', v!);
@@ -113,6 +130,7 @@ async function pp680Flush(k: string) {
     }
   } catch (e) {
     console.warn('Account sync', k, e);
+    if (k === IGDB_CATALOG_KEY) return;
     pp680Backup(k, v);
     alert('Could not sync ' + k + '. Your local data is preserved. Reopen PlayPrint to reconcile.');
     return;
@@ -130,6 +148,7 @@ export function pp680Write(k: string, v: string) {
 
 export function initializePreferenceSync() {
   pp680Keys = new Set([
+    IGDB_CATALOG_KEY,
     'playprint.activity.v1',
     'playprint.artDNA',
     'playprint.backlog.v1',

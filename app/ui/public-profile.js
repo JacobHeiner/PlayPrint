@@ -1,6 +1,6 @@
 import { tier } from '../domain/scoring.js';
 import { scope } from '../services/auth.js';
-import { pp654Cover } from './game-artwork.js';
+import { gameTitle, pp654Cover } from './game-artwork.js';
 import { publicFeed } from '../services/community-feed.js';
 import { db, edges, fs, pp651Avatar, profiles, socialState } from '../services/profiles.js';
 import { community } from '../services/runtime.js';
@@ -117,7 +117,7 @@ function pp689Page() {
                 '<span class="pp688statusText"><strong class="pp688action">' +
                 esc(pp64word(status, true)) +
                 '</strong><span class="pp688viewport"><strong class="pp688title">' +
-                esc(status.name) +
+                gameTitle(status.gameId, status.name) +
                 '</strong></span></span></button>'
             : '') +
         '<div class="profileCounters"><div class="profileCounter" role="button" tabindex="0" data-689section="Reviews"><strong>' +

@@ -3,7 +3,7 @@ import { relevance } from '../domain/search.js';
 import { v626image, v625exportPreview } from './tier-export.js';
 import { bonus, groups, num, score, tier } from '../domain/scoring.js';
 import { catalog } from '../services/catalog.js';
-import { pp666Image, pp666Info } from './game-artwork.js';
+import { gameTitle, pp666Image, pp666Info } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
@@ -120,9 +120,9 @@ const v6b = (a, t, on = false) => {
 };
 export const v6cover = (id, sel = false) => {
     const { name, url } = pp666Info(id);
-    return `<div class="v6cover ${sel ? 'selected' : ''}"><span class="v623placeholder">${v623svg('gamepad')}<span>${esc(name)}</span></span>${pp666Image(id, name, url)}${sel ? '<b class="v6check">✓</b>' : ''}</div>`;
+    return `<div class="v6cover ${sel ? 'selected' : ''}"><span class="v623placeholder">${v623svg('gamepad')}<span>${gameTitle(id, name)}</span></span>${pp666Image(id, name, url)}${sel ? '<b class="v6check">✓</b>' : ''}</div>`;
 };
-const v6tile = (id, action = '', sel = false, drag = '') => `<div class="v6tile" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${action ? v6b(action, v6cover(id, sel)) : v6cover(id, sel)}<span>${esc(v6game(id).name)}</span></div>`;
+const v6tile = (id, action = '', sel = false, drag = '') => `<div class="v6tile" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${action ? v6b(action, v6cover(id, sel)) : v6cover(id, sel)}<span>${gameTitle(id, v6game(id).name)}</span></div>`;
 function v6scopeUI() {
     return `<small class="muted">${tierLists.v6tab === 'custom' && v6mode === 'tier' ? 'Select games from' : 'Rank by'}</small><div class="v6scope"><div class="v6tabs">${v6b('scope:', 'Full Library', !v6scope)}${v6b('scope:' + (v6scope || v6collections[0]?.id || 'none'), 'Collection', !!v6scope)}</div><div class="v62scopefold ${v6scope ? 'open' : ''}"><div><select data-v6select="scope" ${v6scope ? '' : 'disabled'}><option value="none">Select collection</option>${v6collections.map((c) => `<option value="${esc(c.id)}" ${v6scope === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>`;
 }
@@ -149,7 +149,7 @@ function v6rankData() {
 }
 function v6row(id, n, drag = '', action = '') {
     let sc = v6score(id);
-    return `<div class="v6rankrow" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${v6cover(id)}<strong>${esc(v6game(id).name)}</strong>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${action ? v6b(action, '✎') : ''}</div>`;
+    return `<div class="v6rankrow" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${action ? v6b(action, '✎') : ''}</div>`;
 }
 function v6tiers(a, custom = false) {
     return `<div class="v6tabs v6nav">${v624title ? `<h2 class="v624title">${esc(v624title)}</h2>` : ''}${Object.keys(v6colors)
@@ -277,7 +277,7 @@ function v61place(id, t) {
 function v61assign(id, b) {
     let source = b.closest('.v6rankrow,.v6tile')?.querySelector('.v6cover') || b;
     let r = source.getBoundingClientRect(), ghost = source.cloneNode(true);
-    let d = v61dialog(`<h3>${esc(v6game(id).name)}</h3><p>Assign to tier</p><div class="v61choices">${Object.keys(v6colors)
+    let d = v61dialog(`<h3>${gameTitle(id, v6game(id).name)}</h3><p>Assign to tier</p><div class="v61choices">${Object.keys(v6colors)
         .map((t) => `<button data-t="${t}" style="background:${v6colors[t]}">${t}</button>`)
         .join('')}</div><button data-close>Cancel</button>`);
     d.onclick = (e) => {

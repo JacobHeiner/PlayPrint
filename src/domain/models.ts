@@ -85,6 +85,8 @@ export interface Game {
   name: string;
   meta?: GameMetadata;
   cover?: string;
+  // Saved identities recovered outside the normal title-based catalog.
+  exactOnly?: boolean;
   createdAt?: number;
   createdBy?: string;
 }

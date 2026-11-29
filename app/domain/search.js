@@ -109,7 +109,10 @@ function searchQuality(name, meta, q) {
 export function rankGames(games, q) {
     const unique = new Map();
     for (const g of games) {
-        const label = g.meta?.label || '';
+        const meta = g.meta;
+        const label = meta?.label || '';
+        if (meta?.excludedFromSearch)
+            continue;
         if (!matchesPlatform(g.meta, splitPlatform(q).platform))
             continue;
         if (!eligibleRelease(label || (/^game-\d+$/.test(g.id) ? 'Main Game' : ''), g.name))

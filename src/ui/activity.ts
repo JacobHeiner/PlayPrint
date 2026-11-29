@@ -1,3 +1,4 @@
+import { gameTitle } from './game-artwork.js';
 import type { Game } from '../domain/models.js';
 type ImagePoint = [number, number];
 type ImageStroke = { ink: string; points: ImagePoint[] };
@@ -35,7 +36,7 @@ function pp64profileGames() {
 }
 
 function pp64row(x: ActivityEvent, current = false) {
-  return `<div class="pp64row">${v6cover(x.gameId)}<div><div class="pp642rowtitle"><strong>${esc(x.name)}</strong><span class="pp641tag">${pp64mark(x.status)}<span>${esc(pp64word(x, current))}</span></span></div><small>${pp64ago(x.time)}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}</div><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3')}</button>${current ? `<button data-64="status" data-id="${esc(x.gameId)}" aria-label="New status">›</button>` : ''}</div>`;
+  return `<div class="pp64row">${v6cover(x.gameId)}<div><div class="pp642rowtitle"><strong>${gameTitle(x.gameId, x.name)}</strong><span class="pp641tag">${pp64mark(x.status)}<span>${esc(pp64word(x, current))}</span></span></div><small>${pp64ago(x.time)}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}</div><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3')}</button>${current ? `<button data-64="status" data-id="${esc(x.gameId)}" aria-label="New status">›</button>` : ''}</div>`;
 }
 
 export function pp64pick(callback: (id: string) => unknown, suggest = false) {
@@ -327,7 +328,7 @@ function pp641event(id: string, t: number) {
   let x = pp64events().find((x) => x.gameId === id && x.time === t);
   if (!x) return;
   let q = v61dialog(
-    `<h3>${esc(x.name)}</h3><p>${esc(pp64word(x))}</p><button data-edit>Edit Status</button><button data-delete style="color:#e45b60">Delete Status</button><button data-cancel>Cancel</button>`,
+    `<h3>${gameTitle(x.gameId, x.name)}</h3><p>${esc(pp64word(x))}</p><button data-edit>Edit Status</button><button data-delete style="color:#e45b60">Delete Status</button><button data-cancel>Cancel</button>`,
   );
   q.classList.add('pp64dialog');
   q.querySelector<HTMLElement>('[data-cancel]')!.onclick = () => q.close();

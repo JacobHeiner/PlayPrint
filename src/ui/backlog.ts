@@ -1,6 +1,6 @@
 import type { Game } from '../domain/models.js';
 import { canonical, pp653Meta } from '../services/catalog.js';
-import { pp654Cover } from './game-artwork.js';
+import { gameTitle, pp654Cover } from './game-artwork.js';
 import { pp653Credit } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { pp64pick, pp64update } from './activity.js';
@@ -30,12 +30,11 @@ export function pp654BacklogPage() {
   let a = pp654Backlog(),
     sort = readPref('playprint.backlogSort', 'priority');
   if (sort === 'title') a.sort((x, y) => v6game(x!).name.localeCompare(v6game(y!).name));
-  if (sort === 'release')
-    a.sort((x, y) =>
-      (pp653Meta.get(canonical(v6game(x!).name))?.released || '9999').localeCompare(
-        pp653Meta.get(canonical(v6game(y!).name))?.released || '9999',
-      ),
-    );
+  if (sort === 'release') {
+    const released = (id: string) =>
+      pp653Meta.get(id)?.released || pp653Meta.get(canonical(v6game(id).name))?.released || '9999';
+    a.sort((x, y) => released(x!).localeCompare(released(y!)));
+  }
   if (sort === 'added') {
     let dates = readPref<Record<string, number>>('playprint.backlogDates', {});
     a.sort((x, y) => (dates[y!] || 0) - (dates[x!] || 0));
@@ -65,9 +64,9 @@ export function pp654BacklogPage() {
           '"><div class="row"><button class="pp656coverbutton" data-654open="' +
           esc(id) +
           '">' +
-          pp654Cover(game.name) +
+          pp654Cover(game.id, game.name) +
           '</button><div style="flex:1"><strong>' +
-          esc(game.name) +
+          gameTitle(game.id, game.name) +
           '</strong><small style="display:block">' +
           esc(st || 'Waiting to play') +
           '</small></div>' +
@@ -116,7 +115,7 @@ export function pp644backlog(a: Game[], ids: string[]) {
   let list = a.filter(
     (x) => !ids.includes(x.id) && saved.some((y) => (typeof y === 'string' ? y : y.gameId || y.id) === x.id),
   );
-  return `<details class="pp644backlog"><summary>Backlog Games (${list.length})</summary>${list.length ? '<div class="pp642covers">' + list.map((x) => `<button data-game="${esc(x.id)}">${v6cover(x.id)}<small>${esc(x.name)}</small></button>`).join('') + '</div>' : '<p class="muted">No backlog games yet.</p>'}</details>`;
+  return `<details class="pp644backlog"><summary>Backlog Games (${list.length})</summary>${list.length ? '<div class="pp642covers">' + list.map((x) => `<button data-game="${esc(x.id)}">${v6cover(x.id)}<small>${gameTitle(x.id, x.name)}</small></button>`).join('') + '</div>' : '<p class="muted">No backlog games yet.</p>'}</details>`;
 }
 
 export function attachBacklogHandlers() {

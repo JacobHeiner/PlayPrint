@@ -1,69 +1,50 @@
-import { canonical, gameFor, pp653Meta, pp660Save } from '../services/catalog.js';
+import { coverUrl, igdbId, validTitle } from '../domain/game-metadata.js';
+import { canonical, fetchGameMatches, gameFor, mapGameMatches, onGameMetadata, pp653Meta, queueRecovery, recoverGameMetadata } from '../services/catalog.js';
 import { esc } from './dom.js';
 import { v6game } from './tier-lists.js';
 
-let pp666Jobs: Map<string, Promise<string>>;
+const legacyArtwork = new Map<string, Promise<string>>();
+const failedImages = new Set<string>();
 
-let pp666Failures: Set<string>;
+export function gameDisplayName(id: string, fallback = id) {
+  const title = gameFor(id)?.name;
+  return igdbId(id) !== undefined && validTitle(title, id) ? title : fallback;
+}
 
-function pp666URL(v: unknown) {
-  return typeof v === 'string' && /^https:\/\/images\.igdb\.com\//.test(v) ? v : '';
+export function gameTitle(id: string, fallback = id) {
+  const name = esc(gameDisplayName(id, fallback));
+  return igdbId(id) === undefined ? name : '<span data-game-title="' + esc(id) + '">' + name + '</span>';
 }
 
 export function pp666Info(id: string, fallback?: string) {
-  const g = gameFor(id) || v6game(id),
-    name = fallback || g?.name || id;
-  const exact = String(id).startsWith('igdb:');
-  const m = pp653Meta.get(id) || g?.meta || {};
+  const g = gameFor(id) || v6game(id);
+  const name = gameDisplayName(id, fallback || g.name || id);
+  const exact = /^igdb:/i.test(id);
+  const m = pp653Meta.get(id) || g.meta;
   return {
     name,
-    url:
-      pp666URL(m.image) ||
-      pp666URL(g?.cover) ||
-      (!exact ? pp666URL(pp653Meta.get(canonical(name))?.image) : ''),
+    url: coverUrl(m?.image) || coverUrl(g.cover) ||
+      (!exact ? coverUrl(pp653Meta.get(canonical(name))?.image) : ''),
   };
 }
 
-export function pp666Resolve(id: string, name: string) {
-  const key = String(id);
-  if (pp666Jobs.has(key)) return pp666Jobs.get(key);
-  const job = (async () => {
-    try {
-      if (!name || (name === key && key.startsWith('igdb:'))) return '';
-      const res = await fetch(
-        'https://playprint-api.jaheiner18.workers.dev/search?q=' + encodeURIComponent(name),
-      );
-      if (!res.ok) return '';
-      const rows = await res.json();
-      if (!Array.isArray(rows)) return '';
-      const exact = key.startsWith('igdb:');
-      const matches = rows.filter((x) =>
-        exact ? 'igdb:' + x.id === key : canonical(x.name || '') === canonical(name),
-      );
-      if (!exact && matches.length !== 1) return '';
-      const x = matches[0],
-        image = x?.cover?.image_id;
-      if (!/^[a-zA-Z0-9]+$/.test(image || '')) return '';
-      const url = 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + image + '.jpg';
-      const old = gameFor(id);
-      const meta = {
-        ...(old?.meta || {}),
-        ...(pp653Meta.get(id) || {}),
-        genres: (x.genres || []).map((g: { name?: string }) => g.name).filter(Boolean),
-        image: url,
-      };
-      pp653Meta.set(id, meta);
-      if (old) {
-        old.cover = url;
-        old.meta = meta;
-      }
-      if (exact && old) pp660Save();
-      return url;
-    } catch {
-      return '';
-    }
-  })();
-  pp666Jobs.set(key, job);
+export function pp666Resolve(id: string, name: string): Promise<string> {
+  if (igdbId(id) !== undefined) {
+    return recoverGameMetadata(id, name).then(() => pp666Info(id, name).url);
+  }
+  // Legacy titles can provide display artwork when the response has one exact title.
+  // No IGDB identity or other metadata is copied to the legacy game.
+  if (/^igdb:/i.test(id) || !name.trim() ||
+      /^(?:game-\d+|rawg:|custom:|\d+$)/i.test(name)) return Promise.resolve('');
+  const key = name.trim().toLowerCase();
+  const existing = legacyArtwork.get(key);
+  if (existing) return existing;
+  const job = queueRecovery(() => fetchGameMatches(name, key, AbortSignal.timeout(8000))).then(rows => {
+    const exact = rows.filter(row => typeof row?.name === 'string' && row.name.trim().toLowerCase() === key);
+    if (new Set(exact.map(row => row.id)).size !== 1) return '';
+    return coverUrl(mapGameMatches(exact)[0]?.cover);
+  }).catch(() => '');
+  legacyArtwork.set(key, job);
   return job;
 }
 
@@ -83,7 +64,7 @@ export function pp666Image(id: string, name: string, url: string) {
 
 export function pp654Cover(id: string, fallback?: string) {
   const { name, url } = pp666Info(id, fallback);
-  return '<span class="pp654cover"><span>' + esc(name) + '</span>' + pp666Image(id, name, url) + '</span>';
+  return '<span class="pp654cover"><span>' + gameTitle(id, name) + '</span>' + pp666Image(id, name, url) + '</span>';
 }
 
 function pp666Hydrate(img: HTMLImageElement, failed = false) {
@@ -93,13 +74,13 @@ function pp666Hydrate(img: HTMLImageElement, failed = false) {
   if (!id) return;
   if (failed) {
     img.hidden = true;
-    pp666Failures.add(img.getAttribute('src')!);
+    failedImages.add(img.getAttribute('src')!);
   }
   if (img.getAttribute('src') && !failed) return;
   img.dataset.pp666Busy = '1';
-  pp666Resolve(id, name!)!
+  pp666Resolve(id, name || id)
     .then((url) => {
-      if (url && !pp666Failures.has(url) && img.isConnected) {
+      if (url && !failedImages.has(url) && img.isConnected) {
         img.src = url;
         img.hidden = false;
       }
@@ -116,8 +97,26 @@ function pp666Scan(root: Node) {
 }
 
 export function observeGameArtwork() {
-  pp666Jobs = new Map();
-  pp666Failures = new Set();
+  onGameMetadata(game => {
+    const id = game.id;
+    const { name, url } = pp666Info(id);
+    if (validTitle(name, id)) {
+      for (const title of document.querySelectorAll(`[data-game-title="${id}"]`)) title.textContent = name;
+    }
+    for (const img of document.querySelectorAll<HTMLImageElement>(`img[data-pp666-id="${id}"]`)) {
+      if (validTitle(name, id)) {
+        img.alt = name;
+        const button = img.closest('button');
+        if (button && button.getAttribute('aria-label') === img.dataset.pp666Name)
+          button.setAttribute('aria-label', name);
+        img.dataset.pp666Name = name;
+      }
+      if (url && !failedImages.has(url) && img.getAttribute('src') !== url) {
+        img.src = url;
+        img.hidden = false;
+      }
+    }
+  });
   document.addEventListener(
     'error',
     (e) => {
