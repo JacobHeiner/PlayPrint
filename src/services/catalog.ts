@@ -150,3 +150,5 @@ export function mapGameMatches(rows: SearchResult[]): Game[] {
   });
   return unique;
 }
+
+// Diagnostic compiler parity test.
