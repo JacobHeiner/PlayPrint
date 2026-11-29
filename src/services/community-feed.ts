@@ -1,6 +1,6 @@
 import { errorCode } from './firebase-types.js';
 import type { ActivityPost } from '../domain/models.js';
-import { score } from '../domain/scoring.js';
+import { groups, score } from '../domain/scoring.js';
 import { gate, scope } from './auth.js';
 import { canonical, catalog, demoGames, gameFor, gameKey } from './catalog.js';
 import { pp654Cover } from '../ui/game-artwork.js';
@@ -28,6 +28,38 @@ import { pp645id } from '../ui/journal.js';
 import { pp64events, pp64profile, pp64word } from '../ui/profile.js';
 import { render } from '../ui/shell.js';
 import { v6game } from '../ui/tier-lists.js';
+
+const exploreOptions = [
+ ['Most awarded','<path d="M8 3h8v6a4 4 0 0 1-8 0zM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 13v5m-5 3h10m-8-3h6"/>'],
+ ['Trending','<path d="M12 2c2 5 7 7 7 13a7 7 0 0 1-14 0c0-3 2-6 4-8 0 4 2 4 2 4s3-4 1-9z"/>'],
+ ['Best music','<path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>'],
+ ['Best story','<path d="M12 5v16M3 3c4 0 6 0 9 2 3-2 5-2 9-2v16c-4 0-6 0-9 2-3-2-5-2-9-2z"/>'],
+ ['Hidden gems','<path d="M3 8l4-5h10l4 5-9 13zM3 8h18M7 3l5 18 5-18"/>']
+];
+function exploreMarkup() {
+ return '<h3>Explore</h3><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px">' + exploreOptions.map(([label,svg],i) => '<button data-explore="'+i+'" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;background:none;border:0;box-shadow:none;color:inherit;font-size:11px;line-height:1.2"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+svg+'</svg><span>'+label+'</span></button>').join('')+'</div><div data-explore-results></div>';
+}
+function exploreResults(index: number) {
+ const games = new Map<string, Map<string, ActivityPost>>();
+ for (const x of feedRows) {
+  if (x.type !== 'review' || !x.gameId || !x.authorId) continue;
+  if (!games.has(x.gameId)) games.set(x.gameId,new Map());
+  const users=games.get(x.gameId)!, old=users.get(x.authorId);
+  if (!old || x.time>old.time) users.set(x.authorId,x);
+ }
+ const category=index===2?'Music':'Story';
+ const gi=groups.findIndex(g=>g.items.includes(category)), ji=groups[gi]?.items.indexOf(category);
+ const rows=[];
+ for (const [id,users] of games) {
+  const posts=[...users.values()], n=posts.length;
+  const awards=posts.reduce((sum,x)=>sum+(Number(x.breakdown?.bonus)||0),0);
+  const scores=posts.map(x=>x.breakdown?.groups?.[gi]?.items?.[ji]).filter((v): v is number=>typeof v==='number'&&Number.isFinite(v));
+  const overall=posts.map(x=>x.score).filter((v): v is number=>typeof v==='number'&&Number.isFinite(v));
+  let value=index===0?awards:index===1?posts.filter(x=>x.time>=Date.now()-30*86400000).length:index===4?(n<=5&&overall.length?overall.reduce((a,b)=>a+b,0)/overall.length:0):(scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:0);
+  if(value>0) rows.push({id,name:posts[0].name,value,n});
+ }
+ return rows.sort((a,b)=>b.value-a.value||b.n-a.n).slice(0,30);
+}
 
 let sharedGames: CollectionReference;
 
@@ -87,7 +119,12 @@ export function pp652GameSearch(el: HTMLElement) {
         pp669Recommendations(),
         'data-652gameview',
         'Rate games or add favorites to discover similar games as genre data becomes available.',
-      );
+      ) + exploreMarkup();
+    el.querySelectorAll<HTMLButtonElement>('[data-explore]').forEach(button => button.addEventListener('click', () => {
+      const i = Number(button.dataset.explore);
+      const target = el.querySelector<HTMLElement>('[data-explore-results]')!;
+      target.innerHTML = '<h3>' + exploreOptions[i][0] + '</h3>' + pp661Rows(exploreResults(i), 'data-652gameview', true);
+    }));
   }
   pp660Search(input, el, (rows) => {
     el.innerHTML = pp661Rows(rows, 'data-652gameview', true);
