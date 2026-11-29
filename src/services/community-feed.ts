@@ -56,7 +56,7 @@ function exploreResults(index: number) {
   const scores=posts.map(x=>x.breakdown?.groups?.[gi]?.items?.[ji]).filter((v): v is number=>typeof v==='number'&&Number.isFinite(v));
   const overall=posts.map(x=>x.score).filter((v): v is number=>typeof v==='number'&&Number.isFinite(v));
   let value=index===0?awards:index===1?posts.filter(x=>x.time>=Date.now()-30*86400000).length:index===4?(n<=5&&overall.length?overall.reduce((a,b)=>a+b,0)/overall.length:0):(scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:0);
-  if(value>0) rows.push({id,name:posts[0].name,value,n});
+  if(value>0) rows.push({id,name:posts[0].name || v6game(id).name,value,n});
  }
  return rows.sort((a,b)=>b.value-a.value||b.n-a.n).slice(0,30);
 }
