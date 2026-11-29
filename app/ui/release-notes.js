@@ -1,14 +1,14 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
-  ['6.9.8', 'Find and game discovery', ['Find replaces Search in navigation', 'Explore five community discovery categories', 'Live catalog search and four column cover grids in Game Shelf and Rankings']],
-  ['6.9.7', 'Cleaner search relevance', ['Hide recognizable promotional browser minigames from broad searches', 'Prioritize standalone releases while preserving legitimate browser and arcade games', 'Keep exact title searches available']],
-  ['6.9.6', 'Smarter game search', ['Match Roman numerals and regular numbers in game titles', 'Search by title and platform together', 'Preserve official release filters']],
-  ['6.9.5', 'Official game search', ['Require recognized release classifications for search results', 'Filter previously cached unofficial or unclassified games without deleting reviews', 'Keep official originals, remakes and remasters']],
-  ['6.9.4', 'Smooth navigation', ['Sliding selection highlight across the bottom navigation', 'Directional page transitions with reduced motion support']],
-  ['6.9.3', 'More relevant game results', ['Exclude randomizers, fan adaptations and unofficial demos', 'Filter regional edition markers and nonstandard database categories', 'Keep legitimate original games, remakes and remasters']],
-  ['6.9.2', 'Cleaner game search', ['Hide ports, expansions, fan projects and other nonstandard release types', 'Reduce duplicate titles while keeping official remakes and remasters', 'Preserve existing reviews and fuzzy search']],
-  ['6.9.1', 'Reliable application updates', ['Version display and release notes stay in sync', 'Updated application files use release-specific URLs', 'Game search improvements from V6.9.0 remain included']],
-  ['6.9.0', 'Smarter game search', ['Search tolerates common typos and abbreviations', 'Local and live results are combined and ranked', 'Local results remain available when live search fails']],
+    ['6.9.8', 'Find and game discovery', ['Find replaces Search in navigation', 'Explore five community discovery categories', 'Live catalog search and four column cover grids in Game Shelf and Rankings']],
+    ['6.9.7', 'Cleaner search relevance', ['Hide recognizable promotional browser minigames from broad searches', 'Prioritize standalone releases while preserving legitimate browser and arcade games', 'Keep exact title searches available']],
+    ['6.9.6', 'Smarter game search', ['Match Roman numerals and regular numbers in game titles', 'Search by title and platform together', 'Preserve official release filters']],
+    ['6.9.5', 'Official game search', ['Require recognized release classifications for search results', 'Filter previously cached unofficial or unclassified games without deleting reviews', 'Keep official originals, remakes and remasters']],
+    ['6.9.4', 'Smooth navigation', ['Sliding selection highlight across the bottom navigation', 'Directional page transitions with reduced motion support']],
+    ['6.9.3', 'More relevant game results', ['Exclude randomizers, fan adaptations and unofficial demos', 'Filter regional edition markers and nonstandard database categories', 'Keep legitimate original games, remakes and remasters']],
+    ['6.9.2', 'Cleaner game search', ['Hide ports, expansions, fan projects and other nonstandard release types', 'Reduce duplicate titles while keeping official remakes and remasters', 'Preserve existing reviews and fuzzy search']],
+    ['6.9.1', 'Reliable application updates', ['Version display and release notes stay in sync', 'Updated application files use release-specific URLs', 'Game search improvements from V6.9.0 remain included']],
+    ['6.9.0', 'Smarter game search', ['Search tolerates common typos and abbreviations', 'Local and live results are combined and ranked', 'Local results remain available when live search fails']],
     [
         '6.8.9',
         'Public player profiles',
