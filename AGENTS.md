@@ -9,3 +9,5 @@ Every user-facing change, including small fixes and visual changes, must increme
 For every user-facing update, increment the version in index.html (title, stylesheet URLs, import map and main module URL), and prepend the matching version and accurate changes to pp635log in app/ui/release-notes.js. Verify both versions match on the committed branch. The badge and welcome popup depend on pp635log. Preserve once-per-release lastWelcome behavior. Do not report completion before these checks; disclose whether live testing was performed.
 
 <!-- Temporary diagnostic write test. Not intended for main. -->
+
+<!-- Diagnostic multi-file test. -->

@@ -275,3 +275,5 @@ Search filters known nonstandard release labels and deduplicates normalized titl
 
 ## Search eligibility (V6.9.3)
 Filter known unofficial title markers and regional edition suffixes. Use legacy IGDB category, parent_game and version_parent when supplied by the existing Worker. Worker source is not changed; absent metadata limits classification. Existing review identities remain unchanged.
+
+<!-- Diagnostic multi-file test. -->
