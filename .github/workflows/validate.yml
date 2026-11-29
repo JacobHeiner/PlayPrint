@@ -17,5 +17,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      - name: Upload compiled application
+        uses: actions/upload-artifact@v4
+        with:
+          name: playprint-compiled
+          path: |
+            app/
+            index.html
+          retention-days: 7
       - name: Verify generated files are synchronized
         run: git diff --exit-code -- app index.html
