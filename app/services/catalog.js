@@ -81,7 +81,8 @@ export async function fetchGameMatches(q, key) {
         rows = await res.json();
         if (!Array.isArray(rows))
             throw Error('response');
-        if (rows.length) pp660Cache.set(key, rows);
+        if (rows.length)
+            pp660Cache.set(key, rows);
         if (pp660Cache.size > 100)
             pp660Cache.delete(pp660Cache.keys().next().value);
     }
