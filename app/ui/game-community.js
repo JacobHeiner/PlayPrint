@@ -1,7 +1,8 @@
 import { score } from '../domain/scoring.js';
 import { gate, scope } from '../services/auth.js';
-import { catalog, gameKey } from '../services/catalog.js';
+import { gameFor, gameKey, pp660Register } from '../services/catalog.js';
 import { pp652Add, publicFeed } from '../services/community-feed.js';
+import { recommendationGame } from '../services/recommendation-catalog.js';
 import { writePref } from '../services/preferences.js';
 import { fs, pp651SearchRun, socialState } from '../services/profiles.js';
 import { navigation } from '../state/navigation.js';
@@ -71,9 +72,11 @@ export function attachGameCommunityActions() {
         if (b.dataset['652add'])
             pp652Add(b.dataset['652add'], pp651SearchRun);
         else {
-            const game = catalog.find((x) => x.id === b.dataset['652gameview']);
+            const id = b.dataset['652gameview'] || '';
+            const recommended = b.closest('.recommendation-rail');
+            const game = recommended ? recommendationGame(id) : gameFor(id);
             if (game)
-                pp654Open(game);
+                pp654Open(recommended ? pp660Register(game) : game);
         }
     }, true);
     document.addEventListener('click', (e) => {

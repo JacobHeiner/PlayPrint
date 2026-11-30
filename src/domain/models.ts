@@ -71,6 +71,10 @@ export interface ScoreResult {
 export interface GameMetadata {
   image?: string;
   genres?: string[];
+  themes?: string[];
+  gameModes?: string[];
+  perspectives?: string[];
+  franchises?: string[];
   developers?: (string | undefined)[];
   label?: string;
   platforms?: string[];

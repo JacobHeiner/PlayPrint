@@ -95,12 +95,20 @@ export function eligibleRelease(label = '', name = '') {
         !/\bocarina of time\s*[-:]\s*gold quest\b|\btwilight princess multiplayer\b/i.test(name) &&
         !/\((?:spanish|dutch|french|german|italian|japanese|english|european|usa|japan|europe|español|nederlands)(?: version| edition)?\)\s*$/i.test(name);
 }
-function searchQuality(name, meta, q) {
+function releaseQuality(name, meta) {
     const m = meta;
     const platforms = m?.platforms || [];
     const browserOnly = platforms.length > 0 && platforms.every(p => /^(web browser|browser)$/i.test(p));
     const promotional = /\b(promotional (?:game|minigame|mini game)|advertising game|advergame|companion minigame)\b/i.test(m?.summary || '') ||
         /\b(matching game|memory game|promotional minigame|promotional game)\b/i.test(name);
+    return { browserOnly, promotional };
+}
+export function isPromotionalBrowserGame(name, meta) {
+    const { browserOnly, promotional } = releaseQuality(name, meta);
+    return browserOnly && promotional;
+}
+function searchQuality(name, meta, q) {
+    const { browserOnly, promotional } = releaseQuality(name, meta);
     const exact = numberForm(name) === numberForm(splitPlatform(q).title);
     if (browserOnly && promotional && !exact)
         return -1000;

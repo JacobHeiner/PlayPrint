@@ -1,8 +1,9 @@
-import { eligibleRelease, rankGames } from '../domain/search.js';
+import { rankGames } from '../domain/search.js';
+import { coverUrl } from '../domain/game-metadata.js';
 import { num } from '../domain/scoring.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
 import { canonical, catalog, gameFor, gameKey, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
-import { gameTitle, pp654Cover } from './game-artwork.js';
+import { gameTitle, pp654Cover, pp666Image } from './game-artwork.js';
 import { pp653Credit, pp661Rows } from './game-search.js';
 import { navigation } from '../state/navigation.js';
 import { combined, reviewLibrary } from '../state/review-library.js';
@@ -12,7 +13,6 @@ import { esc } from './dom.js';
 import { ico } from './icons.js';
 import { pp64current, pp64mark } from './profile.js';
 import { fmt, scoreStyle, track } from './reviews.js';
-import { favorites } from './settings.js';
 import { render } from './shell.js';
 import { v623svg } from './tier-lists.js';
 export function pp669Rail(title, rows, attr, empty) {
@@ -85,29 +85,18 @@ function pp670Data() {
     }
     return { reviewed, played, genres, qualities, seen, known };
 }
-export function pp669Recommendations() {
-    let d = pp670Data(), weights = new Map();
-    for (const [g, a] of d.genres) {
-        let n = a.values.length, mean = pp670Average(a.values);
-        weights.set(g, ((Math.max(0, mean - 60) / 40) * n) / (n + 2));
-    }
-    for (const id of favorites)
-        if (id) {
-            let g = gameFor(id);
-            d.seen.add(g?.id || id);
-            for (const genre of new Set(pp669Genres(id, g?.name)))
-                weights.set(genre, (weights.get(genre) || 0) + 0.5);
-        }
-    return catalog
-        .filter(x => !d.seen.has(x.id) && !x.meta?.excludedFromSearch &&
-        (!x.exactOnly || eligibleRelease(x.meta?.label || '', x.name)))
-        .map((x) => ({
-        x,
-        w: [...new Set(pp669Genres(x.id, x.name))].reduce((s, g) => s + (weights.get(g) || 0), 0),
-    }))
-        .filter((x) => x.w > 0)
-        .sort((a, b) => b.w - a.w || a.x.name.localeCompare(b.x.name))
-        .map((x) => x.x);
+export function recommendationRail(rows) {
+    const cards = rows.map(({ game, reason }) => {
+        const cover = coverUrl(game.meta?.image) || coverUrl(game.cover);
+        const artwork = cover ? pp666Image(game.id, game.name, cover) : '';
+        return '<button type="button" data-652gameview="' + esc(game.id) +
+            '" aria-label="' + esc(reason ? game.name + '. ' + reason : game.name) +
+            '"><span class="pp654cover" data-cached-artwork><span>' + esc(game.name) + '</span>' + artwork +
+            '</span>' + (reason ? '<small>' + esc(reason) + '</small>' : '') + '</button>';
+    }).join('');
+    return '<section class="pp669section"><h3>Games you might like</h3>' +
+        (cards ? '<div class="pp662rail pp669rail recommendation-rail">' + cards + '</div>' :
+            '<p class="muted">No recommendations available yet.</p>') + pp653Credit() + '</section>';
 }
 export function pp670Stats() {
     let d = pp670Data(), avg = pp670Average(d.reviewed.map((x) => x.score)), rank = (m) => [...m].sort((a, b) => pp670Average(b[1].values) - pp670Average(a[1].values) || b[1].values.length - a[1].values.length), bar = (n, v, color, detail, max = 100) => '<div class="pp670bar"><div class="row"><strong>' +
@@ -165,12 +154,10 @@ export function gameResults(q = '') {
     ];
     if (q.trim())
         return pp661Rows(rankGames(rows, q), 'data-pickgame');
-    let played = pp64current().map((x) => ({ id: x.gameId, name: x.name })), reviewed = combined(reviewLibrary.library.slice().reverse()), ids = new Set(reviewed.map((x) => x.id));
-    reviewed.sort((a, b) => Math.max(...b.reviews.map((x) => Number(x.saved || x.time || 0))) -
-        Math.max(...a.reviews.map((x) => Number(x.saved || x.time || 0))));
+    const played = pp64current().map((x) => ({ id: x.gameId, name: x.name }));
+    const ids = new Set(reviewLibrary.library.map(gameKey));
     return (pp669Rail('Recently played', played, 'data-pickgame', 'Log a game to see it here.') +
-        pp669Rail('Played but not reviewed', played.filter((x) => !ids.has(x.id)), 'data-pickgame', 'No unreviewed games in your play history.') +
-        pp669Rail('Previously reviewed', reviewed, 'data-pickgame', 'Your reviewed games will appear here.'));
+        pp669Rail('Played but not reviewed', played.filter((x) => !ids.has(x.id)), 'data-pickgame', 'No unreviewed games in your play history.'));
 }
 export function pp654Open(game) {
     navigation.pp654Origin = navigation.page;
@@ -248,7 +235,7 @@ export function observeGameDetails() {
     });
 }
 export function selectionPage() {
-    return `<div class="panel pp652select"><h2>Select a game</h2><div style="display:flex;align-items:center;gap:8px"><span style="width:24px;flex-shrink:0"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></span><input type="text" id="gamesearch" placeholder="Search games" autocomplete="off" aria-label="Search games"></div><div id="gameresults">${gameResults()}</div></div>`;
+    return `<div class="panel pp652select"><h2>Select a game</h2><div class="review-game-search"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></span><input type="text" id="gamesearch" placeholder="Search games" autocomplete="off" aria-label="Search games"></div><div id="gameresults">${gameResults()}</div></div>`;
 }
 export function pp651Search() {
     return '<div class="profileview pp651search"><input id="pp651query" class="pp669search" type="search" placeholder="Search games" autocomplete="off"><div class="pp64tabs"><button data-651tab="Games" class="chosen">Games</button><button data-651tab="Users">Users</button></div><div id="pp651results" aria-live="polite">Loading users…</div></div>';

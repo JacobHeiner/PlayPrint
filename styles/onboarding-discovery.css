@@ -750,3 +750,19 @@ img[data-pp666-id][hidden] {
   .explore-page *, .explore-page *::after { animation: none !important; }
   .explore-enter .explore-emblem::after { display: none; }
 }
+
+.recommendation-rail {
+  align-items: flex-start;
+}
+
+.recommendation-rail small {
+  display: -webkit-box;
+  padding: 5px 3px 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: start;
+}

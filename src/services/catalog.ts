@@ -9,6 +9,13 @@ interface SearchResult {
   first_release_date?: number;
   involved_companies?: { developer: boolean; company?: { name: string } }[];
   genres?: { name: string }[];
+  themes?: { name: string }[];
+  game_modes?: { name: string }[];
+  player_perspectives?: { name: string }[];
+  franchises?: { name: string }[];
+  franchise?: { name: string };
+  collections?: { name: string }[];
+  collection?: { name: string };
   platforms?: { name: string }[];
   summary?: string;
   releaseLabel?: string;
@@ -188,6 +195,14 @@ function mapGame(row: SearchResult): Game {
         ? date.toISOString().slice(0, 10) : '',
       developers: names(developers),
       genres: names(row.genres),
+      themes: names(row.themes),
+      gameModes: names(row.game_modes),
+      perspectives: names(row.player_perspectives),
+      franchises: names([
+        ...(Array.isArray(row.franchises) ? row.franchises : []),
+        ...(Array.isArray(row.collections) ? row.collections : []),
+        ...[row.franchise, row.collection].filter(item => item != null),
+      ]),
       platforms: names(row.platforms),
       ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
           row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),

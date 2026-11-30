@@ -84,12 +84,20 @@ export function eligibleRelease(label: string = '', name: string = '') {
     !/\((?:spanish|dutch|french|german|italian|japanese|english|european|usa|japan|europe|español|nederlands)(?: version| edition)?\)\s*$/i.test(name);
 }
 
-function searchQuality(name: string, meta: unknown, q: string) {
+function releaseQuality(name: string, meta: unknown) {
   const m = (meta as {platforms?: string[]; summary?: string; developers?: string[]} | undefined);
   const platforms = m?.platforms || [];
   const browserOnly = platforms.length > 0 && platforms.every(p => /^(web browser|browser)$/i.test(p));
   const promotional = /\b(promotional (?:game|minigame|mini game)|advertising game|advergame|companion minigame)\b/i.test(m?.summary || '') ||
     /\b(matching game|memory game|promotional minigame|promotional game)\b/i.test(name);
+  return { browserOnly, promotional };
+}
+export function isPromotionalBrowserGame(name: string, meta: unknown) {
+  const { browserOnly, promotional } = releaseQuality(name, meta);
+  return browserOnly && promotional;
+}
+function searchQuality(name: string, meta: unknown, q: string) {
+  const { browserOnly, promotional } = releaseQuality(name, meta);
   const exact = numberForm(name) === numberForm(splitPlatform(q).title);
   if (browserOnly && promotional && !exact) return -1000;
   return exact ? 0 : (browserOnly ? -12 : 0) + (promotional ? -18 : 0);

@@ -293,9 +293,6 @@ html:has(#app.pp652review) body,
   color: inherit;
   opacity: 0.72;
 }
-.pp652select {
-  padding: 24px !important;
-}
 .pp652select h2,
 .pp652select h3,
 .pp652select p {
@@ -322,4 +319,35 @@ html:has(#app.pp652review) body,
 .pp652author .pp64avatar {
   width: 42px;
   height: 42px;
+}
+
+.pp652select {
+  box-sizing: border-box;
+  width: min(100%, 36rem);
+  margin-inline: auto;
+  padding: clamp(16px, 4vw, 24px) !important;
+}
+
+.pp652select .review-game-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 26rem);
+  margin: 14px auto 18px;
+}
+
+.review-game-search > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+}
+
+.review-game-search #gamesearch {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp652select .pp669rail {
+  justify-content: safe center;
 }

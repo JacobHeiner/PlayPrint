@@ -26,7 +26,8 @@ import { community, session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
 import { pp655Tab } from '../ui/activity.js';
-import { gameResults, pp669Rail, pp669Recommendations } from '../ui/discovery.js';
+import { gameResults, recommendationRail } from '../ui/discovery.js';
+import { personalizedRecommendations } from './recommendation-catalog.js';
 import { exploreButtons } from '../ui/explore.js';
 import { esc } from '../ui/dom.js';
 import { pp656Card, pp667Breakdown } from '../ui/feed.js';
@@ -86,12 +87,7 @@ export function pp652GameSearch(el: HTMLElement) {
         'Popular with friends',
         feedRows.filter((x) => socialState.following.has(x.authorId!)),
       ) +
-      pp669Rail(
-        'Games you might like',
-        pp669Recommendations(),
-        'data-652gameview',
-        'Rate games or add favorites to discover similar games as genre data becomes available.',
-      ) + exploreButtons();
+      recommendationRail(personalizedRecommendations(feedRows, scope || undefined)) + exploreButtons();
   }
   pp660Search(input, el, (rows) => {
     el.innerHTML = pp661Rows(rows, 'data-652gameview', true);

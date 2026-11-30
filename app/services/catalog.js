@@ -160,6 +160,14 @@ function mapGame(row) {
                 ? date.toISOString().slice(0, 10) : '',
             developers: names(developers),
             genres: names(row.genres),
+            themes: names(row.themes),
+            gameModes: names(row.game_modes),
+            perspectives: names(row.player_perspectives),
+            franchises: names([
+                ...(Array.isArray(row.franchises) ? row.franchises : []),
+                ...(Array.isArray(row.collections) ? row.collections : []),
+                ...[row.franchise, row.collection].filter(item => item != null),
+            ]),
             platforms: names(row.platforms),
             ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
                 row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),

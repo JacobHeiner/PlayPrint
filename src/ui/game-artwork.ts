@@ -75,6 +75,7 @@ function pp666Hydrate(img: HTMLImageElement, failed = false) {
   if (failed) {
     img.hidden = true;
     failedImages.add(img.getAttribute('src')!);
+    if (img.closest('[data-cached-artwork]')) return;
   }
   if (img.getAttribute('src') && !failed) return;
   img.dataset.pp666Busy = '1';

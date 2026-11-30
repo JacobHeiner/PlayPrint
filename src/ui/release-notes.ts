@@ -1,6 +1,12 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.16', 'Smarter Game Recommendations', [
+    'Find personalized recommendations that learn from your reviews',
+    'Discover a mix of recognizable favorites and lesser-known games, including games without PlayPrint reviews',
+    'See why a game was suggested when it closely matches something you enjoyed',
+    'Start a review from a centered game picker with your recent play activity',
+  ]],
   ['6.9.15', 'Explore Redesign', [
     'Open five animated Explore pages from Find and browse more games as you scroll',
     'See category scores and statistics on each game card',
