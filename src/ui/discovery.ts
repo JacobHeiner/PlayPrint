@@ -312,5 +312,5 @@ export function selectionPage() {
 }
 
 export function pp651Search() {
-  return '<div class="profileview pp651search"><div class="find-controls"><input id="pp651query" class="pp669search" type="search" placeholder="Search games" autocomplete="off"><div class="pp64tabs find-tabs"><button data-651tab="Games" class="chosen" aria-pressed="true">Games</button><button data-651tab="Users" aria-pressed="false">Users</button></div></div><div id="find-explore">' + exploreButtons() + '</div><div id="pp651results" aria-live="polite">Loading users…</div></div>';
+  return '<div class="profileview pp651search"><div class="find-controls"><input id="pp651query" class="pp669search" type="search" placeholder="Search games" autocomplete="off"><div class="pp64tabs pp642feedtabs find-tabs"><button data-651tab="Games" class="chosen" aria-pressed="true">Games</button><button data-651tab="Users" aria-pressed="false">Users</button></div></div><div id="find-explore">' + exploreButtons() + '</div><div id="pp651results" aria-live="polite">Loading users…</div></div>';
 }

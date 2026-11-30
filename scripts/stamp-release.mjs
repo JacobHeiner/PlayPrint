@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
-const version=readFileSync('src/ui/release-notes.ts','utf8').match(/\[\s*['"](\d+\.\d+\.\d+)['"]/)[1];
+const version=readFileSync('src/ui/release-notes.ts','utf8').match(/\[\s*['"](\d+\.\d+(?:\.\d+)?)['"]/)[1];
 const walk=p=>readdirSync(p,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(join(p,e.name)):[join(p,e.name)]);
 const imports=Object.fromEntries(walk('app').filter(p=>p.endsWith('.js')).sort().map(p=>['./'+p,'./'+p+'?v='+version]));
 let html=readFileSync('index.html','utf8');

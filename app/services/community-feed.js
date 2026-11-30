@@ -180,7 +180,7 @@ function openPopularSort() {
     const dialog = v61dialog('<h3>Sort popular reviews</h3><div class="popular-sort-grid">' +
         popularSorts.map(({ key, label, icon }) => '<button type="button" data-popular-choice="' + key +
             '" aria-pressed="' + (key === popularSort) + '">' + pp633Icon(icon) + '<span>' + esc(label) +
-            '</span></button>').join('') + '</div><form method="dialog"><button data-close>Close</button></form>');
+            '</span></button>').join('') + '</div><form method="dialog" class="popular-sort-actions"><button type="submit" class="primary" data-close>Close</button></form>');
     dialog.setAttribute('aria-label', 'Sort popular reviews');
     dialog.addEventListener('click', event => {
         const choice = event.target.closest('[data-popular-choice]');
@@ -224,8 +224,10 @@ export function pp652FeedRender() {
     const message = !cache.loaded ? 'Connecting to community…' :
         tab === 'Friends' ? 'Follow users to see their reviews here.' :
             tab === 'Popular' && popularSort !== 'reactions' ? 'No recent reviews rated this category.' : 'No public reviews yet.';
-    const sortButton = tab === 'Popular' ? '<button type="button" class="plain popular-sort-button" data-popular-sort aria-haspopup="dialog">Sort: ' +
-        esc(popularSorts.find(option => option.key === popularSort)?.label) + '</button>' : '';
+    const activeSort = popularSorts.find(option => option.key === popularSort) ?? popularSorts[0];
+    const sortButton = tab === 'Popular' ?
+        '<button type="button" class="plain popular-sort-button" data-popular-sort aria-haspopup="dialog">' +
+            pp633Icon(activeSort.icon) + '<span>Sort: ' + esc(activeSort.label) + '</span></button>' : '';
     const html = sortButton + (cards || '<p class="muted">' + message + '</p>') +
         (cache.error ? '<p class="muted">Couldn’t load reviews.</p><button data-feed-page>Try again</button>' :
             cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more reviews</button>' : '');

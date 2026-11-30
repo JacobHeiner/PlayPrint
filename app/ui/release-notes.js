@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.10', 'Find and Sort Polish', [
+            'The Popular sort button shows the active sort icon, and its picker has a centered, theme colored Close button.',
+            'Find uses a smaller Games and Users switcher with the same sliding selection as Home.',
+        ]],
     ['6.9.27', 'Find and Popular Reviews', [
             'Explore sits at the top of Games, with centered Games and Users tabs and search controls that stay visible as you scroll.',
             'Popular ranks public reviews by reactions on Home and game pages. On Home, you can also sort recent reviews by category.',

@@ -349,7 +349,7 @@ export function attachSocialSearchAndFollowing() {
       if (b.hasAttribute('data-651tab')) {
         profileConnection.activeTab = b.dataset['651tab']!;
         const users = profileConnection.activeTab === 'Users';
-        b.parentElement!.classList.toggle('find-users', users);
+        b.parentElement!.style.setProperty('--feed-index', users ? '1' : '0');
         b.parentElement!.querySelectorAll('button').forEach(x => {
           x.classList.toggle('chosen', x === b);
           x.setAttribute('aria-pressed', String(x === b));
