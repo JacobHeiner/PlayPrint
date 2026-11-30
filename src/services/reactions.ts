@@ -1,3 +1,4 @@
+import { activitySectionRef } from './activity-visibility.js';
 interface ReactionGesture {
   b: HTMLButtonElement;
   pointer: number;
@@ -353,7 +354,11 @@ export function initializeReactions() {
       const ref = fs.doc(fs.collection(postRef, 'reactions'), scope);
       const selected = await fs.runTransaction(db, async (t) => {
         const [post, snap] = await Promise.all([t.get(postRef), t.get(ref)]);
-        if (!post.exists()) {
+        const row = pp656Posts.get(id);
+        const protectedPost = !post.exists() && row?.authorId ? await t.get(fs.doc(
+          activitySectionRef(fs, db, row.authorId, row.type === 'review' ? 'reviews' : 'activity'), 'posts', key,
+        )) : null;
+        if (!post.exists() && !protectedPost?.exists()) {
           pp652Schedule();
           throw Object.assign(new Error('Post missing'), { code: 'post-missing' });
         }

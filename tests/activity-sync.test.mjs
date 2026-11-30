@@ -10,8 +10,8 @@ const payload = {
   breakdown: { overall: null, groups: [{ earned: 2, weight: 5, items: [2, 'NA', null] }], bonus: 0 },
 };
 
-function fixture({ value = 'confirmed reviews', deleted = '[]', existing } = {}) {
-  const documents = new Map([[source, { value }], [tombstones, { value: deleted }], [post, existing]]);
+function fixture({ value = 'confirmed reviews', deleted = '[]', existing, setting } = {}) {
+  const documents = new Map([[source, { value }], [tombstones, { value: deleted }], [post, existing], ['settings', setting]]);
   const calls = [];
   const transaction = {
     async get(ref) {
@@ -64,4 +64,20 @@ test('loading a newer review invalidates only that review’s earlier receipt', 
   const after = JSON.stringify([{ id: '2', note: 'Keep' }, { id: '1', note: 'New' }]);
   assert.equal(invalidateActivityReceipts(receipts, reviewsKey, before, after), true);
   assert.deepEqual(receipts, { 'review:2': 'unchanged', status: 'status' });
+});
+
+
+test('activity sync pauses during visibility migration and publishes restricted reviews to the protected path', async () => {
+  const visibility = { settings: 'settings', archive: 'archive', marker: 'marker' };
+  const change = { post, source, expectedSource: 'confirmed reviews', payload: { ...payload, authorId: 'player' }, visibility };
+  const moving = fixture({ setting: { audience: 'friends', content: { moving: true } } });
+  assert.equal(await applyActivityChange(moving.transaction, change), false);
+  assert.ok(moving.calls.every(([action]) => action === 'get'));
+
+  const restricted = fixture({ setting: { audience: 'friends', content: {} } });
+  assert.equal(await applyActivityChange(restricted.transaction, change), true);
+  assert.deepEqual(restricted.calls.filter(([action]) => action === 'set'), [
+    ['set', 'marker', { authorId: 'player', section: 'reviews' }],
+    ['set', 'archive', change.payload],
+  ]);
 });

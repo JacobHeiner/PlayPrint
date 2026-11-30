@@ -1,3 +1,5 @@
+import { activitySectionRef } from './activity-visibility.js';
+import { errorCode } from './firebase-types.js';
 import { newest } from '../domain/feed-order.js';
 import { rankableReactions } from './review-popularity.js';
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
@@ -8,19 +10,29 @@ class Cursor {
     fs;
     query;
     size;
+    restricted;
     last;
     rows = [];
     ended = false;
-    constructor(fs, query, size) {
+    constructor(fs, query, size, restricted = false) {
         this.fs = fs;
         this.query = query;
         this.size = size;
+        this.restricted = restricted;
     }
     async peek() {
         if (!this.rows.length && !this.ended) {
             const { fs } = this;
             const after = this.last ? [fs.startAfter(this.last)] : [];
-            const page = await fs.getDocsFromServer(fs.query(this.query, ...after, fs.limit(this.size)));
+            const page = await fs.getDocsFromServer(fs.query(this.query, ...after, fs.limit(this.size))).catch(error => {
+                if (this.restricted && errorCode(error) === 'permission-denied')
+                    return null;
+                throw error;
+            });
+            if (!page) {
+                this.ended = true;
+                return;
+            }
             this.rows = page.docs;
             this.last = page.docs.at(-1) ?? this.last;
             this.ended = page.size < this.size;
@@ -42,17 +54,19 @@ export class ReviewPager {
     activity;
     uid;
     following;
+    followers;
     global;
     authors = [];
     heads = [];
     older = new Map();
     friendsReady = false;
-    constructor(tab, fs, activity, uid, following) {
+    constructor(tab, fs, activity, uid, following, followers = new Set()) {
         this.tab = tab;
         this.fs = fs;
         this.activity = activity;
         this.uid = uid;
         this.following = following;
+        this.followers = followers;
     }
     chronological(author) {
         const { fs } = this;
@@ -61,11 +75,25 @@ export class ReviewPager {
     }
     async primeFriends() {
         const authors = [...this.following].filter(uid => uid !== this.uid);
-        const cursors = authors.map(uid => new Cursor(this.fs, this.chronological(uid), 1));
+        const cursors = [];
         const heads = [];
-        await inGroups(cursors, async (cursor) => {
-            if (await cursor.peek())
-                heads.push(activityPost(cursor.take()));
+        await inGroups(authors, async (uid) => {
+            const { fs } = this;
+            const streams = [new Cursor(fs, this.chronological(uid), 1)];
+            if (this.followers.has(uid)) {
+                const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, 'reviews'), 'posts');
+                streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
+            }
+            const candidates = await Promise.all(streams.map(async (cursor) => {
+                const post = await cursor.peek();
+                return post ? { cursor, row: activityPost(post) } : null;
+            }));
+            const head = candidates.filter(row => row !== null).sort((a, b) => newest(a.row, b.row))[0];
+            if (head) {
+                head.cursor.take();
+                heads.push(head.row);
+            }
+            cursors.push(...streams);
         });
         this.authors = cursors;
         this.heads = heads.sort(newest);

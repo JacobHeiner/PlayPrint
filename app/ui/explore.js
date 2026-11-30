@@ -134,6 +134,17 @@ function paint() {
         observer.observe(more);
     }
 }
+export function refreshPublicExplore() {
+    catalog = new ExploreCatalog();
+    refreshed = Date.now();
+    loading = undefined;
+    failed = false;
+    shown = exploreResultsPerPage;
+    automaticScans = 0;
+    lastScanScroll = 0;
+    if (navigation.page === 'explore')
+        loadMore();
+}
 function loadMore() {
     if (loading || navigation.page !== 'explore')
         return;
@@ -145,19 +156,28 @@ function loadMore() {
     }
     failed = false;
     const requested = category;
+    const activeCatalog = catalog;
     loading = (async () => {
-        if (catalog.more)
-            await catalog.scan();
+        if (activeCatalog.more)
+            await activeCatalog.scan();
+        if (activeCatalog !== catalog)
+            return;
         if (requested === 'gems' && navigation.page === 'explore' && category === requested) {
-            await catalog.loadGemMetadata();
+            await activeCatalog.loadGemMetadata();
+            if (activeCatalog !== catalog)
+                return;
         }
         if (navigation.page === 'explore' && category === requested && results.length >= shown) {
             shown += exploreResultsPerPage;
         }
     })().catch(error => {
+        if (activeCatalog !== catalog)
+            return;
         console.warn('Explore reviews unavailable', error);
         failed = true;
     }).finally(() => {
+        if (activeCatalog !== catalog)
+            return;
         loading = undefined;
         paint();
     });

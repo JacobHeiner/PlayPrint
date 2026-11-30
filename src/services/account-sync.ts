@@ -1,4 +1,4 @@
-import { backlogKey, syncBacklogSection } from './profile-sections.js';
+import { backlogKey, collectionSections, profileSections, syncProfileSection, type ProfileSection } from './profile-sections.js';
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
 import { pp660Restore } from './catalog.js';
 import { errorCode } from './firebase-types.js';
@@ -21,7 +21,7 @@ let pp680DB: Firestore;
 
 let pp680Uid: string;
 const activityKeys = new Set([deletedKey, reviewsKey, eventsKey]);
-let sharingDenied = false;
+const sharingDenied = new Set<ProfileSection>();
 const denied = new Map<string, string>();
 
 function pp680Local(k: string) {
@@ -95,9 +95,9 @@ export async function pp680Prepare(u: Account | null) {
     alert('Cloud storage unavailable. Local data is preserved. Reopen PlayPrint when connected.');
     return;
   }
-  updateBacklogSection();
+  collectionSections.forEach(updateSharedSection);
   window.addEventListener('online', () => {
-    updateBacklogSection();
+    collectionSections.forEach(updateSharedSection);
     for (const key of pp680Pending.keys()) void pp680Flush(key);
   });
   pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
@@ -164,7 +164,8 @@ async function pp680Flush(k: string) {
   } finally {
     pp680Busy.delete(k);
   }
-  if (k === backlogKey) updateBacklogSection();
+  const section = collectionSections.find(name => profileSections[name].key === k);
+  if (section) updateSharedSection(section);
   if (activityKeys.has(k)) pp652Schedule();
   if (pp680Pending.has(k)) pp680Flush(k);
 }
@@ -184,11 +185,11 @@ export function pp680Write(k: string, v: string, old: string | null) {
   pp680Flush(k);
 }
 
-function updateBacklogSection() {
-  if (sharingDenied || !navigator.onLine || auth.currentUser?.uid !== pp680Uid) return;
-  void syncBacklogSection(pp680FS, pp680DB, pp680Uid).catch(error => {
-    if (errorCode(error) === 'permission-denied') sharingDenied = true;
-    else console.warn('Backlog sharing sync', errorCode(error));
+function updateSharedSection(name: ProfileSection) {
+  if (sharingDenied.has(name) || !navigator.onLine || auth.currentUser?.uid !== pp680Uid) return;
+  void syncProfileSection(pp680FS, pp680DB, pp680Uid, name).catch(error => {
+    if (errorCode(error) === 'permission-denied') sharingDenied.add(name);
+    else console.warn('Profile section sync', errorCode(error));
   });
 }
 

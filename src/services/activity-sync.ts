@@ -51,6 +51,7 @@ export interface ActivityChange {
   tombstones?: DocumentReference;
   reviewId?: string;
   payload?: DocumentData;
+  visibility?: { settings: DocumentReference; archive: DocumentReference; marker: DocumentReference };
 }
 
 function samePost(a: unknown, b: unknown): boolean {
@@ -70,11 +71,22 @@ export async function applyActivityChange(transaction: Transaction, change: Acti
     const ids = JSON.parse(tombstones.data()?.value ?? '[]') as string[];
     if (ids.includes(change.reviewId)) return false;
   }
-  const existing = await transaction.get(change.post);
+  const visibility = change.visibility;
+  const settings = visibility ? (await transaction.get(visibility.settings)).data() : undefined;
+  if (settings?.content?.moving) return false;
+  const archived = visibility && settings?.audience && settings.audience !== 'public';
+  const target = archived ? visibility.archive : change.post;
+  const existing = await transaction.get(target);
   if (!change.payload) {
-    if (existing.exists()) transaction.delete(change.post);
+    if (existing.exists()) transaction.delete(target);
   } else if (!existing.exists() || !samePost(existing.data(), change.payload)) {
-    transaction.set(change.post, change.payload);
+    if (archived && !existing.exists()) {
+      transaction.set(visibility.marker, {
+        authorId: change.payload.authorId,
+        section: change.payload.type === 'review' ? 'reviews' : 'activity',
+      });
+    }
+    transaction.set(target, change.payload);
   }
   return true;
 }

@@ -378,3 +378,19 @@ section while keeping the owner's backlog. Shared copies are refreshed after
 account sync, and profile visitors fetch them from the server when opening
 Backlog. The default project database needs the current `firestore.rules`
 before the app can save sharing changes.
+
+## Profile sharing (V6.10.3)
+
+Backlog, saved Tier Lists, and Game Shelf publish explicit, audience-protected
+copies of saved data. Tier drafts, unassigned games, and covers are excluded.
+Reviews and Play Activity keep their legacy public default. Changing their
+audience locks publishing for that section, moves its posts to or from the
+protected collection, then commits the change and refreshes community caches.
+If interrupted, reopen Privacy and tap the pending option to resume. Post IDs
+and engagement records stay intact. Review visibility also gates the derived
+profile summary and artwork.
+
+Deploy the app and the rules from the same release. The app probes a new
+rules-only document before enabling the activity controls. No Firestore
+collections have to be created by hand. The migration runs per account only
+when its owner changes an audience.

@@ -1,4 +1,5 @@
-import { readSharedBacklog } from '../services/profile-sections.js';
+import { readProtectedActivity } from '../services/activity-visibility.js';
+import { collectionSections, profileSections, readSharedSection, sharedGames, readSharedLists } from '../services/profile-sections.js';
 import { tier } from '../domain/scoring.js';
 import { scope } from '../services/auth.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
@@ -25,15 +26,21 @@ function pp689Page() {
     const v = s.v, id = s.id, posts = s.posts || [], reviews = posts.filter((x) => x.type === 'review'), empty = '<p class="muted">No public information available yet.</p>';
     if (pp689Section) {
         let body = empty;
-        if (pp689Section === 'Backlog') {
-            body = s.backlogError ? '<p>Unable to load backlog.</p>' :
-                s.backlog === undefined ? '<p>Loading backlog…</p>' :
-                    s.backlog === null ? '<p class="muted">This backlog is not shared with you.</p>' :
-                        s.backlog.map(id => {
-                            const game = v6game(id);
-                            return '<button class="game row" data-656game="' + esc(id) + '" data-name="' + esc(game.name) +
-                                '">' + gameTitle(id, game.name) + '</button>';
-                        }).join('') || '<p class="muted">No games in this backlog yet.</p>';
+        const sharedSection = collectionSections.find(name => profileSections[name].label === pp689Section);
+        if (sharedSection) {
+            const gameLinks = (ids) => ids.map(id => {
+                const game = v6game(id);
+                return '<button class="game row" data-656game="' + esc(id) + '" data-name="' + esc(game.name) +
+                    '">' + gameTitle(id, game.name) + '</button>';
+            }).join('');
+            body = s.sharedError ? '<p>Unable to load this section.</p>' :
+                s.shared === undefined ? '<p>Loading…</p>' :
+                    s.shared === null ? '<p class="muted">This section is not shared with you.</p>' :
+                        (sharedSection === 'backlog' ? gameLinks(sharedGames(s.shared.games)) :
+                            readSharedLists(s.shared.lists).map(list => '<section><h3>' + esc(list.title) + '</h3>' +
+                                list.groups.map(group => (group.label ? '<h4>' + esc(group.label) + '</h4>' : '') +
+                                    gameLinks(group.games)).join('') + '</section>').join('')) ||
+                            '<p class="muted">Nothing has been added yet.</p>';
         }
         else if (pp689Section === 'Reviews') {
             let rows = reviews
@@ -154,12 +161,13 @@ function pp689Page() {
             'Backlog',
             'Play Activity',
             'Game Shelf',
+            'Tier Lists',
             'Achievements',
         ]
             .map((n) => '<button data-689section="' +
             n +
             '">' +
-            ico(n === 'Game Shelf' ? 'Collections' : n) +
+            ico(n === 'Game Shelf' ? 'Collections' : n === 'Tier Lists' ? 'Rankings' : n) +
             n +
             '</button>')
             .join('') +
@@ -176,26 +184,36 @@ function pp689Page() {
         }).join('') +
         '</div></div>');
 }
-export async function pp651Open(id) {
+export function refreshVisibleProfile() {
+    if (navigation.page === 'publicprofile' && pp689State &&
+        (!pp689Section || ['Reviews', 'Rankings', 'Play Activity', 'Playprint'].includes(pp689Section))) {
+        void pp651Open(pp689State.id, true);
+    }
+}
+export async function pp651Open(id, refresh = false) {
     if (!db)
         return;
     document.querySelectorAll('dialog.pp651dialog[open]').forEach((d) => d.close());
     if (navigation.page !== 'publicprofile')
         pp689Origin = { page: navigation.page, scroll: window.scrollY };
     pp689State = { id };
-    pp689Section = '';
-    pp689Sort = 'recent';
+    if (!refresh) {
+        pp689Section = '';
+        pp689Sort = 'recent';
+    }
     const seq = ++pp689Epoch;
     navigation.page = 'publicprofile';
     render();
     window.scrollTo(0, 0);
     pp643slide();
     try {
-        const [p, a, b, posts] = await Promise.all([
-            loadPublicProfile(id),
+        const [p, a, b, posts, reviews, activity] = await Promise.all([
+            loadPublicProfile(id, refresh),
             fs.getCountFromServer(fs.query(edges, fs.where('from', '==', id))),
             fs.getCountFromServer(fs.query(edges, fs.where('to', '==', id))),
-            fs.getDocs(fs.query(publicFeed, fs.where('authorId', '==', id))),
+            fs.getDocsFromServer(fs.query(publicFeed, fs.where('authorId', '==', id))),
+            ...(scope ? [readProtectedActivity(fs, db, id, 'reviews'), readProtectedActivity(fs, db, id, 'activity')] :
+                [Promise.resolve([]), Promise.resolve([])]),
         ]);
         if (seq !== pp689Epoch)
             return;
@@ -204,7 +222,8 @@ export async function pp651Open(id) {
                 id,
                 v: p,
                 counts: [a.data().count, b.data().count],
-                posts: posts.docs.map((d) => ({ ...d.data(), postId: d.id })),
+                posts: [...new Map([...posts.docs.map(d => ({ ...d.data(), postId: d.id })),
+                        ...reviews, ...activity].map(post => [post.postId, post])).values()],
             }
             : { id, error: 'Profile unavailable.' };
         if (navigation.page === 'publicprofile')
@@ -248,15 +267,16 @@ export function attachPublicProfileActions() {
             pp689Sort = b.dataset['689sort'];
         else
             pp689Section = b.dataset['689section'];
-        if (pp689Section === 'Backlog' && pp689State) {
+        const name = collectionSections.find(section => profileSections[section].label === pp689Section);
+        if (name && pp689State) {
             const state = pp689State;
             const epoch = ++pp689Epoch;
-            state.backlog = undefined;
-            state.backlogError = false;
-            void readSharedBacklog(fs, db, state.id).then(backlog => { if (epoch === pp689Epoch)
-                state.backlog = backlog; }, () => { if (epoch === pp689Epoch)
-                state.backlogError = true; }).then(() => {
-                if (epoch === pp689Epoch && navigation.page === 'publicprofile' && pp689Section === 'Backlog')
+            state.shared = undefined;
+            state.sharedError = false;
+            void readSharedSection(fs, db, state.id, name).then(backlog => { if (epoch === pp689Epoch)
+                state.shared = backlog; }, () => { if (epoch === pp689Epoch)
+                state.sharedError = true; }).then(() => {
+                if (epoch === pp689Epoch && navigation.page === 'publicprofile' && pp689Section === profileSections[name].label)
                     render();
             });
         }

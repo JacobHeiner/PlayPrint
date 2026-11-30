@@ -1,0 +1,102 @@
+import { errorCode } from './firebase-types.js';
+let rulesAvailable = false;
+export function activityVisibilitySignal(fs, db) {
+    return fs.doc(db, 'apps', 'playprint', 'featureRules', 'activityVisibility');
+}
+export async function activityVisibilityAvailable(fs, db) {
+    if (rulesAvailable)
+        return true;
+    try {
+        await fs.getDocFromServer(activityVisibilitySignal(fs, db));
+        rulesAvailable = true;
+        return true;
+    }
+    catch (error) {
+        if (errorCode(error) === 'permission-denied')
+            return false;
+        throw error;
+    }
+}
+export async function readActivityAudience(fs, db, uid, name) {
+    const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
+    return { audience: (data?.audience ?? 'public'), moving: data?.content?.moving === true };
+}
+export async function readProtectedActivity(fs, db, uid, name) {
+    const archive = fs.collection(activitySectionRef(fs, db, uid, name), 'posts');
+    try {
+        const snapshot = await fs.getDocsFromServer(archive);
+        return snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }));
+    }
+    catch (error) {
+        if (errorCode(error) === 'permission-denied')
+            return [];
+        throw error;
+    }
+}
+export function activitySectionRef(fs, db, uid, name) {
+    return fs.doc(db, 'apps', 'playprint', 'profileSections', uid, 'sections', name);
+}
+export async function migrateActivityAudience(fs, db, uid, name, audience) {
+    const settings = activitySectionRef(fs, db, uid, name);
+    const profile = fs.doc(db, 'apps', 'playprint', 'profiles', uid);
+    const feed = fs.collection(db, 'apps', 'playprint', 'activity');
+    const archive = fs.collection(settings, 'posts');
+    // Claim the migration and stop previous app versions from publishing more
+    // public data while the public collection is being drained.
+    const start = await fs.runTransaction(db, async (transaction) => {
+        const current = (await transaction.get(settings)).data();
+        if (current?.content?.moving && current.audience !== audience) {
+            throw Error('Finish the pending visibility change first.');
+        }
+        if (!current?.content?.moving && (current?.audience ?? 'public') === audience)
+            return false;
+        const publishedProfile = name === 'reviews' && audience !== 'public' ? await transaction.get(profile) : null;
+        transaction.set(settings, { audience, content: { moving: true } });
+        if (publishedProfile?.exists())
+            transaction.update(profile, { reviewCount: 0, reviewSummary: [], artwork: '' });
+        return true;
+    });
+    if (!start)
+        return;
+    const restoring = audience === 'public';
+    const source = restoring ? archive : fs.query(feed, fs.where('authorId', '==', uid), fs.where('type', '==', name === 'reviews' ? 'review' : 'status'));
+    const pageSize = 50;
+    for (;;) {
+        const page = await fs.getDocsFromServer(fs.query(source, fs.limit(pageSize)));
+        if (page.empty)
+            break;
+        for (const candidate of page.docs) {
+            await fs.runTransaction(db, async (transaction) => {
+                const current = (await transaction.get(settings)).data();
+                if (!current?.content?.moving || current.audience !== audience)
+                    return;
+                const published = fs.doc(feed, candidate.id);
+                const protectedPost = fs.doc(archive, candidate.id);
+                const from = restoring ? protectedPost : published;
+                const to = restoring ? published : protectedPost;
+                const old = await transaction.get(from);
+                if (!old.exists())
+                    return;
+                const destination = await transaction.get(to);
+                const marker = fs.doc(db, 'apps', 'playprint', 'activityVisibility', candidate.id);
+                if (!destination.exists())
+                    transaction.set(to, old.data());
+                if (restoring)
+                    transaction.delete(marker);
+                else
+                    transaction.set(marker, { authorId: uid, section: name });
+                transaction.delete(from);
+            });
+        }
+        const latest = (await fs.getDocFromServer(settings)).data();
+        if (!latest?.content?.moving || latest.audience !== audience)
+            return;
+    }
+    await fs.runTransaction(db, async (transaction) => {
+        const current = (await transaction.get(settings)).data();
+        if (current?.content?.moving && current.audience === audience) {
+            transaction.set(settings, { audience, content: {} });
+            transaction.set(activityVisibilitySignal(fs, db), { changedAt: fs.serverTimestamp() });
+        }
+    });
+}

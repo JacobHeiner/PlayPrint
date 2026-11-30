@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.10.3', 'Profile Sharing', [
+            'Choose Private, Friends, or Public separately for Backlog, saved Tier Lists, Game Shelf, Reviews, and Play Activity when the updated Firestore rules are enabled.',
+            'Keep existing reviews and activity public until you decide to change them. Reviews shared with Friends or kept Private stay out of public rankings and community scores.',
+        ]],
     ['6.10.2', 'Backlog Visibility', [
             'Once backlog sharing is enabled in Firestore, open Settings → Privacy to choose who can see your backlog.',
             'Backlogs start private. Share with mutual friends or anyone when you’re ready.',

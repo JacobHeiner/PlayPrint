@@ -1,3 +1,4 @@
+import { activityVisibilityAvailable, readActivityAudience } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 import type { PublicPlayerProfile } from '../domain/models.js';
 import { auth, gate, scope } from './auth.js';
@@ -162,9 +163,13 @@ async function pp685Image(value: string | undefined) {
 async function pp651Publish() {
   if (!scope || !db) return;
   try {
+    const uid = scope;
+    const setting = await activityVisibilityAvailable(fs, db) ? await readActivityAudience(fs, db, uid, 'reviews') : null;
+    const shareReviews = !setting || (setting.audience === 'public' && !setting.moving);
+    if (uid !== scope) return;
     const p = pp64profile(),
       name = String(p.name || session.defaultName).slice(0, 80),
-      reviewSummary = combined()
+      reviewSummary = (shareReviews ? combined() : [])
         .slice(0, 100)
         .map((x) => ({ name: String(x.name).slice(0, 200), score: Math.round(x.score) }));
     const payload = {
@@ -177,9 +182,9 @@ async function pp651Publish() {
       iconColor: p.iconColor || '#ffffff',
       ringColor: p.ringColor || p.color || '#8265bd',
       favorites: favorites.filter((x) => typeof x === 'string').slice(0, 4),
-      reviewCount: reviewLibrary.library.length,
+      reviewCount: shareReviews ? reviewLibrary.library.length : 0,
       reviewSummary,
-      artwork: pp651Art(),
+      artwork: shareReviews ? pp651Art() : '',
     };
     const key = JSON.stringify(payload);
     if (key === lastPublic) return;
@@ -192,7 +197,8 @@ async function pp651Publish() {
   }
 }
 
-export function pp651Schedule() {
+export function pp651Schedule(force = false) {
+  if (force) lastPublic = '';
   clearTimeout(profileTimer);
   profileTimer = setTimeout(pp651Publish, 600);
 }
@@ -274,6 +280,7 @@ export async function pp651Init() {
         fs.query(edges, fs.where('to', '==', scope)),
         (s) => {
           socialState.followers = new Set(s.docs.map((x) => x.data().from));
+          pp652FeedRender();
           Promise.all(
             s.docs.map(async (x) => {
               let v = x.data(),
@@ -306,12 +313,13 @@ let pp685Profiles: Map<string, { time: number; p: PublicPlayerProfile | null }>;
 
 const profileRequests = new Map<string, Promise<PublicPlayerProfile | null>>();
 
-export function loadPublicProfile(uid: string): Promise<PublicPlayerProfile | null> {
+export function loadPublicProfile(uid: string, fresh = false): Promise<PublicPlayerProfile | null> {
   const cached = pp685Profiles.get(uid);
-  if (cached && Date.now() - cached.time < 60000) return Promise.resolve(cached.p);
+  if (!fresh && cached && Date.now() - cached.time < 60000) return Promise.resolve(cached.p);
   const pending = profileRequests.get(uid);
-  if (pending) return pending;
-  const request = fs.getDoc(fs.doc(profiles, uid)).then(snapshot => {
+  if (!fresh && pending) return pending;
+  const ref = fs.doc(profiles, uid);
+  const request = (fresh ? fs.getDocFromServer(ref) : fs.getDoc(ref)).then(snapshot => {
     const p = snapshot.exists() ? snapshot.data() as PublicPlayerProfile : null;
     pp685Profiles.set(uid, { p, time: Date.now() });
     if (pp685Profiles.size > 300) pp685Profiles.delete(pp685Profiles.keys().next().value!);

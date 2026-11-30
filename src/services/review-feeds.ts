@@ -1,3 +1,5 @@
+import { activitySectionRef } from './activity-visibility.js';
+import { errorCode } from './firebase-types.js';
 import type { DocumentData, Query, QueryConstraint, QueryDocumentSnapshot } from 'firebase/firestore';
 import type { ActivityPost } from '../domain/models.js';
 import { newest } from '../domain/feed-order.js';
@@ -17,13 +19,20 @@ class Cursor {
   private rows: Snapshot[] = [];
   private ended = false;
 
-  constructor(private fs: FirestoreApi, private query: Query, private size: number) {}
+  constructor(private fs: FirestoreApi, private query: Query, private size: number, private restricted = false) {}
 
   async peek() {
     if (!this.rows.length && !this.ended) {
       const { fs } = this;
       const after = this.last ? [fs.startAfter(this.last)] : [];
-      const page = await fs.getDocsFromServer(fs.query(this.query, ...after, fs.limit(this.size)));
+      const page = await fs.getDocsFromServer(fs.query(this.query, ...after, fs.limit(this.size))).catch(error => {
+        if (this.restricted && errorCode(error) === 'permission-denied') return null;
+        throw error;
+      });
+      if (!page) {
+        this.ended = true;
+        return;
+      }
       this.rows = page.docs;
       this.last = page.docs.at(-1) ?? this.last;
       this.ended = page.size < this.size;
@@ -51,7 +60,7 @@ export class ReviewPager {
 
 
   constructor(private tab: FeedTab, private fs: FirestoreApi, private activity: CollectionReference,
-    private uid: string | null, private following: ReadonlySet<string>) {}
+    private uid: string | null, private following: ReadonlySet<string>, private followers: ReadonlySet<string> = new Set()) {}
 
   private chronological(author?: string) {
     const { fs } = this;
@@ -61,10 +70,25 @@ export class ReviewPager {
 
   private async primeFriends() {
     const authors = [...this.following].filter(uid => uid !== this.uid);
-    const cursors = authors.map(uid => new Cursor(this.fs, this.chronological(uid), 1));
+    const cursors: Cursor[] = [];
     const heads: ActivityPost[] = [];
-    await inGroups(cursors, async cursor => {
-      if (await cursor.peek()) heads.push(activityPost(cursor.take()));
+    await inGroups(authors, async uid => {
+      const { fs } = this;
+      const streams = [new Cursor(fs, this.chronological(uid), 1)];
+      if (this.followers.has(uid)) {
+        const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, 'reviews'), 'posts');
+        streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
+      }
+      const candidates = await Promise.all(streams.map(async cursor => {
+        const post = await cursor.peek();
+        return post ? { cursor, row: activityPost(post) } : null;
+      }));
+      const head = candidates.filter(row => row !== null).sort((a, b) => newest(a.row, b.row))[0];
+      if (head) {
+        head.cursor.take();
+        heads.push(head.row);
+      }
+      cursors.push(...streams);
     });
     this.authors = cursors;
     this.heads = heads.sort(newest);

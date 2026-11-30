@@ -1,3 +1,4 @@
+import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
@@ -16,7 +17,7 @@ import { pp672Watch, pp677PickerInit } from './reactions.js';
 import { community, session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
-import { pp655Tab } from '../ui/activity.js';
+import { activityView, pp655Tab } from '../ui/activity.js';
 import { recommendationRail } from '../ui/discovery.js';
 import { personalizedRecommendations } from './recommendation-catalog.js';
 import { categoryOrder, popularSorts, reactionOrder } from '../domain/popular-sort.js';
@@ -25,6 +26,8 @@ import { pp633Icon } from '../ui/icons.js';
 import { esc, v61dialog } from '../ui/dom.js';
 import { pp656Card, pp667Breakdown } from '../ui/feed.js';
 import { pp645id } from '../ui/journal.js';
+import { refreshPublicExplore } from '../ui/explore.js';
+import { refreshVisibleProfile } from '../ui/public-profile.js';
 import { pp64events, pp64profile, pp64word } from '../ui/profile.js';
 import { render } from '../ui/shell.js';
 import { v6game } from '../ui/tier-lists.js';
@@ -108,14 +111,14 @@ let contentObserver;
 let applying = false;
 function cacheFor(tab) {
     if (tab === 'Friends') {
-        const key = JSON.stringify([...socialState.following].sort());
+        const key = JSON.stringify([[...socialState.following].sort(), [...socialState.followers].sort()]);
         if (key !== friendKey) {
             friendKey = key;
             caches.delete(tab);
         }
     }
     if (!caches.has(tab)) {
-        caches.set(tab, { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following),
+        caches.set(tab, { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers),
             rows: new Map(), loading: false,
             loaded: false, more: true, error: false });
     }
@@ -433,6 +436,7 @@ async function pp652Publish() {
                 name: '', time: 0, score: 0, note: '', action: '', gameId: '',
             })),
         ];
+        const visibilityEnabled = await activityVisibilityAvailable(fs, db);
         const receipts = new Map(Object.entries(readPref(receiptKey, {})));
         const preference = (key) => fs.doc(db, 'apps', 'playprint', 'users', uid, 'preferences', key);
         const jobs = await Promise.all(rows.map(async ({ id, source, ...row }) => {
@@ -462,9 +466,15 @@ async function pp652Publish() {
             }
             const postId = encodeURIComponent(uid + ':' + id);
             const ref = fs.doc(publicFeed, postId);
+            const section = source === eventsKey ? 'activity' : 'reviews';
+            const settings = activitySectionRef(fs, db, uid, section);
             try {
                 const saved = await fs.runTransaction(db, transaction => applyActivityChange(transaction, {
                     post: ref, source: preference(source), expectedSource: sources.get(source) ?? null,
+                    ...(visibilityEnabled ? { visibility: {
+                            settings, archive: fs.doc(settings, 'posts', postId),
+                            marker: fs.doc(db, 'apps', 'playprint', 'activityVisibility', postId),
+                        } } : {}),
                     ...(source === reviewsKey ? { tombstones: preference(deletedKey), reviewId: id.slice('review:'.length) } : {}),
                     ...(source === deletedKey ? {} : { payload: { ...base, ...payload } }),
                 }));
@@ -509,6 +519,44 @@ async function pp652Publish() {
             feedAgain = false;
             pp652Schedule();
         }
+    }
+}
+export function refreshPublishedActivity() {
+    caches.clear();
+    arrivals.clear();
+    accepted.clear();
+    feedRows = [];
+    discoveryRefresh = 0;
+    invalidateGameReviews();
+    refreshPublicExplore();
+    if (navigation.page === 'browse' && profileConnection.activeTab === 'Games')
+        void pp651SearchRun();
+    if (navigation.page === 'gameprofile')
+        void pp654Community();
+    if (navigation.page === 'publicprofile')
+        refreshVisibleProfile();
+    if (navigation.page === 'feedreview')
+        void verifyExpandedReview();
+    pp652FeedRender();
+    pp652Schedule();
+}
+async function verifyExpandedReview() {
+    const selected = activityView.pp656Selected;
+    if (!selected?.postId || selected.local)
+        return;
+    let visible = false;
+    try {
+        visible = (await fs.getDocFromServer(fs.doc(publicFeed, selected.postId))).exists();
+        if (!visible && scope && selected.authorId) {
+            const settings = activitySectionRef(fs, db, selected.authorId, selected.type === 'review' ? 'reviews' : 'activity');
+            visible = (await fs.getDocFromServer(fs.doc(settings, 'posts', selected.postId))).exists();
+        }
+    }
+    catch { /* Treat an unconfirmed read as unavailable. */ }
+    if (!visible && navigation.page === 'feedreview' && activityView.pp656Selected === selected) {
+        activityView.pp656Selected = null;
+        navigation.page = 'home';
+        render();
     }
 }
 function removeCachedPost(id) {
@@ -570,6 +618,18 @@ export function pp652Init() {
     pp677PickerInit();
     sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
     publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
+    void activityVisibilityAvailable(fs, db).then(available => {
+        if (!available)
+            return;
+        let last;
+        fs.onSnapshot(activityVisibilitySignal(fs, db), snapshot => {
+            const timestamp = snapshot.data()?.changedAt;
+            const current = timestamp ? timestamp.seconds + ':' + timestamp.nanoseconds : '';
+            if (last !== undefined && current !== last)
+                refreshPublishedActivity();
+            last = current;
+        }, error => console.warn('Activity visibility updates', errorCode(error)));
+    }).catch(error => console.warn('Activity visibility availability', errorCode(error)));
     if (navigation.page === 'gameprofile')
         void pp654Community();
     let reactionFrame = 0;

@@ -18,7 +18,7 @@ export class ExploreCatalog {
   async scan() {
     if (!publicFeed) throw new Error('Community reviews are still connecting');
     const after = this.cursor ? [fs.startAfter(this.cursor)] : [];
-    const page = await fs.getDocs(fs.query(publicFeed, fs.orderBy('time', 'desc'),
+    const page = await fs.getDocsFromServer(fs.query(publicFeed, fs.orderBy('time', 'desc'),
       ...after, fs.limit(pageSize)));
     for (const doc of page.docs) this.reviews.add(activityPost(doc));
     this.cursor = page.docs.at(-1) ?? this.cursor;

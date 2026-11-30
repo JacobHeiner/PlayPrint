@@ -50,7 +50,11 @@ service cloud.firestore {
         && request.resource.data.get('reviewSummary', []) is list
         && request.resource.data.get('reviewSummary', []).size() <= 100
         && request.resource.data.get('reviewCount', 0) is int
-        && request.resource.data.get('reviewCount', 0) >= 0;
+        && request.resource.data.get('reviewCount', 0) >= 0
+        && (postsArePublic(uid, 'reviews') || (
+          request.resource.data.get('reviewCount', 0) == 0
+          && request.resource.data.get('reviewSummary', []).size() == 0
+          && request.resource.data.get('artwork', '') == ''));
       allow delete: if owner(uid);
     }
 
@@ -80,6 +84,82 @@ service cloud.firestore {
         && follows(uid, request.auth.uid);
     }
 
+    // A version-specific read lets new clients verify the activity rules before
+    // showing a privacy control on projects still running the previous rules.
+    match /apps/playprint/featureRules/activityVisibility {
+      function moved(section) {
+        let path = sectionPath(request.auth.uid, section);
+        return existsAfter(path) && (!exists(path) || get(path).data != getAfter(path).data);
+      }
+      allow get: if true;
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['changedAt'])
+        && request.resource.data.changedAt == request.time
+        && (moved('reviews') || moved('activity'));
+    }
+
+    function sectionPath(uid, section) {
+      return /databases/$(database)/documents/apps/playprint/profileSections/$(uid)/sections/$(section);
+    }
+
+    function postsArePublic(uid, section) {
+      let path = sectionPath(uid, section);
+      return !existsAfter(path) || (getAfter(path).data.audience == 'public'
+        && !getAfter(path).data.content.get('moving', false));
+    }
+
+    function activitySection(type) {
+      return type == 'review' ? 'reviews' : 'activity';
+    }
+
+    function publicPostPath(postId) {
+      return /databases/$(database)/documents/apps/playprint/activity/$(postId);
+    }
+
+    function archivedPostPath(uid, section, postId) {
+      return /databases/$(database)/documents/apps/playprint/profileSections/$(uid)/sections/$(section)/posts/$(postId);
+    }
+
+    function sectionReadable(uid, section) {
+      let settings = get(sectionPath(uid, section)).data;
+      return settings.audience == 'public' || (settings.audience == 'friends' && mutualFriends(uid));
+    }
+
+    function canViewArchivedPost(postId) {
+      let marker = get(/databases/$(database)/documents/apps/playprint/activityVisibility/$(postId)).data;
+      return exists(archivedPostPath(marker.authorId, marker.section, postId))
+        && (owner(marker.authorId) || sectionReadable(marker.authorId, marker.section));
+    }
+
+    function canViewInteractions(postId) {
+      return exists(publicPostPath(postId)) || canViewArchivedPost(postId);
+    }
+
+    match /apps/playprint/profileSections/{uid}/sections/{section}/posts/{postId} {
+      allow get, list: if section in ['reviews', 'activity'] && (owner(uid) || sectionReadable(uid, section));
+      allow create, update: if owner(uid) && section in ['reviews', 'activity']
+        && request.resource.data.authorId == uid && activitySection(request.resource.data.type) == section
+        && !postsArePublic(uid, section);
+      allow delete: if owner(uid) && section in ['reviews', 'activity'];
+    }
+
+    match /apps/playprint/activityVisibility/{postId} {
+      allow create: if owner(request.resource.data.authorId)
+        && request.resource.data.keys().hasOnly(['authorId', 'section'])
+        && request.resource.data.section in ['reviews', 'activity']
+        && (exists(publicPostPath(postId))
+          ? get(publicPostPath(postId)).data.authorId == request.auth.uid
+            && request.resource.data.section == activitySection(get(publicPostPath(postId)).data.type)
+          : postId.split('%3A')[0] == request.auth.uid)
+        && existsAfter(archivedPostPath(request.auth.uid, request.resource.data.section, postId))
+        && !existsAfter(publicPostPath(postId));
+      allow update: if owner(resource.data.authorId) && request.resource.data == resource.data
+        && existsAfter(archivedPostPath(resource.data.authorId, resource.data.section, postId));
+      allow delete: if owner(resource.data.authorId)
+        && getAfter(publicPostPath(postId)).data.authorId == resource.data.authorId
+        && !existsAfter(archivedPostPath(resource.data.authorId, resource.data.section, postId));
+    }
+
     match /apps/playprint/profileSections/{uid}/sections/{section} {
       function supportedSection() {
         return section in ['reviews', 'activity', 'backlog', 'tierLists', 'gameShelf', 'achievements', 'statistics'];
@@ -99,7 +179,7 @@ service cloud.firestore {
     }
 
     match /apps/playprint/reviewRanks/{postId} {
-      allow read: if true;
+      allow get: if exists(publicPostPath(postId));
     }
 
     match /apps/playprint/activity/{postId} {
@@ -119,21 +199,42 @@ service cloud.firestore {
           && d.get('breakdown', {}) is map
           && d.get('breakdown', {}).keys().hasOnly(['overall', 'groups', 'bonus', 'awards']);
       }
-      allow create: if signedIn() && validPost();
-      allow update: if owner(resource.data.authorId) && validPost();
+      function canPublish() {
+        let path = sectionPath(request.auth.uid, activitySection(request.resource.data.type));
+        let marker = /databases/$(database)/documents/apps/playprint/activityVisibility/$(postId);
+        return (!exists(marker) || get(marker).data.authorId == request.auth.uid)
+          && (postsArePublic(request.auth.uid, activitySection(request.resource.data.type))
+          || (exists(path) && get(path).data.audience == 'public' && get(path).data.content.get('moving', false)
+            && exists(archivedPostPath(request.auth.uid, activitySection(request.resource.data.type), postId))
+            && !existsAfter(archivedPostPath(request.auth.uid, activitySection(request.resource.data.type), postId))));
+      }
+      allow create: if signedIn() && validPost() && canPublish();
+      allow update: if owner(resource.data.authorId) && validPost() && canPublish()
+        && resource.data.type == request.resource.data.type;
       allow delete: if owner(resource.data.authorId);
     }
 
+    function legacyReviewReadable(uid) {
+      let path = sectionPath(uid, 'reviews');
+      return !exists(path) || sectionReadable(uid, 'reviews');
+    }
+
     match /apps/playprint/reviews/{reviewId} {
-      allow read: if true;
+      allow get: if owner(resource.data.authorId) || legacyReviewReadable(resource.data.authorId);
+      allow list: if owner(resource.data.authorId);
       allow create: if signedIn()
         && request.resource.data.authorId == request.auth.uid;
       allow update: if owner(resource.data.authorId)
         && request.resource.data.authorId == resource.data.authorId;
       allow delete: if owner(resource.data.authorId);
 
+      function canReadLegacyReview() {
+        let review = get(/databases/$(database)/documents/apps/playprint/reviews/$(reviewId)).data;
+        return owner(review.authorId) || legacyReviewReadable(review.authorId);
+      }
+
       match /likes/{uid} {
-        allow read: if true;
+        allow read: if canReadLegacyReview();
         allow create: if owner(uid)
           && exists(/databases/$(database)/documents/apps/playprint/reviews/$(reviewId))
           && request.resource.data.keys().hasOnly(['createdAt'])
@@ -142,7 +243,7 @@ service cloud.firestore {
       }
 
       match /comments/{commentId} {
-        allow read: if signedIn();
+        allow read: if signedIn() && canReadLegacyReview();
         allow create: if signedIn()
           && exists(/databases/$(database)/documents/apps/playprint/reviews/$(reviewId))
           && request.resource.data.authorId == request.auth.uid
@@ -160,12 +261,12 @@ service cloud.firestore {
       }
     }
     match /apps/playprint/activity/{postId}/reactions/{uid} {
-      allow read: if true;
+      allow read: if canViewInteractions(postId);
       function validReaction() {
         let d = request.resource.data;
         return d.keys().hasOnly(['reaction', 'createdAt'])
           && d.reaction in ['like', 'applause', 'funny', 'mindblown', 'love', 'fire']
-          && exists(/databases/$(database)/documents/apps/playprint/activity/$(postId));
+          && canViewInteractions(postId);
       }
       allow create: if owner(uid) && validReaction() && request.resource.data.createdAt == request.time;
       allow update: if owner(uid) && validReaction() && request.resource.data.createdAt == resource.data.createdAt;
@@ -184,11 +285,11 @@ service cloud.firestore {
     }
 
     match /apps/playprint/activity/{postId}/comments/{commentId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && canViewInteractions(postId);
       allow create: if validCommentCreate()
         && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt'])
-        && exists(/databases/$(database)/documents/apps/playprint/activity/$(postId));
-      allow update: if owner(resource.data.authorId)
+        && canViewInteractions(postId);
+      allow update: if canViewInteractions(postId) && owner(resource.data.authorId)
         && !resource.data.get('deleted', false)
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
@@ -217,28 +318,35 @@ service cloud.firestore {
         return !d.keys().hasAny(['replyToId', 'replyToAuthorId'])
           || (validId(d.replyToId) && replyTargetMatches(d.replyToId, d));
       }
-      allow read: if signedIn();
+      allow read: if signedIn() && canViewInteractions(postId);
       allow create: if validCommentCreate()
         && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt', 'parentId', 'replyToId', 'replyToAuthorId'])
-        && exists(/databases/$(database)/documents/apps/playprint/activity/$(postId))
+        && canViewInteractions(postId)
         && validParent(request.resource.data)
         && validReplyTarget(request.resource.data);
-      allow update: if owner(resource.data.authorId)
+      allow update: if canViewInteractions(postId) && owner(resource.data.authorId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
         && validCommentText();
-      allow delete: if owner(resource.data.authorId);
+      allow delete: if canViewInteractions(postId) && owner(resource.data.authorId);
     }
 
     match /apps/playprint/publicLibraries/{uid} {
       allow read: if owner(uid) || resource.data.visible == true;
       allow write: if false;
     }
+    function publicAudience(uid, section) {
+      let path = sectionPath(uid, section);
+      return !exists(path) || (get(path).data.audience == 'public'
+        && !get(path).data.content.get('moving', false));
+    }
+
     match /apps/playprint/publicRankings/{uid} {
-      allow read: if owner(uid) || resource.data.visible == true;
+      allow get: if owner(uid) || (resource.data.visible == true && publicAudience(uid, 'reviews'));
       allow write: if false;
     }
     match /apps/playprint/publicStats/{uid} {
-      allow read: if owner(uid) || resource.data.visible == true;
+      allow get: if owner(uid) || (resource.data.visible == true && publicAudience(uid, 'reviews')
+        && publicAudience(uid, 'activity'));
       allow write: if false;
     }
     match /apps/playprint/achievements/{uid} {
