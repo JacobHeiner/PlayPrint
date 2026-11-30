@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.9.20', 'Clearer Comment Send Button', [
+            'The send icon is easier to see in light mode and stays visible while the comment field is empty.',
+        ]],
     ['6.9.19', 'Send Feedback', [
             'Tap Feedback next to the notification bell to send a bug report, suggestion, or general comment.',
         ]],

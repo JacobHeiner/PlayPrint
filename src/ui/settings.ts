@@ -1,3 +1,4 @@
+import { pp645contrast } from '../domain/color.js';
 import type { Game } from '../domain/models.js';
 import { balanced, groups, importance } from '../domain/scoring.js';
 import { canonical, catalog, gameKey } from '../services/catalog.js';
@@ -56,7 +57,10 @@ export function themeAccent() {
 }
 
 export function applyAccent() {
-  document.documentElement.style.setProperty('--themeAccent', themeAccent());
+  const accent = themeAccent();
+  const style = document.documentElement.style;
+  style.setProperty('--themeAccent', accent);
+  style.setProperty('--theme-accent-ink', pp645contrast(accent));
 }
 
 // Shared preference UI: used by onboarding, settings and review overrides.

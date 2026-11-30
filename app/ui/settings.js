@@ -1,3 +1,4 @@
+import { pp645contrast } from '../domain/color.js';
 import { balanced, groups, importance } from '../domain/scoring.js';
 import { canonical, catalog, gameKey } from '../services/catalog.js';
 import { pp654Cover } from './game-artwork.js';
@@ -38,7 +39,10 @@ export function themeAccent() {
     return themePalette[settingsState.themeIndex][settingsState.theme === 'dark' ? 2 : 1];
 }
 export function applyAccent() {
-    document.documentElement.style.setProperty('--themeAccent', themeAccent());
+    const accent = themeAccent();
+    const style = document.documentElement.style;
+    style.setProperty('--themeAccent', accent);
+    style.setProperty('--theme-accent-ink', pp645contrast(accent));
 }
 // Shared preference UI: used by onboarding, settings and review overrides.
 export function priorityWheel(values) {
