@@ -161,6 +161,8 @@ function mapGame(row) {
             developers: names(developers),
             genres: names(row.genres),
             platforms: names(row.platforms),
+            ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
+                row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),
             summary: typeof row.summary === 'string' ? row.summary : '',
             label: typeof releaseLabel(row) === 'string' ? releaseLabel(row) : '',
             ...(excludedRelease(row) ? { excludedFromSearch: true } : {}),
@@ -228,10 +230,11 @@ async function lookupExact(numericId) {
         }
     }
 }
-export function recoverGameMetadata(id, fallback = id) {
+export function recoverGameMetadata(id, fallback = id, needPopularity = false) {
     const numericId = igdbId(id);
     const game = gameFor(id);
-    if (numericId === undefined || (game && !needsGameMetadata(game)))
+    if (numericId === undefined || (game && !needsGameMetadata(game) &&
+        (!needPopularity || game.meta?.igdbRatingCount !== undefined)))
         return Promise.resolve(game);
     const existing = recoveryJobs.get(id);
     if (existing)
@@ -256,7 +259,7 @@ export function recoverGameMetadata(id, fallback = id) {
                 }
             }
             const stored = gameFor(id);
-            if (!stored || needsGameMetadata(stored)) {
+            if (!stored || needsGameMetadata(stored) || (needPopularity && stored.meta?.igdbRatingCount === undefined)) {
                 const until = Date.now() + day;
                 retryAfter.set(id, until);
                 const active = Object.entries(readPref(cooldownKey, {}))

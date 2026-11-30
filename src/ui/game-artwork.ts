@@ -62,9 +62,9 @@ export function pp666Image(id: string, name: string, url: string) {
   );
 }
 
-export function pp654Cover(id: string, fallback?: string) {
+export function pp654Cover(id: string, fallback?: string, defer = false) {
   const { name, url } = pp666Info(id, fallback);
-  return '<span class="pp654cover"><span>' + gameTitle(id, name) + '</span>' + pp666Image(id, name, url) + '</span>';
+  return '<span class="pp654cover"' + (defer ? ' data-defer-artwork' : '') + '><span>' + gameTitle(id, name) + '</span>' + pp666Image(id, name, url) + '</span>';
 }
 
 function pp666Hydrate(img: HTMLImageElement, failed = false) {
@@ -90,10 +90,26 @@ function pp666Hydrate(img: HTMLImageElement, failed = false) {
     });
 }
 
+const deferredArtwork = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.target.isConnected || entry.isIntersecting) deferredArtwork.unobserve(entry.target);
+    if (entry.isIntersecting && entry.target.isConnected) {
+      const img = entry.target.querySelector<HTMLImageElement>('img[data-pp666-id]');
+      if (img) pp666Hydrate(img);
+    }
+  }
+}, { rootMargin: '200px' });
+
+function scheduleArtwork(img: HTMLImageElement) {
+  const cover = img.closest('[data-defer-artwork]');
+  if (cover && !img.getAttribute('src')) deferredArtwork.observe(cover);
+  else pp666Hydrate(img);
+}
+
 function pp666Scan(root: Node) {
   if (!(root instanceof Element)) return;
-  if (root.matches('img[data-pp666-id]')) pp666Hydrate(root as HTMLImageElement);
-  root.querySelectorAll<HTMLImageElement>('img[data-pp666-id]').forEach((x) => pp666Hydrate(x));
+  if (root.matches('img[data-pp666-id]')) scheduleArtwork(root as HTMLImageElement);
+  root.querySelectorAll<HTMLImageElement>('img[data-pp666-id]').forEach(scheduleArtwork);
 }
 
 export function observeGameArtwork() {

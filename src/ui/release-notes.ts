@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.15', 'Explore Redesign', [
+    'Open five animated Explore pages from Find and browse more games as you scroll',
+    'See category scores and statistics on each game card',
+    'Find Hidden Gems with strong community scores and low IGDB rating counts',
+  ]],
   ['6.9.14', 'Backlog Redesign', [
     'Browse compact backlog cards and refreshed covers in profile favorites',
     'Hold and drag the handle to reorder games in My Priority',

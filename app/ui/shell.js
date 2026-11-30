@@ -8,6 +8,7 @@ import { reviewLibrary } from '../state/review-library.js';
 import { detailView, groupReady, key, reviewSession, set } from '../state/review-session.js';
 import { selectionPage } from './discovery.js';
 import { esc, root, v61dialog } from './dom.js';
+import { attachExploreHandlers, explorePage, mountExplorePage } from './explore.js';
 import { commentsPage } from './feed.js';
 import { ico, ppMissingKeys } from './icons.js';
 import { profilePage } from './profile.js';
@@ -160,6 +161,11 @@ function renderPage(anim = '') {
         root.innerHTML = nav + selectionPage();
         return;
     }
+    if (navigation.page === 'explore') {
+        root.innerHTML = nav + explorePage();
+        mountExplorePage();
+        return;
+    }
     if (navigation.page !== 'review') {
         root.innerHTML =
             nav +
@@ -232,7 +238,7 @@ function renderPage(anim = '') {
     dashboardState();
 }
 function shell() {
-    return `<div class="row">${brand}<button class="pp657bell" data-657bell aria-label="Notifications"><svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 32Q15 27 15 17a9 9 0 0 1 18 0q0 10 5 15Z"/><path d="M20 36q4 7 8 0"/><text data-657count x="24" y="26" text-anchor="middle" stroke="none" fill="currentColor" font-size="13" font-weight="bold"></text></svg></button><button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} Dev</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Find' : n}</button>`).join('')}</nav>`;
+    return `<div class="row">${brand}<button class="pp657bell" data-657bell aria-label="Notifications"><svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 32Q15 27 15 17a9 9 0 0 1 18 0q0 10 5 15Z"/><path d="M20 36q4 7 8 0"/><text data-657count x="24" y="26" text-anchor="middle" stroke="none" fill="currentColor" font-size="13" font-weight="bold"></text></svg></button><button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} Dev</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Find' : n}</button>`).join('')}</nav>`;
 }
 export function profileCounters() {
     return `<div class="profileCounters" aria-label="Profile statistics">${[
@@ -352,6 +358,7 @@ function ppKeyboard() {
         a.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 export function attachShellHandlers() {
+    attachExploreHandlers();
     window.visualViewport?.addEventListener('resize', ppKeyboard);
     document.addEventListener('focusin', () => setTimeout(ppKeyboard, 100));
     setTimeout(ppWelcome, 50);

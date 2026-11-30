@@ -1,6 +1,7 @@
 export type Page =
   | 'home'
   | 'browse'
+  | 'explore'
   | 'review'
   | 'library'
   | 'profile'
@@ -78,6 +79,7 @@ export interface GameMetadata {
   url?: string;
   rating?: number;
   summary?: string;
+  igdbRatingCount?: number;
   [field: string]: unknown;
 }
 export interface Game {

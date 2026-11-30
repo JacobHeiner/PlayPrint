@@ -1,3 +1,4 @@
+import { returnToFind } from './explore.js';
 import { activeKeys, bonus, colors, importance, normalize, score, val as reviewRating, } from '../domain/scoring.js';
 import { canonical, catalog, demoGames, gameFor, gameKey } from '../services/catalog.js';
 import { pp660Search, pp661Rows } from './game-search.js';
@@ -192,6 +193,10 @@ export function attachReviewEventHandlers() {
         }
         else if (b.dataset.shell) {
             e.stopImmediatePropagation();
+            if (navigation.page === 'explore' && b.dataset.shell === 'browse') {
+                returnToFind();
+                return;
+            }
             if (navigation.page === 'section' &&
                 navigation.section === 'Rankings' &&
                 tierLists.v6tab === 'custom') {

@@ -140,6 +140,8 @@ export function attachAuthActions() {
         b.hasAttribute('data-sign') ||
         b.hasAttribute('data-browse') ||
         b.hasAttribute('data-652gameview') ||
+        b.matches('[data-explore], [data-explore-back], [data-explore-more], [data-explore-game]') ||
+        (b.dataset['654action'] === 'back' && navigation.pp654Origin === 'explore') ||
         b.hasAttribute('data-651open') ||
         b.hasAttribute('data-651tab') ||
         b.hasAttribute('data-651list') ||

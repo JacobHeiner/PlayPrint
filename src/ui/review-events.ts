@@ -1,3 +1,4 @@
+import { returnToFind } from './explore.js';
 import type { Page, ReviewDraft, ReviewSort } from '../domain/models.js';
 import {
   activeKeys,
@@ -248,6 +249,10 @@ export function attachReviewEventHandlers() {
         window.scrollTo(0, 0);
       } else if (b.dataset.shell) {
         e.stopImmediatePropagation();
+        if (navigation.page === 'explore' && b.dataset.shell === 'browse') {
+          returnToFind();
+          return;
+        }
         if (
           navigation.page === 'section' &&
           navigation.section === 'Rankings' &&
