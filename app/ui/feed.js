@@ -19,7 +19,7 @@ export const feedView = {};
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
 }
-export function pp679History(x) {
+export function pp679History(x, expanded = expandedReviews.has(x.id)) {
     pp656Posts.set(x.id, {
         ...x,
         local: true,
@@ -29,7 +29,7 @@ export function pp679History(x) {
         gameId: gameKey(x),
         displayName: pp64profile().name,
     });
-    if (!expandedReviews.has(x.id)) {
+    if (!expanded) {
         const id = esc(x.id);
         const local = social(x);
         const reactions = local.likers?.length ?? 0;
@@ -43,13 +43,7 @@ export function pp679History(x) {
         esc(x.id) +
         '" aria-label="Like">' +
         ico('Like') +
-        ' 0</button><button data-656comment="' +
-        esc(x.id) +
-        '">' +
-        commentIcon() +
-        ' ' +
-        social(x).comments.filter((comment) => !comment.deleted).length +
-        '</button></div>' +
+        ' 0</button></div>' +
         pp679Extras(x.id, true));
 }
 export function pp657Bell() {
@@ -130,7 +124,7 @@ function pp679Extras(id, comments = false) {
                 esc(id) +
                 '" data-679carousel="' +
                 esc(id) +
-                '"><span class="pp679preview">Be the first to comment</span><small>View comments ›</small></button>'
+                '"><span class="commentPreviewHeading">Comments <span class="commentPreviewCount">' + commentIcon() + '</span></span><span class="pp679preview"><span class="commentPreviewAvatar" hidden></span><span class="commentPreviewText">Share your thoughts</span></span></button>'
             : ''));
 }
 export function pp656Card(x, expanded = false, history = false) {
@@ -186,13 +180,14 @@ export function pp656Card(x, expanded = false, history = false) {
         ico('Like') +
         ' ' +
         likes +
-        '</button><button data-656comment="' +
-        esc(id) +
-        '" aria-label="Comments">' +
-        commentIcon() +
-        ' ' +
-        v.comments.filter((comment) => !comment.deleted).length +
         '</button>' +
+        (expanded && x.type === 'review' ? '' : '<button data-656comment="' +
+            esc(id) +
+            '" aria-label="Comments">' +
+            commentIcon() +
+            ' ' +
+            v.comments.filter((comment) => !comment.deleted).length +
+            '</button>') +
         (x.type === 'review' && x.authorId === session.uid && x.postId
             ? '<button data-664delete="' + esc(x.postId) + '" aria-label="Delete review">Delete</button>'
             : '') +
@@ -290,11 +285,7 @@ export function pp656Expanded() {
         esc(id) +
         '" aria-label="Like">' +
         ico('Like') +
-        ' 0</button><button data-656comment="' +
-        esc(id) +
-        '" aria-label="Comments">' +
-        commentIcon() +
-        '</button></div>' +
+        ' 0</button></div>' +
         pp679Extras(id, true) +
         pp682Breakdown(x) +
         '</div>');
@@ -320,10 +311,6 @@ export function saveSocial(x, v) {
     let all = readPref('playprint.social.v1', {});
     all[x.id] = v;
     writePref('playprint.social.v1', all);
-}
-export function socialView(x) {
-    let v = social(x), a = v.likers || [];
-    return `<div class="socialTabs"><button data-like aria-expanded="false">${ico('Like')} ${a.length}</button><button data-comments>${commentIcon()} <span data-local-comment-count="${esc(x.id)}">${v.comments.filter((comment) => !comment.deleted).length}</span></button></div><div id="likerList" hidden>${a.length ? a.map((n) => `<div>${esc(n)}</div>`).join('') : 'No likes yet.'}</div>`;
 }
 export function pp645social(x) {
     let id = pp645id(x), v = social({ id });
@@ -446,7 +433,11 @@ export function attachFeedActions() {
             return;
         }
         if (b.hasAttribute('data-656comment')) {
-            community.openComments?.(pp672PostKey(x));
+            const key = pp672PostKey(x);
+            if (!key && x.local)
+                pp645comments(x.id);
+            else
+                community.openComments?.(key);
             return;
         }
         if (session.guest) {

@@ -7,7 +7,7 @@ import { navigation } from '../state/navigation.js';
 import { combined, reviewLibrary } from '../state/review-library.js';
 import { blank, detailView, groupReady, key, openDetail, reviewSession, set, visitGroup, } from '../state/review-session.js';
 import { cleanRich, esc, pp644date, root, v61dialog } from './dom.js';
-import { pp645comments, pp679History, social, socialView } from './feed.js';
+import { pp679History } from './feed.js';
 import { ico, pp633Icon, pp633Star, ppIcon, ppMissingKeys } from './icons.js';
 import { journalState, pp64entries } from './journal.js';
 import { favorites, prioritySliders, priorityWheel } from './settings.js';
@@ -189,7 +189,7 @@ export function savedReviewPage() {
     if (!x)
         return sectionPage('Reviews', lib());
     let h = pp632History(x), i = h.indexOf(x), points = h.map((r, j) => [35 + (j * 260) / Math.max(1, h.length - 1), 110 - (score(r) * 100) / 102]);
-    return `<div class="profileview profileScreen pp632review"><div class="sectionhead"><button class="profileback" data-reviewback aria-label="Back to reviews">${ico('Back')}</button><h2>Review Details</h2></div><div class="pp632hero"><div><h2>${gameTitle(gameKey(x), x.name)}</h2></div><strong id="historyScore" class="pp632score" style="${scoreStyle(h.reduce((a, r) => a + score(r), 0) / h.length)}">${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}${h.length > 1 ? '<small>Average</small>' : ''}</strong><span class="detailCover">${pp654Cover(gameKey(x), x.name)}</span></div><button class="plain pp633written" data-writtenlist>${pp633Icon('book')} View Written Review${writtenRows(x).length === 1 ? '' : 's'} (${writtenRows(x).length})</button>${h.length > 1 ? `<div class="pp632sticky"><div class="pp632nav"><button data-pp632step="-1" aria-label="Older review" ${i === 0 ? 'disabled' : ''}>‹</button><div><strong id="pp632number">Review ${i + 1} of ${h.length}</strong><small id="pp632navdate">${pp644date(x.saved)}</small></div><strong id="pp632navscore" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong><button data-pp632step="1" aria-label="Newer review" ${i === h.length - 1 ? 'disabled' : ''}>›</button></div></div><div class="pp632graph"><div class="row"><strong>Score over time</strong><small>Average ${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}</small></div><svg id="historyGraph" viewBox="0 0 320 135" role="img" aria-label="Review history">${[0, 50, 102].map((n) => `<text x="0" y="${114 - (n * 100) / 102}" fill="currentColor" font-size="10">${n}</text><path d="M30 ${110 - (n * 100) / 102}H305" stroke="currentColor" opacity=".15"/>`).join('')}<polyline points="${points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#3478bb" stroke-width="2"/><line id="pp632line" x1="${points[i][0]}" x2="${points[i][0]}" y1="5" y2="120" stroke="var(--themeAccent)" stroke-dasharray="4 4"/>${points.map((p, j) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" data-history-point="${j}" tabindex="0" role="button" aria-label="Review ${j + 1}" fill="#3478bb"/>`).join('')}<circle id="historyMarker" cx="${points[i][0]}" cy="${points[i][1]}" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>` : `<small class="muted">${pp644date(x.saved)}</small>`}<div id="pp632body"><div id="historyRing">${x.deep ? reviewRing(x) : ''}</div><div id="historySocial">${socialView(x)}</div><div id="historyDetails">${reviewDetails(x)}</div></div></div>`;
+    return `<div class="profileview profileScreen pp632review"><div class="sectionhead"><button class="profileback" data-reviewback aria-label="Back to reviews">${ico('Back')}</button><div class="pp632hero"><div><h2>${gameTitle(gameKey(x), x.name)}</h2></div><strong id="historyScore" class="pp632score" style="${scoreStyle(h.reduce((a, r) => a + score(r), 0) / h.length)}">${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}${h.length > 1 ? '<small>Average</small>' : ''}</strong><span class="detailCover">${pp654Cover(gameKey(x), x.name)}</span></div></div><button class="plain pp633written" data-writtenlist>${pp633Icon('book')} Your Reviews</button>${h.length > 1 ? `<div class="pp632sticky"><div class="pp632nav"><button data-pp632step="-1" aria-label="Older review" ${i === 0 ? 'disabled' : ''}>‹</button><div><strong id="pp632number">Review ${i + 1} of ${h.length}</strong><small id="pp632navdate">${pp644date(x.saved)}</small></div><strong id="pp632navscore" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong><button data-pp632step="1" aria-label="Newer review" ${i === h.length - 1 ? 'disabled' : ''}>›</button></div></div><div class="pp632graph"><div class="row"><strong>Score over time</strong><small>Average ${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}</small></div><svg id="historyGraph" viewBox="0 0 320 135" role="img" aria-label="Review history">${[0, 50, 102].map((n) => `<text x="0" y="${114 - (n * 100) / 102}" fill="currentColor" font-size="10">${n}</text><path d="M30 ${110 - (n * 100) / 102}H305" stroke="currentColor" opacity=".15"/>`).join('')}<polyline points="${points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#3478bb" stroke-width="2"/><line id="pp632line" x1="${points[i][0]}" x2="${points[i][0]}" y1="5" y2="120" stroke="var(--themeAccent)" stroke-dasharray="4 4"/>${points.map((p, j) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" data-history-point="${j}" tabindex="0" role="button" aria-label="Review ${j + 1}" fill="#3478bb"/>`).join('')}<circle id="historyMarker" cx="${points[i][0]}" cy="${points[i][1]}" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>` : `<small class="muted">${pp644date(x.saved)}</small>`}<div id="pp632body"><div id="historySocial">${pp679History(x, true)}</div><div id="historyDetails">${reviewDetails(x)}</div></div></div>`;
 }
 export function scoreStyle(n) {
     if (!num(n))
@@ -205,7 +205,7 @@ export function scoreStyle(n) {
     return `background:rgb(${rgb.join(',')});color:${l > 0.179 ? '#000' : '#fff'}`;
 }
 export function reviewDetails(x, publicData = null) {
-    let earned = publicData ? publicData.points : displayEarned(x), icons = [
+    let earned = publicData ? publicData.points : displayEarned(x), weights = x.deep && !publicData ? displayMax(x) : null, icons = [
         ['gamepad', 'settings', 'joystick', 'swords', 'map', 'trend'],
         ['layers', 'book', 'users', 'globe', 'shapes', 'repeat'],
         ['eye', 'palette', 'music', 'headphones', 'gauge', 'grid'],
@@ -213,14 +213,14 @@ export function reviewDetails(x, publicData = null) {
     return `<div class="reviewdetails pp632details"><h3>Category Breakdown</h3>${!x.deep ? `<div class="pp632overall">Overall Score <strong class="pp632score" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong></div>` : ''}<div class="pp632columns">${groups
         .map((q, i) => {
         let direct = x.deep && !x.expanded[i], muted = !x.deep, star = x.deep && x.awards['g' + i] && x.direct[i] === 5 && !x.expanded[i];
-        return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]) : muted ? '·' : (earned[i] ?? '·')}</div><small>Points earned</small></div>${q.items
+        return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]) : muted ? '·' : (earned[i] ?? '·')}</div><small>Points earned</small>${weights ? `<small>${weights[i]}% weight</small>` : ''}</div>${q.items
             .map((name, j) => {
             let r = x.details[i][j], actual = x.deep && x.expanded[i] && num(r), award = actual && r === 5 && x.awards['d' + i + ':' + j];
             return `<div class="pp632item"><span class="pp632itemicon" style="color:${actual ? q.color : '#888'}">${pp633Icon(icons[i][j])}</span><small>${esc(name)}</small><span class="pp632rating ${award ? 'pp632gold' : ''}" style="${actual && !award ? scoreStyle(r * 20) : ''}">${award ? awarded(x, 'd' + i + ':' + j, r) : actual ? r : muted ? '·' : direct && num(x.direct[i]) ? (publicData ? x.direct[i] : earned[i] / 6).toFixed(1) : r === 'NA' || (direct && x.direct[i] === 'NA') ? 'N/A' : '·'}</span></div>`;
         })
             .join('')}</div>`;
     })
-        .join('')}</div>${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+        .join('')}</div>${weights && bonus(x) ? `<p class="muted">Bonus +${bonus(x)}</p>` : ''}${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
 }
 export function lib() {
     let a = [...reviewLibrary.library].sort((x, y) => reviewLibrary.sort === 'name'
@@ -539,8 +539,7 @@ function selectHistory(i) {
     }
     root.querySelector('[data-pp632step="-1"]').disabled = i === 0;
     root.querySelector('[data-pp632step="1"]').disabled = i === h.length - 1;
-    root.querySelector('#historySocial').innerHTML = socialView(x);
-    root.querySelector('#historyRing').innerHTML = x.deep ? reviewRing(x) : '';
+    root.querySelector('#historySocial').innerHTML = pp679History(x, true);
     root.querySelector('#historyDetails').innerHTML = reviewDetails(x);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
         root.querySelector('#pp632body').animate([
@@ -663,14 +662,11 @@ function writtenRows(x) {
 let writtenScroll = 0;
 let writtenListScroll = 0;
 let writtenId = null;
+let openedWrittenFromList = false;
 function writtenPreview(r) {
     let t = document.createElement('template');
     t.innerHTML = written(r);
     return esc(t.content.textContent.replace(/\s+/g, ' ').trim());
-}
-function writtenCounts(r) {
-    let v = social(r);
-    return `<span class="writtenCounts">${ico('Like')} ${(v.likers || []).length} ${ico('Comment')} ${v.comments.length}</span>`;
 }
 export function writtenPage() {
     let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview), r = reviewLibrary.library.find((r) => r.id === writtenId);
@@ -678,9 +674,9 @@ export function writtenPage() {
         return sectionPage('Reviews', lib());
     let full = navigation.page === 'writtenfull' && r;
     return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-writtenback aria-label="Back">${ico('Back')}</button><h2>${full ? 'Written Review' : 'Written Reviews'}</h2></div><h3>${gameTitle(gameKey(x), x.name)}</h3>${full
-        ? `<div class="row"><small>${pp644date(r.saved)}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${written(r)}</div>${writtenCounts(r)}`
+        ? `<div class="row"><small>${pp644date(r.saved)}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${written(r)}</div>${pp679History(r, true)}${writtenRows(x).length > 1 && !openedWrittenFromList ? `<button class="plain" data-writtenall>All written reviews</button>` : ''}`
         : writtenRows(x)
-            .map((r) => `<article class="reviewentry"><button class="reviewrow writtenRow" data-writtenid="${esc(r.id)}"><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong><span class="reviewtitle"><strong>${pp644date(r.saved)}</strong><small class="writtenPreview">${writtenPreview(r)}</small>${writtenCounts(r)}</span><span>›</span></button></article>`)
+            .map((r) => `<article class="reviewentry"><button class="reviewrow writtenRow" data-writtenid="${esc(r.id)}"><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong><span class="reviewtitle"><strong>${pp644date(r.saved)}</strong><small class="writtenPreview">${writtenPreview(r)}</small></span><span>›</span></button>${pp679History(r, false)}</article>`)
             .join('') || '<p class="muted">No written reviews yet.</p>'}</div>`;
 }
 export function reviewBack() {
@@ -843,34 +839,22 @@ export function attachReviewEditor() {
         let b = e.target.closest('button');
         if (!b)
             return;
-        let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
-        if (!x)
-            return;
-        if (b.hasAttribute('data-like')) {
-            let list = root.querySelector('#likerList');
-            list.hidden = !list.hidden;
-            b.setAttribute('aria-expanded', String(!list.hidden));
-            if (!list.hidden)
-                list.animate([
-                    { opacity: 0, transform: 'translateY(-5px)' },
-                    { opacity: 1, transform: 'translateY(0)' },
-                ], { duration: 180 });
-        }
-        else if (b.hasAttribute('data-comments')) {
-            pp645comments(x.id);
-        }
-    });
-    root.addEventListener('click', (e) => {
-        let b = e.target.closest('button');
-        if (!b)
-            return;
         if (b.hasAttribute('data-writtenlist')) {
             writtenScroll = window.scrollY;
+            const selected = reviewLibrary.library.find((review) => review.id === navigation.selectedReview);
+            writtenId = selected ? writtenRows(selected)[0]?.id ?? null : null;
+            openedWrittenFromList = false;
+            navigation.page = writtenId ? 'writtenfull' : 'writtenlist';
+            render();
+            window.scrollTo(0, 0);
+        }
+        else if (b.hasAttribute('data-writtenall')) {
             navigation.page = 'writtenlist';
             render();
             window.scrollTo(0, 0);
         }
         else if (b.hasAttribute('data-writtenid')) {
+            openedWrittenFromList = true;
             writtenListScroll = window.scrollY;
             writtenId = b.dataset.writtenid;
             navigation.page = 'writtenfull';
@@ -878,10 +862,10 @@ export function attachReviewEditor() {
             window.scrollTo(0, 0);
         }
         else if (b.hasAttribute('data-writtenback')) {
-            let full = navigation.page === 'writtenfull';
-            navigation.page = full ? 'writtenlist' : 'reviewdetail';
+            const returnToList = navigation.page === 'writtenfull' && openedWrittenFromList;
+            navigation.page = returnToList ? 'writtenlist' : 'reviewdetail';
             render();
-            window.scrollTo(0, full ? writtenListScroll : writtenScroll);
+            window.scrollTo(0, returnToList ? writtenListScroll : writtenScroll);
         }
     });
 }

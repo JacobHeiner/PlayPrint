@@ -13,33 +13,6 @@
   background: #8882;
   font-size: 13px;
 }
-.pp679comments {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  width: 100%;
-  gap: 6px;
-  padding: 12px;
-  margin-top: 8px;
-  border-radius: 12px;
-  background: #8881;
-  overflow: hidden;
-}
-.pp679preview {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.pp679preview span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pp679comments small {
-  align-self: flex-end;
-  opacity: 0.7;
-}
 [data-656like] {
   touch-action: none;
   user-select: none;
@@ -98,15 +71,46 @@ button[data-656comment]:active, button[data-645comment]:active, button[data-comm
 }
 button[data-656comment][aria-expanded="true"] { color: var(--accent); }
 button.pp679comments[data-656comment] {
-  align-items: flex-start;
-  padding-inline: 0;
-}
-.pp679preview {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   width: 100%;
+  gap: 8px;
+  padding: 12px;
+  margin-top: 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  text-align: left;
+}
+
+.commentPreviewHeading,
+.commentPreviewCount,
+.pp679preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.commentPreviewHeading {
+  font-weight: 700;
+}
+
+.commentPreviewCount {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.commentPreviewAvatar .pp64avatar {
+  width: 26px;
+  height: 26px;
+}
+
+.commentPreviewText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .v61dialog.commentSheet {

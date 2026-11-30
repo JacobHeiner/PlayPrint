@@ -72,7 +72,7 @@ interface Draft {
 const pageSize = 20;
 const names = new Map<string, Promise<PublicPlayerProfile>>();
 const counts = new Map<string, { time: number; result: Promise<number> }>();
-const previews = new Map<string, { time: number; rows: Comment[]; authors: Map<string, string> }>();
+const previews = new Map<string, { time: number; rows: Comment[]; authors: Map<string, PublicPlayerProfile> }>();
 const open = new Map<string, HTMLDialogElement>();
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 export const commentState = { pp679Tick: 0 };
@@ -137,7 +137,7 @@ export function pp6710Watch(keys: Set<string>) {
   for (const el of document.querySelectorAll<HTMLElement>('[data-679carousel]')) {
     const key = keyFor(el.dataset['679carousel']);
     if (!key || Date.now() - (previews.get(key)?.time ?? 0) < 60000) continue;
-    const entry = { time: Date.now(), rows: [] as Comment[], authors: new Map<string, string>() };
+    const entry = { time: Date.now(), rows: [] as Comment[], authors: new Map<string, PublicPlayerProfile>() };
     previews.set(key, entry);
     void fs.getDocs(fs.query(collection(key, 'comments'), fs.orderBy('createdAt', 'desc'), fs.limit(3)))
       .then((snap) => {
@@ -145,7 +145,7 @@ export function pp6710Watch(keys: Set<string>) {
         pp679Comments();
         for (const comment of entry.rows) {
           void profile(comment.authorId).then((author) => {
-            if (author.displayName) entry.authors.set(comment.authorId, author.displayName);
+            entry.authors.set(comment.authorId, author);
             pp679Comments();
           });
         }
@@ -171,19 +171,23 @@ export function pp679Comments() {
     const key = keyFor(b.dataset['656comment']);
     if (!b.hasAttribute('aria-label')) b.setAttribute('aria-label', 'Comments');
     const carousel = b.hasAttribute('data-679carousel');
-    const label = carousel ? b.querySelector('small') : b;
+    const label = carousel ? b.querySelector('.commentPreviewCount') : b;
     const preview = b.querySelector('.pp679preview');
-    if (preview) {
+    const previewText = preview?.querySelector('.commentPreviewText');
+    const avatar = preview?.querySelector<HTMLElement>('.commentPreviewAvatar');
+    if (preview && previewText && avatar) {
       const entry = key ? previews.get(key) : undefined;
       const rows = entry?.rows || [];
-      const comment = scope ? rows[commentState.pp679Tick % Math.max(1, rows.length)] : undefined;
-      const author = comment && entry?.authors.get(comment.authorId);
-      const text = !scope ? 'Sign in to view comments' : comment
-        ? `${author ? author + ' · ' : ''}${comment.text}`
-        : 'Join the conversation';
-      if (preview.textContent !== text) {
-        preview.textContent = text;
-        if (comment && rows.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const tick = commentState.pp679Tick;
+      const comment = scope ? rows[tick % Math.max(1, rows.length)] : undefined;
+      const prompts = ['Share your thoughts', 'Join the conversation', 'Debate below'];
+      const text = comment?.text ?? (!scope && key ? 'Sign in to view comments' : prompts[tick % prompts.length]!);
+      avatar.hidden = !comment;
+      const image = comment ? pp651Avatar(entry?.authors.get(comment.authorId) || {}) : '';
+      if (avatar.innerHTML !== image) avatar.innerHTML = image;
+      if (previewText.textContent !== text) {
+        previewText.textContent = text;
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
           preview.animate([{ opacity: 0, transform: 'translateX(8px)' }, { opacity: 1, transform: 'none' }], 200);
         }
       }
@@ -194,9 +198,7 @@ export function pp679Comments() {
     if (!pending) continue;
     void pending.then((total) => {
       if (!b.isConnected || !label || counts.get(key)?.result !== pending) return;
-      const html = carousel
-        ? `View comments · ${total}`
-        : `${commentIcon()} <span>${total}</span>`;
+      const html = `${commentIcon()} <span>${total}</span>`;
       if (label.innerHTML !== html) label.innerHTML = html;
       b.setAttribute('aria-label', `Comments (${total})`);
     }, () => {});

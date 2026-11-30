@@ -163,6 +163,11 @@ html[data-theme='light'] .v626cancel {
 .pp632review {
   max-width: 850px;
 }
+.pp632review > .sectionhead .pp632hero {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
 .pp632hero {
   display: flex;
   align-items: center;

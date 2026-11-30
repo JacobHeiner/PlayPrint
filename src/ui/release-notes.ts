@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.23', 'Review Details and Comment Previews', [
+    'See reactions and comments for each review as you browse your own review history.',
+    'See category weights alongside points earned in your review breakdown.',
+    'Open comments from the preview card on an expanded review, with the count and rotating comment previews together.',
+  ]],
   ['6.9.22', 'See Who Reacted', [
     'Tap the reaction breakdown on an expanded review to see who reacted and which emoji they used, even as a guest.',
     'Your review list shows total reactions and comments. Expand a review to see more.',
