@@ -628,3 +628,53 @@ html {
 .feedbackDialog [role='status']:empty {
   margin: 0;
 }
+
+.find-controls {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 1px 0 8px;
+  background: var(--panel, Canvas);
+}
+.find-tabs {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: min(100%, 280px);
+  margin-inline: auto;
+}
+.find-tabs::before {
+  content: '';
+  position: absolute;
+  inset: auto auto 0 0;
+  height: 3px;
+  width: 50%;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: transform 220ms ease;
+}
+.find-tabs.find-users::before { transform: translateX(100%); }
+.find-tabs.pp64tabs button.chosen { border-bottom: 3px solid transparent !important; }
+.popular-sort-button { margin-block: 0 8px; }
+.popular-sort-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-block: 8px;
+}
+.popular-sort-grid button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 52px;
+  padding: 4px;
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+.popular-sort-grid svg { width: 18px; height: 18px; }
+.popular-sort-grid button[aria-pressed='true'] { outline: 2px solid var(--themeAccent); }
+@media (prefers-reduced-motion: reduce) {
+  .find-tabs::before { transition: none; }
+}

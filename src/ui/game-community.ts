@@ -1,3 +1,5 @@
+import { reactionOrder } from '../domain/popular-sort.js';
+import { rankableReactions } from '../services/review-popularity.js';
 import { coverUrl } from '../domain/game-metadata.js';
 import { scoreHistory } from '../domain/game-reviews.js';
 import { gameReviewsFor, personalGameScore, reviewsForGame } from '../services/game-reviews.js';
@@ -67,13 +69,20 @@ export async function pp654Community() {
       scoreEl.textContent = average === undefined ? 'N/A' : fmt(average);
       scoreEl.style.cssText = average === undefined ? '' : scoreStyle(average);
     }
-    const rows = tab === 'Friends' ? all.filter(row => socialState.following.has(row.authorId!)) : all;
+    let rows = tab === 'Friends' ? all.filter(row => socialState.following.has(row.authorId!)) : all;
+    if (tab === 'Popular') {
+      try {
+        rows = (await rankableReactions(rows)).sort(reactionOrder);
+      } catch {
+        if (el.isConnected && epoch === pp654Epoch) el.textContent = 'Unable to load reaction rankings.';
+        return;
+      }
+      if (epoch !== pp654Epoch || !el.isConnected) return;
+    }
     let shown = 20;
     const paint = () => {
       el.innerHTML =
-        (tab === 'Popular'
-          ? '<p class="muted">Popularity ranking is not available yet. Showing recent reviews.</p>'
-          : '') + (rows.slice(0, shown).map(row => pp656Card(row)).join('') || '<p class="muted">No reviews here yet.</p>') +
+        (rows.slice(0, shown).map(row => pp656Card(row)).join('') || '<p class="muted">No reviews here yet.</p>') +
         (shown < rows.length ? '<button type="button" data-game-more>Load more reviews</button>' : '') +
         '<p class="muted">' + all.length + (all.length === 1 ? ' community review' : ' community reviews') + '</p>';
       el.querySelector<HTMLButtonElement>('[data-game-more]')?.addEventListener('click', () => {

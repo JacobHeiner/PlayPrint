@@ -240,6 +240,7 @@ export function profilePage() {
                 preferencesPanel() +
                 v625weightSetting() +
                 v624tipSetting() +
+                '<button class="plain" data-privacy-info>Privacy</button>' +
                 pp651Logout() +
                 pp653Credit(true)
             : navigation.section === 'Statistics'
@@ -281,4 +282,13 @@ export function observeProfileStatus() {
 }
 export function attachProfileHandlers() {
     document.addEventListener('click', pp64click, true);
+    document.addEventListener('click', event => {
+        if (!event.target.closest('[data-privacy-info]'))
+            return;
+        const dialog = v61dialog('<h3>Privacy</h3>' +
+            '<p>Your PlayPrint account saves your reviews, lists, and preferences so they’re available across your devices.</p>' +
+            '<p>We don’t sell your personal information or use your PlayPrint activity to target ads. If we add ads, they’ll help cover the cost of developing and running PlayPrint.</p>' +
+            '<form method="dialog"><button type="submit">Close</button></form>');
+        dialog.setAttribute('aria-label', 'Privacy');
+    });
 }

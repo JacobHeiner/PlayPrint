@@ -1,7 +1,7 @@
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
-import { friendsOrder, newest, popularOrder, reviewWeek } from '../domain/feed-order.js';
+import { friendsOrder, newest, reviewWeek } from '../domain/feed-order.js';
 import { activityPost, ReviewPager } from './review-feeds.js';
 import { clearViewedFeedHighlights, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
@@ -19,8 +19,10 @@ import { persist, reviewLibrary } from '../state/review-library.js';
 import { pp655Tab } from '../ui/activity.js';
 import { recommendationRail } from '../ui/discovery.js';
 import { personalizedRecommendations } from './recommendation-catalog.js';
-import { exploreButtons } from '../ui/explore.js';
-import { esc } from '../ui/dom.js';
+import { categoryOrder, popularSorts, reactionOrder } from '../domain/popular-sort.js';
+import { rankableReactions } from './review-popularity.js';
+import { pp633Icon } from '../ui/icons.js';
+import { esc, v61dialog } from '../ui/dom.js';
 import { pp656Card, pp667Breakdown } from '../ui/feed.js';
 import { pp645id } from '../ui/journal.js';
 import { pp64events, pp64profile, pp64word } from '../ui/profile.js';
@@ -28,7 +30,6 @@ import { render } from '../ui/shell.js';
 import { v6game } from '../ui/tier-lists.js';
 let sharedGames;
 export let publicFeed;
-let reviewRanks;
 let feedRows = [];
 export function pp652GameSearch(el) {
     const input = document.querySelector('#pp651query'), q = input?.value.trim() || '';
@@ -64,7 +65,7 @@ export function pp652GameSearch(el) {
         };
         el.innerHTML =
             row('Popular with friends', feedRows.filter((x) => socialState.following.has(x.authorId))) +
-                recommendationRail(personalizedRecommendations(feedRows, scope || undefined)) + exploreButtons();
+                recommendationRail(personalizedRecommendations(feedRows, scope || undefined));
     }
     pp660Search(input, el, (rows) => {
         el.innerHTML = pp661Rows(rows, 'data-652gameview', true);
@@ -114,7 +115,7 @@ function cacheFor(tab) {
         }
     }
     if (!caches.has(tab)) {
-        caches.set(tab, { pager: new ReviewPager(tab, fs, publicFeed, reviewRanks, scope, socialState.following),
+        caches.set(tab, { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following),
             rows: new Map(), loading: false,
             loaded: false, more: true, error: false });
     }
@@ -174,6 +175,23 @@ async function loadFeedPage(tab, cache) {
             pp652FeedRender();
     }
 }
+let popularSort = 'reactions';
+function openPopularSort() {
+    const dialog = v61dialog('<h3>Sort popular reviews</h3><div class="popular-sort-grid">' +
+        popularSorts.map(({ key, label, icon }) => '<button type="button" data-popular-choice="' + key +
+            '" aria-pressed="' + (key === popularSort) + '">' + pp633Icon(icon) + '<span>' + esc(label) +
+            '</span></button>').join('') + '</div><form method="dialog"><button data-close>Close</button></form>');
+    dialog.setAttribute('aria-label', 'Sort popular reviews');
+    dialog.addEventListener('click', event => {
+        const choice = event.target.closest('[data-popular-choice]');
+        if (!choice)
+            return;
+        popularSort = choice.dataset.popularChoice;
+        dialog.close();
+        pp652FeedRender();
+        document.querySelector('[data-popular-sort]')?.focus();
+    });
+}
 export function pp652FeedRender() {
     const el = document.querySelector('#pp652feed');
     if (!el || !publicFeed)
@@ -199,14 +217,16 @@ export function pp652FeedRender() {
             (tail ? (latest.length ? divider : '') + older.map(row => pp656Card(row)).join('') : '');
     }
     else {
-        cards = rows.sort(tab === 'Global' ? newest : popularOrder(cache.pager.cutoff))
-            .map(row => pp656Card(row)).join('');
+        const ordered = tab === 'Global' ? rows.sort(newest) :
+            popularSort === 'reactions' ? rows.sort(reactionOrder) : categoryOrder(rows, popularSort);
+        cards = ordered.map(row => pp656Card(row)).join('');
     }
     const message = !cache.loaded ? 'Connecting to community…' :
-        tab === 'Friends' ? 'Follow users to see their reviews here.' : 'No public reviews yet.';
-    const fallbackNote = cache.pager.usesRecentFallback ?
-        '<p class="muted">Popularity rankings are unavailable. Showing recent reviews.</p>' : '';
-    const html = fallbackNote + (cards || '<p class="muted">' + message + '</p>') +
+        tab === 'Friends' ? 'Follow users to see their reviews here.' :
+            tab === 'Popular' && popularSort !== 'reactions' ? 'No recent reviews rated this category.' : 'No public reviews yet.';
+    const sortButton = tab === 'Popular' ? '<button type="button" class="plain popular-sort-button" data-popular-sort aria-haspopup="dialog">Sort: ' +
+        esc(popularSorts.find(option => option.key === popularSort)?.label) + '</button>' : '';
+    const html = sortButton + (cards || '<p class="muted">' + message + '</p>') +
         (cache.error ? '<p class="muted">Couldn’t load reviews.</p><button data-feed-page>Try again</button>' :
             cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more reviews</button>' : '');
     if (el.dataset.feedMarkup !== html) {
@@ -301,7 +321,19 @@ async function applyNewReviews() {
     const pulse = unseenForPulse(updates);
     if (!accepted.has(tab))
         accepted.set(tab, new Set());
-    for (const row of updates) {
+    let additions = updates;
+    if (tab === 'Popular') {
+        try {
+            additions = await rankableReactions(updates);
+        }
+        catch (error) {
+            applying = false;
+            paintReviewButton(tab, cache);
+            console.warn('Popular review counts', errorCode(error));
+            return;
+        }
+    }
+    for (const row of additions) {
         accepted.get(tab).add(row.postId);
         cache.rows.set(row.postId, row);
     }
@@ -538,7 +570,6 @@ export function pp652Init() {
     publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
     if (navigation.page === 'gameprofile')
         void pp654Community();
-    reviewRanks = fs.collection(db, 'apps', 'playprint', 'reviewRanks');
     let reactionFrame = 0;
     new MutationObserver(() => {
         if (!reactionFrame)
@@ -570,6 +601,8 @@ export function attachFeedSyncAndDelete() {
     community.requireAccount = () => gate('Sign in to continue');
     document.addEventListener('click', event => {
         const target = event.target;
+        if (target.closest('[data-popular-sort]'))
+            openPopularSort();
         if (target.closest('[data-feed-new]'))
             void applyNewReviews();
         if (target.closest('[data-feed-page]')) {

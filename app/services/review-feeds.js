@@ -1,5 +1,5 @@
-import { newest, reviewWeek } from '../domain/feed-order.js';
-import { errorCode } from './firebase-types.js';
+import { newest } from '../domain/feed-order.js';
+import { rankableReactions } from './review-popularity.js';
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 export function activityPost(doc) {
     return { ...doc.data(), postId: doc.id };
@@ -40,7 +40,6 @@ export class ReviewPager {
     tab;
     fs;
     activity;
-    ranks;
     uid;
     following;
     global;
@@ -48,17 +47,10 @@ export class ReviewPager {
     heads = [];
     older = new Map();
     friendsReady = false;
-    recent;
-    historical;
-    recentFallback;
-    hasRankings = false;
-    get usesRecentFallback() { return this.recentFallback !== undefined; }
-    cutoff = Date.now() - reviewWeek;
-    constructor(tab, fs, activity, ranks, uid, following) {
+    constructor(tab, fs, activity, uid, following) {
         this.tab = tab;
         this.fs = fs;
         this.activity = activity;
-        this.ranks = ranks;
         this.uid = uid;
         this.following = following;
     }
@@ -103,49 +95,9 @@ export class ReviewPager {
         this.older.delete(next[0]);
         return next[1];
     }
-    async popular() {
-        const { fs } = this;
-        const ranked = (recent) => new Cursor(fs, fs.query(this.ranks, fs.where('time', recent ? '>=' : '<', this.cutoff), fs.orderBy('likes', 'desc'), fs.orderBy('time', 'desc')), pageSize.Popular);
-        this.recent ??= ranked(true);
-        this.historical ??= ranked(false);
-        for (const cursor of [this.recent, this.historical]) {
-            for (let rank = await cursor.peek(); rank; rank = await cursor.peek()) {
-                if (rank.data().authorId === this.uid) {
-                    cursor.take();
-                    continue;
-                }
-                const doc = await fs.getDoc(fs.doc(this.activity, rank.id));
-                cursor.take();
-                if (doc.exists() && doc.data().type === 'review' && doc.data().authorId !== this.uid) {
-                    return { ...activityPost(doc), time: rank.data().time, feedLikes: rank.data().likes };
-                }
-            }
-        }
-    }
     async next() {
         if (this.tab === 'Friends')
             return this.friend();
-        if (this.tab === 'Popular') {
-            if (!this.recentFallback) {
-                try {
-                    const ranked = await this.popular();
-                    if (ranked) {
-                        this.hasRankings = true;
-                        return ranked;
-                    }
-                    if (this.hasRankings)
-                        return;
-                }
-                catch (error) {
-                    if (this.hasRankings || !['permission-denied', 'failed-precondition'].includes(errorCode(error) || ''))
-                        throw error;
-                }
-                const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(30)));
-                this.recentFallback = snapshot.docs.map(activityPost)
-                    .filter(row => row.type === 'review' && row.authorId !== this.uid);
-            }
-            return this.recentFallback.shift();
-        }
         this.global ??= new Cursor(this.fs, this.chronological(), pageSize.Global);
         while (await this.global.peek()) {
             const row = activityPost(this.global.take());
@@ -154,6 +106,14 @@ export class ReviewPager {
         }
     }
     async page(rows, onRow) {
+        if (this.tab === 'Popular') {
+            const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(30)));
+            const sample = snapshot.docs.map(activityPost)
+                .filter(row => row.type === 'review' && row.authorId !== this.uid && onRow(row));
+            for (const row of await rankableReactions(sample))
+                rows.set(row.postId, row);
+            return false;
+        }
         for (let added = 0; added < pageSize[this.tab];) {
             const row = await this.next();
             if (!row)

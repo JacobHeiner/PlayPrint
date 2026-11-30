@@ -1,3 +1,4 @@
+import { categoryIcons } from '../domain/popular-sort.js';
 import type { Game, Rating, SavedReview } from '../domain/models.js';
 import { hslRGB } from '../domain/color.js';
 import type { ReviewDraft } from '../domain/models.js';
@@ -293,12 +294,7 @@ export function scoreStyle(n: unknown) {
 export function reviewDetails(x: ReviewDraft, publicData: { points: (number | null)[]; weights?: number[]; bonus?: number } | null = null) {
   let earned = publicData ? publicData.points : displayEarned(x),
     weights = x.deep ? (publicData ? publicData.weights : displayMax(x)) : undefined,
-    bonusPoints = publicData ? publicData.bonus : bonus(x),
-    icons = [
-      ['gamepad', 'settings', 'joystick', 'swords', 'map', 'trend'],
-      ['layers', 'book', 'users', 'globe', 'shapes', 'repeat'],
-      ['eye', 'palette', 'music', 'headphones', 'gauge', 'grid'],
-    ];
+    bonusPoints = publicData ? publicData.bonus : bonus(x);
   return `<div class="reviewdetails pp632details"><h3>Category Breakdown</h3>${!x.deep ? `<div class="pp632overall">Overall Score <strong class="pp632score" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong></div>` : ''}<div class="pp632columns">${groups
     .map((q, i) => {
       let direct = x.deep && !x.expanded[i],
@@ -309,7 +305,7 @@ export function reviewDetails(x: ReviewDraft, publicData: { points: (number | nu
           let r = x.details[i][j],
             actual = x.deep && x.expanded[i] && num(r),
             award = actual && r === 5 && x.awards['d' + i + ':' + j];
-          return `<div class="pp632item"><span class="pp632itemicon" style="color:${actual ? q.color : '#888'}">${pp633Icon(icons[i][j])}</span><small>${esc(name)}</small><span class="pp632rating ${award ? 'pp632gold' : ''}" style="${actual && !award ? scoreStyle((r as number) * 20) : ''}">${award ? awarded(x, 'd' + i + ':' + j, r) : actual ? r : muted ? '·' : direct && num(x.direct[i]) ? (publicData ? x.direct[i] : earned[i]! / 6).toFixed(1) : r === 'NA' || (direct && x.direct[i] === 'NA') ? 'N/A' : '·'}</span></div>`;
+          return `<div class="pp632item"><span class="pp632itemicon" style="color:${actual ? q.color : '#888'}">${pp633Icon(categoryIcons[i][j])}</span><small>${esc(name)}</small><span class="pp632rating ${award ? 'pp632gold' : ''}" style="${actual && !award ? scoreStyle((r as number) * 20) : ''}">${award ? awarded(x, 'd' + i + ':' + j, r) : actual ? r : muted ? '·' : direct && num(x.direct[i]) ? (publicData ? x.direct[i] : earned[i]! / 6).toFixed(1) : r === 'NA' || (direct && x.direct[i] === 'NA') ? 'N/A' : '·'}</span></div>`;
         })
         .join('')}</div>`;
     })

@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.27', 'Find and Popular Reviews', [
+    'Explore sits at the top of Games, with centered Games and Users tabs and search controls that stay visible as you scroll.',
+    'Popular ranks public reviews by reactions on Home and game pages. On Home, you can also sort recent reviews by category.',
+    'Read how PlayPrint uses your account information under Settings → Privacy.',
+  ]],
   ['6.9.26', 'Game Search and Community Scores', [
     'Find recognizable games faster with short searches, and see exact titles first as you type.',
     'Find distinct editions like Mario Kart 8 Deluxe alongside the original game.',

@@ -309,7 +309,15 @@ export function attachSocialSearchAndFollowing() {
         }
         if (b.hasAttribute('data-651tab')) {
             profileConnection.activeTab = b.dataset['651tab'];
-            b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('chosen', x === b));
+            const users = profileConnection.activeTab === 'Users';
+            b.parentElement.classList.toggle('find-users', users);
+            b.parentElement.querySelectorAll('button').forEach(x => {
+                x.classList.toggle('chosen', x === b);
+                x.setAttribute('aria-pressed', String(x === b));
+            });
+            const explore = document.getElementById('find-explore');
+            if (explore)
+                explore.hidden = users;
             document.querySelector('#pp651query').placeholder =
                 profileConnection.activeTab === 'Games' ? 'Search games' : 'Search usernames';
             pp651SearchRun();
