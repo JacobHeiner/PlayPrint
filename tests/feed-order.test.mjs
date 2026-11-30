@@ -28,3 +28,16 @@ test('Popular ranks recent reviews before older ones and breaks likes ties by pu
   assert.deepEqual([older, recent, newer, moreLiked].sort(popularOrder(cutoff)),
     [moreLiked, newer, recent, older]);
 });
+
+test('Friends merges your reviews by date below friend heads and within the loaded page', () => {
+  const head = review('head', 'anna', 120);
+  const otherHead = review('other', 'bo', 70);
+  const older = review('older', 'anna', 90);
+  const ownRecent = review('own-recent', 'me', 110);
+  const ownOld = review('own-old', 'me', 80);
+  const own = [ownOld, ownRecent];
+  assert.deepEqual(friendsOrder([head, otherHead, older], own, true),
+    { latest: [head, otherHead], older: [ownRecent, older] });
+  assert.deepEqual(friendsOrder([head, otherHead, older], own),
+    { latest: [head, otherHead], older: [ownRecent, older, ownOld] });
+});

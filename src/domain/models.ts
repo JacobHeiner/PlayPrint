@@ -189,7 +189,7 @@ export interface PreferenceDraft {
 
 export interface SharedBreakdown {
   overall: number | null;
-  groups: { rate: number | null; earned: number; direct: Rating; items: Rating[] }[];
+  groups: { rate: number | null; earned: number; weight?: number; direct: Rating; items: Rating[] }[];
   bonus: number;
   awards?: string[];
 }

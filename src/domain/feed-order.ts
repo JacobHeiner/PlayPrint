@@ -6,7 +6,7 @@ export function newest(a: ActivityPost, b: ActivityPost) {
   return b.time - a.time || (a.postId! < b.postId! ? 1 : a.postId === b.postId ? 0 : -1);
 }
 
-export function friendsOrder(rows: ActivityPost[]) {
+export function friendsOrder(rows: ActivityPost[], own: ActivityPost[] = [], more = false) {
   const authors = new Set<string>();
   const latest: ActivityPost[] = [];
   const older: ActivityPost[] = [];
@@ -15,7 +15,9 @@ export function friendsOrder(rows: ActivityPost[]) {
     (authors.has(author) ? older : latest).push(row);
     authors.add(author);
   }
-  return { latest, older };
+  const last = older.at(-1);
+  const visibleOwn = more ? own.filter(row => last && newest(row, last) <= 0) : own;
+  return { latest, older: [...older, ...visibleOwn].sort(newest) };
 }
 
 export function popularOrder(cutoff: number) {

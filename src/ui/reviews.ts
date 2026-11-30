@@ -290,9 +290,10 @@ export function scoreStyle(n: unknown) {
   return `background:rgb(${rgb.join(',')});color:${l > 0.179 ? '#000' : '#fff'}`;
 }
 
-export function reviewDetails(x: ReviewDraft, publicData: { points: (number | null)[] } | null = null) {
+export function reviewDetails(x: ReviewDraft, publicData: { points: (number | null)[]; weights?: number[]; bonus?: number } | null = null) {
   let earned = publicData ? publicData.points : displayEarned(x),
-    weights = x.deep && !publicData ? displayMax(x) : null,
+    weights = x.deep ? (publicData ? publicData.weights : displayMax(x)) : undefined,
+    bonusPoints = publicData ? publicData.bonus : bonus(x),
     icons = [
       ['gamepad', 'settings', 'joystick', 'swords', 'map', 'trend'],
       ['layers', 'book', 'users', 'globe', 'shapes', 'repeat'],
@@ -303,7 +304,7 @@ export function reviewDetails(x: ReviewDraft, publicData: { points: (number | nu
       let direct = x.deep && !x.expanded[i],
         muted = !x.deep,
         star = x.deep && x.awards['g' + i] && x.direct[i] === 5 && !x.expanded[i];
-      return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]!) : muted ? '·' : (earned[i] ?? '·')}</div><small>Points earned</small>${weights ? `<small>${weights[i]}% weight</small>` : ''}</div>${q.items
+      return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]!) : muted ? '·' : (earned[i] ?? '·')}</div><div class="categoryScoreLabels"><small>Points earned</small>${weights ? `<small>${weights[i]}% weight</small>` : ''}</div></div>${q.items
         .map((name, j) => {
           let r = x.details[i][j],
             actual = x.deep && x.expanded[i] && num(r),
@@ -314,7 +315,7 @@ export function reviewDetails(x: ReviewDraft, publicData: { points: (number | nu
     })
     .join(
       '',
-    )}</div>${weights && bonus(x) ? `<p class="muted">Bonus +${bonus(x)}</p>` : ''}${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+    )}</div>${bonusPoints ? `<p class="muted">Bonus +${bonusPoints}</p>` : ''}${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
 }
 
 export function lib() {

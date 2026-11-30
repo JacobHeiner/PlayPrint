@@ -205,7 +205,7 @@ export function scoreStyle(n) {
     return `background:rgb(${rgb.join(',')});color:${l > 0.179 ? '#000' : '#fff'}`;
 }
 export function reviewDetails(x, publicData = null) {
-    let earned = publicData ? publicData.points : displayEarned(x), weights = x.deep && !publicData ? displayMax(x) : null, icons = [
+    let earned = publicData ? publicData.points : displayEarned(x), weights = x.deep ? (publicData ? publicData.weights : displayMax(x)) : undefined, bonusPoints = publicData ? publicData.bonus : bonus(x), icons = [
         ['gamepad', 'settings', 'joystick', 'swords', 'map', 'trend'],
         ['layers', 'book', 'users', 'globe', 'shapes', 'repeat'],
         ['eye', 'palette', 'music', 'headphones', 'gauge', 'grid'],
@@ -213,14 +213,14 @@ export function reviewDetails(x, publicData = null) {
     return `<div class="reviewdetails pp632details"><h3>Category Breakdown</h3>${!x.deep ? `<div class="pp632overall">Overall Score <strong class="pp632score" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong></div>` : ''}<div class="pp632columns">${groups
         .map((q, i) => {
         let direct = x.deep && !x.expanded[i], muted = !x.deep, star = x.deep && x.awards['g' + i] && x.direct[i] === 5 && !x.expanded[i];
-        return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]) : muted ? '·' : (earned[i] ?? '·')}</div><small>Points earned</small>${weights ? `<small>${weights[i]}% weight</small>` : ''}</div>${q.items
+        return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]) : muted ? '·' : (earned[i] ?? '·')}</div><div class="categoryScoreLabels"><small>Points earned</small>${weights ? `<small>${weights[i]}% weight</small>` : ''}</div></div>${q.items
             .map((name, j) => {
             let r = x.details[i][j], actual = x.deep && x.expanded[i] && num(r), award = actual && r === 5 && x.awards['d' + i + ':' + j];
             return `<div class="pp632item"><span class="pp632itemicon" style="color:${actual ? q.color : '#888'}">${pp633Icon(icons[i][j])}</span><small>${esc(name)}</small><span class="pp632rating ${award ? 'pp632gold' : ''}" style="${actual && !award ? scoreStyle(r * 20) : ''}">${award ? awarded(x, 'd' + i + ':' + j, r) : actual ? r : muted ? '·' : direct && num(x.direct[i]) ? (publicData ? x.direct[i] : earned[i] / 6).toFixed(1) : r === 'NA' || (direct && x.direct[i] === 'NA') ? 'N/A' : '·'}</span></div>`;
         })
             .join('')}</div>`;
     })
-        .join('')}</div>${weights && bonus(x) ? `<p class="muted">Bonus +${bonus(x)}</p>` : ''}${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+        .join('')}</div>${bonusPoints ? `<p class="muted">Bonus +${bonusPoints}</p>` : ''}${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
 }
 export function lib() {
     let a = [...reviewLibrary.library].sort((x, y) => reviewLibrary.sort === 'name'

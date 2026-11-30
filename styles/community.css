@@ -568,7 +568,7 @@ html {
 .feed-divider {
   border: 0;
   border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-  margin: 16px 0;
+  margin: 8px 0;
 }
 
 .feed-next-page {

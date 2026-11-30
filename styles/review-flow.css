@@ -583,3 +583,8 @@ html[data-theme='light'] .v626cancel {
   background: #c82f38 !important;
   color: white !important;
 }
+
+.categoryScoreLabels {
+  display: grid;
+  gap: 4px;
+}

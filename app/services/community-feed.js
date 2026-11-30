@@ -182,14 +182,15 @@ export function pp652FeedRender() {
         const fallback = cache.error && !rows.length;
         const source = fallback ? feedRows.filter(row => row.type === 'review' &&
             row.authorId !== scope && socialState.following.has(row.authorId)).slice(0, 20) : rows;
-        const { latest, older } = friendsOrder(source);
-        const own = reviewLibrary.library.reduce((recent, review) => !recent || review.saved > recent.saved ? review : recent, undefined);
-        const ownCard = own && pp656Card({ ...own, type: 'review', time: own.saved, displayName: pp64profile().name,
-            authorId: scope || undefined, postId: scope ? encodeURIComponent(scope + ':review:' + own.id) : undefined,
-            local: true, gameId: gameKey(own), score: score(own) });
+        const own = reviewLibrary.library.map(review => ({
+            ...review, type: 'review', time: review.saved, displayName: pp64profile().name,
+            authorId: scope || undefined, postId: scope ? encodeURIComponent(scope + ':review:' + review.id) : review.id,
+            local: true, gameId: gameKey(review), score: score(review),
+        }));
+        const { latest, older } = friendsOrder(source, own, !fallback && cache.more);
+        const tail = older.length && (fallback || cache.pager.friendHeadsDone);
         cards = latest.map(row => pp656Card(row)).join('') +
-            (ownCard ? (latest.length ? divider : '') + ownCard : '') +
-            (older.length && (fallback || cache.pager.friendHeadsDone) ? divider + older.map(row => pp656Card(row)).join('') : '');
+            (tail ? (latest.length ? divider : '') + older.map(row => pp656Card(row)).join('') : '');
     }
     else {
         cards = rows.sort(tab === 'Global' ? newest : popularOrder(cache.pager.cutoff))

@@ -65,8 +65,8 @@ export function pp672Watch() {
     if (!publicFeed)
         return;
     const keys = new Set();
-    for (const el of document.querySelectorAll('[data-656like], [data-review-reaction-count]')) {
-        const id = el.dataset['656like'] || el.dataset.reviewReactionCount;
+    for (const el of document.querySelectorAll('[data-656like], [data-review-reaction-count], [data-679reactions]')) {
+        const id = el.dataset['656like'] || el.dataset.reviewReactionCount || el.dataset['679reactions'];
         const post = id && pp656Posts.get(id);
         const key = post && pp672PostKey(post);
         if (key)

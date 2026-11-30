@@ -1,6 +1,6 @@
 import { highlightReview, observeFeedHighlights } from './feed-highlights.js';
 import { openLocalComments } from '../services/comments.js';
-import { activeKeys, balanced, bonus, calc, displayEarned, groups, name, num, score, val as reviewRating, } from '../domain/scoring.js';
+import { activeKeys, balanced, bonus, calc, displayEarned, displayMax, groups, name, num, score, val as reviewRating, } from '../domain/scoring.js';
 import { catalog, gameKey } from '../services/catalog.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -13,7 +13,7 @@ import { esc, pp64ago, v61dialog } from './dom.js';
 import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
 import { pp645id } from './journal.js';
 import { pp64avatar, pp64profile, pp64word } from './profile.js';
-import { expandedReviews, fmt, lib, reviewDetails, reviewRing, ringReveal, scoreStyle, track, written, } from './reviews.js';
+import { expandedReviews, fmt, lib, reviewDetails, ringReveal, scoreStyle, track, written, } from './reviews.js';
 import { render } from './shell.js';
 export const feedView = {};
 function val(key, review = reviewSession.d) {
@@ -39,12 +39,7 @@ export function pp679History(x, expanded = expandedReviews.has(x.id)) {
       <span data-review-comment-count="${id}" aria-label="${comments} comments">${commentIcon()} <span>${comments}</span></span>
     </div>`;
     }
-    return ('<div class="engagement"><button data-656like="' +
-        esc(x.id) +
-        '" aria-label="Like">' +
-        ico('Like') +
-        ' 0</button></div>' +
-        pp679Extras(x.id, true));
+    return pp679Extras(x.id, true);
 }
 export function pp657Bell() {
     let seen = readPref('playprint.notificationSeen', []), n = feedView.pp657Notifications.filter((x) => !seen.includes(x.id)).length;
@@ -62,6 +57,7 @@ export function pp667Breakdown(x) {
         groups: groups.map((g, i) => ({
             rate: z.groups[i].rate,
             earned: z.groups[i].earned,
+            weight: z.groups[i].max,
             direct: num(x.direct[i]) ? x.direct[i] : null,
             items: x.expanded[i] ? x.details[i].map((v) => (num(v) ? v : v === 'NA' ? 'NA' : null)) : [],
         })),
@@ -134,7 +130,7 @@ export function pp656Card(x, expanded = false, history = false) {
             : pp645id(x)
         : 'public:' + x.authorId + ':' + (x.postId || x.gameId + ':' + x.time + ':' + x.type);
     pp656Posts.set(id, x);
-    let v = social({ id }), remote = community.reactionState?.(pp672PostKey(x)), likes = remote?.count ?? (v.likers || []).length, author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', name = esc(x.displayName || 'Player'), note = x.local && x.type === 'review' ? written(x) : esc(x.note || ''), game = esc(x.gameId || '');
+    let v = social({ id }), remote = community.reactionState?.(pp672PostKey(x)), likes = remote?.count ?? (v.likers || []).length, author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(x.displayName || 'Player'), note = x.local && x.type === 'review' ? written(x) : esc(x.note || ''), game = esc(x.gameId || '');
     return ('<article class="pp64post pp656card ' +
         (expanded ? 'pp665expanded' : 'pp665compact') +
         (!expanded && !history && highlightReview(x, id) ? ' pp686new" data-686new="' + esc(id) : '') +
@@ -207,7 +203,7 @@ export function pp656Card(x, expanded = false, history = false) {
 function pp682Breakdown(x) {
     if (x.local) {
         const review = x;
-        return (review.deep ? reviewRing(review) : '') + reviewDetails(review, { points: displayEarned(review) });
+        return reviewDetails(review, { points: displayEarned(review), weights: displayMax(review), bonus: bonus(review) });
     }
     const b = x.breakdown;
     if (!b)
@@ -237,14 +233,13 @@ function pp682Breakdown(x) {
                 model.awards['d' + i + ':' + j] = true;
         });
     }
-    return ((hasPoints
-        ? reviewRing({ ...model, awards: {} }, points).replace(/<small class="ringBonus">.*?<\/small>/, '<small class="ringBonus">' +
-            (Number(b.bonus) > 0 ? 'Bonus +' + esc(String(b.bonus)) : '&nbsp;') +
-            '</small>')
-        : deep
-            ? '<p class="muted">Weighted category wheel unavailable for this older review.</p>'
-            : '') +
-        reviewDetails(model, { points: hasPoints ? balanced(points) : points }).replace(/(<div class="pp632overall">Overall Score <strong class="pp632score" style=")[^"]*">[^<]*/, '$1' + scoreStyle(x.score) + '">' + fmt(x.score)));
+    const weights = groups.map((_, i) => rows[i]?.weight);
+    return reviewDetails(model, {
+        points: hasPoints ? balanced(points) : points,
+        weights: deep && weights.every((weight) => typeof weight === 'number' && Number.isFinite(weight) && weight >= 0 && weight <= 100)
+            ? balanced(weights) : undefined,
+        bonus: b.bonus === 1 || b.bonus === 2 ? b.bonus : undefined,
+    }).replace(/(<div class="pp632overall">Overall Score <strong class="pp632score" style=")[^"]*">[^<]*/, '$1' + scoreStyle(x.score) + '">' + fmt(x.score));
 }
 export function pp656Expanded() {
     const x = activityView.pp656Selected;

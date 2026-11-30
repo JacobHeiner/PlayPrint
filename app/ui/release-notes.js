@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.9.24', 'Review Breakdown and Friends Feed', [
+            'See category weights on their own line and use the category breakdown in expanded feed reviews.',
+            'Your personal review details show the reaction summary, and your Friends feed cards still let you react.',
+            'Your reviews appear by date among the remaining Friends feed posts, labeled You posted a review.',
+        ]],
     ['6.9.23', 'Review Details and Comment Previews', [
             'See reactions and comments for each review as you browse your own review history.',
             'See category weights alongside points earned in your review breakdown.',
