@@ -1,89 +1,115 @@
+import { pp645contrast } from '../domain/color.js';
 import { canonical, pp653Meta } from '../services/catalog.js';
-import { gameTitle, pp654Cover } from './game-artwork.js';
+import { gameDisplayName, gameTitle, pp654Cover } from './game-artwork.js';
 import { pp653Credit } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { pp64pick, pp64update } from './activity.js';
 import { esc } from './dom.js';
-import { pp64current } from './profile.js';
+import { pp64svg } from './icons.js';
+import { pp64current, pp64meta } from './profile.js';
 import { render } from './shell.js';
+import { themeAccent } from './settings.js';
 import { v6cover, v6game } from './tier-lists.js';
 export function pp654Backlog() {
     let a = readPref('playprint.backlog.v1', []);
     return Array.isArray(a) ? a.map((x) => (typeof x === 'string' ? x : x.gameId || x.id)).filter(Boolean) : [];
 }
-function pp656Move(id, delta) {
-    let a = pp654Backlog(), i = a.indexOf(id), j = i + delta;
-    if (i < 0 || j < 0 || j >= a.length)
+const sortOptions = [
+    ['priority', 'My Priority'],
+    ['title', 'Title'],
+    ['release', 'Release Date'],
+    ['added', 'Date Added'],
+];
+const backlogIcons = {
+    plus: 'M12 5v14M5 12h14',
+    chevron: 'm6 9 6 6 6-6',
+    menu: 'M5 12h.01M12 12h.01M19 12h.01',
+    grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
+    remove: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',
+};
+const statusLabels = {
+    Playing: 'Currently playing',
+    Paused: 'Paused',
+    Completed: 'Completed',
+    Dropped: 'Dropped',
+};
+export function moveBacklogGame(id, targetId) {
+    if (readPref('playprint.backlogSort', 'priority') !== 'priority')
         return;
-    [a[i], a[j]] = [a[j], a[i]];
-    writePref('playprint.backlog.v1', a);
-    let y = window.scrollY;
+    const order = pp654Backlog();
+    const from = order.indexOf(id);
+    const to = order.indexOf(targetId);
+    if (from < 0 || to < 0 || from === to)
+        return;
+    order.splice(to, 0, order.splice(from, 1)[0]);
+    writePref('playprint.backlog.v1', order);
+    const scrollY = window.scrollY;
     render();
-    window.scrollTo(0, y);
+    window.scrollTo(0, scrollY);
+}
+function backlogCard(id, status, priority, index) {
+    const game = v6game(id);
+    const title = gameTitle(game.id, game.name);
+    const name = esc(gameDisplayName(game.id, game.name));
+    const key = esc(id);
+    const playing = status === 'Playing';
+    const paused = status === 'Paused';
+    const playLabel = paused ? 'Resume' : status === 'Completed' ? 'Replay' : status === 'Dropped' ? 'Start Again' : 'Start Playing';
+    const action = (state, label) => `<button type="button" data-656state="${state}" data-id="${key}">${pp64svg(pp64meta(state)[1])}${label}</button>`;
+    return `<article class="pp656backrow"${priority ? ` data-v6drag="${key}" data-v6zone="backlog"` : ''}>
+    <button type="button" class="pp656coverbutton pp656coverframe" data-654open="${key}" aria-label="View ${name}">
+      ${pp654Cover(game.id, game.name)}
+    </button>
+    <div class="pp656backbody">
+      <button type="button" class="pp656backtitle" data-654open="${key}">${title}</button>
+      <small class="pp656backstatus" data-status="${esc(status)}">
+        ${pp64svg(pp64meta(status)[1])}${statusLabels[status] || 'Waiting to play'}
+      </small>
+      <div class="pp656backactions">
+        ${playing ? action('Paused', 'Pause') + action('Completed', 'Complete') : action('Playing', playLabel)}
+        <details class="pp656disclosure">
+          <summary aria-label="More actions for ${name}">${pp64svg(backlogIcons.menu)}</summary>
+          <div class="pp656options">
+            ${!playing && status !== 'Completed' ? action('Completed', 'Complete') : ''}
+            ${status !== 'Dropped' ? action('Dropped', 'Stop') : ''}
+            <button type="button" data-656remove="${key}">${pp64svg(backlogIcons.remove)}Remove from Backlog</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    ${priority ? `<button type="button" class="pp656grip" data-656handle aria-label="Reorder ${name}, position ${index + 1}. Use Up and Down arrow keys or hold and drag.">${pp64svg(backlogIcons.grip)}</button>` : ''}
+  </article>`;
 }
 export function pp654BacklogPage() {
-    let a = pp654Backlog(), sort = readPref('playprint.backlogSort', 'priority');
-    if (sort === 'title')
-        a.sort((x, y) => v6game(x).name.localeCompare(v6game(y).name));
-    if (sort === 'release') {
+    const games = pp654Backlog();
+    const sort = sortOptions.find(([key]) => key === readPref('playprint.backlogSort', 'priority')) || sortOptions[0];
+    if (sort[0] === 'title')
+        games.sort((x, y) => v6game(x).name.localeCompare(v6game(y).name));
+    if (sort[0] === 'release') {
         const released = (id) => pp653Meta.get(id)?.released || pp653Meta.get(canonical(v6game(id).name))?.released || '9999';
-        a.sort((x, y) => released(x).localeCompare(released(y)));
+        games.sort((x, y) => released(x).localeCompare(released(y)));
     }
-    if (sort === 'added') {
-        let dates = readPref('playprint.backlogDates', {});
-        a.sort((x, y) => (dates[y] || 0) - (dates[x] || 0));
+    if (sort[0] === 'added') {
+        const dates = readPref('playprint.backlogDates', {});
+        games.sort((x, y) => (dates[y] || 0) - (dates[x] || 0));
     }
-    return ('<div class="pp656backlog"><div class="row"><strong>' +
-        a.length +
-        ' games</strong><button data-656pick>Add Game</button></div><label>Sort <select id="pp656sort">' +
-        [
-            ['priority', 'My Priority'],
-            ['title', 'Title'],
-            ['release', 'Release Date'],
-            ['added', 'Date Added'],
-        ]
-            .map(([k, n]) => '<option value="' + k + '" ' + (sort === k ? 'selected' : '') + '>' + n + '</option>')
-            .join('') +
-        '</select></label>' +
-        a
-            .map((id, i) => {
-            let game = v6game(id), st = pp64current().find((x) => x.gameId === id)?.status;
-            return ('<article class="pp64post pp656backrow" draggable="' +
-                (sort === 'priority') +
-                '" data-656drag="' +
-                esc(id) +
-                '"><div class="row"><button class="pp656coverbutton" data-654open="' +
-                esc(id) +
-                '">' +
-                pp654Cover(game.id, game.name) +
-                '</button><div style="flex:1"><strong>' +
-                gameTitle(game.id, game.name) +
-                '</strong><small style="display:block">' +
-                esc(st || 'Waiting to play') +
-                '</small></div>' +
-                (sort === 'priority'
-                    ? '<button data-656move="-1" data-id="' +
-                        esc(id) +
-                        '" aria-label="Move up">↑</button><button data-656move="1" data-id="' +
-                        esc(id) +
-                        '" aria-label="Move down">↓</button>'
-                    : '') +
-                '</div><div class="pp656backactions">' +
-                [
-                    ['Playing', st === 'Paused' ? 'Resume' : 'Start'],
-                    ['Paused', 'Pause'],
-                    ['Dropped', 'Stop'],
-                    ['Completed', 'Complete'],
-                ]
-                    .map(([k, n]) => '<button data-656state="' + k + '" data-id="' + esc(id) + '">' + n + '</button>')
-                    .join('') +
-                '<button data-656remove="' +
-                esc(id) +
-                '" aria-label="Remove from backlog">×</button></div></article>');
-        })
-            .join('') +
-        (a.length ? pp653Credit() : '<p class="muted">No backlog games yet.</p>') +
-        '</div>');
+    const statuses = new Map(pp64current().map((entry) => [entry.gameId, entry.status]));
+    return `<div class="pp656backlog">
+    <div class="pp656backheader">
+      <strong>${games.length} ${games.length === 1 ? 'game' : 'games'}</strong>
+      <details class="pp656disclosure pp656sort">
+        <summary aria-label="Sort backlog: ${sort[1]}">${sort[1]}${pp64svg(backlogIcons.chevron)}</summary>
+        <div class="pp656options">
+          ${sortOptions.map(([key, label]) => `<button type="button" data-656sort="${key}" aria-pressed="${key === sort[0]}">${label}</button>`).join('')}
+        </div>
+      </details>
+      <button type="button" data-656pick style="--backlog-accent-ink:${pp645contrast(themeAccent())}">${pp64svg(backlogIcons.plus)}Add Game</button>
+    </div>
+    <div class="pp656backlist">
+      ${games.map((id, index) => backlogCard(id, statuses.get(id) || '', sort[0] === 'priority', index)).join('')}
+    </div>
+    ${games.length ? pp653Credit() : '<p class="muted">No backlog games yet.</p>'}
+  </div>`;
 }
 export function pp656Add(id) {
     let a = pp654Backlog();
@@ -94,7 +120,6 @@ export function pp656Add(id) {
         writePref('playprint.backlogDates', dates);
     }
 }
-let pp656Drag = null;
 export function pp644backlog(a, ids) {
     let saved = readPref('playprint.backlog.v1', []);
     if (!Array.isArray(saved))
@@ -103,40 +128,35 @@ export function pp644backlog(a, ids) {
     return `<details class="pp644backlog"><summary>Backlog Games (${list.length})</summary>${list.length ? '<div class="pp642covers">' + list.map((x) => `<button data-game="${esc(x.id)}">${v6cover(x.id)}<small>${gameTitle(x.id, x.name)}</small></button>`).join('') + '</div>' : '<p class="muted">No backlog games yet.</p>'}</details>`;
 }
 export function attachBacklogHandlers() {
-    document.addEventListener('change', (e) => {
-        if (e.target.id === 'pp656sort') {
-            writePref('playprint.backlogSort', e.target.value);
-            render();
-        }
-    });
-    document.addEventListener('dragstart', (e) => {
-        let b = e.target.closest('[data-656drag]');
-        if (b?.draggable) {
-            pp656Drag = b.dataset['656drag'];
-            e.dataTransfer.setData('text/plain', pp656Drag);
-        }
-    });
-    document.addEventListener('dragover', (e) => {
-        if (pp656Drag && e.target.closest('[data-656drag]'))
-            e.preventDefault();
-    });
-    document.addEventListener('drop', (e) => {
-        let b = e.target.closest('[data-656drag]');
-        if (!b || !pp656Drag)
+    document.addEventListener('keydown', (e) => {
+        const target = e.target;
+        const disclosure = target.closest('.pp656disclosure[open]');
+        if (e.key === 'Escape' && disclosure) {
+            disclosure.open = false;
+            disclosure.querySelector('summary')?.focus();
             return;
-        e.preventDefault();
-        let a = pp654Backlog(), i = a.indexOf(pp656Drag), j = a.indexOf(b.dataset['656drag']);
-        if (i >= 0 && j >= 0) {
-            a.splice(i, 1);
-            a.splice(j, 0, pp656Drag);
-            writePref('playprint.backlog.v1', a);
-            render();
         }
-        pp656Drag = null;
+        const handle = target.closest('[data-656handle]');
+        if (!handle || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown'))
+            return;
+        const card = handle.closest('[data-v6drag]');
+        const neighbor = e.key === 'ArrowUp' ? card?.previousElementSibling : card?.nextElementSibling;
+        const id = card?.dataset.v6drag;
+        const targetId = neighbor?.dataset.v6drag;
+        e.preventDefault();
+        if (!id || !targetId)
+            return;
+        moveBacklogGame(id, targetId);
+        document.querySelector(`[data-v6zone="backlog"][data-v6drag="${CSS.escape(id)}"] [data-656handle]`)?.focus({ preventScroll: true });
     });
-    document.addEventListener('dragend', () => (pp656Drag = null));
     document.addEventListener('click', (e) => {
-        let b = e.target.closest('[data-656pick],[data-656move],[data-656state],[data-656remove]');
+        const target = e.target;
+        const disclosure = target.closest('.pp656disclosure');
+        document.querySelectorAll('.pp656disclosure[open]').forEach((open) => {
+            if (open !== disclosure)
+                open.open = false;
+        });
+        const b = target.closest('[data-656pick],[data-656sort],[data-656state],[data-656remove]');
         if (!b)
             return;
         e.stopImmediatePropagation();
@@ -145,10 +165,16 @@ export function attachBacklogHandlers() {
                 pp656Add(id);
                 render();
             });
-        else if (b.dataset['656move'])
-            pp656Move(b.dataset.id, +b.dataset['656move']);
-        else if (b.dataset['656state'])
+        else if (b.dataset['656sort']) {
+            writePref('playprint.backlogSort', b.dataset['656sort']);
+            render();
+            document.querySelector('.pp656sort summary')?.focus({ preventScroll: true });
+        }
+        else if (b.dataset['656state']) {
+            if (disclosure instanceof HTMLDetailsElement)
+                disclosure.open = false;
             pp64update(b.dataset.id, null, b.dataset['656state']);
+        }
         else {
             writePref('playprint.backlog.v1', pp654Backlog().filter((x) => x !== b.dataset['656remove']));
             render();

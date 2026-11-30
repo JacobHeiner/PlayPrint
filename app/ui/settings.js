@@ -93,7 +93,7 @@ export function favoriteView() {
     return ('<div class="favoritegrid">' +
         favorites
             .map((n, i) => '<div class="pp668favslot"><button class="favoritecase ' +
-            (n ? 'filled' : '') +
+            (n ? 'filled pp656coverframe' : 'pp656coverframe') +
             '" data-favslot="' +
             i +
             '" aria-label="' +

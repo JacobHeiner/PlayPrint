@@ -1,3 +1,4 @@
+import { moveBacklogGame } from './backlog.js';
 import { pp660Search, pp653Credit } from './game-search.js';
 import { relevance } from '../domain/search.js';
 import { v626image, v625exportPreview } from './tier-export.js';
@@ -476,6 +477,9 @@ function v62start(e, x, y, id, touch) {
     let el = e.target.closest('[data-v6drag]');
     if (!el || e.target.closest('[data-v6^="assign:"]') || v6hold)
         return;
+    const backlogHandle = e.target.closest('[data-656handle]');
+    if (el.dataset.v6zone === 'backlog' && !backlogHandle)
+        return;
     let r = el.getBoundingClientRect();
     let h = (v6hold = {
         el,
@@ -492,16 +496,18 @@ function v62start(e, x, y, id, touch) {
         goal: 0,
     });
     h.timer = setTimeout(() => {
-        if (v6hold !== h)
+        if (v6hold !== h || !el.isConnected)
             return;
         h.ghost = el.cloneNode(true);
         h.ghost.classList.add('v6ghost');
+        h.ghost.inert = true;
+        h.ghost.querySelector('details[open]')?.removeAttribute('open');
         h.ghost.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${x - r.left}px ${y - r.top}px`;
         document.body.append(h.ghost);
         el.style.opacity = '.2';
         if (!touch)
             try {
-                el.setPointerCapture(id);
+                (backlogHandle || el).setPointerCapture(id);
             }
             catch { }
         navigator.vibrate?.(15);
@@ -568,20 +574,32 @@ function v62end(cancel = false) {
     });
     v6suppress = true;
     setTimeout(() => (v6suppress = false), 350);
-    if (cancel || !h.target)
+    if (cancel)
         return;
-    let a = h.zone === 'collection'
-        ? v6col(v6cid).games
-        : h.zone === 'shelves'
-            ? v6collections
-            : tierLists.v6draft.tiers[h.zone];
-    let idx = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.id), dest = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.target.dataset.v6drag);
-    if (idx < 0 || dest < 0 || idx === dest)
-        return;
-    a.splice(dest, 0, a.splice(idx, 1)[0]);
-    v6save();
-    v6refresh();
+    if (h.zone === 'backlog') {
+        const target = document.elementFromPoint(h.cx, h.cy)?.closest('[data-v6zone="backlog"]');
+        if (!target || !h.el.isConnected || target === h.el)
+            return;
+        moveBacklogGame(h.id, target.dataset.v6drag);
+    }
+    else {
+        if (!h.target)
+            return;
+        let a = h.zone === 'collection'
+            ? v6col(v6cid).games
+            : h.zone === 'shelves'
+                ? v6collections
+                : tierLists.v6draft.tiers[h.zone];
+        let idx = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.id), dest = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.target.dataset.v6drag);
+        if (idx < 0 || dest < 0 || idx === dest)
+            return;
+        a.splice(dest, 0, a.splice(idx, 1)[0]);
+        v6save();
+        v6refresh();
+    }
     let el = [...root.querySelectorAll('[data-v6drag]')].find((x) => x.dataset.v6drag === h.id && x.dataset.v6zone === h.zone);
+    if (h.zone === 'backlog' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
     el?.classList.add('v6flash');
     el?.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(.98)' }, { transform: 'scale(1)' }], {
         duration: 240,
@@ -1254,7 +1272,7 @@ export function loadTierListsAndAttachHandlers() {
             v62end(true);
     });
     root.addEventListener('contextmenu', (e) => {
-        if (e.target.closest('[data-v6drag]'))
+        if (e.target.closest('[data-v6drag]:not([data-v6zone="backlog"]), [data-656handle]'))
             e.preventDefault();
     });
 }

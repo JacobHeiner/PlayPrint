@@ -1,5 +1,11 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.9.14', 'Backlog Redesign', [
+            'Browse compact backlog cards and refreshed covers in profile favorites',
+            'Hold and drag the handle to reorder games in My Priority',
+            'See play status at a glance and find relevant actions on each card',
+            'Switch sorting with the new selector',
+        ]],
     ['6.9.13', 'New review highlights stay visible', [
             'Blue highlights stay while you scroll or switch feed tabs',
             'Reviews you’ve had time to see clear when you leave Home or load new reviews',

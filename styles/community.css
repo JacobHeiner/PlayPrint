@@ -209,8 +209,7 @@
   min-width: 48px;
   min-height: 48px;
 }
-.pp656game .pp654cover,
-.pp656coverbutton .pp654cover {
+.pp656game .pp654cover {
   width: 42px;
   flex: none;
 }
@@ -243,17 +242,6 @@
   min-width: 44px;
   margin: 0 !important;
 }
-.pp656backactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.pp656backactions button {
-  flex: 1;
-  padding: 6px !important;
-  margin: 0 !important;
-  font-size: 12px;
-}
 .pp656scores {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -263,9 +251,6 @@
 }
 .pp656scores strong {
   display: block;
-}
-.pp656backrow {
-  margin: 10px 0;
 }
 .pp657bell {
   display: inline-grid !important;
