@@ -2,7 +2,7 @@ import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { friendsOrder, newest, popularOrder, reviewWeek } from '../domain/feed-order.js';
 import { activityPost, ReviewPager } from './review-feeds.js';
 import type { FeedTab } from './review-feeds.js';
-import { pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
+import { clearViewedFeedHighlights, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
 import type { ActivityPost } from '../domain/models.js';
 import { groups, score } from '../domain/scoring.js';
@@ -353,18 +353,23 @@ async function applyNewReviews() {
   const list = document.getElementById('pp652feed');
   const updates = newReviews(tab, cache);
   if (!list || !updates.length || applying || cache.loading) return;
-  const pulse = unseenForPulse(updates);
   applying = true;
   paintReviewButton(tab, cache);
+  const fading = clearViewedFeedHighlights();
+  const pulse = unseenForPulse(updates);
   if (!accepted.has(tab)) accepted.set(tab, new Set());
   for (const row of updates) {
     accepted.get(tab)!.add(row.postId!);
     cache.rows.set(row.postId!, row);
   }
   try {
+    if (fading.length) await Promise.allSettled(fading.map(animation => animation.finished));
+    if (pp655Tab !== tab || navigation.page !== 'home') return;
+    const activeList = document.getElementById('pp652feed');
+    if (!activeList) return;
     pp652FeedRender();
-    await scrollToFeedTop(tab, list);
-    if (list.isConnected && pp655Tab === tab) pulseFeedReviews(list, pulse);
+    await scrollToFeedTop(tab, activeList);
+    if (activeList.isConnected && pp655Tab === tab) pulseFeedReviews(activeList, pulse);
   } finally {
     applying = false;
     const active = pp655Tab as FeedTab;

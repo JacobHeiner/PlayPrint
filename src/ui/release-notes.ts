@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.13', 'New review highlights stay visible', [
+    'Blue highlights stay while you scroll or switch feed tabs',
+    'Reviews you’ve had time to see clear when you leave Home or load new reviews',
+    'Incoming reviews still pulse blue twice when the feed scrolls to the top',
+  ]],
   ['6.9.12', 'Community feed and blue review highlights', [
     'See each friend’s latest review first, then your own latest review and older reviews from friends',
     'Browse more reviews as you scroll Global and see recent favorites ranked by likes in Popular',

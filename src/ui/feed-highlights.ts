@@ -2,24 +2,22 @@ import type { ActivityPost } from '../domain/models.js';
 import { reviewWeek } from '../domain/feed-order.js';
 import { session } from '../services/runtime.js';
 
-const duration = 30_000;
+const minimumViewTime = 3_000;
 const seen = new Map<string, number>();
-const active = new Map<string, { elapsed: number; entered: boolean }>();
+const viewTime = new Map<string, number>();
 let storageKey = '';
 let frame = 0;
-let timer = 0;
 let previous = 0;
 let visible = new Set<string>();
 let resize: ResizeObserver | undefined;
 let observedBar: HTMLElement | null = null;
-const aboveHalfway = new WeakMap<HTMLElement, boolean>();
 
 function loadSeen() {
   const key = 'playprint.seenFeed.v1.' + (session.uid || 'guest');
   if (storageKey === key) return;
   storageKey = key;
   seen.clear();
-  active.clear();
+  viewTime.clear();
   visible.clear();
   try {
     const rows: unknown = JSON.parse(localStorage.getItem(key) || '[]');
@@ -34,7 +32,7 @@ function loadSeen() {
 export function highlightReview(post: ActivityPost, id: string) {
   if (post.type !== 'review' || post.local || post.authorId === session.uid) return false;
   loadSeen();
-  return active.has(id) || (post.time >= Date.now() - reviewWeek && !seen.has(id));
+  return post.time >= Date.now() - reviewWeek && !seen.has(id);
 }
 
 function saveSeen() {
@@ -45,15 +43,18 @@ function saveSeen() {
   } catch {}
 }
 
-function measure(now: number) {
-  frame = 0;
-  clearTimeout(timer);
+function recordVisibility(now: number) {
   for (const id of visible) {
-    const state = active.get(id);
-    if (state) state.elapsed += now - previous;
+    const elapsed = (viewTime.get(id) ?? 0) + now - previous;
+    viewTime.set(id, Math.min(minimumViewTime, elapsed));
   }
   previous = now;
-  visible = new Set();
+}
+
+function measure(now: number) {
+  frame = 0;
+  recordVisibility(now);
+  visible.clear();
   if (document.hidden) return;
   const feed = document.getElementById('pp652feed');
   const bar = feed?.closest('.pp642home')?.querySelector<HTMLElement>('.pp642feedbar') ?? null;
@@ -65,57 +66,63 @@ function measure(now: number) {
   }
   const button = bar.querySelector<HTMLElement>('[data-feed-new]:not([hidden])');
   const top = Math.max(0, (button ?? bar).getBoundingClientRect().bottom);
-  const bottom = document.querySelector('.shellnav')?.getBoundingClientRect().top ?? innerHeight;
-  let next = Infinity;
-  let changed = false;
+  const bottom = Math.min(innerHeight,
+    document.querySelector('.shellnav')?.getBoundingClientRect().top ?? innerHeight);
   for (const card of feed.querySelectorAll<HTMLElement>('[data-686new]')) {
     const id = card.dataset['686new']!;
     const bounds = card.getBoundingClientRect();
-    const inView = bounds.height > 0 && bounds.bottom > top && bounds.top < bottom;
-    const halfwayPassed = bounds.height > 0 && bounds.top + bounds.height / 2 <= top;
-    const passedTop = aboveHalfway.get(card) === false && halfwayPassed;
-    aboveHalfway.set(card, halfwayPassed);
-    let state = active.get(id);
-    if (!state && seen.has(id)) {
-      card.classList.remove('pp686new');
-      card.removeAttribute('data-686new');
-      continue;
-    }
-    if (!state && inView) {
-      state = { elapsed: 0, entered: false };
-      active.set(id, state);
-    }
-    if (!state) continue;
-    if (state.elapsed >= duration || (state.entered && passedTop)) {
-      active.delete(id);
-      card.classList.remove('pp686new');
-      card.removeAttribute('data-686new');
-      continue;
-    }
-    if (inView) {
-      if (!state.entered) {
-        state.entered = true;
-        seen.set(id, Date.now());
-        changed = true;
-      }
-      visible.add(id);
-      next = Math.min(next, duration - state.elapsed);
-    }
+    const visibleHeight = Math.min(bounds.bottom, bottom) - Math.max(bounds.top, top);
+    if (bounds.height > 0 && visibleHeight >= bounds.height / 2) visible.add(id);
   }
-  if (changed) saveSeen();
-  if (Number.isFinite(next)) timer = window.setTimeout(schedule, next);
 }
 
 function schedule() {
   if (!frame) frame = requestAnimationFrame(measure);
 }
 
+export function clearViewedFeedHighlights() {
+  loadSeen();
+  const now = Date.now();
+  recordVisibility(performance.now());
+  const cleared = new Set<string>();
+  for (const [id, elapsed] of viewTime) {
+    if (elapsed < minimumViewTime) continue;
+    viewTime.delete(id);
+    seen.set(id, now);
+    cleared.add(id);
+  }
+  if (!cleared.size) return [];
+  saveSeen();
+
+  const fading: Animation[] = [];
+  for (const card of document.querySelectorAll<HTMLElement>('#pp652feed [data-686new]')) {
+    const id = card.dataset['686new']!;
+    if (!cleared.has(id)) continue;
+    card.classList.remove('pp686new');
+    card.removeAttribute('data-686new');
+    if (visible.delete(id)) fading.push(...card.getAnimations().filter(animation =>
+      animation instanceof CSSTransition && animation.transitionProperty === 'background-color'));
+  }
+  return fading;
+}
+
 export function observeFeedHighlights() {
   resize = new ResizeObserver(schedule);
-  new MutationObserver(schedule).observe(document.getElementById('app') ?? document.body,
-    { childList: true, subtree: true });
+  new MutationObserver(() => {
+    if (!document.getElementById('pp652feed') && observedBar) {
+      clearViewedFeedHighlights();
+      visible.clear();
+      resize?.disconnect();
+      observedBar = null;
+    }
+    schedule();
+  }).observe(document.getElementById('app') ?? document.body, { childList: true, subtree: true });
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule);
+  window.addEventListener('pagehide', () => {
+    clearViewedFeedHighlights();
+    visible.clear();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       cancelAnimationFrame(frame);
