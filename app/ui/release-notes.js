@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.9.19', 'Send Feedback', [
+            'Tap Feedback next to the notification bell to send a bug report, suggestion, or general comment.',
+        ]],
     ['6.9.18', 'Feedback Form Preparation', [
             'Prepared an in-app feedback form with section selection and retry. The Feedback button will appear after email delivery is verified.',
         ]],

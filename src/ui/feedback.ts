@@ -3,7 +3,7 @@ import { root, v61dialog } from './dom.js';
 import { pp635log } from './release-notes.js';
 
 // Set the public Formspree URL after confirming a test reaches the configured inbox.
-const feedbackEndpoint = '';
+const feedbackEndpoint = 'https://formspree.io/f/myewqzwe';
 const sections = ['Home', 'Find', 'Review', 'Profile', 'Backlog', 'Other'];
 const routeSections: Partial<Record<typeof navigation.page, string>> = {
   home: 'Home',

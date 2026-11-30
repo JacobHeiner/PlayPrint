@@ -319,7 +319,7 @@ collection. Deleting a parent clears its text while retaining the thread ID.
 An empty deleted thread is hidden. Refresh older app tabs after the rules
 deployment to use the updated delete action.
 
-## Feedback (V6.9.18)
+## Feedback (V6.9.19)
 
 Create a Formspree form with email notifications sent to the intended recipient.
 Verify the recipient in Formspree, then send a test from a local PlayPrint build
