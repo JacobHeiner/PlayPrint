@@ -218,13 +218,19 @@ button.pp679comments[data-656comment] {
   overflow-wrap: anywhere;
 }
 .commentInput { display: flex; align-items: flex-end; gap: 8px; }
-.commentInput .pp64avatar { flex: 0 0 28px; width: 28px; height: 28px; margin-bottom: 6px; }
+.commentInput .pp64avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  margin: 0 0 6px;
+}
 .commentInput textarea {
   flex: 1 1 auto;
   min-width: 0;
   width: 100%;
   min-height: 40px;
   max-height: min(115px, 24dvh);
+  margin: 0;
   box-sizing: border-box;
   resize: none;
   border: 1px solid #8885;
@@ -234,6 +240,7 @@ button.pp679comments[data-656comment] {
   color: inherit;
   font: inherit;
   font-size: 16px;
+  line-height: 20px;
 }
 .commentInput button.commentSend {
   display: grid;

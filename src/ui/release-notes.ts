@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.21', 'Comment Composer Alignment', [
+    'The avatar and send button align with the comment field and stay in place as the field grows upward.',
+  ]],
   ['6.9.20', 'Clearer Comment Send Button', [
     'The send icon is easier to see in light mode and stays visible while the comment field is empty.',
   ]],
