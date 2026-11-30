@@ -593,3 +593,38 @@ html {
 }
 
 .feed-new-wrap button[hidden] { display: none; }
+
+.feedbackButton {
+  flex: none;
+  margin: 0 0 0 auto;
+  padding: 5px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.feedbackButton + .pp657bell {
+  margin-left: 0 !important;
+}
+
+.feedbackDialog {
+  width: min(92vw, 420px);
+}
+
+.feedbackDialog label {
+  display: block;
+  margin-top: 12px;
+  margin-bottom: 4px;
+}
+
+.feedbackDialog select,
+.feedbackDialog textarea {
+  width: 100%;
+}
+
+.feedbackDialog textarea {
+  resize: vertical;
+}
+
+.feedbackDialog [role='status']:empty {
+  margin: 0;
+}

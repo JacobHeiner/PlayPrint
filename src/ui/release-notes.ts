@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.18', 'Feedback Form Preparation', [
+    'Prepared an in-app feedback form with section selection and retry. The Feedback button will appear after email delivery is verified.',
+  ]],
   ['6.9.17', 'Redesigned Comments', [
     'Read comments in a compact sheet and tap an avatar or username to open a profile',
     'Reply in threads that expand on demand, and edit or delete your own comments and replies',

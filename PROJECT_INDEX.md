@@ -318,3 +318,13 @@ backfill. New replies are stored in the activity post's `commentReplies`
 collection. Deleting a parent clears its text while retaining the thread ID.
 An empty deleted thread is hidden. Refresh older app tabs after the rules
 deployment to use the updated delete action.
+
+## Feedback (V6.9.18)
+
+Create a Formspree form with email notifications sent to the intended recipient.
+Verify the recipient in Formspree, then send a test from a local PlayPrint build
+using its public `https://formspree.io/f/...` endpoint. Confirm the email reaches
+the intended inbox. After verification, set `feedbackEndpoint` in
+`src/ui/feedback.ts` to the public URL and run the normal release process.
+The header omits Feedback when the URL is empty. Configure the email address
+in Formspree.
