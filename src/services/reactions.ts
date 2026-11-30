@@ -120,7 +120,6 @@ export function pp677PickerInit() {
   let gesture: ReactionGesture | null = null,
     suppress: { b: HTMLButtonElement; until: number } | null = null;
   const names = Object.keys(pp677Emoji);
-  document.querySelector<HTMLLinkElement>('#engagement-styles')!.media = 'all';
   function close() {
     if (!gesture) return;
     clearTimeout(gesture.timer);

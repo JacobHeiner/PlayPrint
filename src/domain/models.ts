@@ -7,7 +7,6 @@ export type Page =
   | 'profile'
   | 'section'
   | 'reviewdetail'
-  | 'comments'
   | 'feedreview'
   | 'gameprofile'
   | 'writtenfull'

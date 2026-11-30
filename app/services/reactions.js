@@ -94,7 +94,6 @@ export function pp677PickerInit() {
     }, 5000);
     let gesture = null, suppress = null;
     const names = Object.keys(pp677Emoji);
-    document.querySelector('#engagement-styles').media = 'all';
     function close() {
         if (!gesture)
             return;

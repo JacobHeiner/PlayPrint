@@ -36,7 +36,7 @@ import {
   visitGroup,
 } from '../state/review-session.js';
 import { cleanRich, esc, pp644date, root, v61dialog } from './dom.js';
-import { pp679History, saveSocial, social, socialView } from './feed.js';
+import { pp645comments, pp679History, social, socialView } from './feed.js';
 import { ico, pp633Icon, pp633Star, ppIcon, ppMissingKeys } from './icons.js';
 import { journalState, pp64entries } from './journal.js';
 import { favorites, prioritySliders, priorityWheel } from './settings.js';
@@ -248,7 +248,6 @@ export function finalCount() {
 
 export const expandedReviews = new Set<string>();
 
-let commentScroll = 0;
 
 function pp632History(x: SavedReview) {
   return reviewLibrary.library.filter((r) => gameKey(r) === gameKey(x)).sort((a, b) => a.saved - b.saved);
@@ -1030,22 +1029,7 @@ export function attachReviewEditor() {
           { duration: 180 },
         );
     } else if (b.hasAttribute('data-comments')) {
-      commentScroll = window.scrollY;
-      navigation.page = 'comments';
-      render();
-      window.scrollTo(0, 0);
-    } else if (b.hasAttribute('data-commentback')) {
-      navigation.page = 'reviewdetail';
-      render();
-      window.scrollTo(0, commentScroll);
-    } else if (b.hasAttribute('data-commentadd')) {
-      let t = root.querySelector<HTMLInputElement>('#commentText')!.value.trim();
-      if (t) {
-        let v = social(x);
-        v.comments.push({ text: t, time: Date.now() });
-        saveSocial(x, v);
-        render();
-      }
+      pp645comments(x.id);
     }
   });
   root.addEventListener('click', (e) => {

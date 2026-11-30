@@ -197,7 +197,7 @@ PlayPrint/
 | `src/services/account-sync.ts` | Reconciles account preferences between local storage and Firestore, including backup and conflict handling. |
 | `src/services/auth.ts` | Session resolution, guest storage, Firebase Auth loading, and app startup. |
 | `src/services/catalog.ts` | Game IDs, seeded catalog, IGDB search requests, result mapping, and catalog persistence. |
-| `src/services/comments.ts` | Comment subscriptions, the comment dialog, and Firestore writes. |
+| `src/services/comments.ts` | Comment counts, paginated threads, local drafts, and comment writes. |
 | `src/services/community-feed.ts` | Shared catalog and community feed subscriptions, projection, and publishing. |
 | `src/services/firebase-cdn.d.ts` | Associates pinned browser imports with Firebase's npm declarations. |
 | `src/services/firebase-types.ts` | Firebase type aliases and error code extraction. |
@@ -234,7 +234,7 @@ PlayPrint/
 ## HTML, assets, and backend
 
 - `index.html` declares page metadata, stylesheet order, the app mount, and the JavaScript entry point.
-- `styles/` contains app-wide styles followed by screen and component rules. The order in `index.html` preserves the cascade from the original page. Firebase community setup enables `engagement.css` at runtime.
+- `styles/` contains app-wide styles followed by screen and component rules. The order in `index.html` preserves the cascade from the original page. `engagement.css` styles community reactions and both comment editors.
 - `assets/` contains the original logo and wordmark images. `icon.svg` and `manifest.webmanifest` support site and installed app icons and metadata.
 - `firebase.json` locates the Firebase Functions source and Firestore rules. `firestore.rules` governs the Firestore document paths used by PlayPrint.
 - `functions/index.js` and `functions/package.json` define the deployed Firebase Functions package. The root TypeScript build covers the browser app.
@@ -298,3 +298,23 @@ node functions/backfill-review-ranks.js playprint-4fae8
 
 The backfill is safe to restart. It recomputes each rank from existing posts and
 reactions without changing those records.
+
+## Community comments (V6.9.17)
+
+Deploy the repository's Firestore rules and index to the PlayPrint Firebase
+project from the repository root. The rules require a signed-in account for
+comment reads and restrict changes to the author. The collection-scoped
+`commentReplies` index orders replies by `parentId` (ascending) and
+`createdAt` (ascending).
+
+```sh
+firebase deploy --project playprint-4fae8 --only firestore:indexes
+firebase deploy --project playprint-4fae8 --only firestore:rules
+```
+
+Wait until the reply index is enabled in Firestore before testing replies.
+Existing activity comments remain at their original paths and require no
+backfill. New replies are stored in the activity post's `commentReplies`
+collection. Deleting a parent clears its text while retaining the thread ID.
+An empty deleted thread is hidden. Refresh older app tabs after the rules
+deployment to use the updated delete action.

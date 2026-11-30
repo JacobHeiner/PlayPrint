@@ -1,6 +1,12 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.17', 'Redesigned Comments', [
+    'Read comments in a compact sheet and tap an avatar or username to open a profile',
+    'Reply in threads that expand on demand, and edit or delete your own comments and replies',
+    'Write with a growing composer that saves unfinished drafts on this device',
+    'Browse newest comments first and load more when you need them',
+  ]],
   ['6.9.16', 'Smarter Game Recommendations', [
     'Find personalized recommendations that learn from your reviews',
     'Discover a mix of recognizable favorites and lesser-known games, including games without PlayPrint reviews',

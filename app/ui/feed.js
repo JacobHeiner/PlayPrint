@@ -1,20 +1,20 @@
 import { highlightReview, observeFeedHighlights } from './feed-highlights.js';
+import { openLocalComments } from '../services/comments.js';
 import { activeKeys, balanced, bonus, calc, displayEarned, groups, name, num, score, val as reviewRating, } from '../domain/scoring.js';
 import { catalog, gameKey } from '../services/catalog.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
-import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
 import { activityView, pp643slide, pp655Icon, pp655Tab, pp656Posts, pp657Burst } from './activity.js';
 import { pp654Open } from './discovery.js';
-import { esc, pp644date, pp644time, pp64ago, v61dialog } from './dom.js';
-import { ico, pp633Icon, pp64svg } from './icons.js';
-import { pp645id, pp645refresh } from './journal.js';
-import { pp64avatar, pp64events, pp64profile, pp64word } from './profile.js';
+import { esc, pp64ago, v61dialog } from './dom.js';
+import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
+import { pp645id } from './journal.js';
+import { pp64avatar, pp64profile, pp64word } from './profile.js';
 import { expandedReviews, fmt, lib, reviewDetails, reviewRing, ringReveal, scoreStyle, track, written, } from './reviews.js';
-import { render, sectionPage } from './shell.js';
+import { render } from './shell.js';
 export const feedView = {};
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
@@ -36,20 +36,11 @@ export function pp679History(x) {
         ' 0</button><button data-656comment="' +
         esc(x.id) +
         '">' +
-        ico('Comment') +
+        commentIcon() +
         ' ' +
-        social(x).comments.length +
+        social(x).comments.filter((comment) => !comment.deleted).length +
         '</button></div>' +
         pp679Extras(x.id, expandedReviews.has(x.id)));
-}
-function pp657CommentMotion(d) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches)
-        return;
-    d.querySelector('.commentBubble:last-child')?.animate([
-        { transform: 'translateY(24px)', opacity: 0 },
-        { transform: 'translateY(-3px)', opacity: 1 },
-        { transform: 'none', opacity: 1 },
-    ], { duration: 350, easing: 'ease-out' });
 }
 export function pp657Bell() {
     let seen = readPref('playprint.notificationSeen', []), n = feedView.pp657Notifications.filter((x) => !seen.includes(x.id)).length;
@@ -188,9 +179,9 @@ export function pp656Card(x, expanded = false, history = false) {
         '</button><button data-656comment="' +
         esc(id) +
         '" aria-label="Comments">' +
-        ico('Comment') +
+        commentIcon() +
         ' ' +
-        v.comments.length +
+        v.comments.filter((comment) => !comment.deleted).length +
         '</button>' +
         (x.type === 'review' && x.authorId === session.uid && x.postId
             ? '<button data-664delete="' + esc(x.postId) + '" aria-label="Delete review">Delete</button>'
@@ -292,7 +283,7 @@ export function pp656Expanded() {
         ' 0</button><button data-656comment="' +
         esc(id) +
         '" aria-label="Comments">' +
-        ico('Comment') +
+        commentIcon() +
         '</button></div>' +
         pp679Extras(id, true) +
         pp682Breakdown(x) +
@@ -322,42 +313,22 @@ export function saveSocial(x, v) {
 }
 export function socialView(x) {
     let v = social(x), a = v.likers || [];
-    return `<div class="socialTabs"><button data-like aria-expanded="false">${ico('Like')} ${a.length}</button><button data-comments>${ico('Comment')} ${v.comments.length}</button></div><div id="likerList" hidden>${a.length ? a.map((n) => `<div>${esc(n)}</div>`).join('') : 'No likes yet.'}</div>`;
-}
-export function commentsPage() {
-    let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
-    if (!x)
-        return sectionPage('Reviews', lib());
-    let v = social(x);
-    return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-commentback aria-label="Back to review">${ico('Back')}</button><h2>Comments</h2></div><p>${esc(x.name)} · ${pp644date(x.saved)}</p><p class="muted">Local prototype comments</p><div class="commentThread">${v.comments.map((c) => `<div class="commentBubble"><strong>You</strong> <small>${pp644date(c.time) + ' · ' + pp644time(c.time)}</small><p>${esc(c.text)}</p></div>`).join('') || '<p class="muted">No comments yet.</p>'}</div><textarea id="commentText" placeholder="Write a comment" aria-label="Write a comment"></textarea><button class="primary" data-commentadd>Post comment</button></div>`;
+    return `<div class="socialTabs"><button data-like aria-expanded="false">${ico('Like')} ${a.length}</button><button data-comments>${commentIcon()} <span data-local-comment-count="${esc(x.id)}">${v.comments.filter((comment) => !comment.deleted).length}</span></button></div><div id="likerList" hidden>${a.length ? a.map((n) => `<div>${esc(n)}</div>`).join('') : 'No likes yet.'}</div>`;
 }
 export function pp645social(x) {
     let id = pp645id(x), v = social({ id });
-    return `<div class="socialTabs pp645social"><button data-645like="${esc(id)}" aria-pressed="${!!v.liked}">${ico('Like')} ${(v.likers || []).length}</button><button data-645comment="${esc(id)}">${ico('Comment')} ${v.comments.length}</button></div>`;
+    return `<div class="socialTabs pp645social"><button data-645like="${esc(id)}" aria-pressed="${!!v.liked}">${ico('Like')} ${(v.likers || []).length}</button><button data-645comment="${esc(id)}">${commentIcon()} <span data-local-comment-count="${esc(id)}">${v.comments.filter((comment) => !comment.deleted).length}</span></button></div>`;
 }
 export function pp645comments(id) {
-    let x = pp64events().find((x) => pp645id(x) === id);
-    if (!x)
-        return;
-    let q = v61dialog(`<h3>Comments</h3><p>${esc(x.name)} · ${pp644date(x.time)}</p><div class="commentThread"></div><textarea placeholder="Write a comment" aria-label="Write a comment"></textarea><button class="primary" data-post>Post comment</button><button data-close>Back</button>`);
-    q.classList.add('pp64dialog');
-    let draw = () => (q.querySelector('.commentThread').innerHTML =
-        social({ id })
-            .comments.map((c) => `<div class="commentBubble"><strong>You</strong> <small>${pp644date(c.time)} · ${pp644time(c.time)}</small><p>${esc(c.text)}</p></div>`)
-            .join('') || '<p class="muted">No comments yet.</p>');
-    draw();
-    q.querySelector('[data-post]').onclick = () => {
-        let f = q.querySelector('textarea'), t = f.value.trim();
-        if (!t)
-            return;
-        let v = social({ id });
-        v.comments.push({ text: t, time: Date.now() });
-        saveSocial({ id }, v);
-        f.value = '';
-        draw();
-        pp645refresh();
-    };
-    q.querySelector('[data-close]').onclick = () => q.close();
+    const key = { id };
+    openLocalComments(id, () => social(key).comments, (comments) => {
+        saveSocial(key, { ...social(key), comments });
+        const count = comments.filter((comment) => !comment.deleted).length;
+        for (const trigger of document.querySelectorAll('[data-local-comment-count]')) {
+            if (trigger.dataset.localCommentCount === id)
+                trigger.textContent = String(count);
+        }
+    });
 }
 export function attachFeedNotifications() {
     feedView.pp657Notifications = [];

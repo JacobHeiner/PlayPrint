@@ -112,7 +112,7 @@ service cloud.firestore {
       }
 
       match /comments/{commentId} {
-        allow read: if true;
+        allow read: if signedIn();
         allow create: if signedIn()
           && exists(/databases/$(database)/documents/apps/playprint/reviews/$(reviewId))
           && request.resource.data.authorId == request.auth.uid
@@ -141,23 +141,64 @@ service cloud.firestore {
       allow update: if owner(uid) && validReaction() && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if owner(uid);
     }
-    match /apps/playprint/activity/{postId}/comments/{commentId} {
-      allow read: if true;
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt'])
+    function validCommentText() {
+      let text = request.resource.data.text;
+      return text is string && text.size() <= 5000 && text.matches('[\\s\\S]*\\S[\\s\\S]*');
+    }
+
+    function validCommentCreate() {
+      return signedIn()
         && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 5000
         && request.resource.data.createdAt == request.time
+        && validCommentText();
+    }
+
+    match /apps/playprint/activity/{postId}/comments/{commentId} {
+      allow read: if signedIn();
+      allow create: if validCommentCreate()
+        && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt'])
         && exists(/databases/$(database)/documents/apps/playprint/activity/$(postId));
       allow update: if owner(resource.data.authorId)
+        && !resource.data.get('deleted', false)
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+            && validCommentText())
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted'])
+            && request.resource.data.deleted == true && request.resource.data.text == '')
+        );
+    }
+
+    match /apps/playprint/activity/{postId}/commentReplies/{replyId} {
+      function validId(id) {
+        return id is string && id.size() <= 1500 && id.matches('[^/]+');
+      }
+      function validParent(d) {
+        let parentId = d.parentId;
+        let parent = /databases/$(database)/documents/apps/playprint/activity/$(postId)/comments/$(parentId);
+        return validId(parentId) && exists(parent)
+          && (!get(parent).data.get('deleted', false) || d.keys().hasAny(['replyToId']));
+      }
+      function replyTargetMatches(target, d) {
+        let targetPath = /databases/$(database)/documents/apps/playprint/activity/$(postId)/commentReplies/$(target);
+        return get(targetPath).data.parentId == d.parentId
+          && get(targetPath).data.authorId == d.replyToAuthorId;
+      }
+      function validReplyTarget(d) {
+        return !d.keys().hasAny(['replyToId', 'replyToAuthorId'])
+          || (validId(d.replyToId) && replyTargetMatches(d.replyToId, d));
+      }
+      allow read: if signedIn();
+      allow create: if validCommentCreate()
+        && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt', 'parentId', 'replyToId', 'replyToAuthorId'])
+        && exists(/databases/$(database)/documents/apps/playprint/activity/$(postId))
+        && validParent(request.resource.data)
+        && validReplyTarget(request.resource.data);
+      allow update: if owner(resource.data.authorId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 5000;
+        && validCommentText();
       allow delete: if owner(resource.data.authorId);
     }
+
     match /apps/playprint/publicLibraries/{uid} {
       allow read: if owner(uid) || resource.data.visible == true;
       allow write: if false;

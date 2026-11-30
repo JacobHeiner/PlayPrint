@@ -10,7 +10,6 @@ import { detailView, groupReady, key, reviewSession, set } from '../state/review
 import { selectionPage } from './discovery.js';
 import { esc, root, v61dialog } from './dom.js';
 import { attachExploreHandlers, explorePage, mountExplorePage } from './explore.js';
-import { commentsPage } from './feed.js';
 import { ico, ppMissingKeys } from './icons.js';
 import { profilePage } from './profile.js';
 import { pp635log } from './release-notes.js';
@@ -217,11 +216,9 @@ function renderPage(anim = '') {
         ? sectionPage('Reviews', lib())
         : navigation.page === 'reviewdetail'
           ? savedReviewPage()
-          : navigation.page === 'comments'
-            ? commentsPage()
-            : navigation.page === 'writtenlist' || navigation.page === 'writtenfull'
-              ? writtenPage()
-              : profilePage());
+          : navigation.page === 'writtenlist' || navigation.page === 'writtenfull'
+            ? writtenPage()
+            : profilePage());
     return;
   }
   if (

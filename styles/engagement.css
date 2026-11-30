@@ -1,13 +1,3 @@
-.pp6710author {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.pp6710author img,
-.pp6710author svg {
-  width: 24px;
-  height: 24px;
-}
 .pp679reactions {
   display: flex;
   flex-wrap: wrap;
@@ -89,4 +79,183 @@
     opacity: 1;
     transform: scale(1) translateY(0);
   }
+}
+
+/* Comment triggers share the reaction control's footprint. */
+button[data-656comment], button[data-645comment], button[data-comments] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+  transition: transform 130ms ease, color 130ms ease;
+}
+button[data-656comment]:active, button[data-645comment]:active, button[data-comments]:active {
+  transform: scale(.95);
+  color: var(--accent);
+}
+button[data-656comment][aria-expanded="true"] { color: var(--accent); }
+button.pp679comments[data-656comment] {
+  align-items: flex-start;
+  padding-inline: 0;
+}
+.pp679preview {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v61dialog.commentSheet {
+  position: fixed;
+  inset: auto 0 var(--comment-bottom, 0px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  width: min(100%, 620px);
+  max-width: 100%;
+  height: min(680px, calc(var(--comment-viewport, 100dvh) - 12px));
+  max-height: none;
+  margin: 0 auto;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  box-shadow: none;
+}
+.commentSheet:not([open]) { display: none; }
+.commentSheet[open] { animation: comment-sheet-in 210ms ease-out; }
+@keyframes comment-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.commentHeader, .commentList, .commentComposer { padding-inline: clamp(12px, 4vw, 22px); }
+.commentHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 8px;
+  border-bottom: 1px solid #8883;
+}
+.commentHeader h2 { margin: 0; font-size: 1.15rem; }
+.commentHeader h2 span { margin-inline-start: 4px; font-size: .86rem; opacity: .72; }
+.commentSheet button:not(.commentSend) {
+  min-height: 32px;
+  margin: 0;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+}
+.commentSheet button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.commentSheet button[data-comment-action="close"], .commentSheet button[data-comment-action="cancel"] {
+  min-width: 40px;
+  font-size: 1.5rem;
+}
+.commentList {
+  padding-block: 10px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.commentRow {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  padding-block: 6px;
+}
+.commentBody { min-width: 0; }
+.commentSheet button.commentAvatar { padding: 0; min-height: 0; line-height: 0; }
+.commentSheet .pp64avatar { width: 32px; height: 32px; display: inline-grid; }
+.commentSheet .pp64avatar img { width: 100%; height: 100%; }
+.commentSheet .pp64avatar svg { width: 62%; height: 62%; }
+.commentMeta { display: flex; align-items: center; gap: 7px; }
+.commentMeta > button[data-comment-action="profile"] { padding-inline: 0; text-align: left; overflow-wrap: anywhere; }
+.commentMeta small, .commentMuted { opacity: .72; }
+.commentMeta small { flex: 0 0 auto; font-size: .72rem; }
+.commentBody p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.commentManage { position: relative; margin-inline-start: auto; }
+.commentSheet button[data-comment-action="menu"] { min-width: 36px; }
+.commentMenu {
+  position: absolute;
+  inset: 100% 0 auto auto;
+  z-index: 1;
+  display: grid;
+  min-width: 96px;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid #8886;
+  border-radius: 8px;
+}
+.commentMenu button:hover { background: #8882; }
+.commentSheet button[data-comment-action="reply"],
+.commentSheet button[data-comment-action="thread"] { font-size: .81rem; font-weight: 650; }
+.commentSheet button[data-comment-action="reply"] { padding-inline: 0 10px; }
+.commentSheet button[data-comment-action="thread"],
+.commentMention { color: color-mix(in srgb, var(--accent) 72%, var(--text)); }
+.commentReplies {
+  border-inline-start: 1px solid #8885;
+  padding-inline-start: 9px;
+}
+.commentReplies .commentRow { grid-template-columns: 24px minmax(0, 1fr); }
+.commentReplies .pp64avatar { width: 24px; height: 24px; }
+.commentComposer {
+  padding-block: 8px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid #8883;
+}
+.commentContext:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-start: 36px;
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+.commentInput { display: flex; align-items: flex-end; gap: 8px; }
+.commentInput .pp64avatar { flex: 0 0 28px; width: 28px; height: 28px; margin-bottom: 6px; }
+.commentInput textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  max-height: min(115px, 24dvh);
+  box-sizing: border-box;
+  resize: none;
+  border: 1px solid #8885;
+  border-radius: 20px;
+  padding: 9px 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.commentInput button.commentSend {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+}
+.commentSend:disabled { opacity: .45; }
+.commentError { margin: 6px 0 0 36px; font-size: .82rem; }
+.commentNew { animation: comment-enter 180ms ease-out; }
+@keyframes comment-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .commentSheet[open], .commentNew { animation: none; }
+  button[data-656comment], button[data-645comment], button[data-comments] { transition: none; }
 }
