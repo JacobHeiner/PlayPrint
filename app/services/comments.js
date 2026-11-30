@@ -96,6 +96,20 @@ export function pp6710Watch(keys) {
     }
 }
 export function pp679Comments() {
+    for (const el of document.querySelectorAll('[data-review-comment-count]')) {
+        const key = keyFor(el.dataset.reviewCommentCount);
+        const pending = scope && key && counts.get(key)?.result;
+        if (!pending)
+            continue;
+        void pending.then((total) => {
+            if (!el.isConnected || counts.get(key)?.result !== pending)
+                return;
+            const value = el.querySelector('span');
+            if (value && value.textContent !== String(total))
+                value.textContent = String(total);
+            el.setAttribute('aria-label', `${total} comments`);
+        }, () => { });
+    }
     for (const b of document.querySelectorAll('[data-656comment]')) {
         const key = keyFor(b.dataset['656comment']);
         if (!b.hasAttribute('aria-label'))

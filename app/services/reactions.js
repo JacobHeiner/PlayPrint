@@ -4,11 +4,12 @@ import { scope } from './auth.js';
 import { gameKey } from './catalog.js';
 import { commentState, pp6710Watch, pp679Comments } from './comments.js';
 import { publicFeed } from './community-feed.js';
-import { db, fs } from './profiles.js';
+import { db, fs, profiles } from './profiles.js';
 import { community, session } from './runtime.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { pp656Posts, pp657Burst } from '../ui/activity.js';
 import { pp672PostKey, saveSocial, social } from '../ui/feed.js';
+import { esc, v61dialog } from '../ui/dom.js';
 import { ico } from '../ui/icons.js';
 import { pp645id } from '../ui/journal.js';
 import { pp64events, pp64profile, pp64word } from '../ui/profile.js';
@@ -37,6 +38,17 @@ function pp672Paint() {
         }
         b.setAttribute('aria-label', v.mine ? 'Reaction: ' + v.mine + '. Hold to change' : 'Like. Hold for reactions');
     }
+    for (const el of document.querySelectorAll('[data-review-reaction-count]')) {
+        const post = pp656Posts.get(el.dataset.reviewReactionCount);
+        const key = post && pp672PostKey(post);
+        const count = key ? pp672States.get(key)?.count : undefined;
+        const value = el.querySelector('span');
+        if (count === undefined || !value)
+            continue;
+        if (value.textContent !== String(count))
+            value.textContent = String(count);
+        el.setAttribute('aria-label', `${count} reactions`);
+    }
     for (const el of document.querySelectorAll('[data-679reactions]')) {
         const x = pp656Posts.get(el.dataset['679reactions']), v = x && pp672States.get(pp672PostKey(x));
         const html = Object.entries(v?.counts || {})
@@ -53,8 +65,10 @@ export function pp672Watch() {
     if (!publicFeed)
         return;
     const keys = new Set();
-    for (const b of document.querySelectorAll('[data-656like]')) {
-        const x = pp656Posts.get(b.dataset['656like']), key = x && pp672PostKey(x);
+    for (const el of document.querySelectorAll('[data-656like], [data-review-reaction-count]')) {
+        const id = el.dataset['656like'] || el.dataset.reviewReactionCount;
+        const post = id && pp656Posts.get(id);
+        const key = post && pp672PostKey(post);
         if (key)
             keys.add(key);
     }
@@ -73,12 +87,15 @@ export function pp672Watch() {
         pp672Subscriptions.set(key, fs.onSnapshot(ref, (snap) => {
             const mine = scope ? snap.docs.find((d) => d.id === scope) : null;
             const counts = {};
+            const rows = [];
             for (const d of snap.docs) {
                 const reaction = d.data().reaction;
-                if (pp677Emoji[reaction])
-                    counts[reaction] = (counts[reaction] || 0) + 1;
+                if (!Object.hasOwn(pp677Emoji, reaction))
+                    continue;
+                counts[reaction] = (counts[reaction] || 0) + 1;
+                rows.push({ uid: d.id, reaction });
             }
-            pp672States.set(key, { count: snap.size, mine: mine?.data().reaction || null, counts });
+            pp672States.set(key, { count: snap.size, mine: mine?.data().reaction || null, counts, rows });
             pp672Paint();
         }, (err) => {
             console.warn('Reaction read failed', errorCode(err));
@@ -87,7 +104,37 @@ export function pp672Watch() {
     }
     pp672Paint();
 }
+async function openReactionList(trigger) {
+    const post = pp656Posts.get(trigger.dataset['679reactions']);
+    const key = post && pp672PostKey(post);
+    const rows = key ? pp672States.get(key)?.rows : undefined;
+    const dialog = v61dialog(`<div class="row"><h3>Reactions</h3>
+    <form method="dialog"><button autofocus>Close</button></form></div>
+    <p role="status">${rows?.length ? 'Loading players…' : 'No reactions yet.'}</p>
+    <ul class="reactionPeople"></ul>`);
+    dialog.setAttribute('aria-label', 'Reactions');
+    if (!rows?.length)
+        return;
+    const names = await Promise.all(rows.map(async ({ uid }) => {
+        try {
+            const profile = await fs.getDoc(fs.doc(profiles, uid));
+            return String(profile.data()?.displayName || 'Player');
+        }
+        catch {
+            return 'Player';
+        }
+    }));
+    if (!dialog.open)
+        return;
+    dialog.querySelector('[role="status"]')?.remove();
+    dialog.querySelector('ul').innerHTML = rows.map(({ reaction }, i) => `<li><span>${esc(names[i])}</span><span role="img" aria-label="${reaction === 'mindblown' ? 'Mind blown' : reaction}">${pp677Emoji[reaction]}</span></li>`).join('');
+}
 export function pp677PickerInit() {
+    document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-679reactions]');
+        if (trigger)
+            void openReactionList(trigger);
+    });
     setInterval(() => {
         commentState.pp679Tick++;
         pp679Comments();

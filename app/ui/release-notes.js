@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.9.22', 'See Who Reacted', [
+            'Tap the reaction breakdown on an expanded review to see who reacted and which emoji they used, even as a guest.',
+            'Your review list shows total reactions and comments. Expand a review to see more.',
+        ]],
     ['6.9.21', 'Comment Composer Alignment', [
             'The avatar and send button align with the comment field and stay in place as the field grows upward.',
         ]],

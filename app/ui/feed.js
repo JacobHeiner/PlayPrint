@@ -29,6 +29,16 @@ export function pp679History(x) {
         gameId: gameKey(x),
         displayName: pp64profile().name,
     });
+    if (!expandedReviews.has(x.id)) {
+        const id = esc(x.id);
+        const local = social(x);
+        const reactions = local.likers?.length ?? 0;
+        const comments = local.comments.filter((comment) => !comment.deleted).length;
+        return `<div class="engagement reviewEngagementCounts">
+      <span data-review-reaction-count="${id}" aria-label="${reactions} reactions">${ico('Like')} <span>${reactions}</span></span>
+      <span data-review-comment-count="${id}" aria-label="${comments} comments">${commentIcon()} <span>${comments}</span></span>
+    </div>`;
+    }
     return ('<div class="engagement"><button data-656like="' +
         esc(x.id) +
         '" aria-label="Like">' +
@@ -40,7 +50,7 @@ export function pp679History(x) {
         ' ' +
         social(x).comments.filter((comment) => !comment.deleted).length +
         '</button></div>' +
-        pp679Extras(x.id, expandedReviews.has(x.id)));
+        pp679Extras(x.id, true));
 }
 export function pp657Bell() {
     let seen = readPref('playprint.notificationSeen', []), n = feedView.pp657Notifications.filter((x) => !seen.includes(x.id)).length;
@@ -112,9 +122,9 @@ export function pp672PostKey(x) {
             : null));
 }
 function pp679Extras(id, comments = false) {
-    return ('<div class="pp679reactions" data-679reactions="' +
+    return ('<button type="button" class="pp679reactions" aria-label="See who reacted" aria-haspopup="dialog" data-679reactions="' +
         esc(id) +
-        '" hidden></div>' +
+        '" hidden></button>' +
         (comments
             ? '<button class="pp679comments" data-656comment="' +
                 esc(id) +

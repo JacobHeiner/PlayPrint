@@ -271,3 +271,35 @@ button.pp679comments[data-656comment] {
   .commentSheet[open], .commentNew { animation: none; }
   button[data-656comment], button[data-645comment], button[data-comments] { transition: none; }
 }
+
+button.pp679reactions {
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.reviewEngagementCounts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.reactionPeople {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.reactionPeople li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  overflow-wrap: anywhere;
+}
