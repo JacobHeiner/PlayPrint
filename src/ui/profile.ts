@@ -1,3 +1,4 @@
+import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
 import type { ActivityEvent } from '../domain/models.js';
 import type { PlayerProfile } from '../domain/models.js';
@@ -320,10 +321,6 @@ export function attachProfileHandlers() {
   document.addEventListener('click', pp64click, true);
   document.addEventListener('click', event => {
     if (!(event.target as Element).closest('[data-privacy-info]')) return;
-    const dialog = v61dialog('<h3>Privacy</h3>' +
-      '<p>Your PlayPrint account saves your reviews, lists, and preferences so they’re available across your devices.</p>' +
-      '<p>We don’t sell your personal information or use your PlayPrint activity to target ads. If we add ads, they’ll help cover the cost of developing and running PlayPrint.</p>' +
-      '<form method="dialog"><button type="submit">Close</button></form>');
-    dialog.setAttribute('aria-label', 'Privacy');
+    void openPrivacy();
   });
 }

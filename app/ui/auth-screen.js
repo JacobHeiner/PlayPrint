@@ -146,6 +146,7 @@ export function attachAuthActions() {
             b.hasAttribute('data-651list') ||
             b.hasAttribute('data-651back') ||
             b.hasAttribute('data-651view') ||
+            b.matches('[data-689back], [data-689section="Backlog"]') ||
             nav === 'home' ||
             nav === 'browse' ||
             b.classList.contains('pp635version') ||

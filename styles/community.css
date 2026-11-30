@@ -69,7 +69,7 @@
   position: relative;
   overflow-x: clip;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) {
   position: relative;
   isolation: isolate;
   display: grid;
@@ -93,8 +93,8 @@
   transition: transform 360ms cubic-bezier(0.42, 0, 0.22, 1);
   transform: translateX(calc(var(--feed-index, 0) * 100%));
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button,
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button,
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -111,7 +111,7 @@
   border-radius: 12px;
   font-size: 12px;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
   color: #fff !important;
   text-shadow: 0 1px 3px #0009;
 }
@@ -124,25 +124,25 @@
     transition: none;
   }
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) {
   display: grid !important;
   grid-template-columns: repeat(var(--feed-tabs, 3), minmax(0, 1fr)) !important;
   grid-template-rows: 1fr !important;
   width: 100%;
   box-sizing: border-box;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button,
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button,
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
   border: 0 !important;
   outline: 0 !important;
   border-radius: 12px !important;
   position: relative;
   z-index: 1;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs):before {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs):before {
   z-index: 0;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
   color: #101010 !important;
   text-shadow: none !important;
 }
@@ -684,3 +684,5 @@ html {
 }
 .popular-sort-grid svg { width: 18px; height: 18px; }
 .popular-sort-grid button[aria-pressed='true'] { outline: 2px solid var(--themeAccent); }
+
+.privacy-tabs:not(.privacy-ready)::before { visibility: hidden; }

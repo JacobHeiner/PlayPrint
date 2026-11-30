@@ -1,3 +1,4 @@
+import { backlogKey, syncBacklogSection } from './profile-sections.js';
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
 import { pp660Restore } from './catalog.js';
 import { errorCode } from './firebase-types.js';
@@ -12,6 +13,7 @@ let pp680FS;
 let pp680DB;
 let pp680Uid;
 const activityKeys = new Set([deletedKey, reviewsKey, eventsKey]);
+let sharingDenied = false;
 const denied = new Map();
 function pp680Local(k) {
     return 'playprint.account.playprint-4fae8.' + pp680Uid + '.' + k;
@@ -86,7 +88,9 @@ export async function pp680Prepare(u) {
         alert('Cloud storage unavailable. Local data is preserved. Reopen PlayPrint when connected.');
         return;
     }
+    updateBacklogSection();
     window.addEventListener('online', () => {
+        updateBacklogSection();
         for (const key of pp680Pending.keys())
             void pp680Flush(key);
     });
@@ -162,6 +166,8 @@ async function pp680Flush(k) {
     finally {
         pp680Busy.delete(k);
     }
+    if (k === backlogKey)
+        updateBacklogSection();
     if (activityKeys.has(k))
         pp652Schedule();
     if (pp680Pending.has(k))
@@ -183,12 +189,22 @@ export function pp680Write(k, v, old) {
     pp680Pending.set(k, v);
     pp680Flush(k);
 }
+function updateBacklogSection() {
+    if (sharingDenied || !navigator.onLine || auth.currentUser?.uid !== pp680Uid)
+        return;
+    void syncBacklogSection(pp680FS, pp680DB, pp680Uid).catch(error => {
+        if (errorCode(error) === 'permission-denied')
+            sharingDenied = true;
+        else
+            console.warn('Backlog sharing sync', errorCode(error));
+    });
+}
 export function initializePreferenceSync() {
     pp680Keys = new Set([
         IGDB_CATALOG_KEY,
         eventsKey,
         'playprint.artDNA',
-        'playprint.backlog.v1',
+        backlogKey,
         'playprint.backlogDates',
         'playprint.collections.v6',
         'playprint.customGames',

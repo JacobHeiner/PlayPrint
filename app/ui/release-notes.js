@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.10.2', 'Backlog Visibility', [
+            'Once backlog sharing is enabled in Firestore, open Settings → Privacy to choose who can see your backlog.',
+            'Backlogs start private. Share with mutual friends or anyone when you’re ready.',
+        ]],
     ['6.10.1', 'Find Scroll Polish', [
             'Explore and Find results sit closer to the Games and Users switcher.',
             'Find results scroll underneath the sticky controls without showing through around them.',

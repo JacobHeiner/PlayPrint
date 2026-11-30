@@ -1,3 +1,4 @@
+import { readSharedBacklog } from '../services/profile-sections.js';
 import { tier } from '../domain/scoring.js';
 import { scope } from '../services/auth.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
@@ -24,7 +25,17 @@ function pp689Page() {
     const v = s.v, id = s.id, posts = s.posts || [], reviews = posts.filter((x) => x.type === 'review'), empty = '<p class="muted">No public information available yet.</p>';
     if (pp689Section) {
         let body = empty;
-        if (pp689Section === 'Reviews') {
+        if (pp689Section === 'Backlog') {
+            body = s.backlogError ? '<p>Unable to load backlog.</p>' :
+                s.backlog === undefined ? '<p>Loading backlog…</p>' :
+                    s.backlog === null ? '<p class="muted">This backlog is not shared with you.</p>' :
+                        s.backlog.map(id => {
+                            const game = v6game(id);
+                            return '<button class="game row" data-656game="' + esc(id) + '" data-name="' + esc(game.name) +
+                                '">' + gameTitle(id, game.name) + '</button>';
+                        }).join('') || '<p class="muted">No games in this backlog yet.</p>';
+        }
+        else if (pp689Section === 'Reviews') {
             let rows = reviews
                 .slice()
                 .sort((a, b) => pp689Sort === 'highest'
@@ -237,6 +248,18 @@ export function attachPublicProfileActions() {
             pp689Sort = b.dataset['689sort'];
         else
             pp689Section = b.dataset['689section'];
+        if (pp689Section === 'Backlog' && pp689State) {
+            const state = pp689State;
+            const epoch = ++pp689Epoch;
+            state.backlog = undefined;
+            state.backlogError = false;
+            void readSharedBacklog(fs, db, state.id).then(backlog => { if (epoch === pp689Epoch)
+                state.backlog = backlog; }, () => { if (epoch === pp689Epoch)
+                state.backlogError = true; }).then(() => {
+                if (epoch === pp689Epoch && navigation.page === 'publicprofile' && pp689Section === 'Backlog')
+                    render();
+            });
+        }
         render();
         window.scrollTo(0, 0);
         pp643slide();

@@ -368,3 +368,13 @@ and update feeds, game scores, rankings, comments, and reactions to respect
 visibility. Existing public documents remain public until that migration. Do
 not enable privacy controls until the query paths and rules pass emulator tests
 and the rules are deployed.
+
+## Backlog sharing (V6.10.2)
+
+The private backlog preference remains the source of truth. The sharing
+transaction reads that preference from Firestore and publishes only game IDs.
+A missing section means Private. Switching to Private removes the shared
+section while keeping the owner's backlog. Shared copies are refreshed after
+account sync, and profile visitors fetch them from the server when opening
+Backlog. The default project database needs the current `firestore.rules`
+before the app can save sharing changes.
