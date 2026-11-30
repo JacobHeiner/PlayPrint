@@ -68,6 +68,36 @@ service cloud.firestore {
       allow delete: if owner(resource.data.from);
     }
 
+    // Audience checks for explicitly published profile sections.
+    function follows(fromUid, toUid) {
+      let edgeId = fromUid + '_' + toUid;
+      let edge = get(/databases/$(database)/documents/apps/playprint/follows/$(edgeId));
+      return edge.data.from == fromUid && edge.data.to == toUid;
+    }
+    function mutualFriends(uid) {
+      return signedIn()
+        && follows(request.auth.uid, uid)
+        && follows(uid, request.auth.uid);
+    }
+
+    match /apps/playprint/profileSections/{uid}/sections/{section} {
+      function supportedSection() {
+        return section in ['reviews', 'activity', 'backlog', 'tierLists', 'gameShelf', 'achievements', 'statistics'];
+      }
+      function validSection() {
+        let data = request.resource.data;
+        return data.keys().hasAll(['audience', 'content'])
+          && data.keys().hasOnly(['audience', 'content'])
+          && data.audience in ['private', 'friends', 'public']
+          && data.content is map;
+      }
+      allow get: if supportedSection() && (owner(uid)
+        || resource.data.audience == 'public'
+        || (resource.data.audience == 'friends' && mutualFriends(uid)));
+      allow create, update: if owner(uid) && supportedSection() && validSection();
+      allow delete: if owner(uid) && supportedSection();
+    }
+
     match /apps/playprint/reviewRanks/{postId} {
       allow read: if true;
     }

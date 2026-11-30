@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.10.1', 'Find Scroll Polish', [
+            'Explore and Find results sit closer to the Games and Users switcher.',
+            'Find results scroll underneath the sticky controls without showing through around them.',
+        ]],
     ['6.10', 'Find and Sort Polish', [
             'The Popular sort button shows the active sort icon, and its picker has a centered, theme colored Close button.',
             'Find uses a smaller Games and Users switcher with the same sliding selection as Home.',

@@ -466,7 +466,7 @@
 .pp651search #pp651query {
   display: block;
   width: min(100%, 520px);
-  margin: 12px auto;
+  margin: 8px auto 6px;
   text-align: center;
 }
 .pp662rail {
@@ -633,7 +633,11 @@ html {
   position: sticky;
   top: 0;
   z-index: 5;
-  padding: 1px 0 8px;
+  padding: 1px 0 4px;
+  background: inherit;
+}
+.pp651search > :is(#find-explore, #pp651results) h3:first-child {
+  margin-top: 6px;
 }
 .pp651search .find-tabs {
   --feed-tabs: 2;

@@ -354,3 +354,17 @@ public review posts in pages. The same filtered posts supply the community
 score, running average, and review count. Review cards render in batches.
 The app caches game review queries briefly and refreshes after a local publish.
 No additional Firestore documents or deployment are required.
+
+## Profile visibility foundation
+
+`profileSections/{uid}/sections/{section}` supports direct reads with owner,
+mutual friends, or public access. The owner can write each section's audience
+and shareable content together. Mutual access checks both current follow edges.
+The app does not publish these section documents yet.
+
+Before shipping visibility controls, route public profile reads and publishing
+through audience-protected data. Migrate existing activity and review summaries,
+and update feeds, game scores, rankings, comments, and reactions to respect
+visibility. Existing public documents remain public until that migration. Do
+not enable privacy controls until the query paths and rules pass emulator tests
+and the rules are deployed.
