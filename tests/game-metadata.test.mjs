@@ -111,3 +111,17 @@ test('recovery uses exact identity, deduplicates views, preserves reviews, and s
   await recoverGameMetadata('igdb:1024');
   assert.deepEqual(requests.sort((a, b) => a - b), [1020, 1021, 1022, 1024, 1025, 1026, 1026, 1027]);
 });
+
+test('IGDB search and metadata recovery share concurrent requests and cache empty results', async t => {
+  const { fetchGameMatches } = await import('../app/services/catalog.js');
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([]));
+  loadGameCatalog();
+  const abort = new AbortController();
+  const cancelled = fetchGameMatches('Shared lookup', 'shared lookup', abort.signal);
+  abort.abort();
+  const active = fetchGameMatches('Shared lookup', 'shared lookup');
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  assert.deepEqual(await active, []);
+  assert.deepEqual(await fetchGameMatches('Shared lookup', 'shared lookup'), []);
+  assert.equal(fetch.mock.callCount(), 1);
+});

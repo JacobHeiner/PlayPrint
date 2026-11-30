@@ -1,0 +1,73 @@
+export const reviewsKey = 'playprint.reviews.v1';
+export const eventsKey = 'playprint.activity.v1';
+export const deletedKey = 'playprint.deletedReviewIds';
+export const receiptKey = 'playprint.activityReceipts.v1';
+export function invalidateActivityReceipts(receipts, key, before, after) {
+    if ((key !== reviewsKey && key !== eventsKey) || before === after)
+        return false;
+    const prefix = key === reviewsKey ? 'review:' : '';
+    const collect = (raw) => new Map(JSON.parse(raw ?? '[]').map(row => [row?.id || '', row]));
+    let changed = false;
+    try {
+        const old = collect(before);
+        const next = collect(after);
+        const legacyEventsChanged = key === eventsKey && (old.has('') || next.has(''));
+        for (const [id, row] of next) {
+            if (samePost(old.get(id), row))
+                continue;
+            changed = deleteReceipt(prefix + id) || changed;
+        }
+        if (legacyEventsChanged) {
+            for (const id of Object.keys(receipts)) {
+                if (id.startsWith('status:'))
+                    changed = deleteReceipt(id) || changed;
+            }
+        }
+        for (const id of old.keys()) {
+            if (!next.has(id))
+                changed = deleteReceipt(prefix + id) || changed;
+        }
+    }
+    catch {
+        for (const id of Object.keys(receipts)) {
+            if (id.startsWith('review:') === (key === reviewsKey))
+                changed = deleteReceipt(id) || changed;
+        }
+    }
+    return changed;
+    function deleteReceipt(id) {
+        if (!Object.hasOwn(receipts, id))
+            return false;
+        delete receipts[id];
+        return true;
+    }
+}
+function samePost(a, b) {
+    if (a === b)
+        return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+        return false;
+    const entries = Object.entries(a);
+    return entries.length === Object.keys(b).length &&
+        entries.every(([key, value]) => Object.hasOwn(b, key) && samePost(value, b[key]));
+}
+export async function applyActivityChange(transaction, change) {
+    const current = await transaction.get(change.source);
+    if ((current.data()?.value ?? null) !== change.expectedSource)
+        return false;
+    if (change.tombstones && change.reviewId) {
+        const tombstones = await transaction.get(change.tombstones);
+        const ids = JSON.parse(tombstones.data()?.value ?? '[]');
+        if (ids.includes(change.reviewId))
+            return false;
+    }
+    const existing = await transaction.get(change.post);
+    if (!change.payload) {
+        if (existing.exists())
+            transaction.delete(change.post);
+    }
+    else if (!existing.exists() || !samePost(existing.data(), change.payload)) {
+        transaction.set(change.post, change.payload);
+    }
+    return true;
+}

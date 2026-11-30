@@ -41,11 +41,13 @@ export function combined(reviews: ReviewDraft[] = reviewLibrary.library): Ranked
 
 export function loadReviewLibrary() {
   const saved = readPref<SavedReview[]>(reviewsKey, []);
+  const deleted = new Set(readPref<string[]>('playprint.deletedReviewIds', []));
   reviewLibrary.library = Array.isArray(saved)
     ? saved.filter(
         (review) =>
           review &&
           review.id &&
+          !deleted.has(review.id) &&
           typeof review.name === 'string' &&
           Array.isArray(review.weights) &&
           Array.isArray(review.details),

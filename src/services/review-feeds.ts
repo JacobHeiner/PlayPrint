@@ -1,6 +1,7 @@
 import type { DocumentData, Query, QueryConstraint, QueryDocumentSnapshot } from 'firebase/firestore';
 import type { ActivityPost } from '../domain/models.js';
 import { newest, reviewWeek } from '../domain/feed-order.js';
+import { errorCode } from './firebase-types.js';
 import type { CollectionReference, FirestoreApi } from './firebase-types.js';
 
 export type FeedTab = 'Friends' | 'Popular' | 'Global';
@@ -22,7 +23,7 @@ class Cursor {
     if (!this.rows.length && !this.ended) {
       const { fs } = this;
       const after = this.last ? [fs.startAfter(this.last)] : [];
-      const page = await fs.getDocs(fs.query(this.query, ...after, fs.limit(this.size)));
+      const page = await fs.getDocsFromServer(fs.query(this.query, ...after, fs.limit(this.size)));
       this.rows = page.docs;
       this.last = page.docs.at(-1) ?? this.last;
       this.ended = page.size < this.size;
@@ -49,6 +50,9 @@ export class ReviewPager {
   private friendsReady = false;
   private recent?: Cursor;
   private historical?: Cursor;
+  private recentFallback?: ActivityPost[];
+  private hasRankings = false;
+  get usesRecentFallback() { return this.recentFallback !== undefined; }
   readonly cutoff = Date.now() - reviewWeek;
 
   constructor(private tab: FeedTab, private fs: FirestoreApi, private activity: CollectionReference,
@@ -117,7 +121,25 @@ export class ReviewPager {
 
   private async next() {
     if (this.tab === 'Friends') return this.friend();
-    if (this.tab === 'Popular') return this.popular();
+    if (this.tab === 'Popular') {
+      if (!this.recentFallback) {
+        try {
+          const ranked = await this.popular();
+          if (ranked) {
+            this.hasRankings = true;
+            return ranked;
+          }
+          if (this.hasRankings) return;
+        } catch (error) {
+          if (this.hasRankings || !['permission-denied', 'failed-precondition'].includes(errorCode(error) || ''))
+            throw error;
+        }
+        const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(30)));
+        this.recentFallback = snapshot.docs.map(activityPost)
+          .filter(row => row.type === 'review' && row.authorId !== this.uid);
+      }
+      return this.recentFallback.shift();
+    }
     this.global ??= new Cursor(this.fs, this.chronological(), pageSize.Global);
     while (await this.global.peek()) {
       const row = activityPost(this.global.take());

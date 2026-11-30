@@ -1,3 +1,4 @@
+import { publicDisplayName } from '../services/profiles.js';
 import { highlightReview, observeFeedHighlights } from './feed-highlights.js';
 import { openLocalComments, type LocalComment } from '../services/comments.js';
 import type { Page, Rating } from '../domain/models.js';
@@ -195,7 +196,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false) {
     remote = community.reactionState?.(pp672PostKey(x)),
     likes = remote?.count ?? (v.likers || []).length,
     author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
-    name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(x.displayName || 'Player'),
+    name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(publicDisplayName(x)),
     note = x.local && x.type === 'review' ? written(x) : esc(x.note || ''),
     game = esc(x.gameId || '');
   return (
@@ -206,7 +207,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false) {
     (x.local ? 'data-656self' : 'data-651open="' + esc(x.authorId) + '"') +
     '>' +
     author +
-    '<span><strong>' +
+    (name === 'You' ? '<span><strong>' : '<span><strong data-feed-author-name>') +
     name +
     '</strong> <span class="muted">' +
     esc(x.type === 'review' ? 'posted a review' : x.action || pp64word(x)) +
@@ -340,8 +341,8 @@ export function pp656Expanded() {
     (x.local ? 'data-656self' : 'data-651open="' + esc(x.authorId) + '"') +
     '>' +
     author +
-    '<strong>' +
-    esc(x.displayName || 'Player') +
+    '<strong data-feed-author-name>' +
+    esc(publicDisplayName(x)) +
     '</strong></button><small>' +
     esc(pp64ago(x.time)) +
     '</small></div><div class="pp632hero"><div><h2>' +

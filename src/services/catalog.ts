@@ -134,17 +134,29 @@ export function loadGameCatalog() {
   pp660Cache = new Map();
 }
 
-export async function fetchGameMatches(q: string, key: string, signal?: AbortSignal) {
-  let rows = pp660Cache.get(key);
-  if (!rows) {
-    const res = await fetch(worker + '/search?q=' + encodeURIComponent(q), { signal });
-    if (!res.ok) throw Error('search');
-    rows = await res.json();
-    if (!Array.isArray(rows)) throw Error('response');
-    if (rows.length) pp660Cache.set(key, rows);
-    if (pp660Cache.size > 100) pp660Cache.delete(pp660Cache.keys().next().value!);
+const pendingMatches = new Map<string, Promise<SearchResult[]>>();
+
+export function fetchGameMatches(q: string, key: string, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const cached = pp660Cache.get(key);
+  if (cached) return Promise.resolve(cached);
+  let request = pendingMatches.get(key);
+  if (!request) {
+    request = fetch(worker + '/search?q=' + encodeURIComponent(q), { signal: AbortSignal.timeout(8000) })
+      .then(async response => {
+        if (!response.ok) throw Error('search');
+        const rows = await response.json();
+        if (!Array.isArray(rows)) throw Error('response');
+        pp660Cache.set(key, rows);
+        if (pp660Cache.size > 100) pp660Cache.delete(pp660Cache.keys().next().value!);
+        return rows as SearchResult[];
+      }).finally(() => pendingMatches.delete(key));
+    pendingMatches.set(key, request);
   }
-  return rows;
+  return request.then(rows => {
+    signal?.throwIfAborted();
+    return rows;
+  });
 }
 
 export function mapGameMatches(rows: SearchResult[]): Game[] {

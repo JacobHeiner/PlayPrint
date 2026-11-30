@@ -1,13 +1,14 @@
+import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { friendsOrder, newest, popularOrder, reviewWeek } from '../domain/feed-order.js';
 import { activityPost, ReviewPager } from './review-feeds.js';
 import type { FeedTab } from './review-feeds.js';
 import { clearViewedFeedHighlights, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
-import type { ActivityPost } from '../domain/models.js';
+import type { ActivityPost, SavedReview } from '../domain/models.js';
 import { score } from '../domain/scoring.js';
-import { gate, scope } from './auth.js';
-import { canonical, catalog, demoGames, gameFor, gameKey } from './catalog.js';
+import { auth, gate, scope } from './auth.js';
+import { canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.js';
 import { pp654Cover } from '../ui/game-artwork.js';
 import { pp660Search, pp661Rows } from '../ui/game-search.js';
 import type { CollectionReference } from './firebase-types.js';
@@ -17,7 +18,6 @@ import {
   fs,
   pp651Refresh,
   pp651SearchRun,
-  pp652SearchSafe,
   profileConnection,
   socialState,
 } from './profiles.js';
@@ -26,7 +26,7 @@ import { community, session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
 import { pp655Tab } from '../ui/activity.js';
-import { gameResults, recommendationRail } from '../ui/discovery.js';
+import { recommendationRail } from '../ui/discovery.js';
 import { personalizedRecommendations } from './recommendation-catalog.js';
 import { exploreButtons } from '../ui/explore.js';
 import { esc } from '../ui/dom.js';
@@ -43,13 +43,13 @@ let reviewRanks: CollectionReference;
 
 let feedRows: ActivityPost[] = [];
 
-let gameReady = false;
+
 
 export function pp652GameSearch(el: HTMLElement) {
-  watchDiscoveryActivity();
   const input = document.querySelector<HTMLInputElement>('#pp651query'),
     q = input?.value.trim() || '';
   if (!q) {
+    watchDiscoveryActivity();
     const row = (title: string, posts: ActivityPost[]) => {
       let counts = new Map();
       for (const x of posts) {
@@ -99,7 +99,7 @@ export async function pp652Add(n: string, done: () => void) {
     gate('Sign in to add games');
     return;
   }
-  if (!sharedGames || !gameReady) {
+  if (!sharedGames) {
     alert('Shared game catalog unavailable. Try again after connecting.');
     return;
   }
@@ -116,10 +116,7 @@ export async function pp652Add(n: string, done: () => void) {
       t.set(ref, v);
       return v;
     });
-    if (!gameFor(item.name)) {
-      catalog.push({ id: item.id, name: item.name });
-      demoGames.push(item.name);
-    }
+    rememberSharedGame(item);
     done?.();
   } catch (e) {
     alert('Unable to add game to shared catalog. Check Firestore rules.');
@@ -179,6 +176,13 @@ function paintReviewButton(tab: FeedTab, cache: FeedCache) {
 
 async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
   if (!publicFeed || cache.loading || !cache.more) return;
+  if (!navigator.onLine) {
+    if (!cache.error) {
+      cache.error = true;
+      pp652FeedRender();
+    }
+    return;
+  }
   cache.loading = true;
   cache.error = false;
   if (pp655Tab === tab) paintReviewButton(tab, cache);
@@ -191,7 +195,7 @@ async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
     });
     cache.loaded = true;
   } catch (error) {
-    console.warn('Review feed page', tab, error);
+    console.warn('Review feed page', tab, errorCode(error));
     cache.error = true;
     if (tab === 'Friends') watchDiscoveryActivity();
   } finally {
@@ -228,7 +232,9 @@ export function pp652FeedRender() {
   }
   const message = !cache.loaded ? 'Connecting to community…' :
     tab === 'Friends' ? 'Follow users to see their reviews here.' : 'No public reviews yet.';
-  const html = (cards || '<p class="muted">' + message + '</p>') +
+  const fallbackNote = cache.pager.usesRecentFallback ?
+    '<p class="muted">Popularity rankings are unavailable. Showing recent reviews.</p>' : '';
+  const html = fallbackNote + (cards || '<p class="muted">' + message + '</p>') +
     (cache.error ? '<p class="muted">Couldn’t load reviews.</p><button data-feed-page>Try again</button>' :
       cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more reviews</button>' : '');
   if (el.dataset.feedMarkup !== html) {
@@ -254,36 +260,35 @@ export function pp652FeedRender() {
 }
 
 function watchNewReviews() {
-  const started = fs.Timestamp.now();
+  const started = Date.now();
   let cursor: QueryDocumentSnapshot<DocumentData> | undefined;
   let busy = false;
+  let nextCheck = started + 60000;
+  let delay = 60000;
   const probe = async () => {
-    if (busy || document.hidden || navigation.page !== 'home') return;
+    if (busy || document.hidden || !navigator.onLine || navigation.page !== 'home' || Date.now() < nextCheck) return;
     busy = true;
     try {
-      let size: number;
-      do {
-        const position = cursor ? fs.startAfter(cursor) : fs.startAfter(started);
-        const snapshot = await fs.getDocsFromServer(fs.query(reviewRanks,
-          fs.orderBy('indexedAt', 'asc'), position, fs.limit(30)));
-        size = snapshot.size;
-        await Promise.all(snapshot.docs.filter(doc => doc.data().authorId !== scope && doc.data().publishedAt.toMillis() >= started.toMillis()).map(async rank => {
-          const doc = await fs.getDoc(fs.doc(publicFeed, rank.id));
-          if (doc.exists() && doc.data().type === 'review') {
-            arrivals.set(rank.id, { ...activityPost(doc), time: rank.data().time, feedLikes: rank.data().likes });
-          }
-        }));
-        cursor = snapshot.docs.at(-1) ?? cursor;
-      } while (size === 30 && !document.hidden && navigation.page === 'home');
+      const position = cursor ? fs.startAfter(cursor) : fs.startAt(started);
+      const snapshot = await fs.getDocsFromServer(fs.query(publicFeed,
+        fs.orderBy('time', 'asc'), position, fs.limit(30)));
+      for (const doc of snapshot.docs) {
+        const post = activityPost(doc);
+        if (post.type === 'review' && post.authorId !== scope) arrivals.set(doc.id, post);
+      }
+      cursor = snapshot.docs.at(-1) ?? cursor;
       const active = pp655Tab as FeedTab;
       paintReviewButton(active, cacheFor(active));
+      delay = snapshot.size === 30 ? 10000 : 60000;
     } catch (error) {
-      console.warn('New reviews check', error);
+      console.warn('New reviews check', errorCode(error));
+      delay = Math.min(Math.max(delay, 60000) * 2, 900000);
     } finally {
+      nextCheck = Date.now() + delay;
       busy = false;
     }
   };
-  window.setInterval(probe, 15000);
+  window.setInterval(probe, 10000);
   document.addEventListener('visibilitychange', probe);
   window.addEventListener('online', probe);
 }
@@ -348,153 +353,134 @@ export function pp652Schedule() {
   feedTimer = setTimeout(pp652Publish, 800);
 }
 
-let pp674Retries = 0;
+let retries = 0;
+const blocked = new Map<string, string>();
 
-function pp674Notice(errors: { post: string; operation: string; code: string; breakdown?: string }[]) {
+function syncNotice(errors: Set<string>) {
   let el = document.getElementById('pp674notice');
+  if (!errors.size) {
+    el?.remove();
+    return;
+  }
   if (!el) {
     el = document.createElement('div');
     el.id = 'pp674notice';
     el.setAttribute('role', 'status');
     el.style.cssText =
-      'position:fixed;top:12px;left:12px;right:12px;max-width:520px;margin:auto;z-index:150;background:#8b4520;color:white;padding:12px;border-radius:12px;box-shadow:0 3px 12px #0004';
+      'position:fixed;top:12px;left:12px;right:12px;max-width:520px;margin:auto;z-index:150;background:#8b4520;color:white;padding:12px;border-radius:12px';
     document.body.append(el);
   }
-  el.textContent = 'Saved on your profile. Community sync issues: ';
-  const details = document.createElement('div');
-  details.style.cssText = 'white-space:pre-wrap;max-height:35vh;overflow:auto;font-size:13px;margin:8px 0';
-  details.textContent = errors
-    .map(
-      (e) => e.operation + ' | ' + e.post + ' | ' + errorCode(e) + (e.breakdown ? ' | ' + e.breakdown : ''),
-    )
-    .join('\n');
-  el.append(details);
-  let retry = document.createElement('button');
+  el.textContent = 'Community sync pending (' + [...errors].join(', ') + '). ';
+  const retry = document.createElement('button');
   retry.textContent = 'Retry';
   retry.onclick = () => {
-    pp674Retries = 0;
+    blocked.clear();
+    retries = 0;
     pp652Schedule();
   };
-  el.append(retry);
-  let close = document.createElement('button');
+  const close = document.createElement('button');
   close.textContent = 'Dismiss';
   close.onclick = () => el.remove();
-  el.append(close);
+  el.append(retry, close);
 }
 
 async function pp652Publish() {
-  if (!scope || !publicFeed) return;
+  const uid = scope;
+  if (!uid || !publicFeed || auth.currentUser?.uid !== uid || !navigator.onLine) return;
   if (feedBusy) {
     feedAgain = true;
     return;
   }
   feedBusy = true;
+  const errors = new Set<string>();
   try {
-    const p = pp64profile(),
-      base = {
-        authorId: scope,
-        displayName: String(p.name || session.defaultName).slice(0, 80),
-        icon: Number(p.icon) || 0,
-        color: p.color || '#8265bd',
-        iconColor: p.iconColor || '#ffffff',
-        ringColor: p.ringColor || p.color || '#8265bd',
-      };
-    const rows: (ActivityPost & { id: string; name: string; score: number | null })[] = [
-      ...reviewLibrary.library.map((x) => ({
-        id: 'review:' + x.id,
-        type: 'review',
-        name: x.name,
-        time: x.saved,
-        score: score(x),
-        note: String(x.note || '').slice(0, 5000),
-        action: 'posted a review',
-        breakdown: pp667Breakdown(x),
-        gameId: gameKey(x),
+    const profile = pp64profile();
+    const base = {
+      authorId: uid,
+      displayName: String(profile.name || session.defaultName).slice(0, 80),
+      icon: Number(profile.icon) || 0,
+      color: profile.color || '#8265bd',
+      iconColor: profile.iconColor || '#ffffff',
+      ringColor: profile.ringColor || profile.color || '#8265bd',
+    };
+    const sources = new Map([reviewsKey, eventsKey, deletedKey].map(key => [key, session.storage?.read(key) ?? null]));
+    const deleted = new Set(readPref<string[]>(deletedKey, []));
+    const rows = [
+      ...readPref<SavedReview[]>(reviewsKey, []).filter(x =>
+        x?.id && typeof x.name === 'string' && Array.isArray(x.weights) && Array.isArray(x.details) &&
+        !deleted.has(x.id)).map(x => ({
+        id: 'review:' + x.id, source: reviewsKey, type: 'review',
+        name: x.name, time: x.saved, score: score(x), note: x.note,
+        action: 'posted a review', gameId: gameKey(x), breakdown: pp667Breakdown(x),
       })),
-      ...pp64events().map((x) => ({
-        id: pp645id(x),
-        type: 'status',
-        name: x.name,
-        time: x.time,
-        score: 0,
-        note: String(x.note || '').slice(0, 5000),
-        action: pp64word(x),
-        gameId: x.gameId,
+      ...pp64events().map(x => ({
+        id: pp645id(x), source: eventsKey, type: 'status',
+        name: x.name, time: x.time, score: 0, note: x.note,
+        action: pp64word(x), gameId: x.gameId,
+      })),
+      ...[...deleted].map(id => ({
+        id: 'review:' + id, source: deletedKey, type: 'delete',
+        name: '', time: 0, score: 0, note: '', action: '', gameId: '',
       })),
     ];
-    let failures = [];
-    for (const id of readPref<string[]>('playprint.deletedReviewIds', [])) {
+    const receipts = new Map(Object.entries(readPref<Record<string, string>>(receiptKey, {})));
+    const preference = (key: string) => fs.doc(db, 'apps', 'playprint', 'users', uid, 'preferences', key);
+    const jobs = await Promise.all(rows.map(async ({ id, source, ...row }) => {
+      const payload = {
+        ...row, name: String(row.name).slice(0, 160), note: String(row.note || '').slice(0, 5000),
+        action: String(row.action).slice(0, 80), gameId: String(row.gameId || '').slice(0, 300),
+      };
+      const serialized = JSON.stringify(payload);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized));
+      const signature = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      return { id, source, payload: JSON.parse(serialized), signature };
+    }));
+    const confirmed = new Map<string, { source: string; signature: string }>();
+    for (const { id, source, payload, signature } of jobs) {
+      if (auth.currentUser?.uid !== uid) break;
+      if (receipts.get(id) === signature) continue;
+      if (blocked.get(id) === signature) {
+        errors.add('permission-denied');
+        continue;
+      }
+      if (!Number.isFinite(payload.time) || payload.time > Date.now() + 300000 ||
+          typeof payload.score !== 'number' || payload.score < 0 || payload.score > 102) {
+        errors.add('invalid post data');
+        continue;
+      }
+      const postId = encodeURIComponent(uid + ':' + id);
+      const ref = fs.doc(publicFeed, postId);
       try {
-        const ref = fs.doc(publicFeed, encodeURIComponent(scope + ':review:' + id));
-        const existing = await fs.getDocFromServer(ref);
-        if (existing.exists()) {
-          try {
-            await fs.deleteDoc(ref);
-          } catch (e) {
-            if (errorCode(e) !== 'permission-denied' || (await fs.getDocFromServer(ref)).exists()) throw e;
-          }
-        }
-        writePref(
-          'playprint.deletedReviewIds',
-          readPref<string[]>('playprint.deletedReviewIds', []).filter((pending) => pending !== id),
-        );
-      } catch (e) {
-        failures.push({ code: errorCode(e) || 'unknown', operation: 'delete', post: String(id) });
+        const saved = await fs.runTransaction(db, transaction => applyActivityChange(transaction, {
+          post: ref, source: preference(source), expectedSource: sources.get(source) ?? null,
+          ...(source === reviewsKey ? { tombstones: preference(deletedKey), reviewId: id.slice('review:'.length) } : {}),
+          ...(source === deletedKey ? {} : { payload: { ...base, ...payload } }),
+        }));
+        if (!saved) continue; // Private sync will schedule publishing when the source is confirmed.
+        confirmed.set(id, { source, signature });
+        if (source === deletedKey) removeCachedPost(postId);
+      } catch (error) {
+        const code = errorCode(error) || 'unknown';
+        if (code === 'permission-denied') blocked.set(id, signature);
+        errors.add(code);
+        console.warn('Community activity sync', payload.type, code);
       }
     }
-    for (const x of rows.sort((a, b) => b.time - a.time)) {
-      const { id, ...v } = x;
-      if (!Number.isFinite(v.time) || !Number.isFinite(v.score)) continue;
-      const ref = fs.doc(publicFeed, encodeURIComponent(scope + ':' + id)),
-        payload = {
-          ...base,
-          ...v,
-          name: String(v.name).slice(0, 160),
-          gameId: String(v.gameId || '').slice(0, 300),
-        };
-      let operation = 'publish (create or update)',
-        breakdownResult = payload.breakdown ? 'included' : 'not included';
-      try {
-        const existing = await fs.getDocFromServer(ref);
-        operation = existing.exists() ? 'update' : 'create';
-        await fs.setDoc(ref, payload);
-      } catch (e) {
-        if (errorCode(e) === 'permission-denied' && payload.breakdown) {
-          try {
-            const { breakdown, ...basic } = payload;
-            await fs.setDoc(ref, basic, { merge: true });
-            console.warn('Community post published without new breakdown', v.name, id);
-            continue;
-          } catch (err) {
-            breakdownResult = 'rejected both with and without breakdown';
-            e = err;
-          }
-        }
-        failures.push({
-          code: errorCode(e) || 'unknown',
-          operation,
-          post: v.name + ' (' + v.type + ', ' + id + ')',
-          breakdown: breakdownResult,
-        });
+    if (auth.currentUser?.uid === uid && confirmed.size) {
+      const latest = new Map(Object.entries(readPref<Record<string, string>>(receiptKey, {})));
+      for (const [id, { source, signature }] of confirmed) {
+        if (session.storage?.read(source) === sources.get(source)) latest.set(id, signature);
       }
+      writePref(receiptKey, Object.fromEntries(latest));
     }
-    if (failures.length) {
-      pp674Notice(failures);
-      if (
-        failures.some((c) => ['unavailable', 'deadline-exceeded', 'aborted'].includes(c.code)) &&
-        pp674Retries < 3
-      ) {
-        pp674Retries++;
-        setTimeout(pp652Schedule, 5000 * pp674Retries);
-      }
-    } else {
-      pp674Retries = 0;
-      document.getElementById('pp674notice')?.remove();
-    }
-  } catch (e) {
-    console.warn('Public activity sync failed', errorCode(e));
-    pp674Notice([{ code: errorCode(e) || 'unknown', operation: 'prepare sync', post: 'Unknown' }]);
+  } catch (error) {
+    errors.add(errorCode(error) || 'unknown');
   } finally {
+    syncNotice(errors);
+    if (!errors.size) retries = 0;
+    if (retries < 3 && [...errors].some(code => ['unavailable', 'deadline-exceeded', 'aborted'].includes(code))) {
+      setTimeout(pp652Schedule, 5000 * ++retries);
+    }
     feedBusy = false;
     if (feedAgain) {
       feedAgain = false;
@@ -503,28 +489,58 @@ async function pp652Publish() {
   }
 }
 
-let discoveryWatching = false;
+function removeCachedPost(id: string) {
+  feedRows = feedRows.filter(row => row.postId !== id);
+  arrivals.delete(id);
+  for (const cache of caches.values()) cache.rows.delete(id);
+  pp652FeedRender();
+}
+
+let discoveryRefresh = 0;
 
 function watchDiscoveryActivity() {
-  if (discoveryWatching || !publicFeed) return;
-  discoveryWatching = true;
-  fs.onSnapshot(
-    fs.query(publicFeed, fs.orderBy('time', 'desc'), fs.limit(100)),
-    (snap) => {
-      feedRows = snap.docs.map((d) => ({ ...d.data(), postId: d.id }) as ActivityPost);
-      if (pp655Tab === 'Friends' && caches.get('Friends')?.error) pp652FeedRender();
-      if (
-        profileConnection.activeTab === 'Games' &&
-        !document.querySelector<HTMLInputElement>('#pp651query')?.value &&
-        document.querySelector<HTMLElement>('#pp651results')
-      )
-        pp651SearchRun();
-    },
-    error => {
-      discoveryWatching = false;
-      console.warn('Discovery activity unavailable', error);
-    },
-  );
+  if (!publicFeed || document.hidden || Date.now() < discoveryRefresh) return;
+  discoveryRefresh = Date.now() + 120000;
+  void fs.getDocs(fs.query(publicFeed, fs.orderBy('time', 'desc'), fs.limit(100))).then(snap => {
+    feedRows = snap.docs.map(activityPost);
+    if (pp655Tab === 'Friends' && caches.get('Friends')?.error) pp652FeedRender();
+    if (profileConnection.activeTab === 'Games' &&
+        document.querySelector<HTMLInputElement>('#pp651query')?.value === '' &&
+        document.querySelector('#pp651results')) pp651SearchRun();
+  }).catch(error => console.warn('Discovery activity unavailable', errorCode(error)));
+}
+
+const sharedQueries = new Map<string, { expires: number; request: Promise<void> }>();
+
+function rememberSharedGame(data: DocumentData) {
+  const name = data.name ?? data.title;
+  const id = data.id ?? (typeof data.title === 'string' ? 'custom:' + canonical(data.title) : undefined);
+  if (typeof name !== 'string' || typeof id !== 'string' || gameFor(id)) return;
+  pp660Register({ id, name, ...(data.meta && typeof data.meta === 'object' ? { meta: data.meta } : {}) });
+}
+
+export function searchSharedGames(query: string): Promise<void> {
+  const key = canonical(query);
+  if (!sharedGames || !navigator.onLine || key.length < 2) return Promise.resolve();
+  const existing = sharedQueries.get(key);
+  if (existing && existing.expires > Date.now()) return existing.request;
+  const read = (field: string, prefix: string) => fs.getDocsFromServer(fs.query(sharedGames, fs.orderBy(field),
+    fs.startAt(prefix), fs.endAt(prefix + '\uf8ff'), fs.limit(30)));
+  const request = read('searchName', key)
+    .then(async snapshot => {
+      snapshot.docs.forEach(doc => rememberSharedGame(doc.data()));
+      if (snapshot.empty) {
+        const legacy = await read('title', query.trim());
+        legacy.docs.forEach(doc => rememberSharedGame(doc.data()));
+      }
+    })
+    .catch(error => {
+      sharedQueries.delete(key);
+      console.warn('Shared game search', errorCode(error));
+    });
+  sharedQueries.set(key, { expires: Date.now() + 300000, request });
+  if (sharedQueries.size > 100) sharedQueries.delete(sharedQueries.keys().next().value!);
+  return request;
 }
 
 export function pp652Init() {
@@ -541,31 +557,13 @@ export function pp652Init() {
       });
   }).observe(document.body, { childList: true, subtree: true });
   pp672Watch();
-  fs.onSnapshot(
-    sharedGames,
-    (snap) => {
-      gameReady = true;
-      for (const d of snap.docs) {
-        const v = d.data();
-        if (typeof v.title === 'string' && typeof v.name !== 'string') {
-          v.name = v.title;
-          v.id = 'custom:' + canonical(v.title);
-        }
-        if (typeof v.name === 'string' && typeof v.id === 'string' && !gameFor(v.name)) {
-          catalog.push({ id: v.id, name: v.name });
-          demoGames.push(v.name);
-        }
-      }
-      const el = document.querySelector<HTMLElement>('#gameresults');
-      if (el)
-        el.innerHTML = gameResults(document.querySelector<HTMLInputElement>('#gamesearch')?.value || '');
-      if (profileConnection.activeTab === 'Games' && document.querySelector<HTMLElement>('#pp651results'))
-        pp652SearchSafe();
-    },
-    () => {
-      gameReady = false;
-    },
-  );
+  window.addEventListener('online', () => {
+    pp652Schedule();
+    if (navigation.page !== 'home') return;
+    const tab = pp655Tab as FeedTab;
+    const cache = cacheFor(tab);
+    if (cache.error) void loadFeedPage(tab, cache);
+  });
   watchNewReviews();
   pp652FeedRender();
   if (scope) pp652Schedule();
@@ -573,6 +571,7 @@ export function pp652Init() {
 
 export function registerSharedCatalog() {
   community.addGame = pp652Add;
+  community.searchSharedGames = searchSharedGames;
 }
 
 export function attachFeedSyncAndDelete() {
@@ -604,14 +603,14 @@ export function attachFeedSyncAndDelete() {
           key = decodeURIComponent(post.postId!);
         if (key.startsWith(prefix)) {
           const id = key.slice(prefix.length);
-          writePref('playprint.deletedReviewIds', [
-            ...new Set([...readPref<string[]>('playprint.deletedReviewIds', []), id]),
+          writePref(deletedKey, [
+            ...new Set([...readPref<string[]>(deletedKey, []), id]),
           ]);
           reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== id);
           persist();
         }
-        await fs.deleteDoc(fs.doc(publicFeed, post.postId));
-        feedRows = feedRows.filter((x) => x.postId !== post.postId);
+        removeCachedPost(post.postId);
+        pp652Schedule();
         if (navigation.page === 'feedreview') {
           navigation.page = 'home';
           render();

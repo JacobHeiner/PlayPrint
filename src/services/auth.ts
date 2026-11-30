@@ -74,10 +74,10 @@ export async function start(u: Account | null) {
         const key = 'playprint.account.playprint-4fae8.' + scope + '.' + k,
           old = localStorage.getItem(key);
         localStorage.setItem(key, v);
-        if (old !== v) pp680Write(k, v);
+        if (old !== v) pp680Write(k, v, old);
         if (old !== v && ['playprint.profile64', 'playprint.favorites', 'playprint.reviews.v1'].includes(k))
           pp651Schedule();
-        if (old !== v && ['playprint.profile64', 'playprint.reviews.v1', 'playprint.activity.v1'].includes(k))
+        if (old !== v && ['playprint.deletedReviewIds', 'playprint.reviews.v1', 'playprint.activity.v1'].includes(k))
           pp652Schedule();
       } else {
         guestMemory.set(k, v);

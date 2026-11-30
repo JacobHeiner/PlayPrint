@@ -1,6 +1,9 @@
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
 import { pp660Restore } from './catalog.js';
+import { errorCode } from './firebase-types.js';
 import { auth } from './auth.js';
+import { deletedKey, eventsKey, invalidateActivityReceipts, receiptKey, reviewsKey } from './activity-sync.js';
+import { pp652Schedule } from './community-feed.js';
 import type { Account, Firestore, FirestoreApi } from './firebase-types.js';
 
 let pp680Keys: Set<string>;
@@ -16,6 +19,8 @@ let pp680FS: FirestoreApi;
 let pp680DB: Firestore;
 
 let pp680Uid: string;
+const activityKeys = new Set([deletedKey, reviewsKey, eventsKey]);
+const denied = new Map<string, string>();
 
 function pp680Local(k: string) {
   return 'playprint.account.playprint-4fae8.' + pp680Uid + '.' + k;
@@ -46,7 +51,7 @@ export async function pp680Prepare(u: Account | null) {
         const v = remote.get(k);
         if (typeof v !== 'string') continue;
         pp680Base.set(k, v);
-        if (k === 'playprint.seenTips' || k === IGDB_CATALOG_KEY) {
+        if (k === 'playprint.seenTips' || k === deletedKey || k === IGDB_CATALOG_KEY) {
           const merged = k === IGDB_CATALOG_KEY ? mergeCatalogPreferences(v, local) : pp681Merge(v, local);
           localStorage.setItem(pp680Local(k), merged);
           localStorage.setItem(pp680Local(k) + '.syncBase', v);
@@ -65,6 +70,7 @@ export async function pp680Prepare(u: Account | null) {
               '. Your local copy has been backed up. Cloud data will be used.',
           );
         }
+        if (k === reviewsKey || k === eventsKey) clearActivityReceipts(k, local, v);
         localStorage.setItem(pp680Local(k), v);
         localStorage.setItem(pp680Local(k) + '.syncBase', v);
       } else {
@@ -73,21 +79,34 @@ export async function pp680Prepare(u: Account | null) {
       }
     }
     for (const k of pp680Pending.keys()) pp680Flush(k);
-    window.addEventListener('online', () => pp680Flush(IGDB_CATALOG_KEY));
-    pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
-      const value = snap.data()?.value;
-      if (typeof value !== 'string') return;
-      const key = pp680Local(IGDB_CATALOG_KEY);
-      const local = localStorage.getItem(key);
-      const merged = mergeCatalogPreferences(local, value);
-      if (merged === local) return;
-      localStorage.setItem(key, merged);
-      pp660Restore();
-    }, error => console.warn('Catalog sync subscription', error));
-  } catch (e) {
-    console.warn('Account sync startup', e);
-    alert('Cloud storage unavailable. Local data is preserved. Reopen PlayPrint when connected.');
+  } catch (error) {
+    console.warn('Account sync startup', errorCode(error));
+    // The last confirmed value still guards every pending write after reconnect.
+    for (const key of pp680Keys) {
+      const local = localStorage.getItem(pp680Local(key));
+      const base = localStorage.getItem(pp680Local(key) + '.syncBase');
+      pp680Base.set(key, base);
+      if (local !== null && local !== base) pp680Pending.set(key, local);
+    }
   }
+  if (!pp680FS || !pp680DB) {
+    alert('Cloud storage unavailable. Local data is preserved. Reopen PlayPrint when connected.');
+    return;
+  }
+  window.addEventListener('online', () => {
+    for (const key of pp680Pending.keys()) void pp680Flush(key);
+  });
+  pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
+    const value = snap.data()?.value;
+    if (typeof value !== 'string') return;
+    const key = pp680Local(IGDB_CATALOG_KEY);
+    const local = localStorage.getItem(key);
+    const merged = mergeCatalogPreferences(local, value);
+    if (merged === local) return;
+    localStorage.setItem(key, merged);
+    pp660Restore();
+  }, error => console.warn('Catalog sync subscription', errorCode(error)));
+
 }
 
 function pp681Merge(a: string | null, b: string | null) {
@@ -103,7 +122,8 @@ function pp681Merge(a: string | null, b: string | null) {
 }
 
 async function pp680Flush(k: string) {
-  if (!pp680Base.has(k) || pp680Busy.has(k) || !pp680Pending.has(k)) return;
+  if (!pp680Base.has(k) || pp680Busy.has(k) || !pp680Pending.has(k) ||
+      !navigator.onLine || auth.currentUser?.uid !== pp680Uid || denied.get(k) === pp680Pending.get(k)) return;
   pp680Busy.add(k);
   let v = pp680Pending.get(k);
   const requested = v,
@@ -115,21 +135,24 @@ async function pp680Flush(k: string) {
         d = await t.get(ref),
         current = d.exists() ? d.data().value : null;
       if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
-      else if (k === 'playprint.seenTips') v = pp681Merge(current, requested!);
+      else if (k === 'playprint.seenTips' || k === deletedKey) v = pp681Merge(current, requested!);
       else if (current !== base && current !== v) throw Error('Cloud conflict');
       if (k === IGDB_CATALOG_KEY && new TextEncoder().encode(v).length > 850000)
         throw Error('Catalog exceeds cloud document size');
-      if (k !== IGDB_CATALOG_KEY || current !== v)
+      if (current !== v)
         t.set(ref, { value: v, updatedAt: pp680FS.serverTimestamp() });
     });
     pp680Base.set(k, v!);
     localStorage.setItem(pp680Local(k) + '.syncBase', v!);
     if (pp680Pending.get(k) === requested) {
       pp680Pending.delete(k);
-      if (k === 'playprint.seenTips') localStorage.setItem(pp680Local(k), v!);
+      if (k === 'playprint.seenTips' || k === deletedKey) localStorage.setItem(pp680Local(k), v!);
     }
   } catch (e) {
-    console.warn('Account sync', k, e);
+    const code = errorCode(e);
+    console.warn('Account sync', k, code || (e instanceof Error ? e.message : 'unknown'));
+    if (code === 'permission-denied') denied.set(k, requested!);
+    if (!navigator.onLine || ['unavailable', 'deadline-exceeded', 'aborted'].includes(code || '')) return;
     if (k === IGDB_CATALOG_KEY) return;
     pp680Backup(k, v);
     alert('Could not sync ' + k + '. Your local data is preserved. Reopen PlayPrint to reconcile.');
@@ -137,11 +160,21 @@ async function pp680Flush(k: string) {
   } finally {
     pp680Busy.delete(k);
   }
+  if (activityKeys.has(k)) pp652Schedule();
   if (pp680Pending.has(k)) pp680Flush(k);
 }
 
-export function pp680Write(k: string, v: string) {
+function clearActivityReceipts(key: string, before: string | null, after: string) {
+  const raw = localStorage.getItem(pp680Local(receiptKey));
+  if (!raw) return;
+  const receipts = JSON.parse(raw) as Record<string, string>;
+  if (invalidateActivityReceipts(receipts, key, before, after))
+    localStorage.setItem(pp680Local(receiptKey), JSON.stringify(receipts));
+}
+
+export function pp680Write(k: string, v: string, old: string | null) {
   if (!pp680Keys.has(k)) return;
+  if (k === reviewsKey || k === eventsKey) clearActivityReceipts(k, old, v);
   pp680Pending.set(k, v);
   pp680Flush(k);
 }
@@ -149,20 +182,20 @@ export function pp680Write(k: string, v: string) {
 export function initializePreferenceSync() {
   pp680Keys = new Set([
     IGDB_CATALOG_KEY,
-    'playprint.activity.v1',
+    eventsKey,
     'playprint.artDNA',
     'playprint.backlog.v1',
     'playprint.backlogDates',
     'playprint.collections.v6',
     'playprint.customGames',
-    'playprint.deletedReviewIds',
+    deletedKey,
     'playprint.draft.v1',
     'playprint.favorites',
     'playprint.journal.v1',
     'playprint.journalPins',
     'playprint.profile64',
     'playprint.profileName',
-    'playprint.reviews.v1',
+    reviewsKey,
     'playprint.scorePreferences',
     'playprint.shelfLayout.v6',
     'playprint.tierDrafts',

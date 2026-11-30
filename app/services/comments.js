@@ -1,7 +1,7 @@
 import { scope } from './auth.js';
 import { publicFeed } from './community-feed.js';
 import { errorCode } from './firebase-types.js';
-import { fs, pp651Avatar, profiles } from './profiles.js';
+import { fs, loadPublicProfile, pp651Avatar } from './profiles.js';
 import { community } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { pp656Posts } from '../ui/activity.js';
@@ -12,7 +12,6 @@ import { pp64avatar, pp64profile } from '../ui/profile.js';
 import { pp651Open } from '../ui/public-profile.js';
 import { render } from '../ui/shell.js';
 const pageSize = 20;
-const names = new Map();
 const counts = new Map();
 const previews = new Map();
 const open = new Map();
@@ -25,40 +24,34 @@ function row(doc) {
     return { ...doc.data(), id: doc.id };
 }
 function profile(uid) {
-    let pending = names.get(uid);
-    if (!pending) {
-        pending = fs.getDoc(fs.doc(profiles, uid))
-            .then((doc) => (doc.data() || {}))
-            .catch(() => {
-            names.delete(uid);
-            return {};
-        });
-        names.set(uid, pending);
-    }
-    return pending;
+    return loadPublicProfile(uid).then(value => value || {}).catch(() => ({}));
 }
+const commentCountTtl = 120000;
+let repliesRestricted = false;
 function count(key, refresh = false) {
     const cached = counts.get(key);
-    if (!refresh && cached && Date.now() - cached.time < 60000)
+    if (!refresh && cached && Date.now() - cached.time < commentCountTtl)
         return cached.result;
     const tops = collection(key, 'comments');
     const result = Promise.all([
         fs.getCountFromServer(tops),
         fs.getCountFromServer(fs.query(tops, fs.where('deleted', '==', true))),
-        fs.getCountFromServer(collection(key, 'commentReplies'))
+        repliesRestricted ? Promise.resolve(0) : fs.getCountFromServer(collection(key, 'commentReplies'))
             .then((snapshot) => snapshot.data().count)
             .catch((error) => {
-            // During rollout, older rules still allow top-level comments.
-            if (errorCode(error) === 'permission-denied')
+            if (errorCode(error) === 'permission-denied') {
+                repliesRestricted = true;
+                console.warn('Comment reply count', 'permission-denied');
                 return 0;
+            }
             throw error;
         }),
     ]).then(([comments, deleted, replies]) => Math.max(0, comments.data().count - deleted.data().count) + replies);
     const entry = { time: Date.now(), result };
     counts.set(key, entry);
-    result.catch(() => {
-        if (counts.get(key) === entry)
-            counts.delete(key);
+    result.catch(error => {
+        if (counts.get(key) === entry && errorCode(error) !== 'permission-denied')
+            entry.time = Date.now() - commentCountTtl + 30000;
     });
     return result;
 }
@@ -67,14 +60,14 @@ function keyFor(id) {
     return post ? pp672PostKey(post) : null;
 }
 export function pp6710Watch(keys) {
-    if (!scope)
+    if (!scope || document.hidden || !navigator.onLine)
         return;
     for (const key of keys) {
         void count(key).then(pp679Comments, () => { });
     }
     for (const el of document.querySelectorAll('[data-679carousel]')) {
         const key = keyFor(el.dataset['679carousel']);
-        if (!key || Date.now() - (previews.get(key)?.time ?? 0) < 60000)
+        if (!key || !keys.has(key) || Date.now() - (previews.get(key)?.time ?? 0) < commentCountTtl)
             continue;
         const entry = { time: Date.now(), rows: [], authors: new Map() };
         previews.set(key, entry);
@@ -88,9 +81,8 @@ export function pp6710Watch(keys) {
                     pp679Comments();
                 });
             }
-        }).catch(() => {
-            if (previews.get(key) === entry)
-                previews.delete(key);
+        }).catch(error => {
+            console.warn('Comment preview', errorCode(error));
         });
     }
 }

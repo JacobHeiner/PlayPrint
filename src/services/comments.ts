@@ -3,7 +3,7 @@ import type { PublicPlayerProfile } from '../domain/models.js';
 import { scope } from './auth.js';
 import { publicFeed } from './community-feed.js';
 import { errorCode } from './firebase-types.js';
-import { fs, pp651Avatar, profiles } from './profiles.js';
+import { fs, loadPublicProfile, pp651Avatar } from './profiles.js';
 import { community } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { pp656Posts } from '../ui/activity.js';
@@ -70,7 +70,6 @@ interface Draft {
 }
 
 const pageSize = 20;
-const names = new Map<string, Promise<PublicPlayerProfile>>();
 const counts = new Map<string, { time: number; result: Promise<number> }>();
 const previews = new Map<string, { time: number; rows: Comment[]; authors: Map<string, PublicPlayerProfile> }>();
 const open = new Map<string, HTMLDialogElement>();
@@ -86,31 +85,27 @@ function row(doc: QueryDocumentSnapshot<DocumentData>): Comment {
 }
 
 function profile(uid: string) {
-  let pending = names.get(uid);
-  if (!pending) {
-    pending = fs.getDoc(fs.doc(profiles, uid))
-      .then((doc) => (doc.data() || {}) as PublicPlayerProfile)
-      .catch(() => {
-        names.delete(uid);
-        return {};
-      });
-    names.set(uid, pending);
-  }
-  return pending;
+  return loadPublicProfile(uid).then(value => value || {}).catch(() => ({}));
 }
+
+const commentCountTtl = 120000;
+let repliesRestricted = false;
 
 function count(key: string, refresh = false) {
   const cached = counts.get(key);
-  if (!refresh && cached && Date.now() - cached.time < 60000) return cached.result;
+  if (!refresh && cached && Date.now() - cached.time < commentCountTtl) return cached.result;
   const tops = collection(key, 'comments');
   const result = Promise.all([
     fs.getCountFromServer(tops),
     fs.getCountFromServer(fs.query(tops, fs.where('deleted', '==', true))),
-    fs.getCountFromServer(collection(key, 'commentReplies'))
+    repliesRestricted ? Promise.resolve(0) : fs.getCountFromServer(collection(key, 'commentReplies'))
       .then((snapshot) => snapshot.data().count)
       .catch((error) => {
-        // During rollout, older rules still allow top-level comments.
-        if (errorCode(error) === 'permission-denied') return 0;
+        if (errorCode(error) === 'permission-denied') {
+          repliesRestricted = true;
+          console.warn('Comment reply count', 'permission-denied');
+          return 0;
+        }
         throw error;
       }),
   ]).then(([comments, deleted, replies]) =>
@@ -118,8 +113,9 @@ function count(key: string, refresh = false) {
   );
   const entry = { time: Date.now(), result };
   counts.set(key, entry);
-  result.catch(() => {
-    if (counts.get(key) === entry) counts.delete(key);
+  result.catch(error => {
+    if (counts.get(key) === entry && errorCode(error) !== 'permission-denied')
+      entry.time = Date.now() - commentCountTtl + 30000;
   });
   return result;
 }
@@ -130,13 +126,13 @@ function keyFor(id: string | undefined) {
 }
 
 export function pp6710Watch(keys: Set<string>) {
-  if (!scope) return;
+  if (!scope || document.hidden || !navigator.onLine) return;
   for (const key of keys) {
     void count(key).then(pp679Comments, () => {});
   }
   for (const el of document.querySelectorAll<HTMLElement>('[data-679carousel]')) {
     const key = keyFor(el.dataset['679carousel']);
-    if (!key || Date.now() - (previews.get(key)?.time ?? 0) < 60000) continue;
+    if (!key || !keys.has(key) || Date.now() - (previews.get(key)?.time ?? 0) < commentCountTtl) continue;
     const entry = { time: Date.now(), rows: [] as Comment[], authors: new Map<string, PublicPlayerProfile>() };
     previews.set(key, entry);
     void fs.getDocs(fs.query(collection(key, 'comments'), fs.orderBy('createdAt', 'desc'), fs.limit(3)))
@@ -149,8 +145,8 @@ export function pp6710Watch(keys: Set<string>) {
             pp679Comments();
           });
         }
-      }).catch(() => {
-        if (previews.get(key) === entry) previews.delete(key);
+      }).catch(error => {
+        console.warn('Comment preview', errorCode(error));
       });
   }
 }

@@ -63,6 +63,7 @@ export function pp660Search(input, el, draw) {
     else
         el.innerHTML = '<div class="pp661loading" role="status"><span></span>Searching games…</div>';
     job.timer = setTimeout(async () => {
+        const shared = community.searchSharedGames?.(q);
         const remote = [];
         let failed = false;
         for (const query of searchQueries(q)) {
@@ -78,6 +79,7 @@ export function pp660Search(input, el, draw) {
                 failed = true;
             }
         }
+        await shared;
         if (!current())
             return;
         remote.forEach(pp660Register);

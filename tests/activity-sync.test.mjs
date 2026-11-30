@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { applyActivityChange, invalidateActivityReceipts, reviewsKey } from '../app/services/activity-sync.js';
+
+const post = 'activity/player%3Areview%3A1';
+const source = 'preferences/reviews';
+const tombstones = 'preferences/deleted';
+const payload = {
+  type: 'review', score: 95, note: 'Updated',
+  breakdown: { overall: null, groups: [{ earned: 2, weight: 5, items: [2, 'NA', null] }], bonus: 0 },
+};
+
+function fixture({ value = 'confirmed reviews', deleted = '[]', existing } = {}) {
+  const documents = new Map([[source, { value }], [tombstones, { value: deleted }], [post, existing]]);
+  const calls = [];
+  const transaction = {
+    async get(ref) {
+      calls.push(['get', ref]);
+      return { data: () => documents.get(ref), exists: () => documents.get(ref) !== undefined };
+    },
+    set(ref, data) { calls.push(['set', ref, data]); },
+    delete(ref) { calls.push(['delete', ref]); },
+  };
+  return { transaction, calls };
+}
+
+test('activity sync does not publish over a newer private review or revive a deleted review', async () => {
+  for (const state of [{ value: 'newer reviews' }, { deleted: '["1"]' }]) {
+    const { transaction, calls } = fixture(state);
+    assert.equal(await applyActivityChange(transaction, {
+      post, source, expectedSource: 'confirmed reviews', tombstones, reviewId: '1', payload,
+    }), false);
+    assert.ok(calls.every(([action, ref]) => action === 'get' && ref !== post));
+  }
+});
+
+test('activity sync preserves the post ID and breakdown, and skips equivalent Firestore data', async () => {
+  for (const existing of [undefined, { ...payload, note: 'Old' }, {
+    breakdown: payload.breakdown, note: payload.note, score: payload.score, type: payload.type,
+  }]) {
+    const { transaction, calls } = fixture({ existing });
+    assert.equal(await applyActivityChange(transaction, {
+      post, source, expectedSource: 'confirmed reviews', tombstones, reviewId: '1', payload,
+    }), true);
+    assert.deepEqual(calls.filter(([action]) => action === 'set'),
+      existing?.note === payload.note ? [] : [['set', post, payload]]);
+  }
+});
+
+test('activity deletion is idempotent and uses a confirmed tombstone', async () => {
+  for (const existing of [undefined, payload]) {
+    const { transaction, calls } = fixture({ deleted: '["1"]', existing });
+    assert.equal(await applyActivityChange(transaction, {
+      post, source: tombstones, expectedSource: '["1"]',
+    }), true);
+    assert.deepEqual(calls.filter(([action]) => action === 'delete'), existing ? [['delete', post]] : []);
+  }
+});
+
+
+test('loading a newer review invalidates only that review’s earlier receipt', () => {
+  const receipts = { 'review:1': 'old', 'review:2': 'unchanged', status: 'status' };
+  const before = JSON.stringify([{ id: '1', note: 'Old' }, { id: '2', note: 'Keep' }]);
+  const after = JSON.stringify([{ id: '2', note: 'Keep' }, { id: '1', note: 'New' }]);
+  assert.equal(invalidateActivityReceipts(receipts, reviewsKey, before, after), true);
+  assert.deepEqual(receipts, { 'review:2': 'unchanged', status: 'status' });
+});

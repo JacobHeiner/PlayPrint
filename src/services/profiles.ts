@@ -185,6 +185,7 @@ async function pp651Publish() {
     if (key === lastPublic) return;
     await fs.setDoc(fs.doc(profiles, scope), payload);
     lastPublic = key;
+    pp685Profiles.set(scope, { p: payload, time: Date.now() });
   } catch (e) {
     console.warn('PlayPrint public profile sync failed', errorCode(e));
     pp651Status('Profile sync unavailable. Check Firestore rules.');
@@ -207,8 +208,8 @@ async function pp651List(id: string, kind: string) {
     const ids = snap.docs.map((x) => x.data()[kind === 'Following' ? 'to' : 'from']);
     const rows = await Promise.all(
       ids.map(async (uid) => {
-        const p = await fs.getDoc(fs.doc(profiles, uid));
-        return p.exists() ? pp651Row(uid, p.data()) : '';
+        const p = await loadPublicProfile(uid);
+        return p ? pp651Row(uid, p) : '';
       }),
     );
     if (d.isConnected)
@@ -276,10 +277,10 @@ export async function pp651Init() {
           Promise.all(
             s.docs.map(async (x) => {
               let v = x.data(),
-                p = await fs.getDoc(fs.doc(profiles, v.from));
+                p = await loadPublicProfile(v.from);
               return {
                 id: 'follow:' + x.id,
-                name: p.data()?.displayName || 'Player',
+                name: p?.displayName || 'Player',
                 message: 'followed you',
                 time: v.createdAt?.toMillis() || 0,
               };
@@ -303,7 +304,24 @@ export async function pp651Init() {
 
 let pp685Profiles: Map<string, { time: number; p: PublicPlayerProfile | null }>;
 
-let pp685Loading: Set<string>;
+const profileRequests = new Map<string, Promise<PublicPlayerProfile | null>>();
+
+export function loadPublicProfile(uid: string): Promise<PublicPlayerProfile | null> {
+  const cached = pp685Profiles.get(uid);
+  if (cached && Date.now() - cached.time < 60000) return Promise.resolve(cached.p);
+  const pending = profileRequests.get(uid);
+  if (pending) return pending;
+  const request = fs.getDoc(fs.doc(profiles, uid)).then(snapshot => {
+    const p = snapshot.exists() ? snapshot.data() as PublicPlayerProfile : null;
+    pp685Profiles.set(uid, { p, time: Date.now() });
+    if (pp685Profiles.size > 300) pp685Profiles.delete(pp685Profiles.keys().next().value!);
+    return p;
+  }).finally(() => profileRequests.delete(uid));
+  profileRequests.set(uid, request);
+  return request;
+}
+
+const avatarRefreshes = new Set<string>();
 
 export function pp652SearchSafe() {
   pp651SearchRun();
@@ -389,20 +407,25 @@ export function attachSocialSearchAndFollowing() {
   });
 }
 
+export function publicDisplayName(post: PublicPlayerProfile & { authorId?: string }) {
+  return pp685Profiles?.get(post.authorId || '')?.p?.displayName || post.displayName || 'Player';
+}
+
 export function registerFeedAvatars() {
   community.refreshFeed = () => pp652FeedRender();
   pp685Profiles = new Map();
-  pp685Loading = new Set();
   community.avatar = (x) => {
     const uid = x.authorId;
     if (!uid || !db) return pp651Avatar(x);
     const cached = pp685Profiles.get(uid);
-    if (!pp685Loading.has(uid) && (!cached || Date.now() - cached.time > 60000)) {
-      pp685Loading.add(uid);
-      fs.getDoc(fs.doc(profiles, uid))
-        .then((s) => {
-          const p = s.exists() ? s.data() : null;
-          pp685Profiles.set(uid, { p, time: Date.now() });
+    if (!avatarRefreshes.has(uid) && (!cached || Date.now() - cached.time > 60000)) {
+      avatarRefreshes.add(uid);
+      loadPublicProfile(uid)
+        .then((p) => {
+          for (const name of document.querySelectorAll<HTMLElement>('.pp656author[data-651open] [data-feed-author-name]')) {
+            if (name.closest<HTMLElement>('[data-651open]')?.dataset['651open'] === uid && p?.displayName &&
+                name.textContent !== p.displayName) name.textContent = p.displayName;
+          }
           document.querySelectorAll<HTMLElement>('[data-pp685-avatar]').forEach((el) => {
             if (el.dataset.pp685Avatar === uid && p) {
               const t = document.createElement('template');
@@ -416,7 +439,7 @@ export function registerFeedAvatars() {
           });
         })
         .catch((e) => console.warn('Avatar lookup failed', errorCode(e)))
-        .finally(() => pp685Loading.delete(uid));
+        .finally(() => avatarRefreshes.delete(uid));
     }
     return pp651Avatar(cached?.p || x).replace(
       '<span class="pp64avatar"',

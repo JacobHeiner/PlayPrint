@@ -28,9 +28,11 @@ export function combined(reviews = reviewLibrary.library) {
 }
 export function loadReviewLibrary() {
     const saved = readPref(reviewsKey, []);
+    const deleted = new Set(readPref('playprint.deletedReviewIds', []));
     reviewLibrary.library = Array.isArray(saved)
         ? saved.filter((review) => review &&
             review.id &&
+            !deleted.has(review.id) &&
             typeof review.name === 'string' &&
             Array.isArray(review.weights) &&
             Array.isArray(review.details))

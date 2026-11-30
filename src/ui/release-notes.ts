@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.9.25', 'Database Reliability', [
+    'Activity sync skips unchanged posts and checks cloud-saved changes before publishing.',
+    'Reactions and comment counts load as you scroll. Feeds and shared game search reuse recent results.',
+    'New review alerts work without the rankings service.',
+  ]],
   ['6.9.24', 'Review Breakdown and Friends Feed', [
     'See category weights on their own line and use the category breakdown in expanded feed reviews.',
     'Your personal review details show the reaction summary, and your Friends feed cards still let you react.',

@@ -3,7 +3,7 @@ import { tier } from '../domain/scoring.js';
 import { scope } from '../services/auth.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { publicFeed } from '../services/community-feed.js';
-import { db, edges, fs, pp651Avatar, profiles, socialState } from '../services/profiles.js';
+import { db, edges, fs, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
 import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { pp643slide } from './activity.js';
@@ -217,17 +217,17 @@ export async function pp651Open(id: string) {
   pp643slide();
   try {
     const [p, a, b, posts] = await Promise.all([
-      fs.getDoc(fs.doc(profiles, id)),
-      fs.getDocs(fs.query(edges, fs.where('from', '==', id))),
-      fs.getDocs(fs.query(edges, fs.where('to', '==', id))),
+      loadPublicProfile(id),
+      fs.getCountFromServer(fs.query(edges, fs.where('from', '==', id))),
+      fs.getCountFromServer(fs.query(edges, fs.where('to', '==', id))),
       fs.getDocs(fs.query(publicFeed, fs.where('authorId', '==', id))),
     ]);
     if (seq !== pp689Epoch) return;
-    pp689State = p.exists()
+    pp689State = p
       ? {
           id,
-          v: p.data() as PublicPlayerProfile,
-          counts: [a.size, b.size],
+          v: p,
+          counts: [a.data().count, b.data().count],
           posts: posts.docs.map((d) => ({ ...d.data(), postId: d.id }) as ActivityPost),
         }
       : { id, error: 'Profile unavailable.' };

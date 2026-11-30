@@ -20,6 +20,7 @@ interface Community {
   refreshFeed?(): void;
   requireAccount?(): void;
   addGame?(name: string, done: () => void): Promise<void>;
+  searchSharedGames?(query: string): Promise<void>;
   addingGame?: boolean;
   avatar?(post: ActivityPost): string;
   scheduleFeedSync?(): void;

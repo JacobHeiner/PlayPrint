@@ -328,3 +328,19 @@ the intended inbox. After verification, set `feedbackEndpoint` in
 `src/ui/feedback.ts` to the public URL and run the normal release process.
 The header omits Feedback when the URL is empty. Configure the email address
 in Formspree.
+
+## Database reliability (V6.9.25)
+
+Activity receipts stay in the account's device storage. Publishing compares
+changed posts against the matching private preference in a Firestore
+transaction. Review deletion IDs are retained and merged across devices so a
+stale review cannot restore a deleted public post. Older accounts establish
+receipts on their first successful sync.
+
+Reaction subscriptions follow the visible screen and pause when the document is
+hidden. Follow graph and private catalog listeners remain active for the account
+session. Comment totals and public profiles use short-lived caches. Shared
+games load through bounded title queries, with a fallback for legacy title
+records. New review checks read recent activity directly. If the ranking index
+has no results or is unavailable, Popular shows a bounded recent review sample
+and labels the fallback.
