@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.9.26', 'Game Search and Community Scores', [
+            'Find recognizable games faster with short searches, and see exact titles first as you type.',
+            'Find distinct editions like Mario Kart 8 Deluxe alongside the original game.',
+            'Game pages combine published reviews into one community score and score history, alongside your personal score and a community review count.',
+        ]],
     ['6.9.25', 'Database Reliability', [
             'Activity sync skips unchanged posts and checks cloud-saved changes before publishing.',
             'Reactions and comment counts load as you scroll. Feeds and shared game search reuse recent results.',

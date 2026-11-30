@@ -5,6 +5,7 @@ import { reviewLibrary } from '../state/review-library.js';
 import { catalog, gameFor, gameKey, mapGameMatches } from './catalog.js';
 import { recommendationSeeds } from './recommendation-seeds.js';
 const seeds = new Map(mapGameMatches(recommendationSeeds).map(game => [game.id, game]));
+export const searchableRecommendations = [...seeds.values()];
 export function recommendationGame(id) {
     const seed = seeds.get(id);
     const local = gameFor(id);

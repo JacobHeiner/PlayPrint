@@ -1,3 +1,5 @@
+import { invalidateGameReviews } from './game-reviews.js';
+import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { friendsOrder, newest, popularOrder, reviewWeek } from '../domain/feed-order.js';
@@ -467,6 +469,8 @@ async function pp652Publish() {
       }
     }
     if (auth.currentUser?.uid === uid && confirmed.size) {
+      invalidateGameReviews();
+      if (navigation.page === 'gameprofile') void pp654Community();
       const latest = new Map(Object.entries(readPref<Record<string, string>>(receiptKey, {})));
       for (const [id, { source, signature }] of confirmed) {
         if (session.storage?.read(source) === sources.get(source)) latest.set(id, signature);
@@ -547,6 +551,7 @@ export function pp652Init() {
   pp677PickerInit();
   sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
   publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
+  if (navigation.page === 'gameprofile') void pp654Community();
   reviewRanks = fs.collection(db, 'apps', 'playprint', 'reviewRanks');
   let reactionFrame = 0;
   new MutationObserver(() => {

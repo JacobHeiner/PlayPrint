@@ -108,8 +108,7 @@ export async function start(u: Account | null) {
     pp651Refresh();
     const c = document.querySelector<HTMLElement>('#pp654community');
     if (c && !c.dataset.loaded) {
-      c.dataset.loaded = '1';
-      pp654Community();
+      void pp654Community();
     }
   }).observe(root, { childList: true });
   pp651Init();

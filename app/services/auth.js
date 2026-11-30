@@ -103,8 +103,7 @@ export async function start(u) {
         pp651Refresh();
         const c = document.querySelector('#pp654community');
         if (c && !c.dataset.loaded) {
-            c.dataset.loaded = '1';
-            pp654Community();
+            void pp654Community();
         }
     }).observe(root, { childList: true });
     pp651Init();

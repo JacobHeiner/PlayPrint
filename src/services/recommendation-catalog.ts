@@ -8,6 +8,8 @@ import { recommendationSeeds } from './recommendation-seeds.js';
 
 const seeds = new Map(mapGameMatches(recommendationSeeds).map(game => [game.id, game]));
 
+export const searchableRecommendations = [...seeds.values()];
+
 export function recommendationGame(id: string) {
   const seed = seeds.get(id);
   const local = gameFor(id);

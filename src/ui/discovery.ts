@@ -1,8 +1,9 @@
+import { gameReviewsFor, personalGameScore } from '../services/game-reviews.js';
 import { rankGames } from '../domain/search.js';
 import { coverUrl } from '../domain/game-metadata.js';
 import type { Recommendation } from '../domain/recommendations.js';
 import { num } from '../domain/scoring.js';
-import type { Game } from '../domain/models.js';
+import type { Game, GameMetadata } from '../domain/models.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
 import { canonical, catalog, gameFor, gameKey, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
 import { gameTitle, pp654Cover, pp666Image } from './game-artwork.js';
@@ -216,7 +217,7 @@ export function pp654Open(game: Game) {
   navigation.pp654Scroll = window.scrollY;
   navigation.pp654Game = game;
   void recoverGameMetadata(game.id, game.name);
-  navigation.pp654Tab = 'Friends';
+  navigation.pp654Tab = 'Global';
   navigation.page = 'gameprofile';
   render();
   window.scrollTo(0, 0);
@@ -227,13 +228,14 @@ export function pp654GamePage() {
   let x = navigation.pp654Game;
   if (!x) return '';
   let m = pp653Meta.get(x.id) || x.meta || pp653Meta.get(canonical(x.name)),
-    mine = reviewLibrary.library.filter((y) => gameKey(y) === x.id),
+    mine = gameReviewsFor(x, reviewLibrary.library),
     saved = pp654Backlog().includes(x.id);
+  const personal = personalGameScore(mine);
   return (
     '<div class="profileview pp654page"><button class="profileback" data-654action="back" aria-label="Back">' +
     ico('Back') +
     '</button><div class="pp654hero">' +
-    pp654Cover(x.id) +
+    pp654Cover(x.id, x.name) +
     '</div><h2>' +
     gameTitle(x.id, x.name) +
     '</h2><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
@@ -246,11 +248,11 @@ export function pp654GamePage() {
       .map(([label, field, value]) => '<div><small>' + label + '</small><span data-game-field="' +
         field + '">' + esc(value || 'Unknown') + '</span></div>')
       .join('') +
-    '</div><div class="pp656scores pp665scores"><span>Personal score <strong style="' +
-    (mine.length ? scoreStyle(mine.reduce((a, r) => a + score(r)!, 0) / mine.length) : '') +
+    '</div><div class="pp656scores pp665scores"><span>Personal score <strong id="pp656personalscore" style="' +
+    (personal === null ? '' : scoreStyle(personal)) +
     '">' +
-    (mine.length ? fmt(mine.reduce((a, r) => a + score(r)!, 0) / mine.length) : 'N/A') +
-    '</strong></span><span>Community score <strong id="pp656communityscore">…</strong></span><button data-665history>Score History<strong><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l4 2"/></svg></strong></button></div><div class="pp654actions">' +
+    (personal === null ? 'N/A' : fmt(personal)) +
+    '</strong></span><span>Community score <strong id="pp656communityscore">…</strong></span><button data-665history disabled>Score History<strong><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l4 2"/></svg></strong></button></div><div class="pp654actions">' +
     [
       ['status', 'Update status', 'play'],
       ['review', 'Leave review', 'plus'],
@@ -289,13 +291,17 @@ export function pp654GamePage() {
   );
 }
 
+export function paintGameMetadata(details: Element, metadata?: GameMetadata) {
+  for (const node of details.querySelectorAll<HTMLElement>('[data-game-field]')) {
+    const value = metadata?.[node.dataset.gameField || ''];
+    if (value) node.textContent = (Array.isArray(value) ? value.filter(Boolean).join(', ') : String(value)) || 'Unknown';
+  }
+}
+
 export function observeGameDetails() {
   onGameMetadata(game => {
-    for (const node of document.querySelectorAll<HTMLElement>(
-      `[data-game-details="${game.id}"] [data-game-field]`,
-    )) {
-      const value = game.meta?.[node.dataset.gameField || ''];
-      node.textContent = (Array.isArray(value) ? value.filter(Boolean).join(', ') : String(value || '')) || 'Unknown';
+    for (const details of document.querySelectorAll<HTMLElement>('[data-game-details]')) {
+      if (details.dataset.gameDetails === game.id) paintGameMetadata(details, game.meta);
     }
   });
 }

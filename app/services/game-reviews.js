@@ -1,0 +1,76 @@
+import { score } from '../domain/scoring.js';
+import { reviewGameIds, sameGameTitle } from '../domain/game-reviews.js';
+import { catalog, canonical, fetchGameMatches, gameKey, mapGameMatches } from './catalog.js';
+import { publicFeed } from './community-feed.js';
+import { errorCode } from './firebase-types.js';
+import { fs } from './profiles.js';
+import { activityPost } from './review-feeds.js';
+export function gameReviewsFor(game, reviews, ids = reviewGameIds(game, catalog, canonical)) {
+    const matchingIds = new Set(ids);
+    const ambiguous = catalog.filter(candidate => candidate.id.startsWith('igdb:') && sameGameTitle(candidate.name, game.name))
+        .some(candidate => !matchingIds.has(candidate.id));
+    return reviews.filter(review => {
+        const id = gameKey(review);
+        return matchingIds.has(id) || (!ambiguous && id.startsWith('custom:') && sameGameTitle(review.name, game.name));
+    });
+}
+export function personalGameScore(reviews) {
+    const scores = reviews.map(score).filter((value) => value !== null && Number.isFinite(value));
+    return scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null;
+}
+const cache = new Map();
+const pageSize = 100;
+export function invalidateGameReviews() {
+    cache.clear();
+}
+export function reviewsForGame(game) {
+    const known = reviewGameIds(game, catalog, canonical);
+    const lookup = !known.some(id => id.startsWith('igdb:')) && Boolean(game.name.trim()) && game.name !== game.id;
+    const key = JSON.stringify(known.slice().sort());
+    const previous = cache.get(key);
+    if (previous && Date.now() < previous.expires)
+        return previous.request;
+    const request = (async () => {
+        let ids = known;
+        let candidates = catalog;
+        if (lookup) {
+            try {
+                const matches = mapGameMatches(await fetchGameMatches(game.name, game.name.trim().toLowerCase()))
+                    .filter(candidate => sameGameTitle(candidate.name, game.name));
+                candidates = [...catalog, ...matches];
+                ids = reviewGameIds(game, candidates, canonical);
+            }
+            catch (error) {
+                console.warn('Game identity lookup', errorCode(error));
+            }
+        }
+        const posts = new Map();
+        for (let i = 0; i < ids.length; i += 30) {
+            const byGame = fs.query(publicFeed, fs.where('gameId', 'in', ids.slice(i, i + 30)), fs.orderBy(fs.documentId()));
+            let page = await fs.getDocsFromServer(fs.query(byGame, fs.limit(pageSize)));
+            for (;;) {
+                for (const doc of page.docs) {
+                    const post = activityPost(doc);
+                    if (post.type === 'review' && typeof post.score === 'number' && Number.isFinite(post.score) &&
+                        post.score >= 0 && post.score <= 102 && Number.isFinite(post.time))
+                        posts.set(doc.id, post);
+                }
+                if (page.size < pageSize)
+                    break;
+                page = await fs.getDocsFromServer(fs.query(byGame, fs.startAfter(page.docs.at(-1)), fs.limit(pageSize)));
+            }
+        }
+        const metadataGame = candidates.find(candidate => candidate.id.startsWith('igdb:') &&
+            ids.includes(candidate.id) && candidate.meta);
+        return { ids, metadataGame, posts: [...posts.values()].sort((a, b) => b.time - a.time || (a.postId ?? '').localeCompare(b.postId ?? '')) };
+    })();
+    const entry = { request, expires: Infinity };
+    cache.set(key, entry);
+    if (cache.size > 24)
+        cache.delete(cache.keys().next().value);
+    void request.then(() => { entry.expires = Date.now() + 60000; }, () => {
+        if (cache.get(key) === entry)
+            cache.delete(key);
+    });
+    return request;
+}

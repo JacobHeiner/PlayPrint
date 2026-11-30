@@ -344,3 +344,13 @@ games load through bounded title queries, with a fallback for legacy title
 records. New review checks read recent activity directly. If the ranking index
 has no results or is unavailable, Popular shows a bounded recent review sample
 and labels the fallback.
+
+## Game search and community scores (V6.9.26)
+
+Search ranks short queries with IGDB rating volume and gives exact queries title
+priority. Meaningful editions remain distinct. Game pages resolve compatible
+legacy IDs by title when an IGDB identity is unambiguous, and read existing
+public review posts in pages. The same filtered posts supply the community
+score, running average, and review count. Review cards render in batches.
+The app caches game review queries briefly and refreshes after a local publish.
+No additional Firestore documents or deployment are required.

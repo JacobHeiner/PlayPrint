@@ -1,3 +1,4 @@
+import { searchableRecommendations } from '../services/recommendation-catalog.js';
 import { rankGames, searchQueries, relevance } from '../domain/search.js';
 import { community } from '../services/runtime.js';
 import { demoGames, gameFor } from '../services/catalog.js';
@@ -55,11 +56,15 @@ export function pp660Search(input, el, draw) {
         el.innerHTML = '<p class="muted">Enter at least two characters.</p>';
         return;
     }
-    const local = () => rankGames([...catalog, ...reviewLibrary.library.map(x => ({ id: x.gameId || gameFor(x.name)?.id || 'custom:' + canonical(x.name), name: x.name }))], q);
+    const local = () => rankGames([...searchableRecommendations, ...catalog, ...reviewLibrary.library.map(x => ({ id: x.gameId || gameFor(x.name)?.id || 'custom:' + canonical(x.name), name: x.name }))], q);
     const current = () => pendingSearches.get(el) === job && el.isConnected && input.value.trim() === q;
     const initial = local();
-    if (initial.length)
+    if (initial.length) {
+        for (const game of initial)
+            if (!gameFor(game.id))
+                pp660Register(game);
         draw(initial);
+    }
     else
         el.innerHTML = '<div class="pp661loading" role="status"><span></span>Searching games…</div>';
     job.timer = setTimeout(async () => {
@@ -70,10 +75,7 @@ export function pp660Search(input, el, draw) {
             if (!current())
                 return;
             try {
-                const rows = await fetchGameMatches(query, query.toLowerCase());
-                if (!current())
-                    return;
-                remote.push(...mapGameMatches(rows));
+                remote.push(...mapGameMatches(await fetchGameMatches(query, query.toLowerCase())));
             }
             catch {
                 failed = true;

@@ -1,65 +1,97 @@
+import { coverUrl } from '../domain/game-metadata.js';
+import { scoreHistory } from '../domain/game-reviews.js';
+import { gameReviewsFor, personalGameScore, reviewsForGame } from '../services/game-reviews.js';
 import { score } from '../domain/scoring.js';
 import { gate, scope } from '../services/auth.js';
-import { gameFor, gameKey, pp660Register } from '../services/catalog.js';
+import { gameFor, pp660Register } from '../services/catalog.js';
 import { pp652Add, publicFeed } from '../services/community-feed.js';
 import { recommendationGame } from '../services/recommendation-catalog.js';
 import { writePref } from '../services/preferences.js';
-import { fs, pp651SearchRun, socialState } from '../services/profiles.js';
+import { pp651SearchRun, socialState } from '../services/profiles.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
 import { pp643slide, pp64update } from './activity.js';
 import { pp654Backlog, pp656Add } from './backlog.js';
-import { pp654Open } from './discovery.js';
+import { paintGameMetadata, pp654Open } from './discovery.js';
 import { esc, pp644date, v61dialog } from './dom.js';
 import { pp656Card } from './feed.js';
 import { beginSharedReview, fmt, ringReveal, scoreStyle } from './reviews.js';
 import { render } from './shell.js';
 import { v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
 let pp654Epoch = 0;
-let pp665History = [];
+let history = [];
+let gameIds;
 export async function pp654Community() {
-    pp665History = [];
-    const el = document.querySelector('#pp654community'), game = navigation.pp654Game;
-    if (!el || !game)
+    const el = document.querySelector('#pp654community');
+    const game = navigation.pp654Game;
+    if (!el || !game || !publicFeed)
         return;
-    const epoch = ++pp654Epoch, tab = navigation.pp654Tab;
-    if (!publicFeed) {
-        el.textContent = 'Community unavailable.';
-        return;
-    }
+    el.dataset.loaded = '1';
+    const epoch = ++pp654Epoch;
+    const tab = navigation.pp654Tab;
+    history = [];
+    gameIds = undefined;
+    const scoreEl = document.querySelector('#pp656communityscore');
+    const historyButton = document.querySelector('[data-665history]');
+    if (historyButton)
+        historyButton.disabled = true;
     try {
-        const snap = await fs.getDocs(fs.query(publicFeed, fs.where('gameId', '==', game.id), fs.limit(100)));
+        const { ids, metadataGame, posts: all } = await reviewsForGame(game);
         if (epoch !== pp654Epoch || !el.isConnected)
             return;
-        let all = snap.docs
-            .map((d) => ({ ...d.data(), postId: d.id }))
-            .filter((x) => x.type === 'review' && Number.isFinite(x.score) && Number.isFinite(x.time));
-        pp665History = all;
-        let users = new Map();
-        for (let x of all) {
-            let a = users.get(x.authorId) || [];
-            a.push(x.score);
-            users.set(x.authorId, a);
+        gameIds = ids;
+        const mine = gameReviewsFor(game, reviewLibrary.library, ids);
+        const rating = personalGameScore(mine);
+        const personal = document.getElementById('pp656personalscore');
+        const mineButton = document.querySelector('[data-654action="mine"]');
+        if (mineButton)
+            mineButton.textContent = 'View my reviews (' + mine.length + ')';
+        if (personal) {
+            personal.textContent = rating === null ? 'N/A' : fmt(rating);
+            personal.style.cssText = rating === null ? '' : scoreStyle(rating);
         }
-        let av = [...users.values()].map((a) => a.reduce((s, n) => s + n, 0) / a.length);
-        let scoreEl = document.querySelector('#pp656communityscore');
+        if (metadataGame && metadataGame.id !== game.id) {
+            const details = document.querySelector('[data-game-details]');
+            if (details)
+                paintGameMetadata(details, metadataGame.meta);
+            const image = document.querySelector('.pp654hero img');
+            const url = coverUrl(metadataGame.cover || metadataGame.meta?.image);
+            if (image && url && !image.getAttribute('src')) {
+                image.src = url;
+                image.hidden = false;
+            }
+        }
+        history = scoreHistory(all);
+        const average = history.at(-1)?.average;
+        if (historyButton)
+            historyButton.disabled = false;
         if (scoreEl) {
-            let avg = av.length ? av.reduce((s, n) => s + n, 0) / av.length : null;
-            scoreEl.textContent = avg === null ? 'N/A' : fmt(avg);
-            scoreEl.style.cssText = avg === null ? '' : scoreStyle(avg);
+            scoreEl.textContent = average === undefined ? 'N/A' : fmt(average);
+            scoreEl.style.cssText = average === undefined ? '' : scoreStyle(average);
         }
-        let rows = all
-            .filter((x) => x.type === 'review' && (tab !== 'Friends' || socialState.following.has(x.authorId)))
-            .sort((a, b) => b.time - a.time);
-        el.innerHTML =
-            (tab === 'Popular'
-                ? '<p class="muted">Popularity ranking is not available yet. Showing recent reviews.</p>'
-                : '') + (rows.map((x) => pp656Card(x)).join('') || '<p class="muted">No reviews yet.</p>');
+        const rows = tab === 'Friends' ? all.filter(row => socialState.following.has(row.authorId)) : all;
+        let shown = 20;
+        const paint = () => {
+            el.innerHTML =
+                (tab === 'Popular'
+                    ? '<p class="muted">Popularity ranking is not available yet. Showing recent reviews.</p>'
+                    : '') + (rows.slice(0, shown).map(row => pp656Card(row)).join('') || '<p class="muted">No reviews here yet.</p>') +
+                    (shown < rows.length ? '<button type="button" data-game-more>Load more reviews</button>' : '') +
+                    '<p class="muted">' + all.length + (all.length === 1 ? ' community review' : ' community reviews') + '</p>';
+            el.querySelector('[data-game-more]')?.addEventListener('click', () => {
+                shown += 20;
+                paint();
+            });
+        };
+        paint();
     }
     catch {
-        if (el.isConnected)
-            el.textContent = 'Unable to load community reviews.';
+        if (!el.isConnected)
+            return;
+        if (scoreEl)
+            scoreEl.textContent = 'Unavailable';
+        el.textContent = 'Unable to load community reviews.';
     }
 }
 export function attachGameCommunityActions() {
@@ -83,21 +115,16 @@ export function attachGameCommunityActions() {
         if (!e.target.closest('[data-665history]'))
             return;
         e.stopImmediatePropagation();
-        let rows = [...pp665History].sort((a, b) => a.time - b.time), users = new Map(), points = rows.map((x) => {
-            let v = users.get(x.authorId) || [0, 0];
-            v = [v[0] + x.score, v[1] + 1];
-            users.set(x.authorId, v);
-            return [...users.values()].reduce((a, v) => a + v[0] / v[1], 0) / users.size;
-        });
-        let xy = points.map((n, i) => [
-            30 + (270 * (rows[i].time - rows[0].time)) / Math.max(1, rows.at(-1).time - rows[0].time),
-            120 - (n * 105) / 102,
+        const rows = history;
+        const xy = rows.map(({ average, time }) => [
+            30 + (270 * (time - rows[0].time)) / Math.max(1, rows.at(-1).time - rows[0].time),
+            120 - (average * 105) / 102,
         ]);
         let dlg = v61dialog('<h3>Community score history</h3>' +
             (!rows.length
                 ? '<p>No review history available.</p>'
                 : '<h2>' +
-                    fmt(points.at(-1)) +
+                    fmt(rows.at(-1)?.average) +
                     '</h2><svg viewBox="0 0 320 140" role="img" aria-label="Community score history">' +
                     [0, 50, 102]
                         .map((n) => '<text x="0" y="' +
@@ -116,7 +143,7 @@ export function attachGameCommunityActions() {
                     esc(pp644date(rows[0].time)) +
                     '</small><small>' +
                     esc(pp644date(rows.at(-1).time)) +
-                    '</small></div><p class="muted">Cumulative average, equally weighted per reviewer. Based on available reviews.</p>') +
+                    '</small></div><p class="muted">Cumulative average of all published review scores.</p>') +
             '<button data-close>Back</button>');
         dlg.querySelector('[data-close]').onclick = () => dlg.close();
         dlg.querySelector('svg')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350 });
@@ -219,8 +246,7 @@ export function attachGameCommunityActions() {
             beginSharedReview(game);
         }
         if (action === 'mine') {
-            let list = reviewLibrary.library
-                .filter((y) => gameKey(y) === game.id)
+            let list = gameReviewsFor(game, reviewLibrary.library, gameIds)
                 .sort((a, b) => b.saved - a.saved), x = list[0];
             if (list.length > 1) {
                 let dlg = v61dialog('<h3>My reviews</h3>' +

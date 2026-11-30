@@ -1,4 +1,4 @@
-import { eligibleRelease } from '../domain/search.js';
+import { distinctEdition, eligibleRelease } from '../domain/search.js';
 import { IGDB_CATALOG_KEY, coverUrl, igdbId, mergeCatalogPreferences, mergeGameMetadata, needsGameMetadata, validTitle } from '../domain/game-metadata.js';
 
 const worker = 'https://playprint-api.jaheiner18.workers.dev';
@@ -180,8 +180,8 @@ function releaseLabel(row: SearchResult) {
 }
 
 function excludedRelease(row: SearchResult) {
-  const standaloneType = row.category === 8 || row.category === 9 || /^(remake|remaster)$/i.test(releaseLabel(row));
-  return Boolean(row.version_parent || (row.parent_game && !standaloneType) ||
+  if (distinctEdition(releaseLabel(row), row.name) && eligibleRelease(releaseLabel(row), row.name)) return false;
+  return Boolean(row.version_parent || row.parent_game ||
     (typeof row.category === 'number' && ![0, 8, 9].includes(row.category)));
 }
 

@@ -90,10 +90,15 @@ export function relevance(name, q) {
 }
 export function eligibleRelease(label = '', name = '') {
     const type = normalizeSearch(label);
-    return (['main game', 'original release', 'game', 'remake', 'remaster'].includes(type)) &&
+    return (!type || ['main game', 'original release', 'game', 'remake', 'remaster', 'expanded game', 'enhanced edition', 'definitive edition'].includes(type) ||
+        (type === 'port' && distinctEdition('', name))) &&
         !/\b(fan game|fan remake|fan project|unofficial remake|unreal engine|virtual console|randomizers?|randomiser[s]?|rom hacks?|rom modifications?|rom mods?|fan mods?|fan made|fanmade|unofficial mod|expansion disk|expansion disc|tech demo|translation patch|fan translation)\b/i.test(name) &&
         !/\bocarina of time\s*[-:]\s*gold quest\b|\btwilight princess multiplayer\b/i.test(name) &&
         !/\((?:spanish|dutch|french|german|italian|japanese|english|european|usa|japan|europe|español|nederlands)(?: version| edition)?\)\s*$/i.test(name);
+}
+export function distinctEdition(label, name) {
+    return ['remake', 'remaster', 'expanded game', 'enhanced edition', 'definitive edition'].includes(normalizeSearch(label)) ||
+        /(?:^mario kart 8 deluxe$|\b(?:hd|remastered|remake|enhanced edition|definitive edition|directors cut)$)/.test(normalizeSearch(name));
 }
 function releaseQuality(name, meta) {
     const m = meta;
@@ -115,26 +120,34 @@ function searchQuality(name, meta, q) {
     return exact ? 0 : (browserOnly ? -12 : 0) + (promotional ? -18 : 0);
 }
 export function rankGames(games, q) {
+    const { platform, title } = splitPlatform(q);
+    const query = numberForm(searchQueries(q)[0] || '');
+    const popularityWeight = Math.max(.05, Math.min(1, (15 - query.length) / 8));
     const unique = new Map();
-    for (const g of games) {
-        const meta = g.meta;
-        const label = meta?.label || '';
-        if (meta?.excludedFromSearch)
+    for (const game of games) {
+        const meta = game.meta;
+        if (game.exactOnly || meta?.excludedFromSearch || !matchesPlatform(game.meta, platform) ||
+            !eligibleRelease(meta?.label, game.name))
             continue;
-        if (!matchesPlatform(g.meta, splitPlatform(q).platform))
-            continue;
-        if (!eligibleRelease(label || (/^game-\d+$/.test(g.id) ? 'Main Game' : ''), g.name))
-            continue;
-        if (!unique.has(g.id) || g.meta)
-            unique.set(g.id, g);
+        if (!unique.has(game.id) || game.meta)
+            unique.set(game.id, game);
     }
-    const titles = new Map();
-    for (const g of unique.values()) {
-        const label = normalizeSearch(g.meta?.label || '');
-        const key = normalizeSearch(g.name) + (['remake', 'remaster'].includes(label) ? ':' + label : '');
-        const old = titles.get(key);
-        if (!old || (!old.id.startsWith('igdb:') && g.id.startsWith('igdb:')))
-            titles.set(key, g);
-    }
-    return [...titles.values()].map(g => ({ g, score: relevance(g.name, q) + searchQuality(g.name, g.meta, q) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score || a.g.name.length - b.g.name.length || a.g.name.localeCompare(b.g.name)).map(x => x.g);
+    const ranked = [...unique.values()].map(game => {
+        const match = relevance(game.name, q);
+        const ratingCount = game.meta?.igdbRatingCount ?? 0;
+        const popularity = Math.min(18, Math.log10(1 + Math.max(0, ratingCount)) * 4.5);
+        const exact = numberForm(game.name) === numberForm(title);
+        return { game, exact, match, score: match + searchQuality(game.name, game.meta, q) + popularity * popularityWeight };
+    }).filter(row => row.match > 0 && row.score > 0).sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score ||
+        Number(b.game.id.startsWith('igdb:')) - Number(a.game.id.startsWith('igdb:')) ||
+        a.game.name.length - b.game.name.length || a.game.name.localeCompare(b.game.name));
+    const displayed = new Set();
+    return ranked.flatMap(({ game }) => {
+        const label = normalizeSearch(game.meta?.label || '');
+        const key = numberForm(game.name) + (distinctEdition(label, '') ? ':' + label : '');
+        if (displayed.has(key))
+            return [];
+        displayed.add(key);
+        return [game];
+    });
 }
