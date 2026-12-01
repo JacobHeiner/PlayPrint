@@ -7,4 +7,5 @@ export const navigation = {
     pp654Scroll: 0,
     pp654Tab: 'Friends',
     pp654ReviewReturn: false,
+    routeKey: '',
 };

@@ -15,7 +15,7 @@ import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
 import { pp645id } from './journal.js';
 import { pp64avatar, pp64profile, pp64word } from './profile.js';
 import { expandedReviews, fmt, lib, reviewDetails, ringReveal, scoreStyle, track, written, } from './reviews.js';
-import { render } from './shell.js';
+import { navigateBrowserBack, render } from './shell.js';
 export const feedView = {};
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
@@ -416,6 +416,8 @@ export function attachFeedActions() {
             return;
         }
         if (b.hasAttribute('data-656back')) {
+            if (navigateBrowserBack())
+                return;
             navigation.page = pp665Return;
             render();
             requestAnimationFrame(() => window.scrollTo(0, activityView.pp656Scroll));

@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Latest release: V6.11.2 Stability and Design Restoration
+## Current release: V6.11.4 Native Back Navigation
+
+- `src/state/browser-history.ts` keeps meaningful PlayPrint screens in browser history, restores the current route after refresh, and preserves the browser’s normal exit behavior.
+- `src/ui/shell.ts` synchronizes route identity, open dialogs, review stage, selected game, visitor profile, scroll position, and tier list view state with browser history.
+- Review ratings and tier list drafts remain in the existing live session and persistence flows; history entries store navigation state only.
+
+## Previous release context: V6.11.2 Stability and Design Restoration
 
 - Owner profile markup remains anchored to the V6.10.3 layout. Current status is rendered once through `profileStatus()`; the former second status list is intentionally absent.
 - Visitor profile sections load on demand in `src/ui/public-profile.ts`. Only the latest activity status is requested for the profile header; full review and activity histories load when opened. Requests are separately cached and deduplicated, and retry buttons clear only the affected section cache.

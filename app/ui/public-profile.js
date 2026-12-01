@@ -12,7 +12,7 @@ import { pp656Card } from './feed.js';
 import { ico } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './settings.js';
-import { render } from './shell.js';
+import { navigateBrowserBack, render } from './shell.js';
 import { v6game, v6SharedRank, resetSharedRank, selectSharedRank } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 let pp689State = null;
@@ -328,6 +328,7 @@ export async function pp651Open(id, refresh = false) {
     }
     const seq = ++pp689Epoch;
     navigation.page = 'publicprofile';
+    navigation.routeKey = `user:${id}${pp689Section ? '/' + pp689Section : ''}`;
     render();
     if (!refresh) {
         window.scrollTo(0, 0);
@@ -367,6 +368,17 @@ export async function pp651Open(id, refresh = false) {
                 render();
         }
     }
+}
+export function restorePublicProfileHistory(key) {
+    const id = key.startsWith('user:') ? key.slice('user:'.length).split('/')[0] : '';
+    if (!id)
+        return;
+    pp689Section = key.includes('/') ? key.slice(key.indexOf('/') + 1) : '';
+    if (pp689State?.id === id) {
+        render();
+        return;
+    }
+    void pp651Open(id);
 }
 function pp689LoadSection(state, section) {
     const jobs = [];
@@ -409,10 +421,15 @@ export function attachPublicProfileActions() {
             return;
         }
         if (b.hasAttribute('data-689back')) {
-            if (pp689Section)
+            if (navigateBrowserBack())
+                return;
+            if (pp689Section) {
                 pp689Section = '';
+                navigation.routeKey = `user:${pp689State?.id || ''}`;
+            }
             else {
                 navigation.page = pp689Origin?.page || 'home';
+                navigation.routeKey = '';
                 ++pp689Epoch;
             }
             render();
@@ -464,6 +481,7 @@ export function attachPublicProfileActions() {
             pp689Sort = b.dataset['689sort'];
         else {
             pp689Section = b.dataset['689section'];
+            navigation.routeKey = `user:${pp689State?.id || ''}/${pp689Section}`;
             if (pp689Section === 'Rankings')
                 resetSharedRank();
         }

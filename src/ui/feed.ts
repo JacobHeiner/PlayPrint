@@ -58,7 +58,7 @@ import {
   track,
   written,
 } from './reviews.js';
-import { render } from './shell.js';
+import { navigateBrowserBack, render } from './shell.js';
 
 export const feedView = {} as { pp657Notifications: FeedNotification[] };
 
@@ -527,6 +527,7 @@ export function attachFeedActions() {
         return;
       }
       if (b.hasAttribute('data-656back')) {
+        if (navigateBrowserBack()) return;
         navigation.page = pp665Return;
         render();
         requestAnimationFrame(() => window.scrollTo(0, activityView.pp656Scroll));

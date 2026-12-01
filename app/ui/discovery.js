@@ -167,6 +167,7 @@ export function pp654Open(game) {
     navigation.pp654Game = game;
     void recoverGameMetadata(game.id, game.name);
     navigation.pp654Tab = 'Global';
+    navigation.routeKey = `game:${game.id}`;
     navigation.page = 'gameprofile';
     render();
     window.scrollTo(0, 0);

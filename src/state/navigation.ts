@@ -9,6 +9,7 @@ interface Navigation {
   pp654Scroll: number;
   pp654Tab: string;
   pp654ReviewReturn: boolean;
+  routeKey: string;
 }
 
 export const navigation: Navigation = {
@@ -20,4 +21,5 @@ export const navigation: Navigation = {
   pp654Scroll: 0,
   pp654Tab: 'Friends',
   pp654ReviewReturn: false,
+  routeKey: '',
 };

@@ -9,7 +9,7 @@ import { session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { screen, show } from '../ui/auth-screen.js';
 import { pp654Community } from '../ui/game-community.js';
-import { render } from '../ui/shell.js';
+import { hasRestoredBrowserRoute, render } from '../ui/shell.js';
 export const authState = {};
 export let auth;
 export let api;
@@ -82,7 +82,8 @@ export async function start(u) {
         },
     };
     startApplication();
-    navigation.page = 'home';
+    if (!hasRestoredBrowserRoute())
+        navigation.page = 'home';
     render();
     document.documentElement.classList.add('pp650ready');
     root.inert = false;

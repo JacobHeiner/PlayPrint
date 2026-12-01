@@ -43,7 +43,7 @@ import { pp679History } from './feed.js';
 import { ico, pp633Icon, pp633Star, ppIcon, ppMissingKeys } from './icons.js';
 import { journalState, pp64entries } from './journal.js';
 import { favorites, prioritySliders, priorityWheel } from './settings.js';
-import { ppMissing, render, sectionPage } from './shell.js';
+import { navigateBrowserBack, ppMissing, render, sectionPage } from './shell.js';
 import { tierLists, v624name, v624transition, v6newDraft } from './tier-lists.js';
 
 interface ReviewView {
@@ -1055,6 +1055,7 @@ export function attachReviewEditor() {
       render();
       window.scrollTo(0, 0);
     } else if (b.hasAttribute('data-writtenback')) {
+      if (navigateBrowserBack()) return;
       const returnToList = navigation.page === 'writtenfull' && openedWrittenFromList;
       navigation.page = returnToList ? 'writtenlist' : 'reviewdetail';
       render();

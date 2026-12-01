@@ -8,7 +8,7 @@ import { pp654Open } from './discovery.js';
 import { root } from './dom.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { ico } from './icons.js';
-import { render } from './shell.js';
+import { navigateBrowserBack, render } from './shell.js';
 
 const categories = {
   awarded: {
@@ -81,6 +81,11 @@ export function explorePage() {
     <p class="muted explore-status" role="status"></p>
     <button type="button" class="tag explore-more" data-explore-more hidden>Load more games</button>
   </section>`;
+}
+
+export function restoreExploreHistory(key: string) {
+  const selected = key.startsWith('explore:') ? key.slice('explore:'.length) : '';
+  if (Object.hasOwn(categories, selected)) category = selected as ExploreCategory;
 }
 
 function stat({ value }: ExploreResult) {
@@ -196,6 +201,7 @@ export function mountExplorePage() {
 export function returnToFind() {
   observer?.disconnect();
   navigation.page = 'browse';
+  navigation.routeKey = '';
   render();
   const results = root.querySelector<HTMLElement>('#pp651results');
   if (results) results.dataset.loaded = '1';
@@ -226,11 +232,13 @@ export function attachExploreHandlers() {
       entrance = true;
       entrancePendingLoad = true;
       navigation.page = 'explore';
+      navigation.routeKey = `explore:${category}`;
       render();
       window.scrollTo({ top: 0, behavior: 'instant' });
       pp643slide();
       root.querySelector<HTMLElement>('[data-explore-back]')?.focus({ preventScroll: true });
     } else if (button.hasAttribute('data-explore-back')) {
+      if (navigateBrowserBack()) return;
       returnToFind();
     } else if (button.hasAttribute('data-explore-more')) {
       automaticScans = 0;

@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.4', 'Native Back Navigation', [
+            'Use your device’s back gesture or browser back button to navigate through PlayPrint.',
+            'Return to previous screens and dismiss open panels more naturally.',
+        ]],
     ['6.11.3', 'Review Screen Refinements', [
             'Center the calculated score and Personal Adjustment screens for easier navigation.',
             'Show red or green slider indicators as you lower or raise your adjusted score.',

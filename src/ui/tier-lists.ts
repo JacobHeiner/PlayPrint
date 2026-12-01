@@ -129,6 +129,27 @@ let v6category = 'g0';
 
 let v6query = '';
 
+export function browserTierHistoryKey() {
+  return JSON.stringify({ screen: v6screen, mode: v6mode, scope: v6scope, collection: v6cid,
+    tab: tierLists.v6tab || 'auto', editing: !!tierLists.v61editing,
+    pick: tierLists.v6pick ? { ...tierLists.v6pick, ids: [...tierLists.v6pick.ids] } : null });
+}
+
+export function restoreBrowserTierHistoryKey(value: string) {
+  try {
+    const state = JSON.parse(value) as { screen?: string; mode?: string; scope?: string; collection?: string; tab?: string; editing?: boolean; pick?: { type: string; ids: string[]; scope: string } | null };
+    if (state.screen) v6screen = state.screen;
+    if (state.mode) v6mode = state.mode;
+    if (state.scope !== undefined) v6scope = state.scope;
+    if (state.collection !== undefined) v6cid = state.collection;
+    if (state.tab) tierLists.v6tab = state.tab;
+    if (state.editing !== undefined) tierLists.v61editing = state.editing;
+    if (state.pick !== undefined) tierLists.v6pick = state.pick;
+  } catch {
+    // Ignore malformed route keys and let the normal screen state render.
+  }
+}
+
 export const v6id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const v6save = () => {

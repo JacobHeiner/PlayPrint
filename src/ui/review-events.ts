@@ -71,7 +71,7 @@ import {
   settingsState,
   toggleThemeDisclosure,
 } from './settings.js';
-import { ppMissing, render } from './shell.js';
+import { navigateBrowserBack, ppMissing, render } from './shell.js';
 import { refreshBonus, tierLists, v625back, v625stash, v6game } from './tier-lists.js';
 
 function val(key: string, review: ReviewDraft = reviewSession.d) {
@@ -192,6 +192,7 @@ export function attachReviewEventHandlers() {
       }
       if (b.hasAttribute('data-reviewback')) {
         e.stopImmediatePropagation();
+        if (navigateBrowserBack()) return;
         navigation.page = 'library';
         render();
         window.scrollTo(0, reviewView.reviewScroll);
@@ -269,6 +270,7 @@ export function attachReviewEventHandlers() {
       if (b.hasAttribute('data-profileback')) {
         e.stopImmediatePropagation();
         if (v625back()) return;
+        if (navigateBrowserBack()) return;
         navigation.page = 'profile';
         navigation.section = '';
         render();
@@ -291,6 +293,7 @@ export function attachReviewEventHandlers() {
         }
         navigation.page = b.dataset.shell as Page;
         navigation.section = '';
+        navigation.routeKey = '';
         sync();
         window.scrollTo(0, 0);
       } else if (b.dataset.section) {
@@ -301,6 +304,7 @@ export function attachReviewEventHandlers() {
         } else {
           navigation.section = b.dataset.section;
           navigation.page = 'section';
+          navigation.routeKey = '';
           if (navigation.section === 'Rankings') resetRankingsView();
           if (navigation.section === 'Settings') {
             settingsState.prefEditing = false;

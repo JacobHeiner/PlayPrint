@@ -15,7 +15,10 @@ import { profilePage } from './profile.js';
 import { pp635log } from './release-notes.js';
 import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, saveDraft, savedReviewPage, stickyQuestions, summary, scoreAdjustment, scoreCalculation, scoreConfirmation, sync, weights, writing, writtenPage, } from './reviews.js';
 import { applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
-import { tierLists, v624tips } from './tier-lists.js';
+import { browserTierHistoryKey, restoreBrowserTierHistoryKey, tierLists, v624tips } from './tier-lists.js';
+import { restoreExploreHistory } from './explore.js';
+import { restorePublicProfileHistory } from './public-profile.js';
+import { createBrowserHistoryCoordinator } from '../state/browser-history.js';
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
 }
@@ -26,10 +29,140 @@ function screenIdentity() {
         ? 'onboarding'
         : JSON.stringify([
             navigation.page,
-            navigation.section,
+            navigation.page === 'section' ? navigation.section : '',
+            ['explore', 'publicprofile', 'gameprofile'].includes(navigation.page) ? navigation.routeKey : '',
+            ['reviewdetail', 'writtenlist', 'writtenfull'].includes(navigation.page) ? navigation.selectedReview : '',
+            navigation.page === 'gameprofile' ? navigation.pp654Game?.id || '' : '',
             navigation.page === 'review' ? reviewSession.stage : '',
             navigation.page === 'review' && reviewSession.stage === 'group' ? reviewSession.g : null,
+            navigation.page === 'review' ? reviewSession.settings : false,
+            navigation.page === 'section' && ['Rankings', 'Game Shelf'].includes(navigation.section)
+                ? browserTierHistoryKey()
+                : '',
         ]);
+}
+const browserHistory = createBrowserHistoryCoordinator({
+    history: window.history,
+    storage: window.sessionStorage,
+    getUrl: () => window.location.href,
+    getScroll: () => window.scrollY,
+    onPop: restoreBrowserRoute,
+});
+function browserRouteData() {
+    return {
+        page: navigation.page,
+        section: navigation.section,
+        routeKey: navigation.routeKey,
+        selectedReview: navigation.selectedReview,
+        game: navigation.pp654Game ? { id: navigation.pp654Game.id, name: navigation.pp654Game.name, meta: navigation.pp654Game.meta, cover: navigation.pp654Game.cover } : null,
+        gameOrigin: navigation.pp654Origin,
+        gameScroll: navigation.pp654Scroll,
+        gameTab: navigation.pp654Tab,
+        gameReviewReturn: navigation.pp654ReviewReturn,
+        reviewStage: reviewSession.stage,
+        reviewGroup: reviewSession.g,
+        reviewSettings: reviewSession.settings,
+        onboarding: settingsState.onboarding,
+        tierKey: navigation.page === 'section' && ['Rankings', 'Game Shelf'].includes(navigation.section)
+            ? browserTierHistoryKey()
+            : '',
+    };
+}
+function openDialogIds() {
+    return [...document.querySelectorAll('dialog[open]')].map(dialog => {
+        if (!dialog.dataset.ppHistoryId)
+            dialog.dataset.ppHistoryId = `overlay-${Math.random().toString(36).slice(2)}`;
+        return dialog.dataset.ppHistoryId;
+    });
+}
+function syncBrowserRoute() {
+    const overlays = openDialogIds();
+    const route = screenIdentity();
+    const identity = overlays.length ? `${route}|overlay:${overlays.join('/')}` : route;
+    const entry = { identity, data: browserRouteData(), overlays, scroll: window.scrollY };
+    if (browserHistory.started)
+        browserHistory.sync(entry);
+    else
+        browserHistory.start(entry);
+}
+function restoreBrowserRoute(entry) {
+    browserRouteRestored = true;
+    const wanted = new Set(entry.overlays);
+    document.querySelectorAll('dialog[open]').forEach(dialog => {
+        if (!wanted.has(dialog.dataset.ppHistoryId || '')) {
+            if (typeof dialog.requestClose === 'function')
+                dialog.requestClose();
+            else {
+                const cancel = new Event('cancel', { cancelable: true });
+                dialog.dispatchEvent(cancel);
+                if (!cancel.defaultPrevented)
+                    dialog.close();
+            }
+        }
+    });
+    const routeIdentity = entry.identity.replace(/\|overlay:.*$/, '');
+    if (screenIdentity() === routeIdentity) {
+        const open = new Set(openDialogIds());
+        if ([...wanted].some(id => !open.has(id)))
+            browserHistory.replaceCurrent({ identity: routeIdentity, data: entry.data, overlays: [], scroll: entry.scroll });
+        return;
+    }
+    const data = entry.data;
+    navigation.page = data.page;
+    navigation.section = String(data.section || '');
+    navigation.routeKey = String(data.routeKey || '');
+    navigation.selectedReview = typeof data.selectedReview === 'string' ? data.selectedReview : null;
+    navigation.pp654Game = data.game && typeof data.game === 'object' ? data.game : null;
+    navigation.pp654Origin = data.gameOrigin || 'browse';
+    navigation.pp654Scroll = Number(data.gameScroll || 0);
+    navigation.pp654Tab = String(data.gameTab || 'Global');
+    navigation.pp654ReviewReturn = !!data.gameReviewReturn;
+    settingsState.onboarding = !!data.onboarding;
+    if (navigation.page === 'review') {
+        reviewSession.stage = data.reviewStage;
+        reviewSession.g = Number(data.reviewGroup || 0);
+        reviewSession.settings = !!data.reviewSettings;
+    }
+    if (navigation.page === 'explore')
+        restoreExploreHistory(navigation.routeKey);
+    if (navigation.page === 'publicprofile')
+        restorePublicProfileHistory(navigation.routeKey);
+    if (navigation.page === 'section' && ['Rankings', 'Game Shelf'].includes(navigation.section))
+        restoreBrowserTierHistoryKey(String(data.tierKey || ''));
+    render();
+    requestAnimationFrame(() => window.scrollTo({ top: entry.scroll, behavior: 'instant' }));
+}
+let browserRouteRestored = false;
+export function hasRestoredBrowserRoute() {
+    return browserRouteRestored;
+}
+export function navigateBrowserBack() {
+    return browserHistory.back();
+}
+let browserHistoryInstalled = false;
+function installBrowserHistory() {
+    if (browserHistoryInstalled)
+        return;
+    browserHistoryInstalled = true;
+    if ('scrollRestoration' in window.history)
+        window.history.scrollRestoration = 'manual';
+    syncBrowserRoute();
+    window.addEventListener('popstate', event => browserHistory.pop(event.state));
+    let scrollFrame = 0;
+    window.addEventListener('scroll', () => {
+        if (scrollFrame)
+            return;
+        scrollFrame = requestAnimationFrame(() => {
+            scrollFrame = 0;
+            browserHistory.updateScroll();
+        });
+    }, { passive: true });
+    new MutationObserver(() => syncBrowserRoute()).observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['open'],
+    });
 }
 function entrancePolicy(anim) {
     let screen = screenIdentity(), same = screen === lastRenderScreen;
@@ -46,6 +179,7 @@ export function render(anim = '') {
     const previousTabName = previousTab?.dataset.shell;
     const previousTabRect = previousTab?.getBoundingClientRect();
     renderPage(anim);
+    syncBrowserRoute();
     const nextTab = root.querySelector('.shellnav button.active');
     if (previousTabRect && nextTab && previousTabName !== nextTab.dataset.shell &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -368,6 +502,7 @@ function ppKeyboard() {
         a.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 export function attachShellHandlers() {
+    installBrowserHistory();
     attachExploreHandlers();
     attachFeedbackHandler();
     window.visualViewport?.addEventListener('resize', ppKeyboard);

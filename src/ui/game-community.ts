@@ -19,7 +19,7 @@ import { paintGameMetadata, pp654Open } from './discovery.js';
 import { esc, pp644date, v61dialog } from './dom.js';
 import { pp656Card } from './feed.js';
 import { beginSharedReview, fmt, ringReveal, scoreStyle } from './reviews.js';
-import { render } from './shell.js';
+import { navigateBrowserBack, render } from './shell.js';
 import { v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
 
 let pp654Epoch = 0;
@@ -169,6 +169,7 @@ export function attachGameCommunityActions() {
       );
       if (!b) return;
       if (b.hasAttribute('data-reviewback')) {
+        if (navigateBrowserBack()) return;
         if (!navigation.pp654ReviewReturn) return;
         navigation.pp654ReviewReturn = false;
         e.stopImmediatePropagation();
@@ -192,6 +193,7 @@ export function attachGameCommunityActions() {
         game = navigation.pp654Game;
       if (!game) return;
       if (action === 'back') {
+        if (navigateBrowserBack()) return;
         navigation.page = navigation.pp654Origin!;
         render();
         window.scrollTo(0, navigation.pp654Scroll);
