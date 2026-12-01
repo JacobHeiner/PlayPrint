@@ -7,3 +7,6 @@ Every user-facing change, including small fixes and visual changes, must increme
 
 ## Mandatory release checklist
 For every user-facing update, increment the version in index.html (title, stylesheet URLs, import map and main module URL), and prepend the matching version and accurate changes to pp635log in app/ui/release-notes.js. Verify both versions match on the committed branch. The badge and welcome popup depend on pp635log. Preserve once-per-release lastWelcome behavior. Do not report completion before these checks; disclose whether live testing was performed.
+
+## Public release notes policy
+All in-app release notes, version history entries and update/welcome popups are public-facing. Describe only user-visible features, fixes, visual improvements and experience changes in plain language. Never include Firebase, database or infrastructure details, technology stack or service names, deployment status or instructions, commands, internal implementation notes, testing notes, or reminders and instructions for the owner. Keep those details in developer documentation, commit messages or private handoff reports instead. Apply this policy to every release and keep source and generated notes synchronized. Documentation-only changes that do not affect the app do not require an app version increment.
