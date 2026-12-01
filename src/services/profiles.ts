@@ -453,6 +453,10 @@ export function registerFeedAvatars() {
             if (name.closest<HTMLElement>('[data-651open]')?.dataset['651open'] === uid && p?.displayName &&
                 name.textContent !== p.displayName) name.textContent = p.displayName;
           }
+          for (const name of document.querySelectorAll<HTMLElement>('[data-feed-review-author]')) {
+            if (name.closest<HTMLElement>('[data-more-reviews]')?.dataset.moreReviews === uid && p?.displayName &&
+                name.textContent !== p.displayName) name.textContent = p.displayName;
+          }
           document.querySelectorAll<HTMLElement>('[data-pp685-avatar]').forEach((el) => {
             if (el.dataset.pp685Avatar === uid && p) {
               const t = document.createElement('template');

@@ -424,6 +424,11 @@ export function registerFeedAvatars() {
                         name.textContent !== p.displayName)
                         name.textContent = p.displayName;
                 }
+                for (const name of document.querySelectorAll('[data-feed-review-author]')) {
+                    if (name.closest('[data-more-reviews]')?.dataset.moreReviews === uid && p?.displayName &&
+                        name.textContent !== p.displayName)
+                        name.textContent = p.displayName;
+                }
                 document.querySelectorAll('[data-pp685-avatar]').forEach((el) => {
                     if (el.dataset.pp685Avatar === uid && p) {
                         const t = document.createElement('template');

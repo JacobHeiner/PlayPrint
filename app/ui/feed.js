@@ -126,7 +126,7 @@ function pp679Extras(id, comments = false) {
                 '"><span class="commentPreviewHeading">Comments <span class="commentPreviewCount">' + commentIcon() + '</span></span><span class="pp679preview"><span class="commentPreviewAvatar" hidden></span><span class="commentPreviewText">Share your thoughts</span></span></button>'
             : ''));
 }
-export function pp656Card(x, expanded = false, history = false) {
+export function pp656Card(x, expanded = false, history = false, footer = '') {
     let id = x.local
         ? x.type === 'review'
             ? x.id
@@ -201,7 +201,7 @@ export function pp656Card(x, expanded = false, history = false) {
             : '') +
         '</div>' +
         ((expanded || history) && x.type === 'review' ? pp679Extras(id, expanded) : '') +
-        '</article>');
+        footer + '</article>');
 }
 function pp682Breakdown(x) {
     if (x.local) {

@@ -2,7 +2,7 @@ import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySign
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
-import { friendsOrder, newest, reviewWeek } from '../domain/feed-order.js';
+import { additionalFriendReviews, friendsOrder, newest, reviewWeek } from '../domain/feed-order.js';
 import { activityPost, ReviewPager } from './review-feeds.js';
 import { clearViewedFeedHighlights, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
@@ -12,7 +12,7 @@ import { canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.j
 import { pp654Cover } from '../ui/game-artwork.js';
 import { pp660Search, pp661Rows } from '../ui/game-search.js';
 import { readPref, writePref } from './preferences.js';
-import { db, fs, pp651Refresh, pp651SearchRun, profileConnection, socialState, } from './profiles.js';
+import { db, fs, pp651Refresh, pp651SearchRun, profileConnection, publicDisplayName, socialState, } from './profiles.js';
 import { pp672Watch, pp677PickerInit } from './reactions.js';
 import { community, session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
@@ -109,6 +109,7 @@ const accepted = new Map();
 let friendKey = '';
 let contentObserver;
 let applying = false;
+const friendReviewPresentations = new WeakMap();
 function cacheFor(tab) {
     if (tab === 'Friends') {
         const key = JSON.stringify([[...socialState.following].sort(), [...socialState.followers].sort()]);
@@ -216,9 +217,43 @@ export function pp652FeedRender() {
             calculatedScore: calculatedScore(review), personalAdjustment: personalAdjustment(review), finalScore: score(review),
         }));
         const { latest, older } = friendsOrder(source, own, !fallback && cache.more);
-        const tail = older.length && (fallback || cache.pager.friendHeadsDone);
-        cards = latest.map(row => pp656Card(row)).join('') +
-            (tail ? (latest.length ? divider : '') + older.map(row => pp656Card(row)).join('') : '');
+        const tail = fallback || cache.pager.friendHeadsDone ? older : [];
+        let presentation = friendReviewPresentations.get(el);
+        if (!presentation) {
+            presentation = { available: new Map(), revealed: new Map() };
+            friendReviewPresentations.set(el, presentation);
+        }
+        const { revealed } = presentation;
+        const available = additionalFriendReviews(latest, tail, Date.now());
+        presentation.available = available;
+        const insertedByAuthor = new Map();
+        const remaining = tail.filter(row => {
+            const author = row.authorId;
+            if (!revealed.get(author)?.has(row.postId))
+                return true;
+            let inserted = insertedByAuthor.get(author);
+            if (!inserted)
+                insertedByAuthor.set(author, inserted = []);
+            inserted.push(row);
+            return false;
+        });
+        cards = latest.map(row => {
+            const author = row.authorId;
+            const ids = revealed.get(author);
+            const count = available.get(author)?.length ?? 0;
+            if (ids) {
+                const inserted = insertedByAuthor.get(author) ?? [];
+                return pp656Card(row) + '<div data-revealed-reviews="' + esc(author) + '">' +
+                    inserted.map(review => pp656Card(review)).join('') + '</div>';
+            }
+            const button = count ? '<button type="button" class="feed-more-reviews" data-more-reviews="' +
+                esc(author) + '">' + count + (count === 1 ? ' more review from ' : ' more reviews from ') +
+                '<span data-feed-review-author>' + esc(publicDisplayName(row)) + '</span></button>' : '';
+            return pp656Card(row, false, false, button);
+        }).join('');
+        if (remaining.length)
+            cards += (latest.length ? divider : '') +
+                remaining.map(row => pp656Card(row)).join('');
     }
     else {
         const ordered = tab === 'Global' ? rows.sort(newest) :
@@ -351,6 +386,7 @@ async function applyNewReviews() {
         const activeList = document.getElementById('pp652feed');
         if (!activeList)
             return;
+        friendReviewPresentations.delete(activeList);
         pp652FeedRender();
         await scrollToFeedTop(tab, activeList);
         if (activeList.isConnected && pp655Tab === tab)
@@ -660,12 +696,46 @@ export function registerSharedCatalog() {
     community.addGame = pp652Add;
     community.searchSharedGames = searchSharedGames;
 }
+function revealFriendReviews(button) {
+    const list = button.closest('#pp652feed');
+    if (!list || pp655Tab !== 'Friends' || applying)
+        return;
+    const presentation = friendReviewPresentations.get(list);
+    const author = button.dataset.moreReviews;
+    const reviews = presentation?.available.get(author);
+    if (!presentation || !reviews || presentation.revealed.has(author))
+        return;
+    const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+    const recent = reviews.filter(review => review.time >= cutoff);
+    const scroll = window.scrollY;
+    const restoreFocus = document.activeElement === button;
+    const startHeight = button.getBoundingClientRect().height;
+    if (recent.length)
+        presentation.revealed.set(author, new Set(recent.map(review => review.postId)));
+    pp652FeedRender();
+    const group = [...list.querySelectorAll('[data-revealed-reviews]')]
+        .find(element => element.dataset.revealedReviews === author);
+    if (restoreFocus)
+        group?.previousElementSibling?.querySelector('.pp656author')
+            ?.focus({ preventScroll: true });
+    if (group && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const height = group.getBoundingClientRect().height;
+        group.animate([
+            { height: Math.min(startHeight, height) + 'px', overflow: 'clip', opacity: 0 },
+            { height: height + 'px', overflow: 'clip', opacity: 1 },
+        ], { duration: 250, easing: 'ease-out' });
+    }
+    window.scrollTo({ top: scroll, behavior: 'instant' });
+}
 export function attachFeedSyncAndDelete() {
     community.requireAccount = () => gate('Sign in to continue');
     document.addEventListener('click', event => {
         const target = event.target;
         if (target.closest('[data-popular-sort]'))
             openPopularSort();
+        const moreReviews = target.closest('[data-more-reviews]');
+        if (moreReviews)
+            revealFriendReviews(moreReviews);
         if (target.closest('[data-feed-new]'))
             void applyNewReviews();
         if (target.closest('[data-feed-page]')) {

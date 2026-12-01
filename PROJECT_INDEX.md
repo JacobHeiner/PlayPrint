@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.5 Review Details Refinement
+## Current release: V6.11.6 Recent Review Discovery
+
+- The Friends feed groups additional reviews from its loaded pages using a rolling 48 hour window. Revealing moves those cards in the current feed view without changing stored reviews or pagination.
+- The chronological section shows at most the viewer’s latest review.
+
+## Previous release: V6.11.5 Review Details Refinement
 
 - `src/ui/reviews.ts` renders the shared Category Breakdown control for personal, friend, and public review details. It starts collapsed, animates open and closed, and keeps engagement controls and review actions outside the panel.
 

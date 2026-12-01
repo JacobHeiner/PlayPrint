@@ -4,16 +4,40 @@ export function newest(a, b) {
 }
 export function friendsOrder(rows, own = [], more = false) {
     const authors = new Set();
+    const seen = new Set();
     const latest = [];
     const older = [];
     for (const row of [...rows].sort(newest)) {
+        if (row.postId && seen.has(row.postId))
+            continue;
+        if (row.postId)
+            seen.add(row.postId);
         const author = row.authorId;
         (authors.has(author) ? older : latest).push(row);
         authors.add(author);
     }
     const last = older.at(-1);
-    const visibleOwn = more ? own.filter(row => last && newest(row, last) <= 0) : own;
+    const newestOwn = [...own].sort(newest).slice(0, 1);
+    const visibleOwn = more ? newestOwn.filter(row => last && newest(row, last) <= 0) : newestOwn;
     return { latest, older: [...older, ...visibleOwn].sort(newest) };
+}
+export function additionalFriendReviews(latest, older, now) {
+    const cutoff = now - 48 * 60 * 60 * 1000;
+    const eligible = new Set(latest.filter(row => row.authorId && row.time >= cutoff && row.time <= now)
+        .map(row => row.authorId));
+    const groups = new Map();
+    for (const row of older) {
+        const author = row.authorId;
+        if (!author || row.local || row.type !== 'review' || !row.postId ||
+            !eligible.has(author) || row.time < cutoff || row.time > now)
+            continue;
+        const group = groups.get(author);
+        if (group)
+            group.push(row);
+        else
+            groups.set(author, [row]);
+    }
+    return groups;
 }
 export function popularOrder(cutoff) {
     return (a, b) => Number(b.time >= cutoff) - Number(a.time >= cutoff) ||

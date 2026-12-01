@@ -686,3 +686,34 @@ html {
 .popular-sort-grid button[aria-pressed='true'] { outline: 2px solid var(--themeAccent); }
 
 .privacy-tabs:not(.privacy-ready)::before { visibility: hidden; }
+
+#pp652feed .feed-more-reviews {
+  display: block;
+  max-width: 100%;
+  min-height: 36px;
+  margin: 0 auto;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: light-dark(#175cb8, #98c5ff);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transition: transform 150ms ease;
+}
+
+#pp652feed .feed-more-reviews:active {
+  transform: scale(.97);
+}
+
+#pp652feed [data-revealed-reviews] {
+  display: flow-root;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pp652feed .feed-more-reviews {
+    transition: none;
+  }
+}

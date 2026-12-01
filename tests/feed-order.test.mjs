@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { friendsOrder, newest, popularOrder, reviewWeek } from '../app/domain/feed-order.js';
+import { additionalFriendReviews, friendsOrder, newest, popularOrder, reviewWeek } from '../app/domain/feed-order.js';
 
-const review = (postId, authorId, time, feedLikes = 0) => ({ postId, authorId, time, feedLikes });
+const review = (postId, authorId, time, feedLikes = 0) => ({ postId, authorId, time, feedLikes, type: 'review' });
 
 test('Friends shows each author’s latest review before additional reviews', () => {
   const a = review('a', 'anna', 105);
@@ -29,7 +29,7 @@ test('Popular ranks recent reviews before older ones and breaks likes ties by pu
     [moreLiked, newer, recent, older]);
 });
 
-test('Friends merges your reviews by date below friend heads and within the loaded page', () => {
+test('Friends merges only your latest review by date below friend heads', () => {
   const head = review('head', 'anna', 120);
   const otherHead = review('other', 'bo', 70);
   const older = review('older', 'anna', 90);
@@ -39,5 +39,30 @@ test('Friends merges your reviews by date below friend heads and within the load
   assert.deepEqual(friendsOrder([head, otherHead, older], own, true),
     { latest: [head, otherHead], older: [ownRecent, older] });
   assert.deepEqual(friendsOrder([head, otherHead, older], own),
-    { latest: [head, otherHead], older: [ownRecent, older, ownOld] });
+    { latest: [head, otherHead], older: [ownRecent, older] });
+});
+
+
+test('Additional friend reviews use distinct loaded IDs and a rolling 48 hour window', () => {
+  const now = 4 * reviewWeek;
+  const cutoff = now - 48 * 60 * 60 * 1000;
+  const a = review('a', 'anna', now - 100);
+  const b = review('b', 'bo', now - 200);
+  const c = review('c', 'cam', now - 300);
+  const old = review('old', 'anna', cutoff - 1);
+  const boundary = review('boundary', 'anna', cutoff);
+  const recent = review('recent', 'anna', now - 1000);
+  const other = review('other', 'bo', now - 2000);
+  const own = { ...review('own', 'me', now - 400), local: true };
+  const { latest, older } = friendsOrder([{ ...recent }, a, b, c, old, boundary, recent, other], [own]);
+  assert.deepEqual(latest, [a, b, c]);
+  assert.deepEqual(older, [own, recent, other, boundary, old]);
+  assert.deepEqual([...additionalFriendReviews(latest, older, now)], [
+    ['anna', [recent, boundary]],
+    ['bo', [other]],
+  ]);
+  assert.deepEqual([...additionalFriendReviews(latest, older, now + 1)], [
+    ['anna', [recent]],
+    ['bo', [other]],
+  ]);
 });

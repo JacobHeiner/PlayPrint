@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.6', 'Recent Review Discovery', [
+            'See when a friend has more recent reviews and reveal them right below their newest review.',
+            'Keep your Friends feed focused by showing only your newest review.',
+        ]],
     ['6.11.5', 'Review Details Refinement', [
             'Keep reactions and comments visible while the Category Breakdown is collapsed by default on review details.',
             'Expand or collapse category scores smoothly whenever you want to see the full breakdown.',

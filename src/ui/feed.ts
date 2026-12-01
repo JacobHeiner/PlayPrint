@@ -189,7 +189,7 @@ function pp679Extras(id: string, comments = false) {
   );
 }
 
-export function pp656Card(x: ActivityPost, expanded = false, history = false) {
+export function pp656Card(x: ActivityPost, expanded = false, history = false, footer = '') {
   let id = x.local
     ? x.type === 'review'
       ? x.id
@@ -271,7 +271,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false) {
       : '') +
     '</div>' +
     ((expanded || history) && x.type === 'review' ? pp679Extras(id!, expanded) : '') +
-    '</article>'
+    footer + '</article>'
   );
 }
 
