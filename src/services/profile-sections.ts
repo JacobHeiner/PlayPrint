@@ -21,7 +21,12 @@ function section(fs: FirestoreApi, db: Firestore, uid: string, name: ProfileSect
 }
 
 export function audienceOf(value: unknown): Audience {
-  return audiences.find(audience => audience === value) ?? 'public';
+  if (value == null) return 'public';
+  return audiences.find(audience => {
+    if (Array.isArray(value)) return value.includes(audience);
+    if (typeof value === 'object') return (value as Record<string, unknown>)[audience] === true;
+    return audience === value;
+  }) ?? 'private';
 }
 
 function gameIds(raw: unknown): string[] {

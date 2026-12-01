@@ -1,4 +1,5 @@
 import { errorCode } from './firebase-types.js';
+import { audienceOf } from './profile-sections.js';
 let rulesAvailable = false;
 export function activityVisibilitySignal(fs, db) {
     return fs.doc(db, 'apps', 'playprint', 'featureRules', 'activityVisibility');
@@ -19,7 +20,7 @@ export async function activityVisibilityAvailable(fs, db) {
 }
 export async function readActivityAudience(fs, db, uid, name) {
     const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
-    return { audience: (data?.audience ?? 'public'), moving: data?.content?.moving === true };
+    return { audience: audienceOf(data?.audience), moving: data?.content?.moving === true };
 }
 export async function readProtectedActivity(fs, db, uid, name) {
     const archive = fs.collection(activitySectionRef(fs, db, uid, name), 'posts');
@@ -79,8 +80,16 @@ export async function migrateActivityAudience(fs, db, uid, name, audience) {
                     return;
                 const destination = await transaction.get(to);
                 const marker = fs.doc(db, 'apps', 'playprint', 'activityVisibility', candidate.id);
-                if (!destination.exists())
-                    transaction.set(to, old.data());
+                if (!destination.exists()) {
+                    const data = old.data();
+                    // Older public reviews predate the separate calculated and final scores.
+                    if (restoring && data.type === 'review' && data.finalScore == null) {
+                        transaction.set(to, { ...data, calculatedScore: data.score, personalAdjustment: 0, finalScore: data.score });
+                    }
+                    else {
+                        transaction.set(to, data);
+                    }
+                }
                 if (restoring)
                     transaction.delete(marker);
                 else

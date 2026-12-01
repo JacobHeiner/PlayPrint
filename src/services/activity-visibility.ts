@@ -1,7 +1,7 @@
 import { errorCode } from './firebase-types.js';
 import type { ActivityPost } from '../domain/models.js';
 import type { Firestore, FirestoreApi } from './firebase-types.js';
-import type { Audience } from './profile-sections.js';
+import { audienceOf, type Audience } from './profile-sections.js';
 
 export type ActivitySection = 'reviews' | 'activity';
 
@@ -25,7 +25,7 @@ export async function activityVisibilityAvailable(fs: FirestoreApi, db: Firestor
 
 export async function readActivityAudience(fs: FirestoreApi, db: Firestore, uid: string, name: ActivitySection) {
   const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
-  return { audience: (data?.audience ?? 'public') as Audience, moving: data?.content?.moving === true };
+  return { audience: audienceOf(data?.audience), moving: data?.content?.moving === true };
 }
 
 export async function readProtectedActivity(fs: FirestoreApi, db: Firestore, uid: string, name: ActivitySection) {
@@ -85,7 +85,15 @@ export async function migrateActivityAudience(
         if (!old.exists()) return;
         const destination = await transaction.get(to);
         const marker = fs.doc(db, 'apps', 'playprint', 'activityVisibility', candidate.id);
-        if (!destination.exists()) transaction.set(to, old.data());
+        if (!destination.exists()) {
+          const data = old.data();
+          // Older public reviews predate the separate calculated and final scores.
+          if (restoring && data.type === 'review' && data.finalScore == null) {
+            transaction.set(to, { ...data, calculatedScore: data.score, personalAdjustment: 0, finalScore: data.score });
+          } else {
+            transaction.set(to, data);
+          }
+        }
         if (restoring) transaction.delete(marker);
         else transaction.set(marker, { authorId: uid, section: name });
         transaction.delete(from);

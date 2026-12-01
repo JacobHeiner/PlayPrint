@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.10', 'Privacy & Visibility Redesign', [
+            'Choose Private, Friends, or Public with a single control beside each privacy setting.',
+            'See who can view each section at a glance. Changes save as you select them.',
+        ]],
     ['6.11.9', 'Favorites Editor Polish', [
             'Swipe over covers to scroll, or hold a cover before moving it to reorder your favorites.',
             'Open the editor and scroll smoothly into view to see all eight slots.',

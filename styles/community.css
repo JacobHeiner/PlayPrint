@@ -69,7 +69,7 @@
   position: relative;
   overflow-x: clip;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) {
   position: relative;
   isolation: isolate;
   display: grid;
@@ -93,8 +93,8 @@
   transition: transform 360ms cubic-bezier(0.42, 0, 0.22, 1);
   transform: translateX(calc(var(--feed-index, 0) * 100%));
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button,
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button,
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -111,7 +111,7 @@
   border-radius: 12px;
   font-size: 12px;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
   color: #fff !important;
   text-shadow: 0 1px 3px #0009;
 }
@@ -124,25 +124,25 @@
     transition: none;
   }
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) {
   display: grid !important;
   grid-template-columns: repeat(var(--feed-tabs, 3), minmax(0, 1fr)) !important;
   grid-template-rows: 1fr !important;
   width: 100%;
   box-sizing: border-box;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button,
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button,
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
   border: 0 !important;
   outline: 0 !important;
   border-radius: 12px !important;
   position: relative;
   z-index: 1;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs):before {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs):before {
   z-index: 0;
 }
-:is(.pp642home .pp642feedtabs, .pp651search .find-tabs, .v61dialog .privacy-tabs) button.chosen {
+:is(.pp642home .pp642feedtabs, .pp651search .find-tabs) button.chosen {
   color: #101010 !important;
   text-shadow: none !important;
 }
@@ -685,7 +685,126 @@ html {
 .popular-sort-grid svg { width: 18px; height: 18px; }
 .popular-sort-grid button[aria-pressed='true'] { outline: 2px solid var(--themeAccent); }
 
-.privacy-tabs:not(.privacy-ready)::before { visibility: hidden; }
+.privacy-dialog {
+  --privacy-option: 47px;
+  --privacy-padding: 3px;
+  --privacy-width: calc(3 * var(--privacy-option) + 2 * var(--privacy-padding));
+  --privacy-track: #303238;
+  --privacy-icon: #8d9099;
+  width: min(92vw, 520px);
+  box-sizing: border-box;
+}
+
+html[data-theme='light'] .privacy-dialog {
+  --privacy-track: #e6e7ec;
+  --privacy-icon: #606574;
+}
+
+.privacy-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: var(--privacy-width);
+  box-sizing: border-box;
+  margin-inline-start: auto;
+  padding-inline: var(--privacy-padding);
+  margin-block: 16px 5px;
+  color: var(--privacy-icon);
+  text-align: center;
+  font-size: 11px;
+}
+
+.privacy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--privacy-width);
+  align-items: center;
+  column-gap: 8px;
+  padding-block: 8px;
+  border-bottom: 1px solid #8883;
+}
+
+.privacy-row h4,
+.privacy-row p {
+  margin: 0;
+}
+
+.privacy-row h4 {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.privacy-description,
+.privacy-status {
+  font-size: 12px;
+}
+
+.privacy-status {
+  grid-column: 1 / -1;
+}
+
+.privacy-status:not(:empty) {
+  padding-top: 4px;
+}
+
+.privacy-segments {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: var(--privacy-padding);
+  border-radius: 999px;
+  background: var(--privacy-track);
+}
+
+.privacy-segments::before {
+  content: '';
+  position: absolute;
+  inset: var(--privacy-padding) auto var(--privacy-padding) var(--privacy-padding);
+  width: var(--privacy-option);
+  border-radius: 999px;
+  background: var(--themeAccent, var(--accent));
+  transform: translateX(calc(var(--privacy-index, 0) * 100%));
+  transition: transform 200ms ease;
+  pointer-events: none;
+}
+
+.privacy-segments:not(.privacy-ready)::before {
+  visibility: hidden;
+  transition: none;
+}
+
+.privacy-dialog .privacy-segments button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--privacy-icon);
+  opacity: 1;
+  transition: color 200ms ease;
+}
+
+.privacy-dialog .privacy-segments button[aria-pressed='true'] {
+  color: #fff;
+}
+
+.privacy-segments svg {
+  width: 18px;
+  height: 18px;
+}
+
+.privacy-dialog form {
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .privacy-segments::before,
+  .privacy-dialog .privacy-segments button {
+    transition: none;
+  }
+}
 
 #pp652feed .feed-more-reviews {
   display: block;

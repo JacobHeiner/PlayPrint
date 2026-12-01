@@ -10,6 +10,13 @@ test('missing profile section preferences default to public while explicit choic
   assert.equal(audienceOf('public'), 'public');
 });
 
+test('conflicting audience values resolve to the most restrictive selection', () => {
+  assert.equal(audienceOf(['public', 'friends', 'private']), 'private');
+  assert.equal(audienceOf({ public: true, friends: true, private: false }), 'friends');
+  assert.equal(audienceOf(['public']), 'public');
+  assert.equal(audienceOf({ public: false }), 'private');
+});
+
 test('shared tier list data retains all assigned games and excludes draft-only games', () => {
   const shared = sharedLists('tierLists', [{
     id: 'custom-1', name: 'Favorites',

@@ -14,7 +14,15 @@ function section(fs, db, uid, name) {
     return fs.doc(db, 'apps', 'playprint', 'profileSections', uid, 'sections', name);
 }
 export function audienceOf(value) {
-    return audiences.find(audience => audience === value) ?? 'public';
+    if (value == null)
+        return 'public';
+    return audiences.find(audience => {
+        if (Array.isArray(value))
+            return value.includes(audience);
+        if (typeof value === 'object')
+            return value[audience] === true;
+        return audience === value;
+    }) ?? 'private';
 }
 function gameIds(raw) {
     if (!Array.isArray(raw))

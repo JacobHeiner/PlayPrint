@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.9 Favorites Editor Polish
+## Current release: V6.11.10 Privacy & Visibility Redesign
+
+- The Privacy dialog uses one inline audience control per section and saves through the existing Firestore sharing paths.
+- An activity audience change stays in progress until the public and protected copies finish moving. An interrupted move can be resumed from Privacy.
+
+## Previous release: V6.11.9 Favorites Editor Polish
 
 - Swipes over covers can scroll the profile. Touch dragging takes over after a long press and keeps the initial touch target in place while the preview reorders.
 - Opening the editor brings the grid into view. Confirming makes the localized particle burst more visible.
