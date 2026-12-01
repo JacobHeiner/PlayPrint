@@ -1,5 +1,12 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11', 'Your Games, Your Score', [
+            'Set a Personal Adjustment after the score calculation. Category ratings and weights remain unchanged, and the final score drives overall rankings and community scores.',
+            'Review details show the calculated score, adjustment, final score, and a matching score chart.',
+            'Personal and public profile headers, favorites, currently playing cards, rankings, and colored shared tier lists use the same profile styling and game links.',
+            'Game titles stay on one line in cards and scale responsively in review and game detail headings.',
+            'Deploy the included Firestore rules before publishing adjusted reviews.',
+        ]],
     ['6.10.3', 'Profile Sharing', [
             'Choose Private, Friends, or Public separately for Backlog, saved Tier Lists, Game Shelf, Reviews, and Play Activity when the updated Firestore rules are enabled.',
             'Keep existing reviews and activity public until you decide to change them. Reviews shared with Friends or kept Private stay out of public rankings and community scores.',

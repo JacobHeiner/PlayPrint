@@ -13,7 +13,7 @@ import { attachExploreHandlers, explorePage, mountExplorePage } from './explore.
 import { ico, ppMissingKeys } from './icons.js';
 import { profilePage } from './profile.js';
 import { pp635log } from './release-notes.js';
-import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, saveDraft, savedReviewPage, stickyQuestions, summary, sync, weights, writing, writtenPage, } from './reviews.js';
+import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, saveDraft, savedReviewPage, stickyQuestions, summary, scoreAdjustment, scoreCalculation, scoreConfirmation, sync, weights, writing, writtenPage, } from './reviews.js';
 import { applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
 import { tierLists, v624tips } from './tier-lists.js';
 function val(key, review = reviewSession.d) {
@@ -176,6 +176,18 @@ function renderPage(anim = '') {
                         : navigation.page === 'writtenlist' || navigation.page === 'writtenfull'
                             ? writtenPage()
                             : profilePage());
+        return;
+    }
+    if (reviewSession.stage === 'calculating') {
+        root.innerHTML = nav + scoreCalculation();
+        return;
+    }
+    if (reviewSession.stage === 'confirm') {
+        root.innerHTML = nav + scoreConfirmation();
+        return;
+    }
+    if (reviewSession.stage === 'adjust') {
+        root.innerHTML = nav + scoreAdjustment();
         return;
     }
     if (reviewSession.stage === 'overall' &&

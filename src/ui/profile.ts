@@ -171,6 +171,23 @@ export function pp64word(x: { status?: string; action?: string; time?: number },
         x.status;
 }
 
+export function pp64publicPlaying(events: ActivityEvent[]) {
+  const latest = new Map<string, ActivityEvent>();
+  events.slice().sort((a, b) => a.time - b.time)
+    .forEach((event) => latest.set(event.gameId, event));
+  const rows = [...latest.values()].filter(event => event.status === 'Playing').reverse();
+  return rows.length ? `<h3>Currently Playing</h3>${rows.map((event) => `<button class="pp64status" data-656game="${esc(event.gameId)}" data-name="${esc(event.name)}">${pp64mark(event.status)}<span class="pp688statusText"><strong class="pp688action">Currently playing</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(event.gameId, event.name)}</strong></span></span></button>`).join('')}` : '';
+}
+
+export function sharedProfileHeader(name: string, bio: string, avatar: string, controls = '') {
+  return `<div class="row ppSharedProfileHeader" style="justify-content:flex-start;gap:14px">${avatar}<div><h2 style="font-size:22px">${esc(name)}</h2><div class="pp643bio">${esc(bio)}</div></div>${controls}</div>`;
+}
+
+export function sharedProfileNavigation(owner: boolean) {
+  const items = ['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', 'Tier Lists', 'Achievements'];
+  return `<div class="profilegrid">${items.map((item) => `<button ${owner ? `data-section="${item}"` : `data-689section="${item}"`}>${ico(item === 'Game Shelf' ? 'Collections' : item === 'Tier Lists' ? 'Rankings' : item)}${item}</button>`).join('')}</div>`;
+}
+
 let pp688Animations: Map<HTMLElement, Animation>;
 
 let pp688Resize: ResizeObserver;
@@ -289,6 +306,8 @@ export function profilePage() {
             ? pp63Page()
             : navigation.section === 'Rankings'
               ? v6Rank()
+              : navigation.section === 'Tier Lists'
+                ? v6Rank()
               : navigation.section === 'Game Shelf'
                 ? v6Shelf()
                 : navigation.section === 'Play Activity'
@@ -303,7 +322,7 @@ export function profilePage() {
   if (navigation.page === 'feedreview') return pp656Expanded();
   if (navigation.page !== 'profile')
     return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
-  return `<div class="profileview"><div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton" data-64="profile" aria-label="Edit profile">${pp64avatar(pp64profile())}</button><div><h2 style="font-size:22px">${esc(pp64profile().name)}</h2><div class="pp643bio">${esc(pp64profile().bio || '')}</div></div><button class="gear" data-section="Settings" aria-label="Settings">${ico('Settings')}</button></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', 'Achievements'].map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div><h3>All Time Favorites</h3>${favoriteView()}</div>`;
+  return `<div class="profileview">${sharedProfileHeader(pp64profile().name, pp64profile().bio || '', `<button class="pp64avatarButton" data-64="profile" aria-label="Edit profile">${pp64avatar(pp64profile())}</button>`, `<button class="gear" data-section="Settings" aria-label="Settings">${ico('Settings')}</button>`)}${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}<h3>All Time Favorites</h3>${favoriteView()}</div>`;
 }
 
 export function observeProfileStatus() {

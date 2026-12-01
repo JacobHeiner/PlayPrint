@@ -1,24 +1,95 @@
 import { readProtectedActivity } from '../services/activity-visibility.js';
 import { collectionSections, profileSections, readSharedSection, sharedGames, readSharedLists } from '../services/profile-sections.js';
-import { tier } from '../domain/scoring.js';
+import { groups, tier } from '../domain/scoring.js';
 import { scope } from '../services/auth.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { publicFeed } from '../services/community-feed.js';
 import { db, edges, fs, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
 import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
-import { pp643slide } from './activity.js';
+import { pp643slide, pp656Posts } from './activity.js';
 import { esc, v61dialog } from './dom.js';
 import { pp656Card } from './feed.js';
 import { ico } from './icons.js';
-import { pp64mark, pp64word } from './profile.js';
+import { pp64publicPlaying, sharedProfileHeader, sharedProfileNavigation } from './profile.js';
+import { favoriteView } from './settings.js';
 import { render } from './shell.js';
-import { v6game } from './tier-lists.js';
+import { v6colors, v6cover, v6game } from './tier-lists.js';
 let pp689State = null;
 let pp689Origin = null;
 let pp689Section = '';
 let pp689Sort = 'recent';
+let pp689Category = 'overall';
 let pp689Epoch = 0;
+function pp689PostKey(post) {
+    return post.local ? post.id : 'public:' + post.authorId + ':' + (post.postId || post.gameId + ':' + post.time + ':' + post.type);
+}
+function pp689ReviewLink(post) {
+    const id = pp689PostKey(post);
+    pp656Posts.set(id, post);
+    return `<button class="v6publicReview" data-656detail="${esc(id)}">Review</button>`;
+}
+function pp689Rankings() {
+    const reviews = (pp689State?.posts || []).filter(post => post.type === 'review');
+    const options = `<option value="overall" ${pp689Category === 'overall' ? 'selected' : ''}>Overall Score</option>` +
+        groups.map((group, i) => `<option value="g${i}" ${pp689Category === `g${i}` ? 'selected' : ''}>${esc(group.name)} Overall</option>${group.items.map((name, j) => `<option value="d${i}:${j}" ${pp689Category === `d${i}:${j}` ? 'selected' : ''}>${esc(name)}</option>`).join('')}`).join('');
+    const val = (post) => {
+        if (pp689Category === 'overall')
+            return typeof post.score === 'number' ? post.score : null;
+        const [groupPart, itemPart] = pp689Category.slice(1).split(':');
+        const group = post.breakdown?.groups?.[Number(groupPart)];
+        if (!group)
+            return null;
+        if (itemPart === undefined) {
+            const direct = typeof group.direct === 'number' ? group.direct : group.rate;
+            return typeof direct === 'number' ? direct * 20 : null;
+        }
+        const item = group.items?.[Number(itemPart)];
+        return typeof item === 'number' ? item * 20 : null;
+    };
+    const byGame = new Map();
+    for (const post of reviews) {
+        const value = val(post);
+        if (value === null)
+            continue;
+        const id = post.gameId || post.name || '';
+        const entry = byGame.get(id) || { post, values: [] };
+        entry.values.push(value);
+        if (post.time > entry.post.time)
+            entry.post = post;
+        byGame.set(id, entry);
+    }
+    const rows = [...byGame].map(([id, data]) => ({ id, post: data.post, score: data.values.reduce((a, b) => a + b, 0) / data.values.length }))
+        .sort((a, b) => b.score - a.score);
+    return `<div class="v6"><div class="v6tabs v6nav"><button class="on">All Time Rankings</button><button>Category Rankings</button></div><label class="muted" for="publicRankingCategory">Rank by</label><select id="publicRankingCategory" data-689category>${options}</select>${rows.map((row, i) => `<div class="v6rankrow"><span class="v6publicPosition">${i + 1}</span><button class="v6publicGame" data-656game="${esc(row.id)}" data-name="${esc(v6game(row.id).name)}">${v6cover(row.id)}<strong>${gameTitle(row.id, v6game(row.id).name)}</strong></button><span class="v6score">${Math.round(row.score)}%</span>${pp689ReviewLink(row.post)}</div>`).join('') || '<p class="muted">No rated games for this selection.</p>'}</div>`;
+}
+function pp689SharedTierLists(value) {
+    const lists = readSharedLists(value);
+    const reviews = (pp689State?.posts || []).filter(post => post.type === 'review');
+    return `<div class="v6">${lists.map(list => `<section class="ppSharedTierList"><h3>${esc(list.title)}</h3>${list.groups.map(group => {
+        const label = ['S', 'A', 'B', 'C', 'D', 'F'].includes(group.label) ? group.label : 'A';
+        const color = v6colors[label] || v6colors.A;
+        return `<section class="v6tier"><div class="v6tierhead" style="--tier:${color};background:${color}"><b class="v61letter ${label === 'S' ? 'v61gold' : ''}">${esc(group.label || label)}</b><small>${group.games.length} ${group.games.length === 1 ? 'game' : 'games'}</small></div><div class="v6wide">${group.games.map(id => `<div class="v6rankrow"><button class="v6publicGame" data-656game="${esc(id)}" data-name="${esc(v6game(id).name)}">${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong></button>${reviews.find(post => post.gameId === id) ? pp689ReviewLink(reviews.find(post => post.gameId === id)) : ''}</div>`).join('') || '<small class="muted">No games in this tier.</small>'}</div></section>`;
+    }).join('')}</section>`).join('') || '<p class="muted">No saved tier lists.</p>'}</div>`;
+}
+function pp689Statistics() {
+    const reviews = (pp689State?.posts || []).filter(post => post.type === 'review');
+    const statuses = (pp689State?.posts || []).filter(post => post.type === 'status');
+    const mean = (values) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    const average = mean(reviews.flatMap(post => typeof post.score === 'number' ? [post.score] : []));
+    const qualities = new Map();
+    reviews.forEach(post => post.breakdown?.groups?.forEach((group, i) => {
+        groups[i]?.items.forEach((label, j) => {
+            const value = group.items?.[j];
+            if (typeof value === 'number')
+                qualities.set(label, [...(qualities.get(label) || []), value * 20]);
+        });
+    }));
+    const qualityRows = [...qualities].map(([label, values]) => ({ label, value: mean(values) }))
+        .sort((a, b) => b.value - a.value).slice(0, 6);
+    const row = (label, value, color) => `<div class="pp670bar"><div class="row"><strong>${esc(label)}</strong><strong>${value.toFixed(1)}%</strong></div><div class="track"><i class="fill" style="display:block;width:${Math.max(0, Math.min(100, value))}%;background:${color}"></i></div></div>`;
+    return `<div class="pp670stats"><h2>${esc(pp689State?.v?.displayName || 'Player')}'s gaming fingerprint</h2><div class="pp670metrics"><div><strong>${new Set(reviews.map(post => post.gameId)).size}</strong><small>Games reviewed</small></div><div><strong>${average === null ? 'N/A' : average.toFixed(1)}</strong><small>Average score</small></div><div><strong>${new Set(statuses.map(post => post.gameId)).size}</strong><small>Games in play activity</small></div></div><section><h3>Highest rated game qualities</h3><p class="muted">Based on individual category ratings shared with you.</p>${qualityRows.map(item => row(item.label, item.value, '#7662bd')).join('') || '<p class="muted">No shared detailed ratings yet.</p>'}</section></div>`;
+}
 function pp689Page() {
     const s = pp689State, back = '<button class="profileback" data-689back aria-label="Back">' + ico('Back') + '</button>';
     if (!s || !s.v)
@@ -36,7 +107,8 @@ function pp689Page() {
             body = s.sharedError ? '<p>Unable to load this section.</p>' :
                 s.shared === undefined ? '<p>Loading…</p>' :
                     s.shared === null ? '<p class="muted">This section is not shared with you.</p>' :
-                        (sharedSection === 'backlog' ? gameLinks(sharedGames(s.shared.games)) :
+                        (sharedSection === 'backlog' ? gameLinks(sharedGames(s.shared.games)) : sharedSection === 'tierLists' ?
+                            pp689SharedTierLists(s.shared.lists) :
                             readSharedLists(s.shared.lists).map(list => '<section><h3>' + esc(list.title) + '</h3>' +
                                 list.groups.map(group => (group.label ? '<h4>' + esc(group.label) + '</h4>' : '') +
                                     gameLinks(group.games)).join('') + '</section>').join('')) ||
@@ -66,22 +138,10 @@ function pp689Page() {
                     (rows.map((x) => pp656Card(x, false, true)).join('') || empty);
         }
         else if (pp689Section === 'Rankings') {
-            body =
-                (Array.isArray(v.reviewSummary)
-                    ? v.reviewSummary
-                        .slice()
-                        .sort((a, b) => b.score - a.score)
-                        .map((x, i) => '<div class="game row"><strong>' +
-                        (i + 1) +
-                        '. ' +
-                        esc(x.name) +
-                        '</strong><span>' +
-                        esc(x.score) +
-                        ' · ' +
-                        esc(tier(Number(x.score))) +
-                        '</span></div>')
-                        .join('')
-                    : '') || empty;
+            body = pp689Rankings();
+        }
+        else if (pp689Section === 'Statistics') {
+            body = pp689Statistics();
         }
         else if (pp689Section === 'Playprint') {
             body =
@@ -105,84 +165,20 @@ function pp689Page() {
             body +
             '</div>');
     }
-    const latest = posts.filter((x) => x.type === 'status').sort((a, b) => b.time - a.time), status = latest.find((x) => x.status === 'Playing') || latest.find((x) => Date.now() - x.time < 172800000);
-    return ('<div class="profileview pp689public">' +
-        back +
-        '<div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton" data-689photo aria-label="View profile picture">' +
-        pp651Avatar(v) +
-        '</button><div><h2 style="font-size:22px">' +
-        esc(v.displayName || 'Player') +
-        '</h2><div class="pp643bio">' +
-        esc(v.bio || '') +
-        '</div></div>' +
-        (id === scope
-            ? ''
-            : '<button class="pp651follow ' +
-                (socialState.following.has(id) ? 'on' : '') +
-                '" data-651follow="' +
-                esc(id) +
-                '">' +
-                (socialState.following.has(id) ? 'Following' : 'Follow') +
-                '</button>') +
-        '</div>' +
-        (status
-            ? '<button class="pp64status" data-656game="' +
-                esc(status.gameId) +
-                '" data-name="' +
-                esc(status.name) +
-                '">' +
-                pp64mark(status.status) +
-                '<span class="pp688statusText"><strong class="pp688action">' +
-                esc(pp64word(status, true)) +
-                '</strong><span class="pp688viewport"><strong class="pp688title">' +
-                gameTitle(status.gameId, status.name) +
-                '</strong></span></span></button>'
-            : '') +
+    const follow = id === scope ? '' : '<button class="pp651follow ' +
+        (socialState.following.has(id) ? 'on' : '') + '" data-651follow="' + esc(id) + '">' +
+        (socialState.following.has(id) ? 'Following' : 'Follow') + '</button>';
+    const statusEvents = posts.filter((post) => post.type === 'status').map(post => ({
+        gameId: post.gameId, time: post.time, name: post.name || '',
+        status: post.status || ({ 'Started playing': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || ''),
+    }));
+    return '<div class="profileview pp689public">' + back +
+        sharedProfileHeader(v.displayName || 'Player', v.bio || '', `<button class="pp64avatarButton" data-689photo aria-label="View profile picture">${pp651Avatar(v)}</button>`, follow) +
+        pp64publicPlaying(statusEvents) +
         '<div class="profileCounters"><div class="profileCounter" role="button" tabindex="0" data-689section="Reviews"><strong>' +
-        esc(v.reviewCount || 0) +
-        '</strong><span>Reviews</span></div>' +
-        ['Following', 'Followers']
-            .map((k, i) => '<div class="profileCounter" role="button" tabindex="0" data-651list="' +
-            k +
-            '" data-uid="' +
-            esc(id) +
-            '"><strong>' +
-            s.counts[i] +
-            '</strong><span>' +
-            k +
-            '</span></div>')
-            .join('') +
-        '</div><div class="profilegrid">' +
-        [
-            'Reviews',
-            'Rankings',
-            'Statistics',
-            'Playprint',
-            'Backlog',
-            'Play Activity',
-            'Game Shelf',
-            'Tier Lists',
-            'Achievements',
-        ]
-            .map((n) => '<button data-689section="' +
-            n +
-            '">' +
-            ico(n === 'Game Shelf' ? 'Collections' : n === 'Tier Lists' ? 'Rankings' : n) +
-            n +
-            '</button>')
-            .join('') +
-        '</div><h3>All Time Favorites</h3><div class="favoritegrid">' +
-        Array.from({ length: 4 }, (_, i) => {
-            const n = Array.isArray(v.favorites) ? v.favorites[i] : null;
-            return ('<div class="pp668favslot"><button class="favoritecase ' +
-                (n ? 'filled' : '') +
-                '" ' +
-                (n ? 'data-656game="' + esc(n) + '" data-name="' + esc(v6game(n).name) + '"' : 'disabled') +
-                '>' +
-                (n ? pp654Cover(n) : '') +
-                '</button></div>');
-        }).join('') +
-        '</div></div>');
+        esc(v.reviewCount || 0) + '</strong><span>Reviews</span></div>' +
+        ['Following', 'Followers'].map((k, i) => '<div class="profileCounter" role="button" tabindex="0" data-651list="' + k + '" data-uid="' + esc(id) + '"><strong>' + s.counts[i] + '</strong><span>' + k + '</span></div>').join('') +
+        '</div>' + sharedProfileNavigation(false) + '<h3>All Time Favorites</h3>' + favoriteView(v.favorites || [], false) + '</div>';
 }
 export function refreshVisibleProfile() {
     if (navigation.page === 'publicprofile' && pp689State &&
@@ -200,6 +196,7 @@ export async function pp651Open(id, refresh = false) {
     if (!refresh) {
         pp689Section = '';
         pp689Sort = 'recent';
+        pp689Category = 'overall';
     }
     const seq = ++pp689Epoch;
     navigation.page = 'publicprofile';
@@ -284,4 +281,11 @@ export function attachPublicProfileActions() {
         window.scrollTo(0, 0);
         pp643slide();
     }, true);
+    document.addEventListener('change', event => {
+        const select = event.target.closest('[data-689category]');
+        if (!select || navigation.page !== 'publicprofile')
+            return;
+        pp689Category = select.value;
+        render();
+    });
 }

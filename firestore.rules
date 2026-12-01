@@ -186,18 +186,22 @@ service cloud.firestore {
       allow read: if true;
       function validPost() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','note','action','gameId','breakdown'])
+        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','action','gameId','breakdown'])
           && d.authorId == request.auth.uid
           && d.type in ['review','status']
           && d.name is string && d.name.size() <= 160
           && d.displayName is string && d.displayName.size() <= 80
           && d.time is number && d.time <= request.time.toMillis() + 300000
           && d.score is number && d.score >= 0 && d.score <= 102
+          && (d.type != 'review' || (d.keys().hasAll(['calculatedScore','personalAdjustment','finalScore'])
+            && d.calculatedScore is number && d.calculatedScore >= 0 && d.calculatedScore <= 102
+            && d.personalAdjustment is int && d.personalAdjustment >= -102 && d.personalAdjustment <= 100
+            && d.finalScore is number && d.finalScore >= 0 && d.finalScore <= 102 && d.score == d.finalScore))
           && d.note is string && d.note.size() <= 5000
           && d.action is string && d.action.size() <= 80
           && d.gameId is string && d.gameId.size() <= 300
           && d.get('breakdown', {}) is map
-          && d.get('breakdown', {}).keys().hasOnly(['overall', 'groups', 'bonus', 'awards']);
+          && d.get('breakdown', {}).keys().hasOnly(['overall', 'groups', 'bonus', 'awards', 'calculatedScore', 'personalAdjustment', 'finalScore']);
       }
       function canPublish() {
         let path = sectionPath(request.auth.uid, activitySection(request.resource.data.type));

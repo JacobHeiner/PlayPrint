@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/stamp-release.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.*",
     "stamp-release": "node scripts/stamp-release.mjs"
   },
   "devDependencies": {

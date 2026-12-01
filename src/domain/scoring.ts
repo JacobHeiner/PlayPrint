@@ -165,7 +165,36 @@ export function calc(x: ReviewDraft): ScoreResult {
   return { base, score: base === null ? null : Math.min(100, base) + bonus(x), groups: result };
 }
 
-export const score = (x: ReviewDraft) => calc(x).score;
+export const calculatedScore = (x: ReviewDraft) => calc(x).score;
+
+export function personalAdjustment(x: ReviewDraft) {
+  const value = x.personalAdjustment;
+  return typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : 0;
+}
+
+export function finalScore(x: ReviewDraft) {
+  const calculated = calculatedScore(x);
+  if (calculated === null) return null;
+  if (x.personalAdjustment === undefined) return calculated;
+  return Math.max(0, Math.min(100, Math.round(calculated) + personalAdjustment(x)));
+}
+
+// Existing consumers use score() for the official overall score. Legacy reviews
+// without adjustment data retain their original calculated score.
+export const score = (x: ReviewDraft) => finalScore(x);
+
+export function storeScoreValues<T extends ReviewDraft>(x: T): T {
+  const calculated = calculatedScore(x);
+  if (calculated === null) return x;
+  const hadAdjustment = typeof x.personalAdjustment === 'number';
+  const adjustment = personalAdjustment(x);
+  x.calculatedScore = calculated;
+  if (hadAdjustment) {
+    x.personalAdjustment = adjustment;
+    x.finalScore = Math.max(0, Math.min(100, Math.round(calculated) + adjustment));
+  } else x.finalScore = calculated;
+  return x;
+}
 
 export const tier = (s: number | null) =>
   s === null ? 'N/A' : s >= 95 ? 'S' : s >= 80 ? 'A' : s >= 70 ? 'B' : s >= 60 ? 'C' : s >= 40 ? 'D' : 'F';

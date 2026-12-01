@@ -38,6 +38,9 @@ import {
   savedReviewPage,
   stickyQuestions,
   summary,
+  scoreAdjustment,
+  scoreCalculation,
+  scoreConfirmation,
   sync,
   weights,
   writing,
@@ -220,6 +223,18 @@ function renderPage(anim = '') {
           : navigation.page === 'writtenlist' || navigation.page === 'writtenfull'
             ? writtenPage()
             : profilePage());
+    return;
+  }
+  if (reviewSession.stage === 'calculating') {
+    root.innerHTML = nav + scoreCalculation();
+    return;
+  }
+  if (reviewSession.stage === 'confirm') {
+    root.innerHTML = nav + scoreConfirmation();
+    return;
+  }
+  if (reviewSession.stage === 'adjust') {
+    root.innerHTML = nav + scoreAdjustment();
     return;
   }
   if (

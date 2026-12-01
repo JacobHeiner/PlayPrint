@@ -1,7 +1,7 @@
 import { pp645contrast } from '../domain/color.js';
 import type { Game } from '../domain/models.js';
 import { balanced, groups, importance } from '../domain/scoring.js';
-import { canonical, catalog, gameKey } from '../services/catalog.js';
+import { canonical, catalog, gameFor, gameKey } from '../services/catalog.js';
 import { pp654Cover } from './game-artwork.js';
 import { readPref } from '../services/preferences.js';
 import { session } from '../services/runtime.js';
@@ -135,30 +135,19 @@ export function favoriteResults(q = '') {
   return pp668FavGrid(rows.filter((x) => canonical(x.name).includes(canonical(q))));
 }
 
-export function favoriteView() {
+export function favoriteView(ids: (string | null)[] = favorites, editable = true) {
   return (
     '<div class="favoritegrid">' +
-    favorites
-      .map(
-        (n, i) =>
-          '<div class="pp668favslot"><button class="favoritecase ' +
-          (n ? 'filled pp656coverframe' : 'pp656coverframe') +
-          '" data-favslot="' +
-          i +
-          '" aria-label="' +
-          (n ? 'Favorite options' : 'Add favorite') +
-          '">' +
-          (n ? pp654Cover(n) : '<span class="plus">+</span>') +
-          '</button>' +
-          (settingsState.favoriteSlot === i && settingsState.pp668FavMode === 'menu'
-            ? '<div class="pp668favpopup"><button data-668fav="view" aria-label="View game">' +
-              pp64svg('M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z') +
-              '</button><button data-668fav="edit" aria-label="Edit favorite">' +
-              pp64svg('M4 20l4-1L20 7l-3-3L5 16z') +
-              '</button></div>'
-            : '') +
-          '</div>',
-      )
+    ids
+      .map((n, i) => {
+        const gameName = n ? gameFor(n)?.name || n : '';
+        const action = editable ? `data-favslot="${i}" aria-label="${n ? 'Favorite options' : 'Add favorite'}"` : n ? `data-656game="${esc(n)}" data-name="${esc(gameName)}" aria-label="Open ${esc(gameName)}"` : 'disabled aria-label="No favorite"';
+        const popup = editable && settingsState.favoriteSlot === i && settingsState.pp668FavMode === 'menu'
+          ? '<div class="pp668favpopup"><button data-668fav="view" aria-label="View game">' +
+            pp64svg('M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z') +
+            '</button><button data-668fav="edit" aria-label="Edit favorite">' + pp64svg('M4 20l4-1L20 7l-3-3L5 16z') + '</button></div>' : '';
+        return `<div class="pp668favslot"><button class="favoritecase ${n ? 'filled pp656coverframe' : 'pp656coverframe'}" ${action}>${n ? pp654Cover(n) : '<span class="plus">+</span>'}</button>${popup}</div>`;
+      })
       .join('') +
     '</div>' +
     (settingsState.favoriteSlot < 0 || settingsState.pp668FavMode === 'menu'

@@ -1,9 +1,10 @@
-import { score } from '../domain/scoring.js';
+import { score, storeScoreValues } from '../domain/scoring.js';
 import { gameKey } from '../services/catalog.js';
 import { readPref, writePref } from '../services/preferences.js';
 const reviewsKey = 'playprint.reviews.v1';
 export const reviewLibrary = { library: [], sort: 'recent' };
 export function persist() {
+    reviewLibrary.library.forEach(storeScoreValues);
     if (!writePref(reviewsKey, reviewLibrary.library))
         alert('Local storage unavailable. Reviews will not survive closing this page.');
 }

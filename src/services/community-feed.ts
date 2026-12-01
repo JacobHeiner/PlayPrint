@@ -9,7 +9,7 @@ import type { FeedTab } from './review-feeds.js';
 import { clearViewedFeedHighlights, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
 import type { ActivityPost, SavedReview } from '../domain/models.js';
-import { score } from '../domain/scoring.js';
+import { calculatedScore, personalAdjustment, score } from '../domain/scoring.js';
 import { auth, gate, scope } from './auth.js';
 import { canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.js';
 import { pp654Cover } from '../ui/game-artwork.js';
@@ -246,6 +246,7 @@ export function pp652FeedRender() {
       ...review, type: 'review', time: review.saved, displayName: pp64profile().name,
       authorId: scope || undefined, postId: scope ? encodeURIComponent(scope + ':review:' + review.id) : review.id,
       local: true, gameId: gameKey(review), score: score(review),
+      calculatedScore: calculatedScore(review), personalAdjustment: personalAdjustment(review), finalScore: score(review),
     }));
     const { latest, older } = friendsOrder(source, own, !fallback && cache.more);
     const tail = older.length && (fallback || cache.pager.friendHeadsDone);
@@ -450,7 +451,7 @@ async function pp652Publish() {
         x?.id && typeof x.name === 'string' && Array.isArray(x.weights) && Array.isArray(x.details) &&
         !deleted.has(x.id)).map(x => ({
         id: 'review:' + x.id, source: reviewsKey, type: 'review',
-        name: x.name, time: x.saved, score: score(x), note: x.note,
+        name: x.name, time: x.saved, score: score(x), calculatedScore: calculatedScore(x), personalAdjustment: personalAdjustment(x), finalScore: score(x), note: x.note,
         action: 'posted a review', gameId: gameKey(x), breakdown: pp667Breakdown(x),
       })),
       ...pp64events().map(x => ({

@@ -1,6 +1,6 @@
 import { categoryIcons } from '../domain/popular-sort.js';
 import { hslRGB } from '../domain/color.js';
-import { activeKeys, balanced, bonus, calc, colors, descriptions, displayEarned, displayGroups, displayMax, groups, labels, name, normalize, num, score, tier, val as reviewRating, } from '../domain/scoring.js';
+import { activeKeys, balanced, bonus, calc, calculatedScore, colors, descriptions, displayEarned, displayGroups, displayMax, groups, labels, name, normalize, num, personalAdjustment, score, tier, val as reviewRating, } from '../domain/scoring.js';
 import { catalog, gameKey } from '../services/catalog.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -122,19 +122,44 @@ export function flyStar(rect) {
         }
     };
 }
-export function reviewRing(x, publicPoints = null) {
-    let z = publicPoints ? publicPoints.map((earned) => ({ earned })) : displayGroups(x), total = z.reduce((a, v) => a + v.earned, 0), offset = 0, shown = publicPoints ? balanced(publicPoints) : displayEarned(x);
-    return `<div class="finalchart"><svg viewBox="0 0 120 120" role="img" aria-label="${x.deep ? 'Weighted category contributions' : 'Overall rating distribution'}"><circle cx="60" cy="60" r="43" fill="none" stroke="#858585" stroke-width="24"/>${z
-        .map((v, i) => {
-        let len = (Math.max(0, Math.min(100, v.earned)) / 100) * 270.18, start = offset;
+export function reviewRing(x, publicPoints = null, publicScore) {
+    const z = publicPoints ? publicPoints.map((earned) => ({ earned })) : displayGroups(x);
+    const shown = publicPoints ? balanced(publicPoints) : displayEarned(x);
+    const calculated = publicScore?.calculated ?? Math.round(calculatedScore(x) ?? 0);
+    const adjustment = publicScore?.adjustment ?? personalAdjustment(x);
+    const final = publicScore?.final ?? Math.max(0, Math.min(100, Math.round(score(x) ?? calculated)));
+    const total = z.reduce((a, v) => a + v.earned, 0);
+    let offset = 0;
+    const chartBase = Math.min(100, calculated);
+    const categories = z.map(v => total ? v.earned * chartBase / total : 0)
+        .map(v => adjustment < 0 ? v * final / Math.max(1, chartBase) : v);
+    const slices = categories.map((earned, i) => {
+        const len = Math.min(270.18, Math.max(0, earned / 100 * 270.18));
+        const start = offset;
         offset += len;
         return `<circle cx="60" cy="60" r="43" fill="none" stroke="${groups[i].color}" stroke-width="24" stroke-dasharray="${len} ${270.18 - len}" stroke-dashoffset="${-start}" transform="rotate(-90 60 60)"/>`;
-    })
-        .join('')}</svg><div><small>${x.deep ? 'Weighted contributions' : 'Overall rating distribution'}</small>${groups.map((q, i) => `<div class="row"><span style="color:${q.color}">${q.name}</span><strong>${shown[i]}</strong></div>`).join('')}<small class="ringBonus">${bonus(x) ? `Bonus +${bonus(x)}` : '&nbsp;'}</small></div></div>`;
+    }).join('');
+    const visibleAdjustment = adjustment > 0 ? Math.max(0, final - chartBase) : 0;
+    const adjustmentLen = Math.min(270.18, Math.max(0, visibleAdjustment / 100 * 270.18));
+    const adjustmentArc = adjustment > 0 ? `<circle cx="60" cy="60" r="43" fill="none" stroke="#d6a72b" stroke-width="24" stroke-dasharray="${adjustmentLen} ${270.18 - adjustmentLen}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)"/>` : '';
+    return `<div class="finalchart"><svg viewBox="0 0 120 120" role="img" aria-label="Calculated score ${calculated} percent, Personal Adjustment ${adjustment >= 0 ? '+' : '−'}${Math.abs(adjustment)} points, final score ${final} percent"><circle cx="60" cy="60" r="43" fill="none" stroke="#858585" stroke-width="24"/>${slices}${adjustmentArc}</svg><div class="ppRingCenter"><strong>${final}%</strong><small>Final score</small></div><div class="ppRingLegend"><small>Calculated ${calculated}%</small>${groups.map((q, i) => `<div class="row"><span style="color:${q.color}">${q.name}</span><strong>${shown[i]}</strong></div>`).join('')}<small class="ringBonus">${adjustment ? `Personal Adjustment ${adjustment > 0 ? '+' : '−'}${Math.abs(adjustment)}` : bonus(x) ? `Bonus +${bonus(x)}` : 'No adjustment'}</small></div></div>`;
 }
 export function summary() {
-    let s = calc(reviewSession.d), chart = reviewRing(reviewSession.d);
-    return `<div class="panel finalscreen enter"><div class="eyebrow">REVIEW COMPLETE</div><h2>${esc(reviewSession.d.name || 'Your game')}</h2><div class="finalhero"><div class="score" id="finalscore">${fmt(s.score)}</div><strong class="finaltier" style="color:${tier(s.score) === 'S' ? '#d6a72b' : 'inherit'}">${tier(s.score)} Tier</strong>${Array.from({ length: 24 }, (_, i) => `<i class="confetti" style="left:${(i * 37) % 96}%;background:${['#d6a72b', '#3478bb', '#268b78', '#7662bd'][i % 4]};animation-delay:${i * 19}ms;transform:rotate(${i * 31}deg)"></i>`).join('')}</div>${chart}<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share>${pp633Icon('share')}Share</button></div>${btn('donefinal', 'Done', 'primary')}${btn('editreview', 'Edit review')}${reviewSession.d.deep ? groups.map((q, i) => `<button class="tag" data-edit="${i}">Edit ${q.name}</button>`).join('') : ''}</div>`;
+    let value = score(reviewSession.d), chart = reviewRing(reviewSession.d);
+    return `<div class="panel finalscreen enter"><div class="eyebrow">REVIEW COMPLETE</div><h2>${esc(reviewSession.d.name || 'Your game')}</h2><div class="finalhero"><div class="score" id="finalscore">${fmt(value)}</div><strong class="finaltier" style="color:${tier(value) === 'S' ? '#d6a72b' : 'inherit'}">${tier(value)} Tier</strong>${Array.from({ length: 24 }, (_, i) => `<i class="confetti" style="left:${(i * 37) % 96}%;background:${['#d6a72b', '#3478bb', '#268b78', '#7662bd'][i % 4]};animation-delay:${i * 19}ms;transform:rotate(${i * 31}deg)"></i>`).join('')}</div>${chart}<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share>${pp633Icon('share')}Share</button></div>${btn('donefinal', 'Done', 'primary')}${btn('editreview', 'Edit review')}${reviewSession.d.deep ? groups.map((q, i) => `<button class="tag" data-edit="${i}">Edit ${q.name}</button>`).join('') : ''}</div>`;
+}
+export function scoreConfirmation() {
+    const value = Math.round(calculatedScore(reviewSession.d) ?? 0);
+    return `<section class="panel ppPersonalScore enter"><div class="eyebrow">YOUR CALCULATED SCORE</div><h2>${esc(reviewSession.d.name)}</h2><output class="ppPersonalCalculated">${value}%</output><p>Based on your individual category ratings, weights and bonuses.</p><div class="ppPersonalActions">${btn('acceptscore', 'Accept Score', 'primary')}${btn('adjustscore', 'Adjust My Score', 'gold')}</div></section>`;
+}
+export function scoreAdjustment() {
+    const calculated = Math.round(calculatedScore(reviewSession.d) ?? 0);
+    const adjustment = typeof reviewSession.d.personalAdjustment === 'number' ? reviewSession.d.personalAdjustment : 0;
+    const final = Math.max(0, Math.min(100, calculated + adjustment));
+    return `<section class="panel ppPersonalScore enter"><div class="eyebrow ppGoldText">PERSONAL ADJUSTMENT</div><h2>${esc(reviewSession.d.name)}</h2><output class="ppPersonalFinal" id="personalFinal">${final}% <small class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}" id="personalDelta">${adjustment > 0 ? '+' : ''}${adjustment}</small></output><p>Calculated score: <strong id="personalCalculated">${calculated}%</strong></p><div class="ppPersonalTrack"><span id="personalFill" style="width:${final}%"></span><i id="personalMarker" style="left:${calculated}%"></i></div><label class="ppPersonalSliderLabel" for="personalSlider">Choose your final score</label><input id="personalSlider" type="range" min="0" max="100" step="1" value="${final}" aria-label="Personal adjustment final score"><p class="muted">Give the game the score you feel it deserves. Your individual category ratings will remain unchanged.</p><div class="ppPersonalActions"><button class="plain" data-a="resetadjust">Reset to Calculated Score</button>${btn('confirmadjust', 'Finish Review', 'primary')}</div></section>`;
+}
+export function scoreCalculation() {
+    return `<section class="panel ppPersonalScore ppCalculating enter" role="status"><div class="eyebrow">PLAYPRINT</div><h2>Calculating your score.</h2><div class="ppScoreCube" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div></section>`;
 }
 export function ringReveal() {
     let el = root.querySelector('.finalchart svg');
@@ -207,7 +232,10 @@ export function scoreStyle(n) {
 }
 export function reviewDetails(x, publicData = null) {
     let earned = publicData ? publicData.points : displayEarned(x), weights = x.deep ? (publicData ? publicData.weights : displayMax(x)) : undefined, bonusPoints = publicData ? publicData.bonus : bonus(x);
-    return `<div class="reviewdetails pp632details"><h3>Category Breakdown</h3>${!x.deep ? `<div class="pp632overall">Overall Score <strong class="pp632score" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong></div>` : ''}<div class="pp632columns">${groups
+    const calculated = publicData?.calculatedScore ?? calculatedScore(x) ?? 0;
+    const adjustment = publicData?.personalAdjustment ?? personalAdjustment(x);
+    const final = publicData?.finalScore ?? score(x) ?? calculated;
+    return `<div class="reviewdetails pp632details"><h3>Category Breakdown</h3>${!x.deep ? `<div class="pp632overall">Overall Score <strong class="pp632score" style="${scoreStyle(final)}">${fmt(final)}</strong></div>` : ''}${reviewRing(x, publicData ? earned.map(value => value ?? 0) : null, publicData ? { calculated, adjustment, final } : undefined)}<div class="pp632columns">${groups
         .map((q, i) => {
         let direct = x.deep && !x.expanded[i], muted = !x.deep, star = x.deep && x.awards['g' + i] && x.direct[i] === 5 && !x.expanded[i];
         return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]) : muted ? '·' : (earned[i] ?? '·')}</div><div class="categoryScoreLabels"><small>Points earned</small>${weights ? `<small>${weights[i]}% weight</small>` : ''}</div></div>${q.items
@@ -217,7 +245,7 @@ export function reviewDetails(x, publicData = null) {
         })
             .join('')}</div>`;
     })
-        .join('')}</div>${bonusPoints ? `<p class="muted">Bonus +${bonusPoints}</p>` : ''}${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+        .join('')}</div>${bonusPoints ? `<p class="muted">Bonus +${bonusPoints}</p>` : ''}<div class="ppAdjustmentBreakdown"><span>Calculated score</span><strong>${fmt(calculated)}</strong><span>Personal Adjustment</span><strong class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}">${adjustment > 0 ? '+' : adjustment < 0 ? '−' : ''}${Math.abs(adjustment)}</strong><span>Final score</span><strong>${fmt(final)}</strong></div>${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
 }
 export function lib() {
     let a = [...reviewLibrary.library].sort((x, y) => reviewLibrary.sort === 'name'

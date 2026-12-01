@@ -12,7 +12,7 @@ export type Page =
   | 'writtenfull'
   | 'writtenlist'
   | 'publicprofile';
-export type ReviewStage = 'select' | 'overall' | 'group' | 'bonus' | 'writing' | 'summary';
+export type ReviewStage = 'select' | 'overall' | 'group' | 'bonus' | 'writing' | 'calculating' | 'confirm' | 'adjust' | 'summary';
 export type ReviewSort = 'name' | 'recent' | 'oldest' | 'low' | 'high' | 'score';
 export type Rating = number | 'NA' | null;
 
@@ -37,6 +37,9 @@ export interface ReviewDraft {
   reviewLayout?: 'guided' | 'expanded' | null;
   ppNewFlow?: boolean;
   quickBonus?: number;
+  calculatedScore?: number;
+  personalAdjustment?: number;
+  finalScore?: number;
 }
 
 export type SavedReview = ReviewDraft & { id: string; saved: number };
@@ -147,6 +150,9 @@ export interface ActivityPost extends PublicPlayerProfile {
   time: number;
   local?: boolean;
   score?: number | null;
+  calculatedScore?: number | null;
+  personalAdjustment?: number;
+  finalScore?: number | null;
   note?: string;
   rating?: Rating;
   status?: string;
@@ -192,4 +198,7 @@ export interface SharedBreakdown {
   groups: { rate: number | null; earned: number; weight?: number; direct: Rating; items: Rating[] }[];
   bonus: number;
   awards?: string[];
+  calculatedScore?: number | null;
+  personalAdjustment?: number;
+  finalScore?: number | null;
 }

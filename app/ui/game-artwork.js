@@ -9,8 +9,10 @@ export function gameDisplayName(id, fallback = id) {
     return igdbId(id) !== undefined && validTitle(title, id) ? title : fallback;
 }
 export function gameTitle(id, fallback = id) {
-    const name = esc(gameDisplayName(id, fallback));
-    return igdbId(id) === undefined ? name : '<span data-game-title="' + esc(id) + '">' + name + '</span>';
+    const title = gameDisplayName(id, fallback);
+    const name = esc(title);
+    const size = Math.max(1, Math.min(1.55, 1.55 - Math.max(0, [...title].length - 18) * 0.018));
+    return '<span class="gameTitleText' + (/\s/.test(title) ? '' : ' oneWord') + '" style="--title-fit:' + size.toFixed(2) + 'rem" title="' + name + '" data-title-length="' + [...title].length + '"' + (igdbId(id) === undefined ? '' : ' data-game-title="' + esc(id) + '"') + '>' + name + '</span>';
 }
 export function pp666Info(id, fallback) {
     const g = gameFor(id) || v6game(id);
@@ -116,8 +118,13 @@ export function observeGameArtwork() {
         const id = game.id;
         const { name, url } = pp666Info(id);
         if (validTitle(name, id)) {
-            for (const title of document.querySelectorAll(`[data-game-title="${id}"]`))
+            for (const title of document.querySelectorAll(`[data-game-title="${id}"]`)) {
                 title.textContent = name;
+                title.title = name;
+                title.dataset.titleLength = String([...name].length);
+                title.classList.toggle('oneWord', !/\s/.test(name));
+                title.style.setProperty('--title-fit', `${Math.max(1, Math.min(1.55, 1.55 - Math.max(0, [...name].length - 18) * 0.018)).toFixed(2)}rem`);
+            }
         }
         for (const img of document.querySelectorAll(`img[data-pp666-id="${id}"]`)) {
             if (validTitle(name, id)) {

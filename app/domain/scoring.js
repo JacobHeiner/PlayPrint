@@ -137,7 +137,37 @@ export function calc(x) {
     let earned = result.reduce((s, q) => s + q.earned, 0), base = den && provisional.some((l) => num(l.r) && l.w > 0) ? earned : null;
     return { base, score: base === null ? null : Math.min(100, base) + bonus(x), groups: result };
 }
-export const score = (x) => calc(x).score;
+export const calculatedScore = (x) => calc(x).score;
+export function personalAdjustment(x) {
+    const value = x.personalAdjustment;
+    return typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : 0;
+}
+export function finalScore(x) {
+    const calculated = calculatedScore(x);
+    if (calculated === null)
+        return null;
+    if (x.personalAdjustment === undefined)
+        return calculated;
+    return Math.max(0, Math.min(100, Math.round(calculated) + personalAdjustment(x)));
+}
+// Existing consumers use score() for the official overall score. Legacy reviews
+// without adjustment data retain their original calculated score.
+export const score = (x) => finalScore(x);
+export function storeScoreValues(x) {
+    const calculated = calculatedScore(x);
+    if (calculated === null)
+        return x;
+    const hadAdjustment = typeof x.personalAdjustment === 'number';
+    const adjustment = personalAdjustment(x);
+    x.calculatedScore = calculated;
+    if (hadAdjustment) {
+        x.personalAdjustment = adjustment;
+        x.finalScore = Math.max(0, Math.min(100, Math.round(calculated) + adjustment));
+    }
+    else
+        x.finalScore = calculated;
+    return x;
+}
 export const tier = (s) => s === null ? 'N/A' : s >= 95 ? 'S' : s >= 80 ? 'A' : s >= 70 ? 'B' : s >= 60 ? 'C' : s >= 40 ? 'D' : 'F';
 export function balanced(a, total = Math.round(a.reduce((x, y) => x + y, 0))) {
     let b = a.map(Math.floor), order = a.map((v, i) => i).sort((i, j) => a[j] - b[j] - (a[i] - b[i]) || i - j);

@@ -1,7 +1,7 @@
 import { publicDisplayName } from '../services/profiles.js';
 import { highlightReview, observeFeedHighlights } from './feed-highlights.js';
 import { openLocalComments } from '../services/comments.js';
-import { activeKeys, balanced, bonus, calc, displayEarned, displayMax, groups, name, num, score, val as reviewRating, } from '../domain/scoring.js';
+import { activeKeys, balanced, bonus, calc, calculatedScore, displayEarned, displayMax, groups, name, num, personalAdjustment, score, val as reviewRating, } from '../domain/scoring.js';
 import { catalog, gameKey } from '../services/catalog.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -50,8 +50,9 @@ export function pp657Bell() {
 }
 let pp665Return = 'home';
 export function pp667Breakdown(x) {
+    const values = { calculatedScore: calculatedScore(x), personalAdjustment: personalAdjustment(x), finalScore: score(x) };
     if (!x.deep)
-        return { overall: num(x.overall) ? x.overall : null, groups: [], bonus: bonus(x) };
+        return { overall: num(x.overall) ? x.overall : null, groups: [], bonus: bonus(x), awards: [], ...values };
     let z = calc(x);
     return {
         overall: null,
@@ -63,6 +64,7 @@ export function pp667Breakdown(x) {
             items: x.expanded[i] ? x.details[i].map((v) => (num(v) ? v : v === 'NA' ? 'NA' : null)) : [],
         })),
         bonus: bonus(x),
+        ...values,
         awards: activeKeys(x)
             .filter((k) => val(k, x) === 5 && x.awards[k])
             .map((k) => name(k)),
@@ -204,7 +206,7 @@ export function pp656Card(x, expanded = false, history = false) {
 function pp682Breakdown(x) {
     if (x.local) {
         const review = x;
-        return reviewDetails(review, { points: displayEarned(review), weights: displayMax(review), bonus: bonus(review) });
+        return reviewDetails(review, { points: displayEarned(review), weights: displayMax(review), bonus: bonus(review), calculatedScore: calculatedScore(review) ?? undefined, personalAdjustment: personalAdjustment(review), finalScore: score(review) ?? undefined });
     }
     const b = x.breakdown;
     if (!b)
@@ -225,6 +227,9 @@ function pp682Breakdown(x) {
         direct: groups.map((g, i) => (valid(rows[i]?.direct) ? rows[i].direct : null)),
         details: groups.map((g, i) => g.items.map((n, j) => valid(rows[i]?.items?.[j]) ? rows[i].items[j] : rows[i]?.items?.[j] === 'NA' ? 'NA' : null)),
         awards: {},
+        calculatedScore: typeof b.calculatedScore === 'number' ? b.calculatedScore : typeof x.calculatedScore === 'number' ? x.calculatedScore : undefined,
+        personalAdjustment: typeof b.personalAdjustment === 'number' ? b.personalAdjustment : typeof x.personalAdjustment === 'number' ? x.personalAdjustment : undefined,
+        finalScore: typeof b.finalScore === 'number' ? b.finalScore : typeof x.finalScore === 'number' ? x.finalScore : undefined,
     };
     for (let i = 0; i < groups.length; i++) {
         if (Array.isArray(b.awards) && b.awards.includes(groups[i].name))
@@ -240,6 +245,9 @@ function pp682Breakdown(x) {
         weights: deep && weights.every((weight) => typeof weight === 'number' && Number.isFinite(weight) && weight >= 0 && weight <= 100)
             ? balanced(weights) : undefined,
         bonus: b.bonus === 1 || b.bonus === 2 ? b.bonus : undefined,
+        calculatedScore: typeof b.calculatedScore === 'number' ? b.calculatedScore : typeof x.calculatedScore === 'number' ? x.calculatedScore : undefined,
+        personalAdjustment: typeof b.personalAdjustment === 'number' ? b.personalAdjustment : typeof x.personalAdjustment === 'number' ? x.personalAdjustment : 0,
+        finalScore: typeof b.finalScore === 'number' ? b.finalScore : typeof x.finalScore === 'number' ? x.finalScore : typeof x.score === 'number' ? x.score : undefined,
     }).replace(/(<div class="pp632overall">Overall Score <strong class="pp632score" style=")[^"]*">[^<]*/, '$1' + scoreStyle(x.score) + '">' + fmt(x.score));
 }
 export function pp656Expanded() {

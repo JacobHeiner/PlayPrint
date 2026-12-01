@@ -19,18 +19,20 @@ interface FeedNotification {
   post?: ActivityPost;
 }
 
-import type { ActivityPost, SavedReview } from '../domain/models.js';
+import type { ActivityPost, SavedReview, SharedBreakdown } from '../domain/models.js';
 import type { ReviewDraft } from '../domain/models.js';
 import {
   activeKeys,
   balanced,
   bonus,
   calc,
+  calculatedScore,
   displayEarned,
   displayMax,
   groups,
   name,
   num,
+  personalAdjustment,
   score,
   val as reviewRating,
 } from '../domain/scoring.js';
@@ -97,8 +99,9 @@ export function pp657Bell() {
 
 let pp665Return: Page = 'home';
 
-export function pp667Breakdown(x: ReviewDraft) {
-  if (!x.deep) return { overall: num(x.overall) ? x.overall : null, groups: [], bonus: bonus(x) };
+export function pp667Breakdown(x: ReviewDraft): SharedBreakdown {
+  const values = { calculatedScore: calculatedScore(x), personalAdjustment: personalAdjustment(x), finalScore: score(x) };
+  if (!x.deep) return { overall: num(x.overall) ? x.overall : null, groups: [], bonus: bonus(x), awards: [], ...values };
   let z = calc(x);
   return {
     overall: null,
@@ -110,6 +113,7 @@ export function pp667Breakdown(x: ReviewDraft) {
       items: x.expanded[i] ? x.details[i].map((v) => (num(v) ? v : v === 'NA' ? 'NA' : null)) : [],
     })),
     bonus: bonus(x),
+    ...values,
     awards: activeKeys(x)
       .filter((k) => val(k, x) === 5 && x.awards[k])
       .map((k) => name(k)),
@@ -274,7 +278,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false) {
 function pp682Breakdown(x: ActivityPost) {
   if (x.local) {
     const review = x as ActivityPost & SavedReview;
-    return reviewDetails(review, { points: displayEarned(review), weights: displayMax(review), bonus: bonus(review) });
+    return reviewDetails(review, { points: displayEarned(review), weights: displayMax(review), bonus: bonus(review), calculatedScore: calculatedScore(review) ?? undefined, personalAdjustment: personalAdjustment(review), finalScore: score(review) ?? undefined });
   }
   const b = x.breakdown;
   if (!b) return '<p class="muted">Detailed scores were not shared with this review.</p>';
@@ -302,6 +306,9 @@ function pp682Breakdown(x: ActivityPost) {
       ),
     ),
     awards: {},
+    calculatedScore: typeof b.calculatedScore === 'number' ? b.calculatedScore : typeof x.calculatedScore === 'number' ? x.calculatedScore : undefined,
+    personalAdjustment: typeof b.personalAdjustment === 'number' ? b.personalAdjustment : typeof x.personalAdjustment === 'number' ? x.personalAdjustment : undefined,
+    finalScore: typeof b.finalScore === 'number' ? b.finalScore : typeof x.finalScore === 'number' ? x.finalScore : undefined,
   };
   for (let i = 0; i < groups.length; i++) {
     if (Array.isArray(b.awards) && b.awards.includes(groups[i].name)) model.awards['g' + i] = true;
@@ -316,6 +323,9 @@ function pp682Breakdown(x: ActivityPost) {
       typeof weight === 'number' && Number.isFinite(weight) && weight >= 0 && weight <= 100)
       ? balanced(weights) : undefined,
     bonus: b.bonus === 1 || b.bonus === 2 ? b.bonus : undefined,
+    calculatedScore: typeof b.calculatedScore === 'number' ? b.calculatedScore : typeof x.calculatedScore === 'number' ? x.calculatedScore : undefined,
+    personalAdjustment: typeof b.personalAdjustment === 'number' ? b.personalAdjustment : typeof x.personalAdjustment === 'number' ? x.personalAdjustment : 0,
+    finalScore: typeof b.finalScore === 'number' ? b.finalScore : typeof x.finalScore === 'number' ? x.finalScore : typeof x.score === 'number' ? x.score : undefined,
   }).replace(
     /(<div class="pp632overall">Overall Score <strong class="pp632score" style=")[^"]*">[^<]*/,
     '$1' + scoreStyle(x.score) + '">' + fmt(x.score),

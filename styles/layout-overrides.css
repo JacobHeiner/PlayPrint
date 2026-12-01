@@ -206,3 +206,101 @@ body:has(.pp631float) .v61top {
 .pp689public .favoritecase:disabled {
   opacity: 0.45;
 }
+.gameTitleText {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.pp665cardtext > strong,
+.reviewtitle > strong,
+.pp656backtitle,
+.pp644backlog summary,
+.v6tile > span,
+.v6rankrow > strong,
+.pp654cover > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp632hero h2,
+.pp654page h2 {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.pp632hero h2 .gameTitleText,
+.pp654page h2 .gameTitleText {
+  display: -webkit-box;
+  width: 100%;
+  font-size: clamp(1rem, min(4.6vw, var(--title-fit, 1.55rem)), 1.55rem);
+  line-height: 1.18;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pp632hero h2 .gameTitleText.oneWord,
+.pp654page h2 .gameTitleText.oneWord {
+  display: block;
+  white-space: nowrap;
+}
+@media (min-width: 700px) {
+  .pp632hero h2 .gameTitleText,
+  .pp654page h2 .gameTitleText {
+    font-size: clamp(1.15rem, min(2.4vw, var(--title-fit, 1.55rem)), 1.55rem);
+  }
+}
+.pp688title .gameTitleText { max-width: none; overflow: visible; text-overflow: clip; }
+.v6publicPosition { min-width: 24px; text-align: center; opacity: .7; }
+.v6publicGame { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.v6publicGame .v6cover { width: 42px; min-width: 42px; aspect-ratio: 5/7; }
+.v6publicGame > strong { min-width: 0; flex: 1; text-align: left; }
+.v6publicReview { flex: none; border: 1px solid #8885; border-radius: 999px; background: transparent; color: inherit; padding: 6px 10px; }
+
+.ppPersonalScore {
+  width: min(100%, 620px);
+  margin-inline: auto;
+  padding: clamp(22px, 5vw, 40px);
+  text-align: center;
+}
+.ppPersonalScore h2 { overflow-wrap: anywhere; }
+.ppPersonalCalculated,
+.ppPersonalFinal {
+  display: block;
+  margin: 22px auto;
+  color: var(--accent, #7662bd);
+  font-size: clamp(3.3rem, 14vw, 6rem);
+  font-weight: 850;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ppPersonalFinal { color: #d6a72b; }
+.ppPersonalFinal small { font-size: .32em; vertical-align: middle; }
+.ppGoldText { color: #d6a72b; }
+.ppPersonalActions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.ppPersonalActions > * { min-width: 155px; }
+.ppPersonalActions .gold { background: #d6a72b; color: #171717; border: 1px solid #d6a72b; }
+.positive { color: #238a50 !important; }
+.negative { color: #cf4949 !important; }
+.ppPersonalTrack { height: 12px; position: relative; margin: 24px 4px 12px; border-radius: 99px; background: #8884; }
+.ppPersonalTrack span { display: block; height: 100%; border-radius: inherit; background: #d6a72b; transition: width .08s linear; }
+.ppPersonalTrack i { position: absolute; top: -5px; width: 3px; height: 22px; background: currentColor; border-radius: 3px; transform: translateX(-50%); }
+.ppPersonalSliderLabel { display: block; margin-top: 22px; font-weight: 700; }
+#personalSlider { width: 100%; accent-color: #d6a72b; }
+.ppAdjustmentBreakdown { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; margin: 20px 0; padding: 14px; border-radius: 12px; background: #8881; }
+.ppRingCenter { grid-column: 1; grid-row: 1; place-self: center; display: grid; justify-items: center; pointer-events: none; }
+.ppRingCenter strong { font-size: 22px; }
+.ppRingCenter small { font-size: 9px; }
+.ppRingLegend { grid-column: 2; grid-row: 1; }
+.ppCalculating { min-height: 290px; display: grid; place-content: center; justify-items: center; }
+.ppScoreCube { width: 72px; height: 72px; display: grid; grid-template-columns: repeat(2,1fr); gap: 4px; margin: 30px auto; perspective: 150px; }
+.ppScoreCube i { display: block; border-radius: 5px; background: var(--accent, #7662bd); animation: ppCubeSnap .55s cubic-bezier(.2,.75,.2,1) both; animation-delay: calc(var(--i) * 24ms); }
+@keyframes ppCubeSnap { from { opacity: .25; transform: translateY(12px) rotate(24deg) scale(.6); } to { opacity: 1; transform: translateY(0) rotate(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ppScoreCube i { animation: none; } }

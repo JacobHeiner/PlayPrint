@@ -394,3 +394,27 @@ Deploy the app and the rules from the same release. The app probes a new
 rules-only document before enabling the activity controls. No Firestore
 collections have to be created by hand. The migration runs per account only
 when its owner changes an audience.
+
+## Unified profiles and Personal Adjustment (V6.11)
+
+`profile.ts` owns shared profile header/navigation rendering. Public profile reads
+continue to use audience-protected sections and public/protected activity reads;
+never load another account's private preference documents. Public rankings are
+derived from reviews the current viewer is allowed to read. Saved colored tier
+lists and backlog content come only from the corresponding shared section.
+
+`src/domain/scoring.ts` keeps the existing weighted recommendation in
+`calculatedScore()`. `personalAdjustment` is an integer point delta and `score()`
+returns the official final score, clamped to 0–100 when adjustment data exists.
+Legacy reviews without adjustment data keep their original score behavior.
+Reviews persist `calculatedScore`, `personalAdjustment`, and `finalScore`; public
+review posts carry the same values both at the post level and in the breakdown.
+Category rankings continue to read individual category ratings.
+
+Deploy the updated public-post validation rules before adjusted reviews can sync:
+
+```sh
+firebase deploy --project playprint-4fae8 --only firestore:rules
+```
+
+No new indexes, collections, functions, or paid Firebase services are required.

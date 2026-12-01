@@ -1,5 +1,5 @@
 import { returnToFind } from './explore.js';
-import { activeKeys, bonus, colors, importance, normalize, score, val as reviewRating, } from '../domain/scoring.js';
+import { activeKeys, bonus, calculatedScore, colors, importance, normalize, score, storeScoreValues, val as reviewRating, } from '../domain/scoring.js';
 import { canonical, catalog, demoGames, gameFor, gameKey } from '../services/catalog.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -17,6 +17,31 @@ import { ppMissing, render } from './shell.js';
 import { refreshBonus, tierLists, v625back, v625stash, v6game } from './tier-lists.js';
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
+}
+function persistConfirmedReview() {
+    storeScoreValues(reviewSession.d);
+    reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
+    reviewLibrary.library.push(JSON.parse(JSON.stringify(reviewSession.d)));
+    persist();
+    writePref('playprint.draft.v1', null);
+    reviewSession.stage = 'summary';
+    sync('enter');
+    window.scrollTo(0, 0);
+}
+function tallyCalculatedScore() {
+    const output = root.querySelector('.ppPersonalCalculated');
+    if (!output || matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
+    const target = Math.round(calculatedScore(reviewSession.d) ?? 0), start = performance.now();
+    const tick = (time) => {
+        if (!output.isConnected)
+            return;
+        const progress = Math.min(1, (time - start) / 480);
+        output.textContent = `${Math.round(target * (1 - (1 - progress) ** 3))}%`;
+        if (progress < 1)
+            requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
 }
 export function attachReviewEventHandlers() {
     root.addEventListener('click', (e) => {
@@ -621,13 +646,36 @@ export function attachReviewEventHandlers() {
                 reviewSession.d.id =
                     reviewSession.d.id || globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
                 reviewSession.d.saved = reviewLibrary.library.find((x) => x.id === reviewSession.d.id)?.saved || Date.now();
-                reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
-                reviewLibrary.library.push(JSON.parse(JSON.stringify(reviewSession.d)));
-                persist();
-                writePref('playprint.draft.v1', null);
-                reviewSession.stage = 'summary';
+                reviewSession.stage = 'calculating';
                 sync('enter');
                 window.scrollTo(0, 0);
+                {
+                    const id = reviewSession.d.id;
+                    setTimeout(() => {
+                        if (reviewSession.stage !== 'calculating' || reviewSession.d.id !== id)
+                            return;
+                        reviewSession.stage = 'confirm';
+                        sync('enter');
+                        tallyCalculatedScore();
+                    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 600);
+                }
+                break;
+            case 'acceptscore':
+                reviewSession.d.personalAdjustment = 0;
+                persistConfirmedReview();
+                break;
+            case 'adjustscore':
+                if (typeof reviewSession.d.personalAdjustment !== 'number')
+                    reviewSession.d.personalAdjustment = 0;
+                reviewSession.stage = 'adjust';
+                sync('enter');
+                break;
+            case 'resetadjust':
+                reviewSession.d.personalAdjustment = 0;
+                sync();
+                break;
+            case 'confirmadjust':
+                persistConfirmedReview();
                 break;
             case 'donefinal': {
                 let id = reviewSession.d.id;
@@ -698,5 +746,26 @@ export function attachReviewEventHandlers() {
                 sync();
                 break;
         }
+    });
+    root.addEventListener('input', (e) => {
+        const slider = e.target.closest('#personalSlider');
+        if (!slider || reviewSession.stage !== 'adjust')
+            return;
+        const calculated = Math.round(calculatedScore(reviewSession.d) ?? 0);
+        const final = Number(slider.value);
+        const adjustment = final - calculated;
+        reviewSession.d.personalAdjustment = adjustment;
+        const output = root.querySelector('#personalFinal');
+        const delta = root.querySelector('#personalDelta');
+        if (output)
+            output.firstChild.textContent = `${final}% `;
+        if (delta) {
+            delta.textContent = `${adjustment > 0 ? '+' : ''}${adjustment}`;
+            delta.classList.toggle('positive', adjustment > 0);
+            delta.classList.toggle('negative', adjustment < 0);
+        }
+        const fill = root.querySelector('#personalFill');
+        if (fill)
+            fill.style.width = `${final}%`;
     });
 }
