@@ -12,6 +12,7 @@ import { feedView, pp657Bell } from '../ui/feed.js';
 import { pp64avatar, pp64profile } from '../ui/profile.js';
 import { pp651Open } from '../ui/public-profile.js';
 import { favorites } from '../ui/settings.js';
+import { visibilitySections, profileSections, sectionAudience } from './profile-sections.js';
 export const profileConnection = {};
 export let socialState;
 export let fs;
@@ -152,6 +153,20 @@ async function pp651Publish() {
     try {
         const uid = scope;
         const setting = await activityVisibilityAvailable(fs, db) ? await readActivityAudience(fs, db, uid, 'reviews') : null;
+        const activitySetting = await activityVisibilityAvailable(fs, db) ? await readActivityAudience(fs, db, uid, 'activity') : null;
+        const collectionAudiences = await Promise.all(visibilitySections.map(async (name) => {
+            try {
+                return [name, await sectionAudience(fs, db, uid, name)];
+            }
+            catch {
+                return [name, 'public'];
+            }
+        }));
+        const visibility = {
+            reviews: setting?.audience || 'public',
+            activity: activitySetting?.audience || 'public',
+            ...Object.fromEntries(collectionAudiences),
+        };
         const shareReviews = !setting || (setting.audience === 'public' && !setting.moving);
         if (uid !== scope)
             return;
@@ -171,6 +186,7 @@ async function pp651Publish() {
             reviewCount: shareReviews ? reviewLibrary.library.length : 0,
             reviewSummary,
             artwork: shareReviews ? pp651Art() : '',
+            visibility,
         };
         const key = JSON.stringify(payload);
         if (key === lastPublic)

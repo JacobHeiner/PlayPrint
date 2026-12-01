@@ -418,3 +418,28 @@ firebase deploy --project playprint-4fae8 --only firestore:rules
 ```
 
 No new indexes, collections, functions, or paid Firebase services are required.
+
+## Profile and sharing refinements (V6.11.1)
+
+Profile navigation keeps Tier Lists inside Rankings. Visitor Rankings reuse the
+colored tier section renderer and load the audience-protected tier list copy;
+the automatic view and saved custom lists remain read-only for visitors. Public
+review history uses compact rows that open the full social review detail view.
+Expanded review and game information titles measure available width and shrink
+only when needed to fit the longest whole word; compact titles keep ellipses.
+
+Missing profile section audience settings default to Public. Explicit private or
+friends-only values remain stored in their section document, including private
+sections with an empty content map. The public profile document exposes only a
+small audience map so visitors can receive accurate privacy messages. It does
+not contain private section data. Existing section paths and preference keys
+remain unchanged.
+
+Deploy the updated rules before using the new section default and profile
+visibility map:
+
+```sh
+firebase deploy --project playprint-4fae8 --only firestore:rules
+```
+
+No indexes, migrations, functions, or paid Firebase services are required.

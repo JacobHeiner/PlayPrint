@@ -1,4 +1,4 @@
-import { backlogKey, collectionSections, profileSections, syncProfileSection, type ProfileSection } from './profile-sections.js';
+import { backlogKey, collectionSections, visibilitySections, profileSections, syncProfileSection, type ProfileSection } from './profile-sections.js';
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
 import { pp660Restore } from './catalog.js';
 import { errorCode } from './firebase-types.js';
@@ -95,9 +95,9 @@ export async function pp680Prepare(u: Account | null) {
     alert('Cloud storage unavailable. Local data is preserved. Reopen PlayPrint when connected.');
     return;
   }
-  collectionSections.forEach(updateSharedSection);
+  visibilitySections.forEach(updateSharedSection);
   window.addEventListener('online', () => {
-    collectionSections.forEach(updateSharedSection);
+    visibilitySections.forEach(updateSharedSection);
     for (const key of pp680Pending.keys()) void pp680Flush(key);
   });
   pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {

@@ -22,7 +22,7 @@ interface TierDrag {
 }
 
 import type { Game } from '../domain/models.js';
-import type { TierCollection, TierList, TierRow } from '../domain/models.js';
+import type { ActivityPost, TierCollection, TierList, TierRow } from '../domain/models.js';
 import { bonus, groups, num, score, tier } from '../domain/scoring.js';
 import { catalog } from '../services/catalog.js';
 import { gameTitle, pp666Image, pp666Info } from './game-artwork.js';
@@ -226,19 +226,27 @@ function v6row(id: string, n: number | null | undefined, drag = '', action = '')
   return `<div class="v6rankrow" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${action ? v6b(action, '✎') : ''}</div>`;
 }
 
-function v6tiers(a: TierRow[], custom = false) {
+function v6sharedRow(id: string, n: number | null, posts: ActivityPost[]) {
+  const post = posts.filter(item => item.type === 'review' && item.gameId === id).sort((a, b) => b.time - a.time)[0];
+  const reviewId = post ? post.local ? post.id : 'public:' + post.authorId + ':' + (post.postId || post.gameId + ':' + post.time + ':' + post.type) : '';
+  return `<div class="v6rankrow"><button class="v6publicGame" data-656game="${esc(id)}" data-name="${esc(v6game(id).name)}">${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong></button>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${reviewId ? `<button class="v6publicReview" data-656detail="${esc(reviewId)}">Review</button>` : ''}</div>`;
+}
+
+function v6tiers(a: TierRow[], custom = false, source?: TierList, publicPosts?: ActivityPost[]) {
   return `<div class="v6tabs v6nav">${v624title ? `<h2 class="v624title">${esc(v624title)}</h2>` : ''}${Object.keys(
     v6colors,
   )
     .map((t) => v6b('jump:' + t, `<b style="color:${v6colors[t]}">${t}</b>`))
     .join('')}</div>${Object.keys(v6colors)
     .map((t) => {
-      let items = custom
+      let items = source
+        ? (source.tiers[t] || []).map(id => ({ id, score: a.find(row => row.id === id)?.score ?? null }))
+        : custom
         ? tierLists.v6draft!.tiers[t].map((id) => ({ id, score: null }))
         : v624selected && tierLists.v6tab === 'auto'
           ? (v6saved.find((x) => x.id === v624selected)?.tiers[t] || []).map((id) => ({ id, score: null }))
           : a.filter((x) => tier(x.score) === t);
-      return `<section class="v6tier" id="v6tier${t}"><div class="v6tierhead" style="--tier:${v6colors[t]};background:${v6colors[t]}"><b class="v61letter ${t === 'S' ? 'v61gold' : ''}">${t}</b><small>${items.length ? items.length + (items.length === 1 ? ' game' : ' games') : 'No games'}</small></div><div class="v6wide" data-v6drop="${t}">${items.map((x) => v6row(x.id, x.score, custom ? t : '', custom ? 'assign:' + x.id : '')).join('') || (!custom ? '<small class="muted">No games</small>' : '')}${custom ? v6b('addtier:' + t, '＋') : ''}</div></section>`;
+      return `<section class="v6tier" id="v6tier${t}"><div class="v6tierhead" style="--tier:${v6colors[t]};background:${v6colors[t]}"><b class="v61letter ${t === 'S' ? 'v61gold' : ''}">${t}</b><small>${items.length ? items.length + (items.length === 1 ? ' game' : ' games') : 'No games'}</small></div><div class="v6wide" ${publicPosts ? '' : `data-v6drop="${t}"`}>${items.map((x) => publicPosts ? v6sharedRow(x.id, x.score, publicPosts) : v6row(x.id, x.score, custom ? t : '', custom ? 'assign:' + x.id : '')).join('') || (!custom ? '<small class="muted">No games</small>' : '')}${custom ? v6b('addtier:' + t, '＋') : ''}</div></section>`;
     })
     .join('')}`;
 }
@@ -781,14 +789,84 @@ export function v6Rank() {
       ? saved?.name || (v6col(v6scope) ? v6col(v6scope)!.name + ' Tier List' : 'My Reviewed Games Tier List')
       : '';
   return `<div class="v6"><div class="v6tabs">${[
-    ['tier', 'Tier List'],
-    ['all', 'All Time'],
-    ['cat', 'Categories'],
+    ['tier', 'Tier Lists'],
+    ['all', 'All Time Rankings'],
+    ['cat', 'Category Rankings'],
   ]
     .map(([k, n]) => v6b('mode:' + k, n, v6mode === k))
     .join(
       '',
     )}</div>${v624scope()}${v6mode === 'tier' ? v6tiers(a) + `<button class="v624maker ${v625drafts.length ? 'v625resume' : ''}" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>${v625drafts.length ? 'Return to Tier' : 'Create New Tier'}</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+}
+
+export function resetRankingsView() {
+  v6mode = 'tier';
+  tierLists.v6tab = 'auto';
+  v624selected = '';
+}
+
+let sharedRankMode = 'tier';
+let sharedTierList = 'auto';
+let sharedCategory = 'overall';
+
+export function resetSharedRank() {
+  sharedRankMode = 'tier';
+  sharedTierList = 'auto';
+  sharedCategory = 'overall';
+}
+
+export function selectSharedRank(mode?: string, list?: string, category?: string) {
+  if (mode && ['tier', 'all', 'cat'].includes(mode)) sharedRankMode = mode;
+  if (list !== undefined) sharedTierList = list;
+  if (category && /^(?:overall|g\d+|d\d+:\d+)$/.test(category)) sharedCategory = category;
+}
+
+function sharedRankRows(posts: ActivityPost[], category: string) {
+  const value = (post: ActivityPost): number | null => {
+    if (category === 'overall') {
+      const scoreValue = post.finalScore ?? post.score;
+      return typeof scoreValue === 'number' && Number.isFinite(scoreValue) ? scoreValue : null;
+    }
+    const groupIndex = Number(category.slice(1).split(':')[0]);
+    const itemIndex = category.includes(':') ? Number(category.split(':')[1]) : null;
+    const group = post.breakdown?.groups?.[groupIndex];
+    if (!group) return null;
+    if (itemIndex !== null) {
+      const item = group.items?.[itemIndex];
+      return typeof item === 'number' && Number.isFinite(item) ? item * 20 : null;
+    }
+    const items = group.items?.filter((item): item is number => typeof item === 'number' && Number.isFinite(item)) || [];
+    if (items.length) return items.reduce((sum, item) => sum + item, 0) / items.length * 20;
+    const direct = typeof group.direct === 'number' ? group.direct : group.rate;
+    return typeof direct === 'number' && Number.isFinite(direct) ? direct * 20 : null;
+  };
+  const perGame = new Map<string, { values: number[]; latest: number }>();
+  for (const post of posts.filter(post => post.type === 'review')) {
+    const valueForPost = value(post);
+    if (valueForPost === null) continue;
+    const id = post.gameId || post.name || '';
+    if (!id) continue;
+    const entry = perGame.get(id) || { values: [], latest: post.time };
+    entry.values.push(valueForPost);
+    entry.latest = Math.max(entry.latest, post.time);
+    perGame.set(id, entry);
+  }
+  return [...perGame].map(([id, data]) => ({ id, score: data.values.reduce((sum, item) => sum + item, 0) / data.values.length }))
+    .sort((a, b) => (b.score || 0) - (a.score || 0));
+}
+
+export function v6SharedRank(posts: ActivityPost[], lists: TierList[], tierMessage = '', rankingMessage = '') {
+  const rows = sharedRankRows(posts, sharedRankMode === 'cat' ? sharedCategory : 'overall');
+  const tabs = [['tier', 'Tier Lists'], ['all', 'All Time'], ['cat', 'Categories']];
+  const modeNav = `<div class="v6tabs">${tabs.map(([value, label]) => `<button data-689rankmode="${value}" class="${sharedRankMode === value ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+  if (sharedRankMode === 'tier') {
+    const listNav = `<div class="v6tabs v624sources"><button data-689tierlist="auto" class="${sharedTierList === 'auto' ? 'on' : ''}">Automatic</button>${lists.map((list, index) => `<button data-689tierlist="${index}" class="${sharedTierList === String(index) ? 'on' : ''}">${esc(list.name)}</button>`).join('')}</div>`;
+    const selected = sharedTierList === 'auto' ? undefined : lists[Number(sharedTierList)];
+    const detail = selected ? `<h3>${esc(selected.name)}</h3>${v6tiers(rows, false, selected, posts)}` : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, undefined, posts);
+    return `<div class="v6">${modeNav}${listNav}${detail}</div>`;
+  }
+  const category = sharedRankMode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-689category>${groups.map((group, i) => `<option value="g${i}" ${sharedCategory === `g${i}` ? 'selected' : ''}>${esc(group.name)} Overall</option>${group.items.map((name, j) => `<option value="d${i}:${j}" ${sharedCategory === `d${i}:${j}` ? 'selected' : ''}>${esc(name)}</option>`).join('')}`).join('')}</select>` : '';
+  return `<div class="v6">${modeNav}${category}${rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : rows.map((row, index) => `<div class="row"><span>${index + 1}</span><div style="flex:1">${v6sharedRow(row.id, row.score, posts)}</div></div>`).join('') || '<p class="muted">No rated games for this selection.</p>'}</div>`;
 }
 
 export function v624name() {

@@ -14,6 +14,8 @@ export async function openPrivacy() {
         backlog: profileSections.backlog.label,
         tierLists: profileSections.tierLists.label,
         gameShelf: profileSections.gameShelf.label,
+        statistics: profileSections.statistics.label,
+        achievements: profileSections.achievements.label,
         ...activityLabels,
     };
     const sections = Object.keys(labels);
@@ -82,10 +84,10 @@ async function configureVisibility(dialog, uid, name) {
                     if (posts) {
                         await migrateActivityAudience(fs, db, uid, name, next);
                         refreshPublishedActivity();
-                        pp651Schedule(true);
                     }
                     else
                         await syncProfileSection(fs, db, uid, name, next);
+                    pp651Schedule(true);
                     state = { audience: next, moving: false };
                     if (dialog.open)
                         showState();

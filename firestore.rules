@@ -34,7 +34,7 @@ service cloud.firestore {
     match /apps/playprint/profiles/{uid} {
       allow read: if true;
       allow create, update: if owner(uid)
-        && request.resource.data.keys().hasOnly(['displayName', 'bio', 'avatarUrl', 'searchName', 'icon', 'color', 'iconColor', 'ringColor', 'favorites', 'reviewCount', 'artwork', 'reviewSummary'])
+        && request.resource.data.keys().hasOnly(['displayName', 'bio', 'avatarUrl', 'searchName', 'icon', 'color', 'iconColor', 'ringColor', 'favorites', 'reviewCount', 'artwork', 'reviewSummary', 'visibility'])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.get('bio', '') is string
@@ -49,6 +49,15 @@ service cloud.firestore {
         && request.resource.data.get('favorites', []).size() <= 8
         && request.resource.data.get('reviewSummary', []) is list
         && request.resource.data.get('reviewSummary', []).size() <= 100
+        && request.resource.data.get('visibility', {}) is map
+        && request.resource.data.get('visibility', {}).keys().hasOnly(['reviews', 'activity', 'backlog', 'tierLists', 'gameShelf', 'statistics', 'achievements'])
+        && request.resource.data.get('visibility', {}).get('reviews', 'public') in ['private', 'friends', 'public']
+        && request.resource.data.get('visibility', {}).get('activity', 'public') in ['private', 'friends', 'public']
+        && request.resource.data.get('visibility', {}).get('backlog', 'public') in ['private', 'friends', 'public']
+        && request.resource.data.get('visibility', {}).get('tierLists', 'public') in ['private', 'friends', 'public']
+        && request.resource.data.get('visibility', {}).get('gameShelf', 'public') in ['private', 'friends', 'public']
+        && request.resource.data.get('visibility', {}).get('statistics', 'public') in ['private', 'friends', 'public']
+        && request.resource.data.get('visibility', {}).get('achievements', 'public') in ['private', 'friends', 'public']
         && request.resource.data.get('reviewCount', 0) is int
         && request.resource.data.get('reviewCount', 0) >= 0
         && (postsArePublic(uid, 'reviews') || (
@@ -121,8 +130,9 @@ service cloud.firestore {
     }
 
     function sectionReadable(uid, section) {
-      let settings = get(sectionPath(uid, section)).data;
-      return settings.audience == 'public' || (settings.audience == 'friends' && mutualFriends(uid));
+      let path = sectionPath(uid, section);
+      return !exists(path) || get(path).data.audience == 'public'
+        || (get(path).data.audience == 'friends' && mutualFriends(uid));
     }
 
     function canViewArchivedPost(postId) {
@@ -171,9 +181,7 @@ service cloud.firestore {
           && data.audience in ['private', 'friends', 'public']
           && data.content is map;
       }
-      allow get: if supportedSection() && (owner(uid)
-        || resource.data.audience == 'public'
-        || (resource.data.audience == 'friends' && mutualFriends(uid)));
+      allow get: if supportedSection() && (owner(uid) || sectionReadable(uid, section));
       allow create, update: if owner(uid) && supportedSection() && validSection();
       allow delete: if owner(uid) && supportedSection();
     }
@@ -335,7 +343,7 @@ service cloud.firestore {
     }
 
     match /apps/playprint/publicLibraries/{uid} {
-      allow read: if owner(uid) || resource.data.visible == true;
+      allow read: if owner(uid) || (resource.data.visible == true && sectionReadable(uid, 'backlog'));
       allow write: if false;
     }
     function publicAudience(uid, section) {
@@ -349,12 +357,12 @@ service cloud.firestore {
       allow write: if false;
     }
     match /apps/playprint/publicStats/{uid} {
-      allow get: if owner(uid) || (resource.data.visible == true && publicAudience(uid, 'reviews')
-        && publicAudience(uid, 'activity'));
+      allow get: if owner(uid) || (resource.data.visible == true && sectionReadable(uid, 'statistics')
+        && sectionReadable(uid, 'reviews') && sectionReadable(uid, 'activity'));
       allow write: if false;
     }
     match /apps/playprint/achievements/{uid} {
-      allow read: if owner(uid) || resource.data.visible == true;
+      allow read: if owner(uid) || (resource.data.get('visible', true) == true && sectionReadable(uid, 'achievements'));
       allow write: if false;
     }
     match /apps/playprint/communityStats/{statId} {

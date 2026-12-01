@@ -30,6 +30,7 @@ import {
 import { gameResults, pp654Open } from './discovery.js';
 import { cleanRich, root, safeLink } from './dom.js';
 import { journalState } from './journal.js';
+import { resetRankingsView } from './tier-lists.js';
 import { pp635log } from './release-notes.js';
 import {
   animate,
@@ -300,6 +301,7 @@ export function attachReviewEventHandlers() {
         } else {
           navigation.section = b.dataset.section;
           navigation.page = 'section';
+          if (navigation.section === 'Rankings') resetRankingsView();
           if (navigation.section === 'Settings') {
             settingsState.prefEditing = false;
             settingsState.themeExpanded = false;
@@ -815,7 +817,12 @@ export function attachReviewEventHandlers() {
       delta.classList.toggle('positive', adjustment > 0);
       delta.classList.toggle('negative', adjustment < 0);
     }
-    const fill = root.querySelector<HTMLElement>('#personalFill');
-    if (fill) fill.style.width = `${final}%`;
+    const neutral = root.querySelector<HTMLElement>('#personalNeutral');
+    const segment = root.querySelector<HTMLElement>('#personalSegment');
+    if (neutral) neutral.style.width = `${Math.min(final, calculated)}%`;
+    if (segment) {
+      segment.style.left = `${Math.min(final, calculated)}%`;
+      segment.style.width = `${Math.abs(final - calculated)}%`;
+    }
   });
 }

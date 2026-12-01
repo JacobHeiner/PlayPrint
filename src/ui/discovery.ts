@@ -238,7 +238,7 @@ export function pp654GamePage() {
     '</button><div class="pp654hero">' +
     pp654Cover(x.id, x.name) +
     '</div><h2>' +
-    gameTitle(x.id, x.name) +
+    gameTitle(x.id, x.name, true) +
     '</h2><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
     [
       ['Released', 'released', m?.released],

@@ -356,7 +356,7 @@ export function pp656Expanded() {
     '</strong></button><small>' +
     esc(pp64ago(x.time)) +
     '</small></div><div class="pp632hero"><div><h2>' +
-    gameTitle(x.gameId || x.name || '', x.name) +
+    gameTitle(x.gameId || x.name || '', x.name, true) +
     '</h2></div><strong class="pp632score" style="' +
     scoreStyle(x.score) +
     '">' +

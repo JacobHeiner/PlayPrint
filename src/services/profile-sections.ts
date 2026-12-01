@@ -6,9 +6,12 @@ export const profileSections = {
   backlog: { label: 'Backlog', key: backlogKey },
   tierLists: { label: 'Tier Lists', key: 'playprint.tierlists.v6' },
   gameShelf: { label: 'Game Shelf', key: 'playprint.collections.v6' },
+  statistics: { label: 'Statistics', key: '' },
+  achievements: { label: 'Achievements', key: '' },
 } as const;
 export type ProfileSection = keyof typeof profileSections;
-export const collectionSections = Object.keys(profileSections) as ProfileSection[];
+export const collectionSections = ['backlog', 'tierLists', 'gameShelf'] as const satisfies readonly ProfileSection[];
+export const visibilitySections = Object.keys(profileSections) as ProfileSection[];
 
 export const audiences = ['private', 'friends', 'public'] as const;
 export type Audience = typeof audiences[number];
@@ -17,8 +20,8 @@ function section(fs: FirestoreApi, db: Firestore, uid: string, name: ProfileSect
   return fs.doc(db, 'apps', 'playprint', 'profileSections', uid, 'sections', name);
 }
 
-function audienceOf(value: unknown): Audience {
-  return audiences.find(audience => audience === value) ?? 'private';
+export function audienceOf(value: unknown): Audience {
+  return audiences.find(audience => audience === value) ?? 'public';
 }
 
 function gameIds(raw: unknown): string[] {
@@ -66,9 +69,9 @@ export async function sectionAudience(fs: FirestoreApi, db: Firestore, uid: stri
 export async function readSharedSection(fs: FirestoreApi, db: Firestore, uid: string, name: ProfileSection) {
   try {
     const snapshot = await fs.getDocFromServer(section(fs, db, uid, name));
-    return snapshot.exists() ? snapshot.data().content as { games?: unknown; lists?: unknown } : null;
+    return snapshot.exists() ? { status: 'available' as const, content: snapshot.data().content as { games?: unknown; lists?: unknown } } : null;
   } catch (error) {
-    if (errorCode(error) === 'permission-denied') return null;
+    if (errorCode(error) === 'permission-denied') return { status: 'restricted' as const };
     throw error;
   }
 }
@@ -79,12 +82,17 @@ export async function syncProfileSection(fs: FirestoreApi, db: Firestore, uid: s
     const existing = await transaction.get(ref);
     const audience = selected ?? audienceOf(existing.data()?.audience);
     if (audience === 'private') {
-      if (existing.exists() && selected) transaction.delete(ref);
+      const content = name === 'backlog' ? { games: [] } : { lists: [] };
+      if (!existing.exists() || existing.data()?.audience !== 'private' || JSON.stringify(existing.data()?.content) !== JSON.stringify(content)) {
+        transaction.set(ref, { audience: 'private', content });
+      }
       return;
     }
-    const source = await transaction.get(fs.doc(db, 'apps', 'playprint', 'users', uid, 'preferences', profileSections[name].key));
-    const value: unknown = JSON.parse(source.data()?.value ?? '[]');
-    const content = name === 'backlog' ? { games: gameIds(value) } : { lists: sharedLists(name, value) };
+    const content = name === 'statistics' || name === 'achievements' ? {} : await (async () => {
+      const source = await transaction.get(fs.doc(db, 'apps', 'playprint', 'users', uid, 'preferences', profileSections[name].key));
+      const value: unknown = JSON.parse(source.data()?.value ?? '[]');
+      return name === 'backlog' ? { games: gameIds(value) } : { lists: sharedLists(name, value) };
+    })();
     const previous = existing.data();
     if (previous?.audience === audience && JSON.stringify(previous.content) === JSON.stringify(content)) return;
     transaction.set(ref, { audience, content });

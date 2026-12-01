@@ -1,6 +1,14 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.1', 'Profile and Sharing Refinements', [
+    'Restore Tier Lists inside the combined Rankings screen and keep the original personal profile navigation.',
+    'Open visitor Rankings in the colored tier list view, explore saved custom lists, and switch to All Time or Category Rankings when permitted.',
+    'Use compact visitor review history with complete review details, scores, Personal Adjustment, awards, and social actions.',
+    'Default sections without a saved visibility choice to Public, keep existing saved choices, and explain private or friends only sections clearly.',
+    'Show complete game titles in expanded reviews and game pages while keeping compact cards ellipsized, and color the adjustment slider by direction.',
+    'Deploy the included Firestore rules before using the updated sharing and visibility behavior.',
+  ]],
   ['6.11', 'Your Games, Your Score', [
     'Set a Personal Adjustment after the score calculation. Category ratings and weights remain unchanged, and the final score drives overall rankings and community scores.',
     'Review details show the calculated score, adjustment, final score, and a matching score chart.',
@@ -402,191 +410,484 @@ export const pp635log: [string, string, string[]][] = [
     [
       'Bell and follower notifications',
       'Larger like burst and comment animation',
-      'Compact cards and editor selection indicators',
-    ],
-  ],
-  [
-    '6.5.6',
-    'Feed cards and backlog',
-    [
-      'Compact review cards and expanded reading',
-      'Backlog controls and four status buttons',
-      'Review score and wording polish',
-    ],
-  ],
-  [
-    '6.5.5',
-    'Feed motion and app icon',
-    ['Animated feed tabs and card momentum', 'More padding around the home screen icon'],
-  ],
-  [
-    '6.5.4',
-    'Game profiles and branding',
-    [
-      'Game cover search and dedicated profiles',
-      'Four favorites and cleaner profile',
-      'Refined logo and web app icons',
-    ],
-  ],
-  ['6.5.3', 'Game metadata', ['RAWG metadata in Search and Review', 'Secure scheduled metadata refresh']],
-  [
-    '6.5.2',
-    'Community and interface',
-    [
-      'Global feed and shared game catalog',
-      'Centered popups and review cards',
-      'Avatar editor and muted palette',
-    ],
-  ],
-  ['6.5.1', 'User discovery', ['Search registered users and follow accounts', 'Log Out moved to Settings']],
-  [
-    '6.5.0',
-    'Accounts and authentication',
-    [
-      'Firebase sign in and guest browsing',
-      'Persistent sessions and profile logout',
-      'Account separated local data',
-    ],
-  ],
-  ['6.4.8', 'Journal button patch', ['Fixed floating journal button positioning']],
-  ['6.4.7', 'Shimmer patch', ['Fixed floating button shimmer clipping']],
-  ['6.4.6', 'Pin animation and card contrast', ['Animated journal pins', 'Theme-aware card backgrounds']],
-  [
-    '6.4.5',
-    'Journal and avatar polish',
-    [
-      'Image and icon editors',
-      'Journal colors, titles and pinned games',
-      'Shared status notes, likes and comments',
-    ],
-  ],
-  [
-    '6.4.4',
-    'Avatar and journal refinement',
-    ['Expanded avatar editor', 'Activity cards and contextual buttons', 'Journal book and list views'],
-  ],
-  [
-    '6.4.3',
-    'Feed and profile navigation',
-    [
-      'Inline feed announcements and floating status button',
-      'Profile bio and timely status',
-      'Open exact reviews from the feed',
-    ],
-  ],
-  [
-    '6.4.2',
-    'Interface and touch polish',
-    ['Pinch zoom and avatar feedback', 'Community-first feed and activity navigation', 'GameShelf cleanup'],
-  ],
-  [
-    '6.4.1',
-    'Activity and avatar polish',
-    ['Subtle status indicators', 'Edit and delete activity', 'Crop and draw on profile images'],
-  ],
-  [
-    '6.4',
-    'Profile and Play Activity',
-    ['Custom profiles and avatars', 'Play statuses, history and journals', 'Personal home feed'],
-  ],
-  [
-    '6.3.11',
-    'Review Chart Polish',
-    ['Review charts show unearned points in gray', 'Clearer Quick Review score button'],
-  ],
-  [
-    '6.3.10',
-    'Final Review Polish',
-    [
-      'Quick bonus counter and star animations',
-      'Review selection, exit confirmation and share contrast',
-      'Updated PlayPrint milestone names',
-    ],
-  ],
-  [
-    '6.3.9',
-    'Review flow refinement',
-    [
-      'Quick and Detailed review choices',
-      'Quick review bonus points and missing score navigation',
-      'Completion screen image sharing',
-    ],
-  ],
-  [
-    '6.3.8',
-    'Botanical Evolution',
-    [
-      'Outside to inside floral development',
-      'Distinct petal families and luminous center',
-      'Continuous review driven enrichment',
-    ],
-  ],
-  [
-    '6.3.7',
-    'Floral artwork refinement',
-    [
-      'More defined floral geometry',
-      'Richer colors and luminous particle clusters',
-      'Distinct overlapping milestone layers',
-    ],
-  ],
-  ['6.3.6', 'Artwork rendering fix', ['Restored PlayPrint artwork rendering']],
-  [
-    '6.3.5',
-    'Evolution and version history',
-    [
-      'Continuous additive PlayPrint playback',
-      'More visible waves and luminous particles',
-      'Version dropdown and centered scroll arrow',
-    ],
-  ],
-  [
-    '6.3.4',
-    'Visual polish',
-    ['Profile spacing', 'Underwater motion and simpler fingerprint', 'Removed fullscreen'],
-  ],
-  ['6.3.3', 'Interface refinements', ['Review details and icons', 'Unified sharing and playback controls']],
-  [
-    '6.3.2',
-    'Artwork and review redesign',
-    [
-      'Mathematical artwork and responsive layouts',
-      'Review history and category breakdown',
-      'Draft deletion',
-    ],
-  ],
-  ['6.3.1', 'Interface corrections', ['Tier Maker controls and sharing', 'Theme contrast']],
-  ['6.3', 'Living PlayPrint', ['Personal artwork DNA and milestone evolution']],
-  [
-    '6.2.7',
-    'Review navigation',
-    ['Automatic guided navigation and missing scores', 'Review editor and tips'],
-  ],
-  ['6.2.6', 'Sharing', ['Tier list image preview and sharing']],
-  ['6.2.5', 'Drafts and preferences', ['Tier list drafts and scoring preferences']],
-  ['6.2.4', 'Tier Maker', ['Dedicated editor and introductory tips']],
-  ['6.2.3', 'Review layouts', ['Guided and Expanded review modes']],
-  ['6.2.2', 'Tier navigation', ['Sticky header refinements']],
-  ['6.2.1', 'Tier headers', ['Sticky tier header adjustments']],
-  ['6.2', 'Rankings polish', ['Drag and drop and responsive shelves']],
-  ['6.1', 'Ranking system', ['Custom tiers and collections']],
-  ['6.0', 'Profile expansion', ['Profile navigation and game library']],
-  ['5.x', 'Review foundation', ['Weighted scoring, categories and bonus points']],
-];
-
-export function attachReleaseNotes() {
+ #≠5ˆ⁄$z{-ÆÈ‹j◊ùement).dataset.pref !== undefined) {
+      settingsState.prefDraft[+(e.target as HTMLElement).dataset.pref!] = +(e.target as HTMLInputElement)
+        .value;
+      root.querySelector<HTMLElement>('#prefpreview')!.innerHTML = prefPreview();
+      root.querySelector<HTMLElement>('#prefimp' + (e.target as HTMLElement).dataset.pref)!.textContent =
+        importance[+(e.target as HTMLInputElement).value];
+      return;
+    }
+    if ((e.target as HTMLElement).id === 'favsearch') {
+      root.querySelector<HTMLElement>('#favresults')!.innerHTML = favoriteResults(
+        (e.target as HTMLInputElement).value,
+      );
+      pp660Search(e.target as HTMLInputElement, root.querySelector<HTMLElement>('#favresults'), (rows) => {
+        root.querySelector<HTMLElement>('#favresults')!.innerHTML = pp668FavGrid(rows);
+      });
+      return;
+    }
+    if ((e.target as HTMLElement).id === 'name') {
+      reviewSession.d.name = (e.target as HTMLInputElement).value;
+      reviewSession.d.gameId = gameFor(reviewSession.d.name)?.id;
+      let b = root.querySelector<HTMLButtonElement>('[data-a=save]');
+      if (b) b.disabled = !reviewSession.d.name.trim() || score(reviewSession.d) === null;
+      let n = root.querySelector<HTMLElement>('#currentname');
+      if (n) n.textContent = reviewSession.d.name || 'New game review';
+      if (root.querySelector<HTMLElement>('#rank'))
+        root.querySelector<HTMLElement>('#rank')!.innerHTML = rankPreview();
+    }
+    if ((e.target as HTMLElement).id === 'note') reviewSession.d.note = (e.target as HTMLInputElement).value;
+    if ((e.target as HTMLElement).dataset.w !== undefined) {
+      let i = +(e.target as HTMLElement).dataset.w!;
+      reviewSession.d.weights[i] = +(e.target as HTMLInputElement).value;
+      root.querySelector<HTMLElement>('#imp' + i)!.textContent = importance[reviewSession.d.weights[i]];
+      root.querySelector<HTMLElement>('#reviewPriorityWheel')!.innerHTML = priorityWheel(
+        reviewSession.d.weights,
+      );
+      root.querySelector<HTMLElement>('#bars')!.innerHTML = bars();
+      refreshMini();
+      if (root.querySelector<HTMLElement>('#rank'))
+        root.querySelector<HTMLElement>('#rank')!.innerHTML = rankPreview();
+      animate(score(reviewSession.d));
+      saveDraft();
+    }
+  });
+  root.addEventListener('change', (e) => {
+    if ((e.target as HTMLElement).id === 'sort') {
+      reviewLibrary.sort = (e.target as HTMLInputElement).value as ReviewSort;
+      render();
+    }
+  });
+  root.addEventListener('mousedown', (e) => {
+    if ((e.target as HTMLElement).closest<HTMLElement>('[data-format]')) e.preventDefault();
+  });
   root.addEventListener('click', (e) => {
-    let b = (e.target as HTMLElement).closest<HTMLElement>('.pp635version');
-    if (!b) return;
-    let panel = b.parentElement!.nextElementSibling as HTMLElement | null;
-    if (!panel?.classList.contains('pp635notes')) return;
-    let open = panel.hidden;
-    panel.hidden = !open;
-    b.setAttribute('aria-expanded', String(open));
-    if (open && !panel.innerHTML) {
-      let entry = (v: (typeof pp635log)[number]) =>
-        `<article><strong>V${esc(v[0])} ¬∑ ${esc(v[1])}</strong><ul>${v[2].map((t) => `<li>${esc(t)}</li>`).join('')}</ul></article>`;
-      panel.innerHTML = `<strong>What's new in V${esc(pp635log[0][0])}</strong><ul>${pp635log[0][2].map((t, i) => `<li>${esc(t)}</li>`).join('')}</ul><details><summary>See full version history</summary>${pp635log.slice(1).map(entry).join('')}</details>`;
+    let b = (e.target as HTMLElement).closest('button');
+    if (!b || b.disabled || reviewSession.busy) return;
+    let a = b.dataset.a,
+      k = key(),
+      rect = b.getBoundingClientRect();
+    clearTimeout(autoTimer);
+    reviewSession.notice = '';
+    if (b.dataset.awardkey !== undefined) {
+      let k = b.dataset.awardkey;
+      if (val(k) !== 5 || !activeKeys(reviewSession.d).includes(k)) return;
+      if (reviewSession.d.awards[k]) delete reviewSession.d.awards[k];
+      else if (bonus(reviewSession.d) < 2) reviewSession.d.awards[k] = 1;
+      else return;
+      refreshBonus(k, b);
+      return;
+    }
+    if (b.dataset.format) {
+      let scroll = window.scrollY;
+      root.querySelector<HTMLElement>('#richEditor')?.focus({ preventScroll: true });
+      let cmd = b.dataset.format;
+      if (cmd === 'createLink') {
+        let selection = getSelection();
+        if (!selection || selection.isCollapsed) {
+          alert('Select the text you want to link first.');
+          return;
+        }
+        let range = selection.getRangeAt(0).cloneRange(),
+          url = prompt('Enter URL (https://‚Ä¶)');
+        if (!url) return;
+        let href = safeLink(url);
+        if (!href) {
+          alert('Enter a valid HTTP or HTTPS URL.');
+          return;
+        }
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand(cmd, false, href);
+      } else {
+        let states = ['bold', 'italic', 'underline'].map((c) => [c, document.queryCommandState(c)] as const);
+        document.execCommand(cmd, false, null!);
+        if (cmd === 'insertUnorderedList' && getSelection()?.isCollapsed)
+          for (let [c, on] of states)
+            if (document.queryCommandState(c) !== on) document.execCommand(c, false, null!);
+      }
+      window.scrollTo(0, scroll);
+      b.classList.add('toolflash');
+      setTimeout(() => b.classList.remove('toolflash'), 250);
+      refreshTools();
+      let ed = root.querySelector<HTMLElement>('#richEditor');
+      reviewSession.d.richNote = cleanRich(ed!.innerHTML);
+      reviewSession.d.note = ed!.innerText;
+      saveDraft();
+      return;
+    }
+    if (b.dataset.r !== undefined) {
+      let n = +b.dataset.r;
+      if (reviewSession.stage === 'group' && !detailView() && reviewSession.d.expanded[reviewSession.g]) {
+        if (
+          reviewSession.d.details[reviewSession.g].some((v) => v !== null) &&
+          !confirm(
+            'Use a single rating for this category instead? Your detailed ratings will be retained if you expand again.',
+          )
+        )
+          return;
+        reviewSession.d.expanded[reviewSession.g] = false;
+      }
+      set(k, n);
+      normalize(reviewSession.d);
+      reviewSession.warning = false;
+      update(rect, n, colors[n], false);
+      queueAdvance();
+      return;
+    }
+    if (b.dataset.primaryjump !== undefined) {
+      let i = +b.dataset.primaryjump;
+      if (reviewSession.stage === 'group' && i !== reviewSession.g) {
+        reviewSession.settings = false;
+        move(() => visitGroup(i));
+      }
+      return;
+    }
+    if (b.dataset.j !== undefined) {
+      move(() => (reviewSession.d.cursor[reviewSession.g] = +b.dataset.j!));
+      return;
+    }
+    if (b.dataset.remove !== undefined) {
+      delete reviewSession.d.awards[b.dataset.remove];
+      reviewSession.warning = false;
+      sync();
+      return;
+    }
+    if (b.dataset.edit !== undefined) {
+      reviewSession.g = +b.dataset.edit;
+      reviewSession.stage = 'group';
+      sync('enter');
+      return;
+    }
+    if (b.dataset.open !== undefined) {
+      reviewSession.d = JSON.parse(
+        JSON.stringify(reviewLibrary.library.find((x) => x.id === b.dataset.open)),
+      );
+      navigation.page = 'review';
+      reviewSession.stage = 'writing';
+      reviewSession.settings = false;
+      sync();
+      return;
+    }
+    if (b.dataset.delete !== undefined) {
+      let id = b.dataset.delete;
+      writePref('playprint.deletedReviewIds', [
+        ...new Set([...readPref('playprint.deletedReviewIds', []), id]),
+      ]);
+      reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== id);
+      persist();
+      community.scheduleFeedSync?.();
+      if (navigation.page === 'reviewdetail') navigation.page = 'library';
+      render();
+      return;
+    }
+    switch (a) {
+      case 'reviewback':
+        if (expActive() && !reviewSession.settings) {
+          if (reviewSession.d.ppNewFlow) {
+            reviewSession.stage = 'overall';
+            reviewSession.d.deep = false;
+            reviewSession.d.reviewLayout = 'guided';
+          } else {
+            reviewSession.d.reviewLayout = 'guided';
+            reviewSession.stage = 'overall';
+          }
+          sync();
+          break;
+        }
+        if (reviewSession.settings) {
+          reviewSession.settings = false;
+          sync();
+          break;
+        }
+        if (reviewSession.stage === 'writing') {
+          if (
+            (reviewSession.d.ppNewFlow && !reviewSession.d.deep) ||
+            activeKeys(reviewSession.d).some((k) => val(k) === 5)
+          ) {
+            reviewSession.stage = 'bonus';
+            sync();
+            break;
+          }
+          reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+          reviewSession.g = 2;
+          sync();
+          break;
+        }
+        if (reviewSession.stage === 'bonus') {
+          reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+          reviewSession.g = reviewSession.d.deep ? 2 : 0;
+          sync();
+          break;
+        }
+        if (reviewSession.stage === 'overall') {
+          reviewSession.stage = 'select';
+          sync();
+          break;
+        }
+        if (reviewSession.stage === 'group' && !detailView() && reviewSession.g === 0) {
+          reviewSession.stage = 'overall';
+          sync();
+          break;
+        }
+        a = 'back';
+      case 'back':
+        if (detailView() && reviewSession.d.cursor[reviewSession.g] > 0)
+          move(() => reviewSession.d.cursor[reviewSession.g]--);
+        else if (detailView() && reviewSession.d.ppNewFlow) {
+          if (reviewSession.g > 0)
+            move(() => {
+              reviewSession.g--;
+              reviewSession.d.cursor[reviewSession.g] = 5;
+            });
+          else {
+            reviewSession.stage = 'overall';
+            reviewSession.d.deep = false;
+            sync('enter');
+          }
+        } else if (detailView()) collapseMotion(collapseDetail);
+        else if (reviewSession.g > 0)
+          move(() => {
+            reviewSession.g--;
+            if (detailView()) reviewSession.d.cursor[reviewSession.g] = 5;
+          });
+        break;
+      case 'backbonus':
+        enterBonus();
+        if (reviewSession.stage === 'writing') {
+          reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+          reviewSession.g = 0;
+        }
+        sync('enter');
+        break;
+      case 'bonusnext':
+        reviewSession.stage = 'writing';
+        sync('enter');
+        window.scrollTo(0, 0);
+        break;
+      case 'star':
+        if (reviewSession.d.awards[k]) {
+          delete reviewSession.d.awards[k];
+          update();
+          return;
+        }
+        if (bonus(reviewSession.d) >= 2) {
+          reviewSession.warning = true;
+          render();
+          return;
+        }
+        reviewSession.d.awards[k] = 1;
+        update(rect, 16, '#efbb29', true);
+        flyStar(rect);
+        queueAdvance();
+        return;
+      case 'na':
+        if (reviewSession.stage === 'group' && !detailView() && reviewSession.d.expanded[reviewSession.g]) {
+          if (
+            reviewSession.d.details[reviewSession.g].some((v) => v !== null) &&
+            !confirm(
+              'Exclude this category instead? Your detailed ratings will be retained if you expand again.',
+            )
+          )
+            return;
+          reviewSession.d.expanded[reviewSession.g] = false;
+        }
+        set(k, val(k) === 'NA' ? null : 'NA');
+        normalize(reviewSession.d);
+        update(rect, val(k) === 'NA' ? 5 : 0, '#888', false);
+        if (val(k) === 'NA') queueAdvance();
+        return;
+      case 'dismiss':
+        reviewSession.warning = false;
+        sync();
+        break;
+      case 'weights':
+        reviewSession.settings = !reviewSession.settings;
+        sync();
+        break;
+      case 'resetweights':
+        reviewSession.d.weights = [...reviewSession.profileWeights];
+        sync();
+        break;
+      case 'expandOverall':
+        commitOverall(rect, () => {
+          reviewSession.d.deep = true;
+          reviewSession.stage = 'group';
+          reviewSession.g = 0;
+          if (reviewSession.d.ppNewFlow) {
+            reviewSession.d.expanded = [true, true, true];
+            reviewSession.d.collapsed = [false, false, false];
+            reviewSession.d.detailDefault = true;
+            reviewSession.d.reviewLayout = expDefault() ? 'expanded' : 'guided';
+            reviewSession.d.quickBonus = 0;
+          } else if (expDefault()) expEnable();
+          normalize(reviewSession.d);
+          sync('main');
+        });
+        break;
+      case 'expand':
+        openDetail();
+        normalize(reviewSession.d);
+        sync('sub');
+        break;
+      case 'collapse':
+        collapseMotion(collapseDetail);
+        break;
+      case 'nextdetail':
+        if (reviewSession.d.cursor[reviewSession.g] < 5)
+          move(() => reviewSession.d.cursor[reviewSession.g]++);
+        else if (reviewSession.d.details[reviewSession.g].includes(null)) {
+          reviewSession.d.cursor[reviewSession.g] = reviewSession.d.details[reviewSession.g].indexOf(null);
+          reviewSession.notice = 'Rate or exclude the remaining categories.';
+          sync();
+        } else next();
+        break;
+      case 'nextgroup':
+        next();
+        break;
+      case 'finish':
+        commitOverall(rect, () => {
+          reviewSession.d.deep = false;
+          enterBonus();
+          sync('enter');
+        });
+        break;
+      case 'editreview':
+        reviewSession.stage = reviewSession.d.deep ? 'group' : 'overall';
+        reviewSession.g = 0;
+        sync('enter');
+        break;
+      case 'submitreview':
+        if (!complete()) {
+          ppMissing(true);
+          return;
+        }
+        if (!reviewSession.d.name.trim() || score(reviewSession.d) === null) return;
+        let match = gameFor(reviewSession.d.name);
+        reviewSession.d.name = match?.name || reviewSession.d.name.trim();
+        reviewSession.d.gameId = match?.id || 'custom:' + canonical(reviewSession.d.name);
+        reviewSession.d.id =
+          reviewSession.d.id || globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
+        reviewSession.d.saved = reviewLibrary.library.find((x) => x.id === reviewSession.d.id)?.saved || Date.now();
+        reviewSession.stage = 'calculating';
+        sync('enter');
+        window.scrollTo(0, 0);
+        {
+          const id = reviewSession.d.id;
+          setTimeout(() => {
+            if (reviewSession.stage !== 'calculating' || reviewSession.d.id !== id) return;
+            reviewSession.stage = 'confirm';
+            sync('enter');
+            tallyCalculatedScore();
+          }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 600);
+        }
+        break;
+      case 'acceptscore':
+        reviewSession.d.personalAdjustment = 0;
+        persistConfirmedReview();
+        break;
+      case 'adjustscore':
+        if (typeof reviewSession.d.personalAdjustment !== 'number') reviewSession.d.personalAdjustment = 0;
+        reviewSession.stage = 'adjust';
+        sync('enter');
+        break;
+      case 'resetadjust':
+        reviewSession.d.personalAdjustment = 0;
+        sync();
+        break;
+      case 'confirmadjust':
+        persistConfirmedReview();
+        break;
+      case 'donefinal': {
+        let id = reviewSession.d.id;
+        navigation.page = 'library';
+        reviewSession.stage = 'select';
+        reviewSession.d = blank();
+        reviewLibrary.sort = 'score';
+        render();
+        arrival(id!);
+        break;
+      }
+      case 'draft':
+        saveDraft();
+        navigation.page = 'profile';
+        render();
+        break;
+      case 'discarddraft':
+        if (confirm('Discard this draft?')) {
+          writePref('playprint.draft.v1', null);
+          reviewSession.d = blank();
+          reviewSession.stage = 'select';
+          sync();
+        }
+        break;
+      case 'journal':
+        journalState.journalOpen = !journalState.journalOpen;
+        b.setAttribute('aria-expanded', String(journalState.journalOpen));
+        let host = root.querySelector<HTMLElement>('#journalHost');
+        if (journalState.journalOpen) {
+          host!.innerHTML = journalView();
+          host!.classList.remove('collapseMotion');
+          host!.classList.add('reveal');
+        } else {
+          host!.classList.add('collapseMotion');
+          setTimeout(() => {
+            if (!journalState.journalOpen) host!.innerHTML = '';
+            host!.classList.remove('collapseMotion', 'reveal');
+          }, 300);
+        }
+        break;
+      case 'journaladd': {
+        let t = root.querySelector<HTMLInputElement>('#journalText')!.value.trim();
+        if (t) {
+          journalState.journalEntries.push({ gameId: gameKey(reviewSession.d), time: Date.now(), text: t });
+          writePref('playprint.journal.v1', journalState.journalEntries);
+          root.querySelector<HTMLElement>('#journalHost')!.innerHTML = journalView();
+        }
+        break;
+      }
+      case 'library':
+        navigation.page = 'library';
+        render();
+        break;
+      case 'review':
+        navigation.page = 'review';
+        sync();
+        break;
+      case 'new':
+        writePref('playprint.draft.v1', null);
+        reviewSession.d = blank();
+        navigation.page = 'review';
+        reviewSession.stage = 'select';
+        reviewSession.g = 0;
+        reviewSession.settings = false;
+        reviewSession.warning = false;
+        sync();
+        break;
+    }
+  });
+  root.addEventListener('input', (e) => {
+    const slider = (e.target as HTMLElement).closest<HTMLInputElement>('#personalSlider');
+    if (!slider || reviewSession.stage !== 'adjust') return;
+    const calculated = Math.round(calculatedScore(reviewSession.d) ?? 0);
+    const final = Number(slider.value);
+    const adjustment = final - calculated;
+    reviewSession.d.personalAdjustment = adjustment;
+    const output = root.querySelector<HTMLElement>('#personalFinal');
+    const delta = root.querySelector<HTMLElement>('#personalDelta');
+    if (output) output.firstChild!.textContent = `${final}% `;
+    if (delta) {
+      delta.textContent = `${adjustment > 0 ? '+' : ''}${adjustment}`;
+      delta.classList.toggle('positive', adjustment > 0);
+      delta.classList.toggle('negative', adjustment < 0);
+    }
+    const neutral = root.querySelector<HTMLElement>('#personalNeutral');
+    const segment = root.querySelector<HTMLElement>('#personalSegment');
+    if (neutral) neutral.style.width = `${Math.min(final, calculated)}%`;
+    if (segment) {
+      segment.style.left = `${Math.min(final, calculated)}%`;
+      segment.style.width = `${Math.abs(final - calculated)}%`;
     }
   });
 }

@@ -4,14 +4,17 @@ export const profileSections = {
     backlog: { label: 'Backlog', key: backlogKey },
     tierLists: { label: 'Tier Lists', key: 'playprint.tierlists.v6' },
     gameShelf: { label: 'Game Shelf', key: 'playprint.collections.v6' },
+    statistics: { label: 'Statistics', key: '' },
+    achievements: { label: 'Achievements', key: '' },
 };
-export const collectionSections = Object.keys(profileSections);
+export const collectionSections = ['backlog', 'tierLists', 'gameShelf'];
+export const visibilitySections = Object.keys(profileSections);
 export const audiences = ['private', 'friends', 'public'];
 function section(fs, db, uid, name) {
     return fs.doc(db, 'apps', 'playprint', 'profileSections', uid, 'sections', name);
 }
-function audienceOf(value) {
-    return audiences.find(audience => audience === value) ?? 'private';
+export function audienceOf(value) {
+    return audiences.find(audience => audience === value) ?? 'public';
 }
 function gameIds(raw) {
     if (!Array.isArray(raw))
@@ -55,11 +58,11 @@ export async function sectionAudience(fs, db, uid, name) {
 export async function readSharedSection(fs, db, uid, name) {
     try {
         const snapshot = await fs.getDocFromServer(section(fs, db, uid, name));
-        return snapshot.exists() ? snapshot.data().content : null;
+        return snapshot.exists() ? { status: 'available', content: snapshot.data().content } : null;
     }
     catch (error) {
         if (errorCode(error) === 'permission-denied')
-            return null;
+            return { status: 'restricted' };
         throw error;
     }
 }
@@ -69,13 +72,17 @@ export async function syncProfileSection(fs, db, uid, name, selected) {
         const existing = await transaction.get(ref);
         const audience = selected ?? audienceOf(existing.data()?.audience);
         if (audience === 'private') {
-            if (existing.exists() && selected)
-                transaction.delete(ref);
+            const content = name === 'backlog' ? { games: [] } : { lists: [] };
+            if (!existing.exists() || existing.data()?.audience !== 'private' || JSON.stringify(existing.data()?.content) !== JSON.stringify(content)) {
+                transaction.set(ref, { audience: 'private', content });
+            }
             return;
         }
-        const source = await transaction.get(fs.doc(db, 'apps', 'playprint', 'users', uid, 'preferences', profileSections[name].key));
-        const value = JSON.parse(source.data()?.value ?? '[]');
-        const content = name === 'backlog' ? { games: gameIds(value) } : { lists: sharedLists(name, value) };
+        const content = name === 'statistics' || name === 'achievements' ? {} : await (async () => {
+            const source = await transaction.get(fs.doc(db, 'apps', 'playprint', 'users', uid, 'preferences', profileSections[name].key));
+            const value = JSON.parse(source.data()?.value ?? '[]');
+            return name === 'backlog' ? { games: gameIds(value) } : { lists: sharedLists(name, value) };
+        })();
         const previous = existing.data();
         if (previous?.audience === audience && JSON.stringify(previous.content) === JSON.stringify(content))
             return;

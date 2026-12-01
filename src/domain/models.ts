@@ -133,6 +133,7 @@ export interface PublicPlayerProfile {
   favorites?: (string | null)[];
   iconColor?: string;
   ringColor?: string;
+  visibility?: Partial<Record<'reviews' | 'activity' | 'backlog' | 'tierLists' | 'gameShelf' | 'statistics' | 'achievements', 'private' | 'friends' | 'public'>>;
 }
 export interface ActivityPost extends PublicPlayerProfile {
   id?: string;

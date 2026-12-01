@@ -1,6 +1,7 @@
 import { coverUrl, igdbId, validTitle } from '../domain/game-metadata.js';
 import { canonical, fetchGameMatches, gameFor, mapGameMatches, onGameMetadata, pp653Meta, queueRecovery, recoverGameMetadata } from '../services/catalog.js';
 import { esc } from './dom.js';
+import { fitTitleFontSize } from '../domain/title-fit.js';
 import { v6game } from './tier-lists.js';
 const legacyArtwork = new Map();
 const failedImages = new Set();
@@ -8,11 +9,41 @@ export function gameDisplayName(id, fallback = id) {
     const title = gameFor(id)?.name;
     return igdbId(id) !== undefined && validTitle(title, id) ? title : fallback;
 }
-export function gameTitle(id, fallback = id) {
+export function gameTitle(id, fallback = id, expanded = false) {
     const title = gameDisplayName(id, fallback);
     const name = esc(title);
-    const size = Math.max(1, Math.min(1.55, 1.55 - Math.max(0, [...title].length - 18) * 0.018));
-    return '<span class="gameTitleText' + (/\s/.test(title) ? '' : ' oneWord') + '" style="--title-fit:' + size.toFixed(2) + 'rem" title="' + name + '" data-title-length="' + [...title].length + '"' + (igdbId(id) === undefined ? '' : ' data-game-title="' + esc(id) + '"') + '>' + name + '</span>';
+    return '<span class="gameTitleText' + (/\s/.test(title) ? '' : ' oneWord') + (expanded ? ' gameTitleExpanded' : '') + '" title="' + name + '" data-title-length="' + [...title].length + '"' + (igdbId(id) === undefined ? '' : ' data-game-title="' + esc(id) + '"') + '>' + name + '</span>';
+}
+let titleFitObserver;
+const titleFitCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+function fitExpandedTitle(node) {
+    if (!node.isConnected || !node.classList.contains('gameTitleExpanded'))
+        return;
+    const box = node.parentElement?.getBoundingClientRect();
+    if (!box?.width)
+        return;
+    const style = getComputedStyle(node);
+    const base = Number(node.dataset.titleBase) || parseFloat(style.fontSize) || 24;
+    node.dataset.titleBase = String(base);
+    const ctx = titleFitCanvas?.getContext('2d');
+    if (!ctx)
+        return;
+    ctx.font = style.font.replace(/\d+(?:\.\d+)?px/, `${base}px`);
+    const widestWord = (node.textContent || '').trim().split(/\s+/).reduce((width, word) => Math.max(width, ctx.measureText(word).width), 0);
+    node.style.fontSize = `${fitTitleFontSize(base, box.width - 2, widestWord)}px`;
+}
+export function observeExpandedGameTitles() {
+    if (titleFitObserver || typeof document === 'undefined' || typeof ResizeObserver === 'undefined')
+        return;
+    titleFitObserver = new ResizeObserver(entries => entries.forEach(entry => fitExpandedTitle(entry.target)));
+    const scan = () => document.querySelectorAll('.gameTitleExpanded').forEach(node => {
+        titleFitObserver.observe(node);
+        fitExpandedTitle(node);
+    });
+    new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener('resize', scan, { passive: true });
+    document.fonts?.ready.then(scan);
+    scan();
 }
 export function pp666Info(id, fallback) {
     const g = gameFor(id) || v6game(id);
