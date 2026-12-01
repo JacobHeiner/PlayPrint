@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.3', 'Review Screen Refinements', [
+    'Center the calculated score and Personal Adjustment screens for easier navigation.',
+    'Show red or green slider indicators as you lower or raise your adjusted score.',
+    'Return to the calculated score screen from Personal Adjustment without losing your category ratings.',
+  ]],
   ['6.11.2', 'Stability and Design Restoration', [
     'Restore the approved personal profile layout and remove the duplicate Currently Playing section.',
     'Load visitor reviews, play activity history, rankings, and shared collections only when their section is opened. Fetch only the latest play status for the profile header, reuse section results, deduplicate in-flight requests, and provide retry controls when a request fails.',

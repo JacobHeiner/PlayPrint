@@ -519,6 +519,11 @@ export function attachReviewEventHandlers() {
     }
     switch (a) {
       case 'reviewback':
+        if (reviewSession.stage === 'adjust') {
+          reviewSession.stage = 'confirm';
+          sync();
+          break;
+        }
         if (expActive() && !reviewSession.settings) {
           if (reviewSession.d.ppNewFlow) {
             reviewSession.stage = 'overall';
@@ -823,6 +828,8 @@ export function attachReviewEventHandlers() {
     if (segment) {
       segment.style.left = `${Math.min(final, calculated)}%`;
       segment.style.width = `${Math.abs(final - calculated)}%`;
+      segment.classList.toggle('positive', final > calculated);
+      segment.classList.toggle('negative', final < calculated);
     }
   });
 }
