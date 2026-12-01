@@ -96,8 +96,8 @@ function showcase(ids: Favorite[], owner: boolean) {
   const editing = owner && draft !== null;
   return `<header class="favorites-heading"><h3>All-Time Favorites</h3>
     ${owner && !editing && ids.length ? '<button class="favorites-pill" data-favorite-edit>Edit</button>' : ''}</header>
-    <div class="favorites-grid">${editing || ids.length ? gridMarkup(editing ? draft! : ids, editing, owner)
-    : '<button class="favorites-empty favorites-start" data-favorite-edit aria-label="Add favorites">+</button>'}</div>
+    <div class="favorites-grid"><div class="favorites-slots">${editing || ids.length ? gridMarkup(editing ? draft! : ids, editing, owner)
+    : '<button class="favorites-empty favorites-start" data-favorite-edit aria-label="Add favorites">+</button>'}</div></div>
     ${editing ? `<div class="favorites-controls">${panelMarkup()}
       <button class="favorites-pill favorites-confirm" data-favorite-confirm>Confirm</button>
       <small class="favorites-error" role="status"></small></div>` : ''}`;
@@ -174,27 +174,43 @@ function open(section: HTMLElement) {
   refresh(section, 'open');
 }
 
+function revealGrid(section: HTMLElement, smooth = true) {
+  section.querySelector('.favorites-grid')?.scrollIntoView({
+    block: 'nearest', inline: 'nearest', behavior: smooth && motion() ? 'smooth' : 'instant',
+  });
+}
+
+function revealEditor(section: HTMLElement) {
+  const expansion = section.getAnimations()[0];
+  const reveal = () => {
+    if (section.isConnected && draft) revealGrid(section);
+  };
+  if (expansion) void expansion.finished.then(reveal, reveal);
+  else reveal();
+}
+
 function sparkle(section: HTMLElement) {
   if (!motion()) return;
+  const grid = section.querySelector<HTMLElement>('.favorites-grid')!;
   const layer = document.createElement('div');
   layer.className = 'favorites-sparkles';
   layer.setAttribute('aria-hidden', 'true');
-  section.append(layer);
-  for (let i = 0; i < 10; i++) {
+  grid.append(layer);
+  for (let i = 0; i < 18; i++) {
     const dot = document.createElement('i');
-    const angle = i * Math.PI / 5;
-    const dx = Math.cos(angle) * (32 + 9 * (i % 3));
-    const dy = Math.sin(angle) * (26 + 7 * (i % 3));
-    dot.style.left = `${10 + i * 8.9}%`;
-    dot.style.top = i % 2 ? '76%' : '24%';
+    const angle = i * Math.PI * 2 / 18;
+    const dx = Math.cos(angle) * (39 + 10 * (i % 3));
+    const dy = Math.sin(angle) * (32 + 8 * (i % 3));
+    dot.style.left = `${12 + (i % 9) * 9.5}%`;
+    dot.style.top = i < 9 ? '25%' : '72%';
     layer.append(dot);
     dot.animate([
-      { transform: 'scale(.35)', opacity: 0 },
-      { opacity: 0.8, offset: 0.2 },
-      { transform: `translate(${dx}px, ${dy}px) scale(.45)`, opacity: 0 },
-    ], { duration: 500, easing: 'ease-out' });
+      { transform: 'scale(.55)', opacity: 0 },
+      { transform: `translate(${dx * .3}px, ${dy * .3}px) scale(1.1)`, opacity: 1, offset: .18 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.4)`, opacity: 0 },
+    ], { duration: 660 + 25 * (i % 3), delay: 80, fill: 'backwards', easing: 'ease-out' });
   }
-  setTimeout(() => layer.remove(), 520);
+  setTimeout(() => layer.remove(), 810);
 }
 
 function confirm(section: HTMLElement) {
@@ -211,6 +227,7 @@ function confirm(section: HTMLElement) {
   picker = coverEditor = -1;
   refresh(section, 'confirm');
   section.querySelector<HTMLElement>('[data-favorite-edit]')?.focus({ preventScroll: true });
+  revealGrid(section, false);
   sparkle(section);
 }
 
@@ -247,9 +264,12 @@ interface Hold {
   x: number;
   y: number;
   timer: number;
+  touch: boolean;
   longPressed?: boolean;
   drag?: {
     ghost: HTMLElement;
+    grid: HTMLElement;
+    preview: HTMLElement;
     original: FavoriteSlot[];
     offsetX: number;
     offsetY: number;
@@ -264,15 +284,15 @@ export function attachFavoritesEditor() {
 
   function drawDrag(active: Hold, target: number) {
     const drag = active.drag!;
-    const grid = active.section.querySelector('.favorites-grid')!;
-    const before = positions(active.section);
+    const { preview } = drag;
+    const before = positions(preview);
     draft = moveFavorite(drag.original, drag.from, target);
     drag.to = target;
-    grid.innerHTML = gridMarkup(draft, true, true);
-    grid.querySelectorAll<HTMLElement>('[data-favorite-id]').forEach(cover => {
+    preview.innerHTML = gridMarkup(draft, true, true);
+    preview.querySelectorAll<HTMLElement>('[data-favorite-id]').forEach(cover => {
       cover.classList.toggle('favorites-drag-source', cover.dataset.favoriteId === active.cover.dataset.favoriteId);
     });
-    moveCovers(active.section, before);
+    moveCovers(preview, before);
   }
 
   function finish(event: PointerEvent, canceled = false) {
@@ -280,9 +300,12 @@ export function attachFavoritesEditor() {
     const active = hold;
     hold = undefined;
     clearTimeout(active.timer);
-    if (active.longPressed) consumeClick = true;
+    if (active.longPressed) {
+      consumeClick = true;
+      if (active.cover.dataset.favoriteHold === 'edit' && active.section.isConnected) revealEditor(active.section);
+    }
     if (!active.drag) return;
-    const { ghost, original, from, to } = active.drag;
+    const { ghost, grid, preview, original, from, to } = active.drag;
     const bounds = ghost.getBoundingClientRect();
     ghost.remove();
     active.section.classList.remove('favorites-dragging');
@@ -290,10 +313,14 @@ export function attachFavoritesEditor() {
       draft = original;
       return;
     }
-    if (canceled) drawDrag(active, from);
-    const cover = active.section.querySelector<HTMLElement>(
-      `[data-favorite-position="${canceled ? from : to}"] .favorites-drag-source`);
-    cover?.classList.remove('favorites-drag-source');
+    const before = positions(preview);
+    preview.remove();
+    if (canceled) draft = original;
+    const slots = grid.querySelector<HTMLElement>('.favorites-slots')!;
+    slots.innerHTML = gridMarkup(draft!, true, true);
+    if (!canceled) moveCovers(slots, before);
+    const cover = slots.querySelector<HTMLElement>(
+      `[data-favorite-position="${canceled ? from : to}"] .favorites-cover`);
     if (cover && motion()) {
       cover.getAnimations().forEach(animation => animation.cancel());
       const rect = cover.getBoundingClientRect();
@@ -313,7 +340,7 @@ export function attachFavoritesEditor() {
     if (hold) return;
     const section = cover.closest<HTMLElement>('.favorites-showcase')!;
     const active: Hold = { pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      cover, section, timer: window.setTimeout(() => {
+      cover, section, touch: event.pointerType === 'touch', timer: window.setTimeout(() => {
         if (hold !== active || !cover.isConnected) return;
         if (cover.dataset.favoriteHold !== 'drag') {
           active.longPressed = true;
@@ -330,11 +357,17 @@ export function attachFavoritesEditor() {
         ghost.setAttribute('aria-hidden', 'true');
         ghost.innerHTML = cover.innerHTML;
         Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px` });
+        const grid = cover.closest<HTMLElement>('.favorites-grid')!;
+        const preview = document.createElement('div');
+        // Keep the original touch target connected until the gesture ends.
+        preview.className = 'favorites-drag-preview';
+        preview.setAttribute('aria-hidden', 'true');
+        grid.append(preview);
         document.body.append(ghost);
-        root.setPointerCapture(active.pointer);
-        active.drag = { ghost, original: [...draft], offsetX: active.x, offsetY: active.y, from, to: from };
+        if (!active.touch) root.setPointerCapture(active.pointer);
+        active.drag = { ghost, grid, preview, original: [...draft], offsetX: active.x, offsetY: active.y, from, to: from };
         section.classList.add('favorites-dragging');
-        cover.classList.add('favorites-drag-source');
+        drawDrag(active, from);
         if (motion()) ghost.firstElementChild?.animate([{ scale: '1' }, { scale: '1.06' }],
           { duration: 150, fill: 'forwards', easing: 'ease-out' });
       }, 390) };
@@ -342,25 +375,34 @@ export function attachFavoritesEditor() {
   });
 
   document.addEventListener('pointerdown', () => { consumeClick = false; }, true);
+  function moveDrag(active: Hold, x: number, y: number) {
+    const drag = active.drag!;
+    drag.ghost.style.transform = `translate3d(${x - drag.offsetX}px,${y - drag.offsetY}px,0)`;
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-favorite-position]');
+    if (target && drag.preview.contains(target)) {
+      const index = Number(target.dataset.favoritePosition);
+      if (index !== drag.to) drawDrag(active, index);
+    }
+  }
+
   document.addEventListener('pointermove', event => {
     if (!hold || hold.pointer !== event.pointerId) return;
-    const dx = event.clientX - hold.x, dy = event.clientY - hold.y;
-    const drag = hold.drag;
-    if (!drag) {
-      if (!hold.longPressed && Math.hypot(dx, dy) > 9) finish(event, true);
-      return;
-    }
     if (!hold.section.isConnected) {
       finish(event, true);
       return;
     }
-    drag.ghost.style.transform = `translate3d(${event.clientX - drag.offsetX}px,${event.clientY - drag.offsetY}px,0)`;
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-favorite-position]');
-    if (target && hold.section.contains(target)) {
-      const index = Number(target.dataset.favoritePosition);
-      if (index !== drag.to) drawDrag(hold, index);
-    }
+    if (!hold.drag) {
+      if (!hold.longPressed && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 9)
+        finish(event, true);
+    } else if (!hold.touch) moveDrag(hold, event.clientX, event.clientY);
   });
+  document.addEventListener('touchmove', event => {
+    const active = hold;
+    if (!active?.touch || !active.drag || !active.section.isConnected || event.touches.length !== 1 || !event.cancelable)
+      return;
+    event.preventDefault();
+    moveDrag(active, event.touches[0].clientX, event.touches[0].clientY);
+  }, { capture: true, passive: false });
   document.addEventListener('pointerup', event => finish(event));
   document.addEventListener('pointercancel', event => finish(event, true));
   root.addEventListener('lostpointercapture', event => finish(event, true));
@@ -379,7 +421,10 @@ export function attachFavoritesEditor() {
     const section = button?.closest<HTMLElement>('[data-favorites-owner]');
     if (!button || !section) return;
     const data = button.dataset;
-    if (data.favoriteEdit !== undefined) open(section);
+    if (data.favoriteEdit !== undefined) {
+      open(section);
+      revealEditor(section);
+    }
     else if (draft && data.favoriteConfirm !== undefined) confirm(section);
     else if (draft && data.favoriteRemove !== undefined) removeFavorite(section, Number(data.favoriteRemove));
     else if (draft && data.favgame && picker >= 0) {

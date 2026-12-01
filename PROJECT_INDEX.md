@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.8 All-Time Favorites Redesign
+## Current release: V6.11.9 Favorites Editor Polish
+
+- Swipes over covers can scroll the profile. Touch dragging takes over after a long press and keeps the initial touch target in place while the preview reorders.
+- Opening the editor brings the grid into view. Confirming makes the localized particle burst more visible.
+
+## Previous release: V6.11.8 All-Time Favorites Redesign
 
 - Owner and public profiles share the responsive favorites showcase. The owner drafts additions, removals, cover URLs, and order inline, then confirms through the existing favorites preference.
 - Older string IDs and empty slots still load. A favorite with a custom image stores its ID and HTTPS cover URL in the same list. The checked-in public profile rules already allow eight entries.

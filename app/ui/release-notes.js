@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.9', 'Favorites Editor Polish', [
+            'Swipe over covers to scroll, or hold a cover before moving it to reorder your favorites.',
+            'Open the editor and scroll smoothly into view to see all eight slots.',
+            'See a brighter burst of particles when you confirm your favorites.',
+        ]],
     ['6.11.8', 'All-Time Favorites Redesign', [
             'Showcase up to eight games on your profile, with partial rows centered automatically.',
             'Tap a cover to open its game page. Tap Edit or hold a cover on your profile to edit your lineup.',
