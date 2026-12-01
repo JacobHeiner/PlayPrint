@@ -1,5 +1,13 @@
 # PlayPrint project index
 
+## Latest release: V6.11.2 Stability and Design Restoration
+
+- Owner profile markup remains anchored to the V6.10.3 layout. Current status is rendered once through `profileStatus()`; the former second status list is intentionally absent.
+- Visitor profile sections load on demand in `src/ui/public-profile.ts`. Only the latest activity status is requested for the profile header; full review and activity histories load when opened. Requests are separately cached and deduplicated, and retry buttons clear only the affected section cache.
+- `readSharedSection()` returns missing, available, and permission-restricted states distinctly. Unexpected Firestore failures remain errors and are retried only after an explicit user action.
+- Shared ranking row lookup is indexed once per render rather than filtering and sorting the complete review history for every game.
+- No Firebase rule or index deployment is part of V6.11.2; the owner reports the latest rules are already published.
+
 PlayPrint is a static, browser-native app for reviewing, ranking, discovering, and sharing games. Start with this index to locate the owner of a change, then follow the imports from that module. The source of the browser app is `src/`. The checked-in JavaScript in `app/` lets GitHub Pages serve the same project URL from a branch.
 
 ## Run and build

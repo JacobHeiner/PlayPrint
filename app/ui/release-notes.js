@@ -1,5 +1,12 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.2', 'Stability and Design Restoration', [
+            'Restore the approved personal profile layout and remove the duplicate Currently Playing section.',
+            'Load visitor reviews, play activity history, rankings, and shared collections only when their section is opened. Fetch only the latest play status for the profile header, reuse section results, deduplicate in-flight requests, and provide retry controls when a request fails.',
+            'Repair visitor section retry actions and keep rankings loading states tied to the sections being retrieved.',
+            'Keep review details free of the score pie chart and preserve rounded scores, category values, and Personal Adjustment breakdowns.',
+            'Restore the compact review sort icon and make tier list and ranking layouts fit narrow screens.',
+        ]],
     ['6.11.1', 'Profile and Sharing Refinements', [
             'Restore Tier Lists inside the combined Rankings screen and keep the original personal profile navigation.',
             'Open visitor Rankings in the colored tier list view, explore saved custom lists, and switch to All Time or Category Rankings when permitted.',

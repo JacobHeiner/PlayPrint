@@ -281,7 +281,7 @@ export function profilePage() {
         return pp656Expanded();
     if (navigation.page !== 'profile')
         return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
-    return `<div class="profileview">${sharedProfileHeader(pp64profile().name, pp64profile().bio || '', `<button class="pp64avatarButton" data-64="profile" aria-label="Edit profile">${pp64avatar(pp64profile())}</button>`, `<button class="gear" data-section="Settings" aria-label="Settings">${ico('Settings')}</button>`)}${profileStatus()}${pp64publicPlaying(pp64current(), true)}${profileCounters()}${sharedProfileNavigation(true)}<h3>All Time Favorites</h3>${favoriteView()}</div>`;
+    return `<div class="profileview"><div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton" data-64="profile" aria-label="Edit profile">${pp64avatar(pp64profile())}</button><div><h2 style="font-size:22px">${esc(pp64profile().name)}</h2><div class="pp643bio">${esc(pp64profile().bio || '')}</div></div><button class="gear" data-section="Settings" aria-label="Settings">${ico('Settings')}</button></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', 'Achievements'].map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div><h3>All Time Favorites</h3>${favoriteView()}</div>`;
 }
 export function observeProfileStatus() {
     pp688Animations = new Map();

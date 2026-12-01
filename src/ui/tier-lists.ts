@@ -226,13 +226,14 @@ function v6row(id: string, n: number | null | undefined, drag = '', action = '')
   return `<div class="v6rankrow" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${action ? v6b(action, '✎') : ''}</div>`;
 }
 
-function v6sharedRow(id: string, n: number | null, posts: ActivityPost[]) {
-  const post = posts.filter(item => item.type === 'review' && item.gameId === id).sort((a, b) => b.time - a.time)[0];
+function v6sharedRow(id: string, n: number | null, latestReviews: ReadonlyMap<string, ActivityPost>) {
+  const post = latestReviews.get(id);
   const reviewId = post ? post.local ? post.id : 'public:' + post.authorId + ':' + (post.postId || post.gameId + ':' + post.time + ':' + post.type) : '';
   return `<div class="v6rankrow"><button class="v6publicGame" data-656game="${esc(id)}" data-name="${esc(v6game(id).name)}">${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong></button>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${reviewId ? `<button class="v6publicReview" data-656detail="${esc(reviewId)}">Review</button>` : ''}</div>`;
 }
 
-function v6tiers(a: TierRow[], custom = false, source?: TierList, publicPosts?: ActivityPost[]) {
+function v6tiers(a: TierRow[], custom = false, source?: TierList, publicPosts?: ReadonlyMap<string, ActivityPost>) {
+  const scores = source ? new Map(a.map(row => [row.id, row.score])) : undefined;
   return `<div class="v6tabs v6nav">${v624title ? `<h2 class="v624title">${esc(v624title)}</h2>` : ''}${Object.keys(
     v6colors,
   )
@@ -240,7 +241,7 @@ function v6tiers(a: TierRow[], custom = false, source?: TierList, publicPosts?: 
     .join('')}</div>${Object.keys(v6colors)
     .map((t) => {
       let items = source
-        ? (source.tiers[t] || []).map(id => ({ id, score: a.find(row => row.id === id)?.score ?? null }))
+        ? (source.tiers[t] || []).map(id => ({ id, score: scores?.get(id) ?? null }))
         : custom
         ? tierLists.v6draft!.tiers[t].map((id) => ({ id, score: null }))
         : v624selected && tierLists.v6tab === 'auto'
@@ -857,16 +858,22 @@ function sharedRankRows(posts: ActivityPost[], category: string) {
 
 export function v6SharedRank(posts: ActivityPost[], lists: TierList[], tierMessage = '', rankingMessage = '') {
   const rows = sharedRankRows(posts, sharedRankMode === 'cat' ? sharedCategory : 'overall');
+  const latestReviews = new Map<string, ActivityPost>();
+  for (const post of posts) {
+    if (post.type !== 'review' || !post.gameId) continue;
+    const existing = latestReviews.get(post.gameId);
+    if (!existing || post.time > existing.time) latestReviews.set(post.gameId, post);
+  }
   const tabs = [['tier', 'Tier Lists'], ['all', 'All Time'], ['cat', 'Categories']];
   const modeNav = `<div class="v6tabs">${tabs.map(([value, label]) => `<button data-689rankmode="${value}" class="${sharedRankMode === value ? 'on' : ''}">${label}</button>`).join('')}</div>`;
   if (sharedRankMode === 'tier') {
     const listNav = `<div class="v6tabs v624sources"><button data-689tierlist="auto" class="${sharedTierList === 'auto' ? 'on' : ''}">Automatic</button>${lists.map((list, index) => `<button data-689tierlist="${index}" class="${sharedTierList === String(index) ? 'on' : ''}">${esc(list.name)}</button>`).join('')}</div>`;
     const selected = sharedTierList === 'auto' ? undefined : lists[Number(sharedTierList)];
-    const detail = selected ? `<h3>${esc(selected.name)}</h3>${v6tiers(rows, false, selected, posts)}` : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, undefined, posts);
+    const detail = selected ? `<h3>${esc(selected.name)}</h3>${v6tiers(rows, false, selected, latestReviews)}` : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, undefined, latestReviews);
     return `<div class="v6">${modeNav}${listNav}${detail}</div>`;
   }
   const category = sharedRankMode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-689category>${groups.map((group, i) => `<option value="g${i}" ${sharedCategory === `g${i}` ? 'selected' : ''}>${esc(group.name)} Overall</option>${group.items.map((name, j) => `<option value="d${i}:${j}" ${sharedCategory === `d${i}:${j}` ? 'selected' : ''}>${esc(name)}</option>`).join('')}`).join('')}</select>` : '';
-  return `<div class="v6">${modeNav}${category}${rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : rows.map((row, index) => `<div class="row"><span>${index + 1}</span><div style="flex:1">${v6sharedRow(row.id, row.score, posts)}</div></div>`).join('') || '<p class="muted">No rated games for this selection.</p>'}</div>`;
+  return `<div class="v6">${modeNav}${category}${rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : rows.map((row, index) => `<div class="row"><span>${index + 1}</span><div style="flex:1">${v6sharedRow(row.id, row.score, latestReviews)}</div></div>`).join('') || '<p class="muted">No rated games for this selection.</p>'}</div>`;
 }
 
 export function v624name() {

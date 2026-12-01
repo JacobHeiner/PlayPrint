@@ -1,6 +1,10 @@
 .v6 {
   display: grid;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .v6 button,
 .v6 select,
@@ -23,22 +27,31 @@
 }
 .v6tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 }
 .v6tabs > * {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 28%;
+  min-width: 82px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 .v6scope {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
 .v6scope .v6tabs {
   flex: 1;
+  min-width: 0;
 }
 .v6scope select {
   max-width: 45%;
+  min-width: 0;
 }
 .v6grid {
   display: grid;
@@ -140,6 +153,9 @@
 .v6rankrow {
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   gap: 10px;
   border-radius: 9px;
   background: #8882;
@@ -152,11 +168,14 @@
 }
 .v6rankrow strong {
   flex: 1;
+  min-width: 0;
 }
 .v6score {
+  flex: none;
   padding: 8px;
   border-radius: 7px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .v6wide {
   display: grid;
