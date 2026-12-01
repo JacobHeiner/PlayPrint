@@ -66,7 +66,7 @@ export function createBrowserHistoryCoordinator(options) {
         else
             begin(entry);
     }
-    function sync(next) {
+    function sync(next, push = false) {
         if (!started || suppressSync || pendingPop)
             return;
         const active = stateEntry();
@@ -84,7 +84,7 @@ export function createBrowserHistoryCoordinator(options) {
             return;
         }
         const priorIndex = entries.slice(0, current).map((item) => item.identity + '|' + item.overlays.join('/')).lastIndexOf(next.identity + '|' + next.overlays.join('/'));
-        if (priorIndex >= 0) {
+        if (!push && priorIndex >= 0) {
             const delta = priorIndex - current;
             if (delta) {
                 pendingPop = true;

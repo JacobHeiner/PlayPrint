@@ -181,6 +181,12 @@ function mapGame(row) {
                 ...[row.franchise, row.collection].filter(item => item != null),
             ]),
             platforms: names(row.platforms),
+            ...(Array.isArray(row.platforms) && row.platforms.some(platform => Number.isSafeInteger(platform?.id))
+                ? { platformDetails: row.platforms.flatMap(platform => {
+                        if (typeof platform?.name !== 'string' || !platform.name.trim())
+                            return [];
+                        return [Number.isSafeInteger(platform.id) ? { id: platform.id, name: platform.name } : { name: platform.name }];
+                    }) } : {}),
             ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
                 row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),
             summary: typeof row.summary === 'string' ? row.summary : '',

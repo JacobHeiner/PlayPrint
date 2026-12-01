@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { additionalFriendReviews, friendsOrder, newest, popularOrder, reviewWeek } from '../app/domain/feed-order.js';
+import { additionalFriendReviews, friendsOrder, globalRecentReviews, newest, popularOrder, reviewWeek } from '../app/domain/feed-order.js';
 
 const review = (postId, authorId, time, feedLikes = 0) => ({ postId, authorId, time, feedLikes, type: 'review' });
 
@@ -65,4 +65,15 @@ test('Additional friend reviews use distinct loaded IDs and a rolling 48 hour wi
     ['anna', [recent]],
     ['bo', [other]],
   ]);
+});
+
+test('Global groups distinct recent reviews and leaves older cards in chronological order', () => {
+  const now = 4 * reviewWeek;
+  const head = review('head', 'a', now - 1);
+  const other = review('other', 'b', now - 2);
+  const extra = review('extra', 'a', now - 3);
+  const old = review('old', 'a', now - 2 * 24 * 60 * 60 * 1000 - 1);
+  const { primary, groups } = globalRecentReviews([old, extra, head, other, { ...extra }], now);
+  assert.deepEqual(primary, [head, other, old]);
+  assert.deepEqual(groups.get('a'), [extra]);
 });

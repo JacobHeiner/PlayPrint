@@ -189,7 +189,7 @@ function pp679Extras(id: string, comments = false) {
   );
 }
 
-export function pp656Card(x: ActivityPost, expanded = false, history = false, footer = '') {
+export function pp656Card(x: ActivityPost, expanded = false, history = false, footer = '', feedTab?: string) {
   let id = x.local
     ? x.type === 'review'
       ? x.id
@@ -206,7 +206,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
   return (
     '<article class="pp64post pp656card ' +
     (expanded ? 'pp665expanded' : 'pp665compact') +
-    (!expanded && !history && highlightReview(x, id!) ? ' pp686new" data-686new="' + esc(id) : '') +
+    (!expanded && !history && highlightReview(x, id!, feedTab) ? ' pp686new" data-686new="' + esc(id) : '') +
     '"><div class="pp656head"><button class="pp656author" ' +
     (x.local ? 'data-656self' : 'data-651open="' + esc(x.authorId) + '"') +
     '>' +
@@ -342,6 +342,7 @@ export function pp656Expanded() {
     ? x.id
     : 'public:' + x.authorId + ':' + (x.postId || x.gameId + ':' + x.time + ':' + x.type);
   pp656Posts.set(id!, x);
+  const game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
   const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
     note = x.local ? written(x) : esc(x.note || '');
   return (
@@ -355,16 +356,17 @@ export function pp656Expanded() {
     esc(publicDisplayName(x)) +
     '</strong></button><small>' +
     esc(pp64ago(x.time)) +
-    '</small></div><div class="pp632hero"><div><h2>' +
+    '</small></div><div class="pp632hero"><div><h2><button type="button" class="review-game-title" data-656game="' +
+    game + '" data-name="' + esc(x.name) + '">' +
     gameTitle(x.gameId || x.name || '', x.name, true) +
-    '</h2></div><strong class="pp632score" style="' +
+    '</button></h2></div><strong class="pp632score" style="' +
     scoreStyle(x.score) +
     '">' +
     fmt(x.score) +
     '</strong><button class="detailCover pp682cover" data-656game="' +
-    esc(x.gameId || '') +
+    game +
     '" data-name="' +
-    esc(x.name) +
+    esc(x.name) + '" aria-label="View game details for ' + esc(x.name) +
     '">' +
     pp654Cover(x.gameId || x.name!, x.name) +
     '</button></div>' +

@@ -126,7 +126,7 @@ function pp679Extras(id, comments = false) {
                 '"><span class="commentPreviewHeading">Comments <span class="commentPreviewCount">' + commentIcon() + '</span></span><span class="pp679preview"><span class="commentPreviewAvatar" hidden></span><span class="commentPreviewText">Share your thoughts</span></span></button>'
             : ''));
 }
-export function pp656Card(x, expanded = false, history = false, footer = '') {
+export function pp656Card(x, expanded = false, history = false, footer = '', feedTab) {
     let id = x.local
         ? x.type === 'review'
             ? x.id
@@ -136,7 +136,7 @@ export function pp656Card(x, expanded = false, history = false, footer = '') {
     let v = social({ id }), remote = community.reactionState?.(pp672PostKey(x)), likes = remote?.count ?? (v.likers || []).length, author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(publicDisplayName(x)), note = x.local && x.type === 'review' ? written(x) : esc(x.note || ''), game = esc(x.gameId || '');
     return ('<article class="pp64post pp656card ' +
         (expanded ? 'pp665expanded' : 'pp665compact') +
-        (!expanded && !history && highlightReview(x, id) ? ' pp686new" data-686new="' + esc(id) : '') +
+        (!expanded && !history && highlightReview(x, id, feedTab) ? ' pp686new" data-686new="' + esc(id) : '') +
         '"><div class="pp656head"><button class="pp656author" ' +
         (x.local ? 'data-656self' : 'data-651open="' + esc(x.authorId) + '"') +
         '>' +
@@ -258,6 +258,7 @@ export function pp656Expanded() {
         ? x.id
         : 'public:' + x.authorId + ':' + (x.postId || x.gameId + ':' + x.time + ':' + x.type);
     pp656Posts.set(id, x);
+    const game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
     const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', note = x.local ? written(x) : esc(x.note || '');
     return ('<div class="profileview profileScreen pp632review pp682public"><div class="sectionhead"><button class="profileback" data-656back aria-label="Back">' +
         ico('Back') +
@@ -269,16 +270,17 @@ export function pp656Expanded() {
         esc(publicDisplayName(x)) +
         '</strong></button><small>' +
         esc(pp64ago(x.time)) +
-        '</small></div><div class="pp632hero"><div><h2>' +
+        '</small></div><div class="pp632hero"><div><h2><button type="button" class="review-game-title" data-656game="' +
+        game + '" data-name="' + esc(x.name) + '">' +
         gameTitle(x.gameId || x.name || '', x.name, true) +
-        '</h2></div><strong class="pp632score" style="' +
+        '</button></h2></div><strong class="pp632score" style="' +
         scoreStyle(x.score) +
         '">' +
         fmt(x.score) +
         '</strong><button class="detailCover pp682cover" data-656game="' +
-        esc(x.gameId || '') +
+        game +
         '" data-name="' +
-        esc(x.name) +
+        esc(x.name) + '" aria-label="View game details for ' + esc(x.name) +
         '">' +
         pp654Cover(x.gameId || x.name, x.name) +
         '</button></div>' +

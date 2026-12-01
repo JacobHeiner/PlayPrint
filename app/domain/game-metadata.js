@@ -64,3 +64,20 @@ export function mergeCatalogPreferences(current, incoming) {
     }
     return JSON.stringify([...games.values()]);
 }
+const releaseDate = new Intl.DateTimeFormat('en-US', {
+    month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+});
+const releaseMonth = new Intl.DateTimeFormat('en-US', {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+});
+export function formatGameRelease(value) {
+    const text = value?.trim() || '';
+    const match = /^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.exec(text);
+    if (!match)
+        return text;
+    const iso = match[3] ? text : text + '-01';
+    const date = new Date(iso + 'T00:00:00Z');
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== iso)
+        return text;
+    return (match[3] ? releaseDate : releaseMonth).format(date);
+}

@@ -26,11 +26,13 @@ export function additionalFriendReviews(latest, older, now) {
     const eligible = new Set(latest.filter(row => row.authorId && row.time >= cutoff && row.time <= now)
         .map(row => row.authorId));
     const groups = new Map();
+    const seen = new Set(latest.map(row => row.postId));
     for (const row of older) {
         const author = row.authorId;
         if (!author || row.local || row.type !== 'review' || !row.postId ||
-            !eligible.has(author) || row.time < cutoff || row.time > now)
+            !eligible.has(author) || seen.has(row.postId) || row.time < cutoff || row.time > now)
             continue;
+        seen.add(row.postId);
         const group = groups.get(author);
         if (group)
             group.push(row);
@@ -42,4 +44,20 @@ export function additionalFriendReviews(latest, older, now) {
 export function popularOrder(cutoff) {
     return (a, b) => Number(b.time >= cutoff) - Number(a.time >= cutoff) ||
         (b.feedLikes ?? 0) - (a.feedLikes ?? 0) || newest(a, b);
+}
+export function globalRecentReviews(rows, now) {
+    const ordered = [...rows].sort(newest);
+    const heads = new Map();
+    const older = [];
+    for (const row of ordered) {
+        if (!row.authorId || row.type !== 'review' || row.local)
+            continue;
+        if (heads.has(row.authorId))
+            older.push(row);
+        else
+            heads.set(row.authorId, row);
+    }
+    const groups = additionalFriendReviews([...heads.values()], older, now);
+    const grouped = new Set([...groups.values()].flatMap(group => group.map(row => row.postId)));
+    return { primary: ordered.filter(row => !grouped.has(row.postId)), groups };
 }

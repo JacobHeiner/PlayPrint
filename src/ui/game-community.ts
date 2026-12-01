@@ -19,7 +19,7 @@ import { paintGameMetadata, pp654Open } from './discovery.js';
 import { esc, pp644date, v61dialog } from './dom.js';
 import { pp656Card } from './feed.js';
 import { beginSharedReview, fmt, ringReveal, scoreStyle } from './reviews.js';
-import { navigateBrowserBack, render } from './shell.js';
+import { navigateBrowserBack, pushNextBrowserRoute, render } from './shell.js';
 import { v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
 
 let pp654Epoch = 0;
@@ -46,6 +46,8 @@ export async function pp654Community() {
     const mine = gameReviewsFor(game, reviewLibrary.library, ids);
     const rating = personalGameScore(mine);
     const personal = document.getElementById('pp656personalscore');
+    const personalCard = document.querySelector<HTMLButtonElement>('[data-654action="personal-score"]');
+    if (personalCard) personalCard.disabled = !mine.length;
     const mineButton = document.querySelector('[data-654action="mine"]');
     if (mineButton) mineButton.textContent = 'View my reviews (' + mine.length + ')';
     if (personal) {
@@ -99,6 +101,13 @@ export async function pp654Community() {
 }
 
 export function attachGameCommunityActions() {
+  document.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-platform-name]');
+    if (!button) return;
+    const name = esc(button.dataset.platformName);
+    const dialog = v61dialog('<h3>' + name + '</h3><form method="dialog"><button>Close</button></form>');
+    dialog.setAttribute('aria-label', button.dataset.platformName!);
+  });
   document.addEventListener(
     'click',
     (e) => {
@@ -202,6 +211,19 @@ export function attachGameCommunityActions() {
           const t = document.querySelector<HTMLElement>('[data-651tab="Games"]');
           setTimeout(() => t?.click(), 0);
         }
+        return;
+      }
+      if (action === 'personal-score') {
+        const latest = gameReviewsFor(game, reviewLibrary.library, gameIds).sort((a, b) => b.saved - a.saved)[0];
+        if (!latest) return;
+        pushNextBrowserRoute();
+        navigation.pp654ReviewReturn = true;
+        navigation.selectedReview = latest.id;
+        navigation.page = 'reviewdetail';
+        render();
+        window.scrollTo(0, 0);
+        pp643slide();
+        ringReveal();
         return;
       }
       if (!scope) {

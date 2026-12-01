@@ -2,6 +2,7 @@ import { activitySectionRef } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 import { newest } from '../domain/feed-order.js';
 import { rankableReactions } from './review-popularity.js';
+export const popularActivitySampleSize = 30;
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 export function activityPost(doc) {
     return { ...doc.data(), postId: doc.id };
@@ -135,7 +136,7 @@ export class ReviewPager {
     }
     async page(rows, onRow) {
         if (this.tab === 'Popular') {
-            const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(30)));
+            const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(popularActivitySampleSize)));
             const sample = snapshot.docs.map(activityPost)
                 .filter(row => row.type === 'review' && row.authorId !== this.uid && onRow(row));
             for (const row of await rankableReactions(sample))

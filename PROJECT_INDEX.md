@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.11.6 Recent Review Discovery
+## Current release: V6.11.7 Feed Refinements & Game Page Polish
+
+- Home feed review eligibility, acknowledgement, and highlights follow the selected feed. Friends and Global share presentation for loaded 48-hour review groups.
+- Game details use the local platform library in `src/domain/platform-icons.ts` and `assets/platforms/`. Platform IDs from existing IGDB responses take priority over legacy names.
+- Expanded review titles and covers open game details. The game page’s score cards reuse personal review details and the community history dialog.
+
+## Previous release: V6.11.6 Recent Review Discovery
 
 - The Friends feed groups additional reviews from its loaded pages using a rolling 48 hour window. Revealing moves those cards in the current feed view without changing stored reviews or pagination.
 - The chronological section shows at most the viewer’s latest review.

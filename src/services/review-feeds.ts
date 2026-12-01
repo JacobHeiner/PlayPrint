@@ -7,6 +7,7 @@ import { rankableReactions } from './review-popularity.js';
 import type { CollectionReference, FirestoreApi } from './firebase-types.js';
 
 export type FeedTab = 'Friends' | 'Popular' | 'Global';
+export const popularActivitySampleSize = 30;
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 type Snapshot = QueryDocumentSnapshot<DocumentData>;
 
@@ -127,7 +128,7 @@ export class ReviewPager {
 
   async page(rows: Map<string, ActivityPost>, onRow: (row: ActivityPost) => boolean) {
     if (this.tab === 'Popular') {
-      const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(30)));
+      const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(popularActivitySampleSize)));
       const sample = snapshot.docs.map(activityPost)
         .filter(row => row.type === 'review' && row.authorId !== this.uid && onRow(row));
       for (const row of await rankableReactions(sample)) rows.set(row.postId!, row);

@@ -91,3 +91,14 @@ test('an overlay entry refreshes into the underlying route, and the base entry a
   assert.equal(h.history.state.entry.identity, 'home');
   assert.equal(h.coordinator.back(), false);
 });
+
+test('explicitly opening a previously visited game creates a back entry for the review', () => {
+  const h = harness();
+  h.coordinator.start(route('game:one'));
+  h.coordinator.sync(route('review:one', { selectedReview: 'one' }));
+  h.coordinator.sync(route('game:one'), true);
+  assert.equal(h.stack.length, 3);
+  assert.equal(h.coordinator.back(), true);
+  h.coordinator.pop(h.history.state);
+  assert.equal(h.restored.at(-1).data.selectedReview, 'one');
+});

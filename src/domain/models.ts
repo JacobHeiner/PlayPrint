@@ -80,6 +80,7 @@ export interface GameMetadata {
   developers?: (string | undefined)[];
   label?: string;
   platforms?: string[];
+  platformDetails?: { id?: number; name: string }[];
   released?: string;
   slug?: string;
   url?: string;

@@ -8,6 +8,7 @@ let frame = 0;
 let previous = 0;
 let visible = new Set();
 let resize;
+let activeTab = '';
 let observedBar = null;
 function loadSeen() {
     const key = 'playprint.seenFeed.v1.' + (session.uid || 'guest');
@@ -29,11 +30,11 @@ function loadSeen() {
     }
     catch { }
 }
-export function highlightReview(post, id) {
+export function highlightReview(post, id, tab) {
     if (post.type !== 'review' || post.local || post.authorId === session.uid)
         return false;
     loadSeen();
-    return post.time >= Date.now() - reviewWeek && !seen.has(id);
+    return post.time >= Date.now() - reviewWeek && !seen.has(id) && (!tab || !seen.has(tab + '|' + id));
 }
 function saveSeen() {
     const now = Date.now();
@@ -62,6 +63,7 @@ function measure(now) {
     const bar = feed?.closest('.pp642home')?.querySelector('.pp642feedbar') ?? null;
     if (!feed || !bar)
         return;
+    activeTab = feed.dataset.feedTab || '';
     if (observedBar !== bar) {
         resize?.disconnect();
         resize?.observe(bar);
@@ -75,20 +77,20 @@ function measure(now) {
         const bounds = card.getBoundingClientRect();
         const visibleHeight = Math.min(bounds.bottom, bottom) - Math.max(bounds.top, top);
         if (bounds.height > 0 && visibleHeight >= bounds.height / 2)
-            visible.add(id);
+            visible.add(activeTab + '|' + id);
     }
 }
 function schedule() {
     if (!frame)
         frame = requestAnimationFrame(measure);
 }
-export function clearViewedFeedHighlights() {
+export function clearViewedFeedHighlights(tab = activeTab) {
     loadSeen();
     const now = Date.now();
     recordVisibility(performance.now());
     const cleared = new Set();
     for (const [id, elapsed] of viewTime) {
-        if (elapsed < minimumViewTime)
+        if (!id.startsWith(tab + '|') || elapsed < minimumViewTime)
             continue;
         viewTime.delete(id);
         seen.set(id, now);
@@ -100,11 +102,12 @@ export function clearViewedFeedHighlights() {
     const fading = [];
     for (const card of document.querySelectorAll('#pp652feed [data-686new]')) {
         const id = card.dataset['686new'];
-        if (!cleared.has(id))
+        const key = tab + '|' + id;
+        if (card.closest('#pp652feed')?.dataset.feedTab !== tab || !cleared.has(key))
             continue;
         card.classList.remove('pp686new');
         card.removeAttribute('data-686new');
-        if (visible.delete(id))
+        if (visible.delete(key))
             fading.push(...card.getAnimations().filter(animation => animation instanceof CSSTransition && animation.transitionProperty === 'background-color'));
     }
     return fading;
@@ -136,9 +139,9 @@ export function observeFeedHighlights() {
     });
     schedule();
 }
-export function unseenForPulse(posts) {
+export function unseenForPulse(posts, tab) {
     loadSeen();
-    return posts.filter(post => !seen.has('public:' + post.authorId + ':' + post.postId));
+    return posts.filter(post => !seen.has(tab + '|public:' + post.authorId + ':' + post.postId));
 }
 export function pulseFeedReviews(feed, posts) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches)

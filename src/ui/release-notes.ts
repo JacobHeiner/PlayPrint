@@ -1,6 +1,12 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.7', 'Feed Refinements & Game Page Polish', [
+    'See new review alerts for the feed you’re viewing, and find more recent reviews from the same author in Global.',
+    'Tap a game’s title or cover on a review to open its game page.',
+    'See full release dates and tap platform icons to identify where you can play.',
+    'Tap Personal Score to open your review or Community Score to see score history.',
+  ]],
   ['6.11.6', 'Recent Review Discovery', [
     'See when a friend has more recent reviews and reveal them right below their newest review.',
     'Keep your Friends feed focused by showing only your newest review.',

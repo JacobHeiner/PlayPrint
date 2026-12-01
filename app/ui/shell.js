@@ -1,3 +1,4 @@
+import { activityView, pp656Posts } from './activity.js';
 import { attachFeedbackHandler, feedbackButton } from './feedback.js';
 import { brand } from './brand.js';
 import { activeKeys, groups, name, normalize, num, val as reviewRating } from '../domain/scoring.js';
@@ -30,7 +31,8 @@ function screenIdentity() {
         : JSON.stringify([
             navigation.page,
             navigation.page === 'section' ? navigation.section : '',
-            ['explore', 'publicprofile', 'gameprofile'].includes(navigation.page) ? navigation.routeKey : '',
+            navigation.page === 'feedreview' ? feedReviewKey() :
+                ['explore', 'publicprofile', 'gameprofile'].includes(navigation.page) ? navigation.routeKey : '',
             ['reviewdetail', 'writtenlist', 'writtenfull'].includes(navigation.page) ? navigation.selectedReview : '',
             navigation.page === 'gameprofile' ? navigation.pp654Game?.id || '' : '',
             navigation.page === 'review' ? reviewSession.stage : '',
@@ -48,12 +50,29 @@ const browserHistory = createBrowserHistoryCoordinator({
     getScroll: () => window.scrollY,
     onPop: restoreBrowserRoute,
 });
+function feedReviewKey() {
+    const post = activityView.pp656Selected;
+    if (!post)
+        return '';
+    const key = post.local ? post.id : 'public:' + post.authorId + ':' +
+        (post.postId || post.gameId + ':' + post.time + ':' + post.type);
+    if (key)
+        pp656Posts.set(key, post);
+    return key || '';
+}
+let pushRoute = false;
+export function pushNextBrowserRoute() {
+    browserHistory.updateScroll();
+    pushRoute = true;
+}
 function browserRouteData() {
     return {
         page: navigation.page,
         section: navigation.section,
         routeKey: navigation.routeKey,
         selectedReview: navigation.selectedReview,
+        feedReview: navigation.page === 'feedreview' ? feedReviewKey() : '',
+        feedReviewScroll: navigation.page === 'feedreview' ? activityView.pp656Scroll : 0,
         game: navigation.pp654Game ? { id: navigation.pp654Game.id, name: navigation.pp654Game.name, meta: navigation.pp654Game.meta, cover: navigation.pp654Game.cover } : null,
         gameOrigin: navigation.pp654Origin,
         gameScroll: navigation.pp654Scroll,
@@ -81,9 +100,10 @@ function syncBrowserRoute() {
     const identity = overlays.length ? `${route}|overlay:${overlays.join('/')}` : route;
     const entry = { identity, data: browserRouteData(), overlays, scroll: window.scrollY };
     if (browserHistory.started)
-        browserHistory.sync(entry);
+        browserHistory.sync(entry, pushRoute);
     else
         browserHistory.start(entry);
+    pushRoute = false;
 }
 function restoreBrowserRoute(entry) {
     browserRouteRestored = true;
@@ -112,6 +132,10 @@ function restoreBrowserRoute(entry) {
     navigation.section = String(data.section || '');
     navigation.routeKey = String(data.routeKey || '');
     navigation.selectedReview = typeof data.selectedReview === 'string' ? data.selectedReview : null;
+    if (navigation.page === 'feedreview') {
+        activityView.pp656Selected = pp656Posts.get(String(data.feedReview || '')) ?? null;
+        activityView.pp656Scroll = Number(data.feedReviewScroll || 0);
+    }
     navigation.pp654Game = data.game && typeof data.game === 'object' ? data.game : null;
     navigation.pp654Origin = data.gameOrigin || 'browse';
     navigation.pp654Scroll = Number(data.gameScroll || 0);

@@ -1,7 +1,8 @@
+import { platformIcons } from '../domain/platform-icons.js';
 import { exploreButtons } from './explore.js';
 import { gameReviewsFor, personalGameScore } from '../services/game-reviews.js';
 import { rankGames } from '../domain/search.js';
-import { coverUrl } from '../domain/game-metadata.js';
+import { coverUrl, formatGameRelease } from '../domain/game-metadata.js';
 import { num } from '../domain/scoring.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
 import { canonical, catalog, gameFor, gameKey, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
@@ -15,7 +16,7 @@ import { esc } from './dom.js';
 import { ico } from './icons.js';
 import { pp64current, pp64mark } from './profile.js';
 import { fmt, scoreStyle, track } from './reviews.js';
-import { render } from './shell.js';
+import { pushNextBrowserRoute, render } from './shell.js';
 import { v623svg } from './tier-lists.js';
 export function pp669Rail(title, rows, attr, empty) {
     let unique = [...new Map(rows.filter((x) => x.id && x.name).map((x) => [x.id, x])).values()];
@@ -162,6 +163,8 @@ export function gameResults(q = '') {
         pp669Rail('Played but not reviewed', played.filter((x) => !ids.has(x.id)), 'data-pickgame', 'No unreviewed games in your play history.'));
 }
 export function pp654Open(game) {
+    if (navigation.page === 'reviewdetail' || navigation.page === 'feedreview')
+        pushNextBrowserRoute();
     navigation.pp654Origin = navigation.page;
     navigation.pp654Scroll = window.scrollY;
     navigation.pp654Game = game;
@@ -172,6 +175,15 @@ export function pp654Open(game) {
     render();
     window.scrollTo(0, 0);
     pp643slide();
+}
+function gamePlatforms(metadata) {
+    const icons = platformIcons(metadata?.platformDetails?.length ? metadata.platformDetails : metadata?.platforms ?? []);
+    return icons.length ? icons.map(({ name, asset, mark }) => '<button type="button" class="platform-icon" data-platform-name="' + esc(name) +
+        '" aria-label="' + esc(name) + '" aria-haspopup="dialog">' +
+        (asset ? '<span class="platform-symbol" aria-hidden="true" style="mask-image:url(assets/platforms/' +
+            asset + '.svg)"></span>' : '') +
+        (mark ? '<span class="platform-mark" aria-hidden="true">' + esc(mark) + '</span>' : '') +
+        '</button>').join('') : '<span>Unknown</span>';
 }
 export function pp654GamePage() {
     let x = navigation.pp654Game;
@@ -187,19 +199,23 @@ export function pp654GamePage() {
         gameTitle(x.id, x.name, true) +
         '</h2><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
         [
-            ['Released', 'released', m?.released],
+            ['Released', 'released', formatGameRelease(m?.released)],
             ['Developer', 'developers', m?.developers?.filter(Boolean).join(', ')],
             ['Genre', 'genres', m?.genres?.filter(Boolean).join(', ')],
-            ['Platform', 'platforms', m?.platforms?.filter(Boolean).join(', ')],
         ]
             .map(([label, field, value]) => '<div><small>' + label + '</small><span data-game-field="' +
             field + '">' + esc(value || 'Unknown') + '</span></div>')
             .join('') +
-        '</div><div class="pp656scores pp665scores"><span>Personal score <strong id="pp656personalscore" style="' +
-        (personal === null ? '' : scoreStyle(personal)) +
-        '">' +
+        '<div class="game-platforms"><small>Platforms</small><div class="platform-icons" data-game-platforms>' +
+        gamePlatforms(m) +
+        '</div></div></div><div class="pp656scores pp665scores">' +
+        '<button type="button" data-654action="personal-score"' + (mine.length ? '' : ' disabled') +
+        '>Personal score <strong id="pp656personalscore" style="' +
+        (personal === null ? '' : scoreStyle(personal)) + '">' +
         (personal === null ? 'N/A' : fmt(personal)) +
-        '</strong></span><span>Community score <strong id="pp656communityscore">…</strong></span><button data-665history disabled>Score History<strong><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l4 2"/></svg></strong></button></div><div class="pp654actions">' +
+        '</strong><span class="score-card-chevron" aria-hidden="true">›</span></button>' +
+        '<button type="button" data-665history aria-haspopup="dialog" disabled>Community score <strong id="pp656communityscore">…</strong>' +
+        '<span class="score-card-chevron" aria-hidden="true">›</span></button></div><div class="pp654actions">' +
         [
             ['status', 'Update status', 'play'],
             ['review', 'Leave review', 'plus'],
@@ -232,9 +248,17 @@ export function pp654GamePage() {
 }
 export function paintGameMetadata(details, metadata) {
     for (const node of details.querySelectorAll('[data-game-field]')) {
-        const value = metadata?.[node.dataset.gameField || ''];
+        const field = node.dataset.gameField || '';
+        const value = metadata?.[field];
         if (value)
-            node.textContent = (Array.isArray(value) ? value.filter(Boolean).join(', ') : String(value)) || 'Unknown';
+            node.textContent = (field === 'released' ? formatGameRelease(String(value)) :
+                Array.isArray(value) ? value.filter(Boolean).join(', ') : String(value)) || 'Unknown';
+    }
+    const platforms = details.querySelector('[data-game-platforms]');
+    if (platforms && (metadata?.platformDetails?.length || metadata?.platforms?.length)) {
+        const markup = gamePlatforms(metadata);
+        if (platforms.innerHTML !== markup)
+            platforms.innerHTML = markup;
     }
 }
 export function observeGameDetails() {

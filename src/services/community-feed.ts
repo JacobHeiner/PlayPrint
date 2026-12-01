@@ -3,8 +3,8 @@ import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { additionalFriendReviews, friendsOrder, newest, reviewWeek } from '../domain/feed-order.js';
-import { activityPost, ReviewPager } from './review-feeds.js';
+import { additionalFriendReviews, friendsOrder, globalRecentReviews, newest } from '../domain/feed-order.js';
+import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
 import type { FeedTab } from './review-feeds.js';
 import { clearViewedFeedHighlights, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
@@ -32,7 +32,7 @@ import { persist, reviewLibrary } from '../state/review-library.js';
 import { activityView, pp655Tab } from '../ui/activity.js';
 import { recommendationRail } from '../ui/discovery.js';
 import { personalizedRecommendations } from './recommendation-catalog.js';
-import { categoryOrder, popularSorts, reactionOrder } from '../domain/popular-sort.js';
+import { categoryOrder, popularSorts, qualifiesForPopularUpdate, reactionOrder } from '../domain/popular-sort.js';
 import { rankableReactions } from './review-popularity.js';
 import { pp633Icon } from '../ui/icons.js';
 import { esc, v61dialog } from '../ui/dom.js';
@@ -142,15 +142,16 @@ interface FeedCache {
 
 const caches = new Map<FeedTab, FeedCache>();
 const arrivals = new Map<string, ActivityPost>();
+let recentActivity: ActivityPost[] = [];
 const accepted = new Map<FeedTab, Set<string>>();
 let friendKey = '';
 let contentObserver: IntersectionObserver | undefined;
-let applying = false;
-interface FriendReviewPresentation {
+const applying = new Set<FeedTab>();
+interface RecentReviewPresentation {
   available: Map<string, ActivityPost[]>;
   revealed: Map<string, Set<string>>;
 }
-const friendReviewPresentations = new WeakMap<HTMLElement, FriendReviewPresentation>();
+const recentReviewPresentations = new Map<FeedTab, RecentReviewPresentation>();
 
 function cacheFor(tab: FeedTab) {
   if (tab === 'Friends') {
@@ -158,6 +159,7 @@ function cacheFor(tab: FeedTab) {
     if (key !== friendKey) {
       friendKey = key;
       caches.delete(tab);
+      recentReviewPresentations.delete(tab);
     }
   }
   if (!caches.has(tab)) {
@@ -169,18 +171,20 @@ function cacheFor(tab: FeedTab) {
 }
 
 function newReviews(tab: FeedTab, cache: FeedCache) {
-  return [...arrivals.values()].filter(row => {
+  const candidates = tab === 'Popular' ? recentActivity.filter(row => arrivals.has(row.postId!)) : arrivals.values();
+  const now = Date.now();
+  return [...candidates].filter(row => {
     const id = row.postId!;
     return !cache.rows.has(id) && !accepted.get(tab)?.has(id) &&
       (tab !== 'Friends' || socialState.following.has(row.authorId!)) &&
-      (tab !== 'Popular' || row.time >= Date.now() - reviewWeek);
+      (tab !== 'Popular' || qualifiesForPopularUpdate(row, popularSort, now));
   });
 }
 
 function paintReviewButton(tab: FeedTab, cache: FeedCache) {
   const button = document.querySelector<HTMLButtonElement>('[data-feed-new]');
-  if (!button) return;
-  const count = cache.loaded && !applying ? newReviews(tab, cache).length : 0;
+  if (!button || tab !== pp655Tab) return;
+  const count = cache.loaded && !applying.has(tab) ? newReviews(tab, cache).length : 0;
   button.toggleAttribute('aria-busy', cache.loading);
   button.disabled = cache.loading;
   button.hidden = !count;
@@ -201,7 +205,7 @@ async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
   if (pp655Tab === tab) paintReviewButton(tab, cache);
   try {
     cache.more = await cache.pager.page(cache.rows, row => {
-      if (cache.loaded && arrivals.has(row.postId!) && !accepted.get(tab)?.has(row.postId!)) {
+      if (arrivals.has(row.postId!) && !accepted.get(tab)?.has(row.postId!)) {
         return false;
       }
       return true;
@@ -235,11 +239,41 @@ function openPopularSort() {
   });
 }
 
+function recentReviewCards(tab: FeedTab, available: Map<string, ActivityPost[]>) {
+  let presentation = recentReviewPresentations.get(tab);
+  if (!presentation) {
+    presentation = { available, revealed: new Map() };
+    recentReviewPresentations.set(tab, presentation);
+  }
+  presentation.available = available;
+  const { revealed } = presentation;
+  const visibleGroups = new Map([...available].flatMap(([author, rows]) => {
+    const ids = revealed.get(author);
+    const shown = rows.filter(row => ids?.has(row.postId!));
+    return shown.length ? [[author, shown] as const] : [];
+  }));
+  return {
+    revealedIds: [...visibleGroups.values()].flatMap(rows => rows.map(row => row.postId!)),
+    card(row: ActivityPost) {
+      const author = row.authorId!;
+      const shown = visibleGroups.get(author) ?? [];
+      const count = (available.get(author)?.length ?? 0) - shown.length;
+      const button = count ? '<button type="button" class="feed-more-reviews" data-more-reviews="' +
+        esc(author) + '">' + count + (count === 1 ? ' more review from ' : ' more reviews from ') +
+        '<span data-feed-review-author>' + esc(publicDisplayName(row)) + '</span></button>' : '';
+      return pp656Card(row, false, false, button, tab) +
+        (shown.length ? '<div data-revealed-reviews="' + esc(author) + '">' +
+          shown.map(review => pp656Card(review, false, false, '', tab)).join('') + '</div>' : '');
+    },
+  };
+}
+
 export function pp652FeedRender() {
   const el = document.querySelector<HTMLElement>('#pp652feed');
   if (!el || !publicFeed) return;
   const tab = pp655Tab as FeedTab;
   const cache = cacheFor(tab);
+  el.dataset.feedTab = tab;
   const rows = [...cache.rows.values()];
   const divider = '<hr class="feed-divider">';
   let cards: string;
@@ -256,43 +290,19 @@ export function pp652FeedRender() {
     }));
     const { latest, older } = friendsOrder(source, own, !fallback && cache.more);
     const tail = fallback || cache.pager.friendHeadsDone ? older : [];
-    let presentation = friendReviewPresentations.get(el);
-    if (!presentation) {
-      presentation = { available: new Map(), revealed: new Map() };
-      friendReviewPresentations.set(el, presentation);
-    }
-    const { revealed } = presentation;
-    const available = additionalFriendReviews(latest, tail, Date.now());
-    presentation.available = available;
-    const insertedByAuthor = new Map<string, ActivityPost[]>();
-    const remaining = tail.filter(row => {
-      const author = row.authorId!;
-      if (!revealed.get(author)?.has(row.postId!)) return true;
-      let inserted = insertedByAuthor.get(author);
-      if (!inserted) insertedByAuthor.set(author, inserted = []);
-      inserted.push(row);
-      return false;
-    });
-    cards = latest.map(row => {
-      const author = row.authorId!;
-      const ids = revealed.get(author);
-      const count = available.get(author)?.length ?? 0;
-      if (ids) {
-        const inserted = insertedByAuthor.get(author) ?? [];
-        return pp656Card(row) + '<div data-revealed-reviews="' + esc(author) + '">' +
-          inserted.map(review => pp656Card(review)).join('') + '</div>';
-      }
-      const button = count ? '<button type="button" class="feed-more-reviews" data-more-reviews="' +
-        esc(author) + '">' + count + (count === 1 ? ' more review from ' : ' more reviews from ') +
-        '<span data-feed-review-author>' + esc(publicDisplayName(row)) + '</span></button>' : '';
-      return pp656Card(row, false, false, button);
-    }).join('');
+    const groupCandidates = tail.length ? tail : older.filter(row => accepted.get(tab)?.has(row.postId!));
+    const renderReviews = recentReviewCards(tab, additionalFriendReviews(latest, groupCandidates, Date.now()));
+    const grouped = new Set(renderReviews.revealedIds);
+    const remaining = tail.filter(row => !grouped.has(row.postId!));
+    cards = latest.map(renderReviews.card).join('');
     if (remaining.length) cards += (latest.length ? divider : '') +
-      remaining.map(row => pp656Card(row)).join('');
+      remaining.map(row => pp656Card(row, false, false, '', tab)).join('');
+  } else if (tab === 'Global') {
+    const { primary, groups } = globalRecentReviews(rows, Date.now());
+    cards = primary.map(recentReviewCards(tab, groups).card).join('');
   } else {
-    const ordered = tab === 'Global' ? rows.sort(newest) :
-      popularSort === 'reactions' ? rows.sort(reactionOrder) : categoryOrder(rows, popularSort);
-    cards = ordered.map(row => pp656Card(row)).join('');
+    const ordered = popularSort === 'reactions' ? rows.sort(reactionOrder) : categoryOrder(rows, popularSort);
+    cards = ordered.map(row => pp656Card(row, false, false, '', tab)).join('');
   }
   const message = !cache.loaded ? 'Connecting to community…' :
     tab === 'Friends' ? 'Follow users to see their reviews here.' :
@@ -312,7 +322,7 @@ export function pp652FeedRender() {
     if (sentinel && !cache.error) {
       contentObserver ??= new IntersectionObserver(entries => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.target.isConnected && !applying) {
+          if (entry.isIntersecting && entry.target.isConnected && !applying.has(pp655Tab as FeedTab)) {
             const active = pp655Tab as FeedTab;
             void loadFeedPage(active, cacheFor(active));
           }
@@ -339,9 +349,10 @@ function watchNewReviews() {
       const position = cursor ? fs.startAfter(cursor) : fs.startAt(started);
       const snapshot = await fs.getDocsFromServer(fs.query(publicFeed,
         fs.orderBy('time', 'asc'), position, fs.limit(30)));
-      for (const doc of snapshot.docs) {
-        const post = activityPost(doc);
-        if (post.type === 'review' && post.authorId !== scope) arrivals.set(doc.id, post);
+      const posts = snapshot.docs.map(activityPost);
+      recentActivity = [...recentActivity, ...posts].sort(newest).slice(0, popularActivitySampleSize);
+      for (const post of posts) {
+        if (post.type === 'review' && post.authorId !== scope) arrivals.set(post.postId!, post);
       }
       cursor = snapshot.docs.at(-1) ?? cursor;
       const active = pp655Tab as FeedTab;
@@ -384,38 +395,38 @@ async function applyNewReviews() {
   const cache = cacheFor(tab);
   const list = document.getElementById('pp652feed');
   const updates = newReviews(tab, cache);
-  if (!list || !updates.length || applying || cache.loading) return;
-  applying = true;
+  if (!list || !updates.length || applying.has(tab) || cache.loading) return;
+  applying.add(tab);
   paintReviewButton(tab, cache);
-  const fading = clearViewedFeedHighlights();
-  const pulse = unseenForPulse(updates);
-  if (!accepted.has(tab)) accepted.set(tab, new Set());
-  let additions = updates;
-  if (tab === 'Popular') {
-    try {
-      additions = await rankableReactions(updates);
-    } catch (error) {
-      applying = false;
-      paintReviewButton(tab, cache);
-      console.warn('Popular review counts', errorCode(error));
-      return;
-    }
-  }
-  for (const row of additions) {
-    accepted.get(tab)!.add(row.postId!);
-    cache.rows.set(row.postId!, row);
-  }
+  const fading = clearViewedFeedHighlights(tab);
+  const pulse = unseenForPulse(updates, tab);
   try {
+    const additions = tab === 'Popular' ? await rankableReactions(updates) : updates;
+    if (caches.get(tab) !== cache) return;
+    const acknowledged = accepted.get(tab) ?? new Set<string>();
+    accepted.set(tab, acknowledged);
+    const revealed = recentReviewPresentations.get(tab)?.revealed;
+    for (const row of additions) {
+      const id = row.postId!;
+      acknowledged.add(id);
+      cache.rows.set(id, row);
+      if (revealed && row.authorId) {
+        const ids = revealed.get(row.authorId) ?? new Set<string>();
+        ids.add(id);
+        revealed.set(row.authorId, ids);
+      }
+    }
     if (fading.length) await Promise.allSettled(fading.map(animation => animation.finished));
     if (pp655Tab !== tab || navigation.page !== 'home') return;
     const activeList = document.getElementById('pp652feed');
     if (!activeList) return;
-    friendReviewPresentations.delete(activeList);
     pp652FeedRender();
     await scrollToFeedTop(tab, activeList);
     if (activeList.isConnected && pp655Tab === tab) pulseFeedReviews(activeList, pulse);
+  } catch (error) {
+    console.warn('Apply new reviews', tab, errorCode(error));
   } finally {
-    applying = false;
+    applying.delete(tab);
     const active = pp655Tab as FeedTab;
     paintReviewButton(active, cacheFor(active));
   }
@@ -580,7 +591,9 @@ async function pp652Publish() {
 export function refreshPublishedActivity() {
   caches.clear();
   arrivals.clear();
+  recentActivity = [];
   accepted.clear();
+  recentReviewPresentations.clear();
   feedRows = [];
   discoveryRefresh = 0;
   invalidateGameReviews();
@@ -614,6 +627,7 @@ async function verifyExpandedReview() {
 function removeCachedPost(id: string) {
   feedRows = feedRows.filter(row => row.postId !== id);
   arrivals.delete(id);
+  recentActivity = recentActivity.filter(row => row.postId !== id);
   for (const cache of caches.values()) cache.rows.delete(id);
   pp652FeedRender();
 }
@@ -707,13 +721,13 @@ export function registerSharedCatalog() {
   community.searchSharedGames = searchSharedGames;
 }
 
-function revealFriendReviews(button: HTMLButtonElement) {
+function revealRecentReviews(button: HTMLButtonElement) {
   const list = button.closest<HTMLElement>('#pp652feed');
-  if (!list || pp655Tab !== 'Friends' || applying) return;
-  const presentation = friendReviewPresentations.get(list);
+  if (!list || pp655Tab === 'Popular' || applying.has(pp655Tab as FeedTab)) return;
+  const presentation = recentReviewPresentations.get(pp655Tab as FeedTab);
   const author = button.dataset.moreReviews!;
   const reviews = presentation?.available.get(author);
-  if (!presentation || !reviews || presentation.revealed.has(author)) return;
+  if (!presentation || !reviews) return;
   const cutoff = Date.now() - 48 * 60 * 60 * 1000;
   const recent = reviews.filter(review => review.time >= cutoff);
   const scroll = window.scrollY;
@@ -741,7 +755,7 @@ export function attachFeedSyncAndDelete() {
     const target = event.target as HTMLElement;
     if (target.closest('[data-popular-sort]')) openPopularSort();
     const moreReviews = target.closest<HTMLButtonElement>('[data-more-reviews]');
-    if (moreReviews) revealFriendReviews(moreReviews);
+    if (moreReviews) revealRecentReviews(moreReviews);
     if (target.closest('[data-feed-new]')) void applyNewReviews();
     if (target.closest('[data-feed-page]')) {
       const tab = pp655Tab as FeedTab;
