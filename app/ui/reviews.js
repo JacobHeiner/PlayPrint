@@ -216,352 +216,830 @@ export function savedReviewPage() {
     if (!x)
         return sectionPage('Reviews', lib());
     let h = pp632History(x), i = h.indexOf(x), points = h.map((r, j) => [35 + (j * 260) / Math.max(1, h.length - 1), 110 - (score(r) * 100) / 102]);
-    return `<div class="profileview profileScreen pp632review"><div class="sectionhead"><button class="profileback" data-reviewback aria-label="Back to reviews">${ico('Back')}</button><diw×Ý8¶‰žËkºwµç^Ý˜ÛÛXÝ[ÛœË›X\
-
-ËJHOˆ]ˆÛ\ÜÏHœ›ÝÈÝ›Û™Ï‰Ù\ØÊË›˜[YJ_OÜÝ›Û™Ï]Ûˆ]KXœ›ÝÜÙOH‰Ú_H”Ù[XÝØ[Y\ÏØ]Û]Ûˆ]KX[H‰Ú_H’[\Ü[Ø]ÛÙ]˜
-Kš›Ú[Š	ÉÊH	Ï“›ÈØ[YTÚ[ˆÛÛXÝ[ÛœÈY]Ü‰ßO]Ûˆ]KXÛÜÙOØ[˜Ù[Ø]Û˜
-NÂˆË›Û˜ÛXÚÈH
-JHOˆÂˆ]ˆHK\™Ù]˜ÛÜÙ\Ý
-	Ø]Û‰ÊNÂˆYˆ
-XŠBˆ™]\›ŽÂˆYˆ
-‹š\Ð]šX]J	Ù]KXÛÜÙIÊJBˆ™]\›ˆË˜ÛÜÙJ
-NÂˆ]ÈH˜ÛÛXÝ[ÛœÖÊÊ‹™]\Ù]˜œ›ÝÜÙHÏÈ‹™]\Ù]˜[
-WNÂˆYˆ
-XÊBˆ™]\›ŽÂˆY\“\ÝËœXÚËœØÛÜHHËšYÂˆYˆ
-‹™]\Ù]˜[OOH[™Yš[™Y
-BˆY\“\ÝËœXÚËšYÈHË‹‹›™]ÈÙ]
-Ë‹‹Y\“\ÝËœXÚËšYË‹‹˜Ë™Ø[Y\×JWNÂˆË˜ÛÜÙJ
-NÂˆœ™Yœ™\Ú
-
-NÂˆNÂˆBˆKYJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÛXÚÉË
-JHOˆÂˆ]ˆHK\™Ù]˜ÛÜÙ\Ý
-	ÖÙ]K]—IÊNÂˆYˆ
-XŠBˆ™]\›ŽÂˆKœÝÜ[[YYX]T›ÜYØ][ÛŠ
-NÂˆYˆ
-œÝ\™\ÜÊHÂˆœÝ\™\ÜÈH˜[ÙNÂˆ™]\›ŽÂˆBˆ]ØK‹‹œ™\ÝHH‹™]\Ù]‹œÜ]
-	Î‰ÊKˆH™\Ýš›Ú[Š	Î‰ÊKÈH˜ÛÛ
-˜ÚY
-NÂˆYˆ
-HOOH	ØYY\‰ÊHÂˆ›Ü[”XÚÙ\Š	ÝY\Ž‰È
-È‹×KœØÛÜJNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Ý]YY]	ÊHÂˆY\“\ÝËŒYY][™ÈHYNÂˆœ™Yœ™\Ú
-
-NÂˆ›ÛÝœ]Y\žTÙ[XÝÜŠ	ÈÝ›\Ý˜[YIÊOË™›ØÝ\Ê
-NÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Ý]XÛÛ™š\›IÊHÂˆYˆ
-Y\“\ÝË™˜Y›˜[YKš[J
-JHÂˆY\“\ÝËŒYY][™ÈH˜[ÙNÂˆœ™Yœ™\Ú
-
-NÂˆBˆ™]\›ŽÂˆBˆYˆ
-HOOH	ÝšY]Û\Ý	ÊHÂˆŒ]šY]ÊŠNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Û\ÝY[IÊHÂˆŒ[Y[JŠNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Ù^Ü	ÊHÂˆŒY^Ü
-ŠNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Ú[\	ÊHÂˆØÝ[Y[™Ù][[Y[žRY
-	ÝY\‰È
-ÈŠOËœØÜ›Û[ÕšY]ÊÂˆ™Z]š[ÜŽˆX]ÚYYXJ	Ê™Y™\œË\™YXÙY[[Ý[ÛŽˆ™YXÙJIÊK›X]Ú\ÈÈ	Ø]]ÉÈˆ	ÜÛ[ÛÝ	ËˆJNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Û[ÙIÊBˆ›[ÙHHŽÂˆYˆ
-HOOH	ÝX‰ÊHÂˆY\“\ÝËXˆHŽÂˆYˆ
-ˆOOH	ØÝ\ÝÛIÈ	‰ˆ]Y\“\ÝË™˜Y
-BˆY\“\ÝË™˜YH›™]Ñ˜Y
-
-NÂˆBˆYˆ
-HOOH	ÜØÛÜIÊHÂˆ]ÛHH]œØÛÜNÂˆœØÛÜHHŽÂˆœØ]™J
-NÂˆœ™Yœ™\Ú
-
-NÂˆ]›ÛH›ÛÝœ]Y\žTÙ[XÝÜŠ	ËŒœØÛÜY›Û	ÊNÂˆYˆ
-›Û	‰ˆÛOOHH]ŠHÂˆ›Û˜Û\ÜÓ\ÝÙÙÛJ	ÛÜ[‰ËÛ
-NÂˆ›Û™Ù]›Ý[™[™ÐÛY[™XÝ
-
-NÂˆ™\]Y\Ý[š[X][Û‘œ˜[YJ
-
-HOˆ›Û˜Û\ÜÓ\ÝÙÙÛJ	ÛÜ[‰ËH]ŠJNÂˆBˆ™]\›ŽÂˆBˆYˆ
-HOOH	Û^[Ý]	ÊBˆ›^[Ý]HŽÂˆYˆ
-HOOH	ÜÚ[šÛYIÊBˆœØÜ™Y[ˆH	ÚÛYIÎÂˆYˆ
-HOOH	ÛÜ[˜ÛÛ	ÊHÂˆ˜ÚYHŽÂˆœØÜ™Y[ˆH	Ù]Z[	ÎÂˆœÛÜH	ÛX[X[	ÎÂˆBˆYˆ
-HOOH	Û™]ØÛÛ	ÊHÂˆ˜ÛÛXÝ[ÛŠ
-NÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	ØYÛÛ	ÊHÂˆ›Ü[”XÚÙ\Š	ØÛÛXÝ[Û‰ËË™Ø[Y\ÊNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Ü™[˜[YXÛÛ	ÊHÂˆ˜ÛÛXÝ[ÛŠÊNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	ØÛÛY[IÊHÂˆ]HHŒYX[ÙÊÏ‰Ù\ØÊË›˜[YJ_OÚÏ]Ûˆ]K\™[˜[YO”™[˜[YOØ]Û]Ûˆ]KY[]HÝ[OH˜ÛÛÜŽˆÙÌŒˆ‘[]HÛÛXÝ[ÛØ]Û]Ûˆ]KXØ[˜Ù[Ø[˜Ù[Ø]Û˜
-NÂˆK˜Û\ÜÓ\Ý˜Y
-	ÜX[ÙÉË	ÝŒ\	ÊNÂˆK›Û˜ÛXÚÈH
-JHOˆÂˆ]ˆHK\™Ù]˜ÛÜÙ\Ý
-	Ø]Û‰ÊNÂˆYˆ
-XŠBˆ™]\›ŽÂˆK˜ÛÜÙJ
-NÂˆYˆ
-‹š\Ð]šX]J	Ù]K\™[˜[YIÊJBˆ˜ÛÛXÝ[ÛŠÊNÂˆYˆ
-‹š\Ð]šX]J	Ù]KY[]IÊJHÂˆ]HŒYX[ÙÊ	ÏÏ‘[]HÛÛXÝ[ÛÏÚÏ–[Ý\ˆØ[Y\È[™™]šY]ÜÈÚ[™[XZ[‹Ü]Ûˆ]KXØ[˜Ù[Ø[˜Ù[Ø]Û]Ûˆ]KY[]HÝ[OH˜˜XÚÙÜ›Ý[™ˆØÎ™ŒÎØÛÛÜŽÚ]H‘[]HÛÛXÝ[ÛØ]Û‰ÊNÂˆ˜Û\ÜÓ\Ý˜Y
-	ÜX[ÙÉË	ÝŒ\	ÊNÂˆ›Û˜ÛXÚÈH
-JHOˆÂˆ]ˆHK\™Ù]˜ÛÜÙ\Ý
-	Ø]Û‰ÊNÂˆYˆ
-XŠBˆ™]\›ŽÂˆ˜ÛÜÙJ
-NÂˆYˆ
-‹š\Ð]šX]J	Ù]KY[]IÊJHÂˆ˜ÛÛXÝ[ÛœÈH˜ÛÛXÝ[ÛœË™š[\Š
-
-HOˆšYOOHËšY
-NÂˆYˆ
-œØÛÜHOOHËšY
-BˆœØÛÜHH	ÉÎÂˆœØÜ™Y[ˆH	ÚÛYIÎÂˆœØ]™J
-NÂˆœ™Yœ™\Ú
-
-NÂˆBˆNÂˆBˆNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	Ü™[[Ý™XÛÛ	È	‰ˆÛÛ™š\›J	Ô™[[Ý™H\ÈØ[YHœ›ÛHHÛÛXÝ[ÛÉÊJBˆË™Ø[Y\ÈHË™Ø[Y\Ë™š[\Š
-Y
-HOˆYOOHŠNÂˆYˆ
-HOOH	ØÛÛ˜[šÉÊHÂˆŒÙ[XÝYH	ÉÎÂˆœØÛÜHHËšYÂˆ˜]šYØ][Û‹œÙXÝ[ÛˆH	Ô˜[šÚ[™ÜÉÎÂˆ›[ÙHHˆOOH	Ø[	ÈÈ	Ø[	Èˆ	ÝY\‰ÎÂˆY\“\ÝËXˆHˆOOH	ØÝ\ÝÛIÈÈ	ØÝ\ÝÛIÈˆ	Ø]]ÉÎÂˆYˆ
-ˆOOH	ØÝ\ÝÛIÊHÂˆY\“\ÝË™˜YH›™]Ñ˜Y
-
-NÂˆY\“\ÝË™˜YœÛÛHË‹‹˜Ë™Ø[Y\×NÂˆY\“\ÝË™˜Y›˜[YHHË›˜[YH
-È	ÈY\ˆ\Ý	ÎÂˆBˆBˆYˆ
-HOOH	ØYÝ\ÝÛIÊHÂˆ›Ü[”XÚÙ\Š	ØÝ\ÝÛIË×KœØÛÜJNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	ÜXÚÉÊHÂˆY\“\ÝËœXÚËšYÈHY\“\ÝËœXÚËšYËš[˜ÛY\ÊŠBˆÈY\“\ÝËœXÚËšYË™š[\Š
-
-HOˆOOHŠBˆˆË‹‹Y\“\ÝËœXÚËšYË—NÂˆ]HHÚ[™ÝËœØÜ›ÛNÂˆ]\HØÝ[Y[˜Ü™X]Q[[Y[
-	Ù]‰ÊNÂˆ\š[›™\’SHœXÚÙ\Š
-NÂˆ›ÛÝœ]Y\žTÙ[XÝÜŠ	ÈÝœ™\Ý[ÉÊKš[›™\’SBˆ\œ]Y\žTÙ[XÝÜŠ	ÈÝœ™\Ý[ÉÊKš[›™\’SÂˆ›ÛÝœ]Y\žTÙ[XÝÜŠ	ËŒ\XÚÙ\˜˜\‰ÊKš[›™\’SBˆ\œ]Y\žTÙ[XÝÜŠ	ËŒ\XÚÙ\˜˜\‰ÊKš[›™\’SÂˆ›ÛÝˆœ]Y\žTÙ[XÝÜŠ	ËŒ\XÚÙ\˜˜\‰ÊBˆ˜Û\ÜÓ\ÝÙÙÛJ	ÝŒŒÜÚÝÉËH]Y\“\ÝËœXÚËšYË›[™Ý
-NÂˆÚ[™ÝËœØÜ›ÛÊJNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	ÜXÚØØ[˜Ù[	ÊBˆY\“\ÝËœXÚÈH[ÂˆYˆ
-HOOH	ÜXÚÙÛ™IÊHÂˆYˆ
-Y\“\ÝËœXÚË\HOOH	ØÛÛXÝ[Û‰ÊBˆË™Ø[Y\ÈHË‹‹Y\“\ÝËœXÚËšY×NÂˆ[ÙHYˆ
-Y\“\ÝËœXÚË\KœÝ\ÕÚ]
-	ÝY\Ž‰ÊJHÂˆ]HY\“\ÝËœXÚË\KœÛXÙJJNÂˆY\“\ÝËœXÚËšYË™›Ü‘XXÚ
-
-Y
-HOˆŒ\XÙJY
-JNÂˆBˆ[ÙBˆY\“\ÝË™˜YœÛÛHÂˆ‹‹›™]ÈÙ]
-Ë‹‹Y\“\ÝË™˜YœÛÛ‹‹Y\“\ÝËœXÚËšY×JKˆK™š[\Š
-Y
-HOˆSØš™XÝ˜[Y\ÊY\“\ÝË™˜YY\œÊK™›]
-
-Kš[˜ÛY\ÊY
-JNÂˆY\“\ÝËœXÚÈH[ÂˆBˆYˆ
-HOOH	Ø\ÜÚYÛ‰ÊHÂˆŒX\ÜÚYÛŠ‹ŠNÂˆ™]\›ŽÂˆBˆYˆ
-HOOH	ÜØ]™[\Ý	ÊHÂˆYˆ
-]Y\“\ÝË™˜Y›˜[YKš[J
-JHÂˆ[\
-	Ó˜[YH[Ý\ˆY\ˆ\Ýš\œÝ‰ÊNÂˆ™]\›ŽÂˆBˆœØ]™YHœØ]™Y™š[\Š
-
-HOˆšYOOHY\“\ÝË™˜YšY
-NÂˆœØ]™Yœ\Ú
-”ÓÓ‹œ\œÙJ”ÓÓ‹œÝš[™ÚYžJY\“\ÝË™˜Y
-JJNÂˆY\“\ÝËŒYY][™ÈH˜[ÙNÂˆŒY˜YÈHŒY˜YË™š[\Š
-
-HOˆšYOOHY\“\ÝË™˜YšY
-NÂˆŒ\\œÚ\Ý
-
-NÂˆœØ]™J
-NÂˆŒ]Ø\Ý
-Y\“\ÝË™˜YšY
-NÂˆBˆYˆ
-HOOH	ÙY]\Ý	ÊHÂˆY\“\ÝËŒYY][™ÈH˜[ÙNÂˆY\“\ÝË™˜YH”ÓÓ‹œ\œÙJ”ÓÓ‹œÝš[™ÚYžJœØ]™Y™š[™
-
-
-HOˆšYOOHŠJJNÂˆY\“\ÝËXˆH	ØÝ\ÝÛIÎÂˆBˆYˆ
-HOOH	Ù[\Ý	È	‰ˆÛÛ™š\›J	Ñ[]H\ÈY\ˆ\ÝÉÊJBˆœØ]™YHœØ]™Y™š[\Š
-
-HOˆšYOOHŠNÂˆYˆ
-HOOH	Û™]Û\Ý	ÊHÂˆY\“\ÝË™˜YH›™]Ñ˜Y
-
-NÂˆY\“\ÝËŒYY][™ÈHYNÂˆBˆœØ]™J
-NÂˆœ™Yœ™\Ú
-
-NÂˆKYJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	Ú[œ]	Ë
-JHOˆÂˆYˆ
-K\™Ù]šYOOH	Ý›\Ý˜[YIÊBˆY\“\ÝË™˜Y›˜[YHHK\™Ù]˜[YNÂˆYˆ
-K\™Ù]šYOOH	ÝœÙX\˜Ú	ÊHÂˆœ]Y\žHHK\™Ù]˜[YNÂˆXÚÙ\”›ÝÜÈH[Âˆ]\HØÝ[Y[˜Ü™X]Q[[Y[
-	Ù]‰ÊNÂˆ\š[›™\’SHœXÚÙ\Š
-NÂˆ›ÛÝœ]Y\žTÙ[XÝÜŠ	ÈÝœ™\Ý[ÉÊKš[›™\’SBˆ\œ]Y\žTÙ[XÝÜŠ	ÈÝœ™\Ý[ÉÊKš[›™\’SÂˆÛÛœÝ[H›ÛÝœ]Y\žTÙ[XÝÜŠ	ÈÝœ™\Ý[ÉÊNÂˆYˆ
-]Y\“\ÝËœXÚËœØÛÜJBˆŒÙX\˜Ú
-K\™Ù][›ÝÜÈOˆÂˆXÚÙ\”›ÝÜÈH›ÝÜÎÂˆ[š[›™\’SHXÚÙ\•[\Ê›ÝÜÊH	ÏÛ\ÜÏH›]]Y“›ÈX]Ú[™ÈØ[Y\È›Ý[™Ü‰ÎÂˆYˆ
-›ÝÜË›[™Ý
-Bˆ[š[œÙ\Y˜XÙ[S
-	Ø™Y›Ü™Y[™	Ë	Ï]ˆÝ[OH™ÜšYXÛÛ[[ŽŒKËLH‰È
-ÈLÐÜ™Y]
-
-H
-È	ÏÙ]‰ÊNÂˆJNÂˆBˆKYJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÚ[™ÙIË
-JHOˆÂˆ]ÈHK\™Ù]™]\Ù]œÙ[XÝÂˆYˆ
-ZÊBˆ™]\›ŽÂˆYˆ
-ÈOOH	ÜØÛÜIÊBˆœØÛÜHHK\™Ù]˜[YNÂˆYˆ
-ÈOOH	ØØ]YÛÜžIÊBˆ˜Ø]YÛÜžHHK\™Ù]˜[YNÂˆYˆ
-ÈOOH	ÜÛÜ	ÊBˆœÛÜHK\™Ù]˜[YNÂˆœ™Yœ™\Ú
-
-NÂˆKYJNÂˆY\“\ÝËŒYY][™ÈHYNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ÚÙ^YÝÛ‰Ë
-JHOˆÂˆYˆ
-K\™Ù]šYOOH	Ý›\Ý˜[YIÈ	‰ˆKšÙ^HOOH	Ñ[\‰ÊHÂˆKœ™]™[Y˜][
-
-NÂˆ›ÛÝœ]Y\žTÙ[XÝÜŠ	ÖÙ]K]H]XÛÛ™š\›H—IÊOË˜ÛXÚÊ
-NÂˆBˆJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÜØÜ›Û	ËŒ\ØÜ›ÛÈ\ÜÚ]™NˆYHJNÂˆ™]È]]][Û“ØœÙ\™\Š
-
-HOˆŒ\ØÜ›Û
-
-JK›ØœÙ\™J›ÛÝÈÚ[\ÝˆYHJNÂˆÛÛÝ[HŒXÛÝ[
-
-NÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	Ü™\Ú^™IË
-
-HOˆÂˆYˆ
-ÛÛÝ[OOHŒXÛÝ[
-
-JHÂˆÛÛÝ[HŒXÛÝ[
-
-NÂˆYˆ
-›ÛÝœ]Y\žTÙ[XÝÜŠ	Ë™\Ü^IÊJBˆœ™Yœ™\Ú
-
-NÂˆBˆJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ÝÝXÚÝ\	Ë
-JHOˆÂˆYˆ
-KÝXÚ\Ë›[™ÝOOHJHÂˆ]HK˜Ú[™ÙYÝXÚ\ÖÌNÂˆŒœÝ\
-K˜ÛY[˜ÛY[KšY[YšY\‹YJNÂˆBˆKÈ\ÜÚ]™NˆYHJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÝÝXÚ[Ý™IË
-JHOˆÂˆ]HšÛÂˆYˆ
-ZËÝXÚ
-Bˆ™]\›ŽÂˆ]HË‹‹™K˜Ú[™ÙYÝXÚ\×K™š[™
-
-
-HOˆšY[YšY\ˆOOHœY
-NÂˆYˆ
-
-BˆŒ›[Ý™JK˜ÛY[˜ÛY[JNÂˆKÈ\ÜÚ]™Nˆ˜[ÙHJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÝÝXÚ[™	Ë
-JHOˆÂˆYˆ
-šÛËÝXÚ	‰ˆË‹‹™K˜Ú[™ÙYÝXÚ\×KœÛÛYJ
-
-HOˆšY[YšY\ˆOOHšÛœY
-JHÂˆYˆ
-šÛ™ÚÜÝ	‰ˆK˜Ø[˜Ù[X›JBˆKœ™]™[Y˜][
-
-NÂˆŒ™[™
-
-NÂˆBˆKÈ\ÜÚ]™Nˆ˜[ÙHJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÝÝXÚØ[˜Ù[	Ë
-
-HOˆÂˆYˆ
-šÛËÝXÚ
-BˆŒ™[™
-YJNÂˆJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ÜÚ[\™ÝÛ‰Ë
-JHOˆÂˆYˆ
-KœÚ[\•\HOOH	ÝÝXÚ	È	‰ˆK˜]ÛˆOOH
-BˆŒœÝ\
-KK˜ÛY[K˜ÛY[KKœÚ[\’Y˜[ÙJNÂˆKYJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÜÚ[\›[Ý™IË
-JHOˆÂˆYˆ
-šÛ	‰ˆ]šÛÝXÚ	‰ˆKœÚ[\’YOOHšÛœY
-BˆŒ›[Ý™JKK˜ÛY[K˜ÛY[JNÂˆKÈ\ÜÚ]™Nˆ˜[ÙHJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÜÚ[\\	Ë
-JHOˆÂˆYˆ
-šÛ	‰ˆ]šÛÝXÚ	‰ˆKœÚ[\’YOOHšÛœY
-BˆŒ™[™
-
-NÂˆJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÜÚ[\˜Ø[˜Ù[	Ë
-JHOˆÂˆYˆ
-šÛ	‰ˆ]šÛÝXÚ
-BˆŒ™[™
-YJNÂˆJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÛÛ^Y[IË
-JHOˆÂˆYˆ
-K\™Ù]˜ÛÜÙ\Ý
-	ÖÙ]K]™˜Y×N››Ý
-Ù]K]ž›Û™OH˜˜XÚÛÙÈ—JKÙ]KMMš[™WIÊJBˆKœ™]™[Y˜][
-
-NÂˆJNÂŸB™^Ü[˜Ý[ÛˆØYY\‘˜YÐ[™]XÚ[™\œÊ
-HÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ÝÙÙÛIË
-]™[
-HOˆÂˆÛÛœÝ]Z[ÈH]™[\™Ù]ÂˆYˆ
-]Z[È[œÝ[˜Ù[ÙˆS]Z[Ñ[[Y[	‰ˆ]Z[Ë˜Û\ÜÓ\Ý˜ÛÛZ[œÊ	ÝŒY˜YÉÊJBˆŒ[Ü[ˆH]Z[Ë›Ü[ŽÂˆKYJNÂˆŒY˜YÈH™XY™YŠ	Ü^\š[Y\‘˜YÉË×JNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÚ[™ÙIË
-JHOˆÂˆYˆ
-K\™Ù]š\Ð]šX]J	Ù]K]Œ\ÉÊJBˆÜš]T™YŠ	Ü^\š[˜[Ø^\Õ\ÉËK\™Ù]˜ÚXÚÙY
-NÂˆKYJNÂˆY\“\ÝËŒ\Ý\H	ÉÎÂˆ™]È]]][Û“ØœÙ\™\ŠŒ\ÊK›ØœÙ\™J›ÛÝÈÚ[\ÝˆYHJNÂˆÙ][Y[Ý]
-ŒÚ[™K
-NÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÚ[™ÙIË
-JHOˆÂˆYˆ
-K\™Ù]š\Ð]šX]J	Ù]K]Œ]ÙZYÚÉÊJBˆÜš]T™YŠ	Ü^\š[˜\ÚÕÙZYÚÉËK\™Ù]˜ÚXÚÙY
-NÂˆKYJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÛXÚÉË
-JHOˆÂˆ]ˆHK\™Ù]˜ÛÜÙ\Ý
-	Ø]Û‰ÊNÂˆYˆ
-XŠBˆ™]\›ŽÂˆYˆ
-‹™]\Ù]Œ\™\Ý[YJHÂˆŒ\™\Ý[YJ‹™]\Ù]Œ\™\Ý[YJNÂˆ™]\›ŽÂˆBˆYˆ
-‹™]\Ù]ŒY[]H	‰ˆÛÛ™š\›J	Ñ[]H\È˜YÉÊJHÂˆŒY˜YÈHŒY˜YË™š[\Š
-
-HOˆšYOOH‹™]\Ù]ŒY[]JNÂˆŒ\\œÚ\Ý
-
-NÂˆœ™Yœ™\Ú
-
-NÂˆBˆKYJNÂˆÚ[™ÝË˜Y]™[\Ý[™\Š	ÜYÙZYIË
-
-HOˆÂˆYˆ
-˜]šYØ][Û‹œYÙHOOH	ÜÙXÝ[Û‰È	‰ˆ˜]šYØ][Û‹œÙXÝ[ÛˆOOH	Ô˜[šÚ[™ÜÉÈ	‰ˆY\“\ÝËXˆOOH	ØÝ\ÝÛIÊBˆŒ\Ý\Ú
-
-NÂˆJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÛXÚÉË
-JHOˆÂˆ]›ÝÈHK\™Ù]˜ÛÜÙ\Ý
-	ÖÙ]K\[\ÝIÊNÂˆYˆ
-›ÝÈ	‰ˆYK\™Ù]˜ÛÜÙ\Ý
-	Ø]Û‰ÊJHÂˆKœÝÜ[[YYX]T›ÜYØ][ÛŠ
-NÂˆŒ]šY]Ê›ÝË™]\Ù]œ\Ý
-NÂˆBˆKYJNÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ÚÙ^YÝÛ‰Ë
-JHOˆÂˆYˆ
-K\™Ù]›X]Ú\Ê	ÖÙ]K\[\ÝIÊH	‰ˆÉÑ[\‰Ë	È	×Kš[˜ÛY\ÊKšÙ^JJHÂˆKœ™]™[Y˜][
-
-NÂˆŒ]šY]ÊK\™Ù]™]\Ù]œ\Ý
-NÂˆBˆJNÂŸB™^Ü[˜Ý[Ûˆ]XÚ›Ø][™ÕY\XÝ[ÛœÊ
-HÂˆ
-[˜Ý[Ûˆ
-
-HÂˆ[˜Ý[ÛˆÞ[˜Ñ›Ø]
-
-HÂˆ]ÛÝ\˜ÙHH›ÛÝœ]Y\žTÙ[XÝÜŠ	ËŒXZÙ\‰ÊK˜\ˆHØÝ[Y[œ]Y\žTÙ[XÝÜŠ	ËœŒÌY›Ø]	ÊNÂˆYˆ
-\ÛÝ\˜ÙHˆ˜]šYØ][Û‹œYÙHOOH	ÜÙXÝ[Û‰Èˆ˜]šYØ][Û‹œÙXÝ[ÛˆOOH	Ô˜[šÚ[™ÜÉÈˆ›[ÙHOOH	ÝY\‰ÈˆY\“\ÝËXˆOOH	Ø]]ÉÈˆY\“\ÝËœXÚÊHÂˆ˜\Ëœ™[[Ý™J
-NÂˆ™]\›ŽÂˆBˆYˆ
-X˜\ŠHÂˆ˜\ˆHØÝ[Y[˜Ü™X]Q[[Y[
-	Ù]‰ÊNÂˆ˜\‹˜Û\ÜÓ˜[YHH	ÜŒÌY›Ø]	ÎÂˆ˜\‹š[›™\’SBˆ	Ï]ÛˆÛ\ÜÏHœŒÌ\Ú\™HÝ™ÈšY]Ð›ÞHŒˆÚYHŒŒˆˆZYÚHŒŒˆˆš[H››Û™HˆÝ›ÚÙOH˜Ý\œ™[ÛÛÜˆˆÝ›ÚÙK]ÚYHŒˆˆÝ›ÚÙK[[™XØ\Hœ›Ý[™ˆÝ›ÚÙK[[™Z›Ú[Hœ›Ý[™Ú\˜ÛHÞHŒNˆÞOHHˆHŒÈ‹ÏÚ\˜ÛHÞHˆˆÞOHŒLˆˆHŒÈ‹ÏÚ\˜ÛHÞHŒNˆÞOHŒNHˆHŒÈ‹Ï]H›NHLH‹MKMˆˆˆ‹ÏÜÝ™Ï”Ú\™OØ]Û]ÛˆÛ\ÜÏHŒXZÙ\ˆØ]Û‰ÎÂˆØÝ[Y[˜›ÙK˜\[™
-˜\ŠNÂˆ˜\‹œ]Y\žTÙ[XÝÜŠ	ËœŒÌ\Ú\™IÊK›Û˜ÛXÚÈH
-
-HOˆÂˆ]Ø]™YHœØ]™Y™š[™
-
-
-HOˆšYOOHŒÙ[XÝY
-NÂˆ]HØ]™YÂˆ˜[YNˆŒ]H	Ó^H™]šY]ÙYØ[Y\ÈY\ˆ\Ý	ËˆY\œÎˆØš™XÝ™œ›ÛQ[šY\ÊØš™XÝšÙ^\Ê˜ÛÛÜœÊK›X\
-
-
-HOˆÂˆˆœ˜[šÑ]J
-Bˆ™š[\Š
-
-HOˆY\ŠœØÛÜ™JHOOH
-Bˆ›X\
-
-
-HOˆšY
-KˆJJKˆNÂˆŒY^Ü
-YJNÂˆNÂˆ˜\‹œ]Y\žTÙ[XÝÜŠ	ËŒXZÙ\‰ÊK›Û˜ÛXÚÈH
-
-HOˆ›ÛÝœ]Y\žTÙ[XÝÜŠ	ËŒXZÙ\‰ÊOË˜ÛXÚÊ
-NÂˆBˆ]XZÙ\ˆH˜\‹œ]Y\žTÙ[XÝÜŠ	ËŒXZÙ\‰ÊNÂˆYˆ
-XZÙ\‹š[›™\’SOOHÛÝ\˜ÙKš[›™\’S
-BˆXZÙ\‹š[›™\’SHÛÝ\˜ÙKš[›™\’SÂˆXZÙ\‹˜Û\ÜÓ\ÝÙÙÛJ	ÝŒ\™\Ý[YIËÛÝ\˜ÙK˜Û\ÜÓ\Ý˜ÛÛZ[œÊ	ÝŒ\™\Ý[YIÊJNÂˆXZÙ\‹˜Û\ÜÓ\ÝÙÙÛJ	ÜÚ[™IËÛÝ\˜ÙK˜Û\ÜÓ\Ý˜ÛÛZ[œÊ	ÜÚ[™IÊJNÂˆYˆ
-\ÛÝ\˜ÙK˜Û\ÜÓ\Ý˜ÛÛZ[œÊ	ÜŒÌ\ÛÝ\˜ÙIÊJBˆÛÝ\˜ÙK˜Û\ÜÓ\Ý˜Y
-	ÜŒÌ\ÛÝ\˜ÙIÊNÂˆBˆ™]È]]][Û“ØœÙ\™\ŠÞ[˜Ñ›Ø]
-K›ØœÙ\™J›ÛÝÂˆÚ[\ÝˆYKˆÝX™YNˆYKˆ]šX]\ÎˆYKˆ]šX]Qš[\ŽˆÉØÛ\ÜÉ×KˆJNÂˆÞ[˜Ñ›Ø]
-
-NÂˆ›ÛÝ˜Y]™[\Ý[™\Š	ØÛXÚÉË
-JHOˆÂˆYˆ
-YK\™Ù]˜ÛÜÙ\Ý
-	ÖÙ]K\ŒÌOH˜ÛX\ˆ—IÊJBˆ™]\›ŽÂˆKœÝÜ[[YYX]T›ÜYØ][ÛŠ
-NÂˆYˆ
-]Y\“\ÝË™˜Y
-Bˆ™]\›ŽÂˆ]YHY\“\ÝË™˜YšYÂˆ]HŒYX[ÙÊ	Ï]ˆÛ\ÜÏHœŒÌX[\¸¦¨Ù]Ï‘\ØØ\™Y\ˆ\ÝÏÚÏ\™H[ÝHÝ\™H[ÝHØ[È[]H\È˜YÈ\ÈØ[››Ý™H[™Û™KÜ]ˆÛ\ÜÏHŒ˜]ÛœÈ]Ûˆ]KXØ[˜Ù[Ø[˜Ù[Ø]Û]ÛˆÛ\ÜÏHœŒÌ\™Yˆ]KXÛX\‘[]H˜YØ]ÛÙ]‰ÊNÂˆ˜Û\ÜÓ\Ý˜Y
-	ÜŒÌXÛX\‘X[ÙÉÊNÂˆœ]Y\žTÙ[XÝÜŠ	ÖÙ]KXØ[˜Ù[IÊK›Û˜ÛXÚÈH
-
-HOˆ˜ÛÜÙJ
-NÂˆœ]Y\žTÙ[XÝÜŠ	ÖÙ]KXÛX\—IÊK›Û˜ÛXÚÈH
-
-HOˆÂˆYˆ
-Y\“\ÝË™˜YËšYOOHY
-HÂˆŒY˜YÈHŒY˜YË™š[\Š
-
-HOˆšYOOHY
-NÂˆœØ]™YHœØ]™Y™š[\Š
-
-HOˆšYOOHY
-NÂˆY\“\ÝË™˜YH[ÂˆŒ\\œÚ\Ý
-
-NÂˆœØ]™J
-NÂˆ˜ÛÜÙJ
-NÂˆY\“\ÝËXˆH	Ø]]ÉÎÂˆŒÙ[XÝYH	ÉÎÂˆŒ˜[œÚ][ÛŠ
-NÂˆŒÌ‘\ØØ\™Y
-
-NÂˆBˆ[ÙBˆ˜ÛÜÙJ
-NÂˆNÂˆKYJNÂˆJJ
-NÂŸB
+    return `<div class="profileview profileScreen pp632review"><div class="sectionhead"><button class="profileback" data-reviewback aria-label="Back to reviews">${ico('Back')}</button><div class="pp632hero"><div><h2>${gameTitle(gameKey(x), x.name, true)}</h2></div><strong id="historyScore" class="pp632score" style="${scoreStyle(h.reduce((a, r) => a + score(r), 0) / h.length)}">${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}${h.length > 1 ? '<small>Average</small>' : ''}</strong><span class="detailCover">${pp654Cover(gameKey(x), x.name)}</span></div></div><button class="plain pp633written" data-writtenlist>${pp633Icon('book')} Your Reviews</button>${h.length > 1 ? `<div class="pp632sticky"><div class="pp632nav"><button data-pp632step="-1" aria-label="Older review" ${i === 0 ? 'disabled' : ''}>â€¹</button><div><strong id="pp632number">Review ${i + 1} of ${h.length}</strong><small id="pp632navdate">${pp644date(x.saved)}</small></div><strong id="pp632navscore" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong><button data-pp632step="1" aria-label="Newer review" ${i === h.length - 1 ? 'disabled' : ''}>â€º</button></div></div><div class="pp632graph"><div class="row"><strong>Score over time</strong><small>Average ${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}</small></div><svg id="historyGraph" viewBox="0 0 320 135" role="img" aria-label="Review history">${[0, 50, 102].map((n) => `<text x="0" y="${114 - (n * 100) / 102}" fill="currentColor" font-size="10">${n}</text><path d="M30 ${110 - (n * 100) / 102}H305" stroke="currentColor" opacity=".15"/>`).join('')}<polyline points="${points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#3478bb" stroke-width="2"/><line id="pp632line" x1="${points[i][0]}" x2="${points[i][0]}" y1="5" y2="120" stroke="var(--themeAccent)" stroke-dasharray="4 4"/>${points.map((p, j) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" data-history-point="${j}" tabindex="0" role="button" aria-label="Review ${j + 1}" fill="#3478bb"/>`).join('')}<circle id="historyMarker" cx="${points[i][0]}" cy="${points[i][1]}" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>` : `<small class="muted">${pp644date(x.saved)}</small>`}<div id="pp632body"><div id="historySocial">${pp679History(x, true)}</div><div id="historyDetails">${reviewDetails(x)}</div></div></div>`;
+}
+export function scoreStyle(n) {
+    if (!num(n))
+        return '';
+    let h = Math.max(0, Math.min(100, n)) * 1.35;
+    let rgb = hslRGB(h, 70, n < 20 ? 32 : 48);
+    let l = rgb
+        .map((v) => {
+        v /= 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    })
+        .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    return `background:rgb(${rgb.join(',')});color:${l > 0.179 ? '#000' : '#fff'}`;
+}
+export function reviewDetails(x, publicData = null) {
+    let earned = publicData ? publicData.points : displayEarned(x), weights = x.deep ? (publicData ? publicData.weights : displayMax(x)) : undefined, bonusPoints = publicData ? publicData.bonus : bonus(x);
+    const calculated = publicData?.calculatedScore ?? calculatedScore(x) ?? 0;
+    const adjustment = publicData?.personalAdjustment ?? personalAdjustment(x);
+    const final = publicData?.finalScore ?? score(x) ?? calculated;
+    return `<div class="reviewdetails pp632details"><h3>Category Breakdown</h3>${!x.deep ? `<div class="pp632overall">Overall Score <strong class="pp632score" style="${scoreStyle(final)}">${fmt(final)}</strong></div>` : ''}${reviewRing(x, publicData ? earned.map(value => value ?? 0) : null, publicData ? { calculated, adjustment, final } : undefined)}<div class="pp632columns">${groups
+        .map((q, i) => {
+        let direct = x.deep && !x.expanded[i], muted = !x.deep, star = x.deep && x.awards['g' + i] && x.direct[i] === 5 && !x.expanded[i];
+        return `<div class="pp632column ${muted ? 'pp632muted' : ''}" style="--group:${q.color}"><div class="pp632grouphead"><strong>${q.name}</strong><div class="pp632points ${star ? 'pp632star' : ''}">${star ? pp633Star(earned[i]) : muted ? 'Â·' : (earned[i] ?? 'Â·')}</div><div class="categoryScoreLabels"><small>Points earned</small>${weights ? `<small>${weights[i]}% weight</small>` : ''}</div></div>${q.items
+            .map((name, j) => {
+            let r = x.details[i][j], actual = x.deep && x.expanded[i] && num(r), award = actual && r === 5 && x.awards['d' + i + ':' + j];
+            return `<div class="pp632item"><span class="pp632itemicon" style="color:${actual ? q.color : '#888'}">${pp633Icon(categoryIcons[i][j])}</span><small>${esc(name)}</small><span class="pp632rating ${award ? 'pp632gold' : ''}" style="${actual && !award ? scoreStyle(r * 20) : ''}">${award ? awarded(x, 'd' + i + ':' + j, r) : actual ? r : muted ? 'Â·' : direct && num(x.direct[i]) ? (publicData ? x.direct[i] : earned[i] / 6).toFixed(1) : r === 'NA' || (direct && x.direct[i] === 'NA') ? 'N/A' : 'Â·'}</span></div>`;
+        })
+            .join('')}</div>`;
+    })
+        .join('')}</div>${bonusPoints ? `<p class="muted">Bonus +${bonusPoints}</p>` : ''}<div class="ppAdjustmentBreakdown"><span>Calculated score</span><strong>${fmt(calculated)}</strong><span>Personal Adjustment</span><strong class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}">${adjustment > 0 ? '+' : adjustment < 0 ? 'âˆ’' : ''}${Math.abs(adjustment)}</strong><span>Final score</span><strong>${fmt(final)}</strong></div>${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+}
+export function lib() {
+    let a = [...reviewLibrary.library].sort((x, y) => reviewLibrary.sort === 'name'
+        ? x.name.localeCompare(y.name)
+        : reviewLibrary.sort === 'recent'
+            ? y.saved - x.saved
+            : reviewLibrary.sort === 'oldest'
+                ? x.saved - y.saved
+                : reviewLibrary.sort === 'low'
+                    ? score(x) - score(y)
+                    : score(y) - score(x));
+    return `<div class="row reviewtoolbar"><span class="muted">${a.length} saved reviews</span><span class="sortcompact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h11M4 18h6"/></svg><select id="sort" aria-label="Sort reviews">${[
+        ['recent', 'Newest first'],
+        ['oldest', 'Oldest first'],
+        ['score', 'Highest rated'],
+        ['low', 'Lowest rated'],
+        ['name', 'Alphabetical'],
+    ]
+        .map(([v, t]) => `<option value="${v}" ${reviewLibrary.sort === v ? 'selected' : ''}>${t}</option>`)
+        .join('')}</select></span></div>${a.map((x, i) => `<article class="reviewentry"><button class="reviewrow" data-expandreview="${esc(x.id)}" aria-label="Open review">${reviewLibrary.sort === 'score' || reviewLibrary.sort === 'low' ? `<span class="reviewRank">${i + 1}</span>` : ''}<span class="reviewcover">${pp654Cover(gameKey(x), x.name)}</span><span class="reviewtitle"><strong>${gameTitle(gameKey(x), x.name)} ${favorites.some((f) => f && f.toLowerCase() === x.name.toLowerCase()) ? '<span style="color:#d85b78">â™¥</span>' : ''}</strong><small>${pp644date(x.saved)}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(score(x))}">${fmt(score(x))}</span></span><strong class="tierletter" style="color:${{ S: '#d6a72b', A: '#58a64c', B: '#b19a29', C: '#d28a38', D: '#d05c43', F: '#c84242', 'N/A': 'inherit' }[tier(score(x))] || 'inherit'}">${tier(score(x))}</strong><span>â€º</span></button>${pp679History(x)}${expandedReviews.has(x.id) ? `<div class="written">${written(x)}</div>${reviewDetails(x)}` : ''}</article>`).join('') || '<p class="muted">No reviews yet.</p>'}${btn('new', 'Review a game', 'primary')}</div>`;
+}
+export function pointLabels() {
+    let el = root.querySelector('#points');
+    if (!el)
+        return;
+    if (reviewSession.stage === 'overall') {
+        el.remove();
+        return;
+    }
+    let z = calc(reviewSession.d).groups[reviewSession.g], max = detailView()
+        ? (z.parts.find((x) => x.j === reviewSession.d.cursor[reviewSession.g])?.max ?? 0)
+        : z.max;
+    el.textContent = val(key()) === 'NA' ? 'Points redistributed. No penalty.' : `Worth ${fmt(max)} points`;
+}
+export function animate(target) {
+    cancelAnimationFrame(frame);
+    if (target === null) {
+        reviewView.displayed = null;
+        let el = root.querySelector('#score');
+        if (el)
+            el.textContent = 'Â·';
+        return;
+    }
+    let start = reviewView.displayed ?? 0, t0 = performance.now(), duration = Math.min(650, Math.max(45, Math.abs(target - start) * 7));
+    function tick(t) {
+        let f = Math.min(1, (t - t0) / duration);
+        reviewView.displayed = start + (target - start) * (1 - (1 - f) ** 2);
+        let el = root.querySelector('#score');
+        if (el)
+            el.textContent = fmt(reviewView.displayed);
+        if (f < 1)
+            frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+}
+export function sync(anim = '') {
+    cancelAnimationFrame(frame);
+    reviewView.displayed = score(reviewSession.d);
+    render(anim);
+}
+function particles(rect, n, c, star) {
+    let target = root.querySelector('#score');
+    if (!target || !n)
+        return;
+    let t = target.getBoundingClientRect();
+    for (let i = 0; i < n; i++) {
+        let el = document.createElement('span'), a = (i / n) * Math.PI * 2;
+        el.className = star ? 'particle bonusParticle' : 'particle';
+        el.textContent = star ? 'â˜…' : 'â—';
+        el.style.color = c;
+        el.style.left = rect.left + rect.width / 2 + 'px';
+        el.style.top = rect.top + rect.height / 2 + 'px';
+        el.style.setProperty('--bx', Math.cos(a) * (star ? 48 : 42) + 'px');
+        el.style.setProperty('--by', Math.sin(a) * (star ? 48 : 42) + 'px');
+        el.style.setProperty('--dx', t.left + t.width / 2 - rect.left - rect.width / 2 + 'px');
+        el.style.setProperty('--dy', t.top + t.height / 2 - rect.top - rect.height / 2 + 'px');
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1200);
+    }
+}
+export function update(rect, n, c, star) {
+    let prev = [...root.querySelectorAll('.namedbubble')].map((e) => e.className);
+    render();
+    root.querySelectorAll('.namedbubble').forEach((e, i) => {
+        if (e.classList.contains('done') && !prev[i]?.includes('done'))
+            e.classList.add('justdone');
+        if (e.classList.contains('na') && !prev[i]?.includes('na'))
+            e.classList.add('justna');
+    });
+    let b = root.querySelector('.selected');
+    if (b)
+        b.classList.add('bounce');
+    if (rect)
+        particles(rect, n, c, star);
+    animate(score(reviewSession.d));
+}
+export function move(fn, keepScoreAnimation = false) {
+    if (reviewSession.busy)
+        return;
+    reviewSession.busy = true;
+    (root.querySelector('.questionBody') || root.querySelectorAll('.panel')[1])?.classList.add('leave');
+    setTimeout(() => {
+        fn();
+        reviewSession.busy = false;
+        if (keepScoreAnimation)
+            render('enter');
+        else
+            sync('enter');
+    }, 180);
+}
+export let autoTimer;
+export function queueAdvance() {
+    clearTimeout(autoTimer);
+    if (reviewSession.stage !== 'group' || expActive() || val(key()) === null)
+        return;
+    if (detailView() && reviewSession.d.cursor[reviewSession.g] < 5)
+        move(() => reviewSession.d.cursor[reviewSession.g]++, true);
+    else if (groupReady(reviewSession.g))
+        next();
+    else if (detailView())
+        move(() => (reviewSession.d.cursor[reviewSession.g] = reviewSession.d.details[reviewSession.g].indexOf(null)), true);
+}
+export function collapseMotion(fn) {
+    if (reviewSession.busy)
+        return;
+    reviewSession.busy = true;
+    root.querySelector('.questionBody')?.classList.add('collapseMotion');
+    root
+        .querySelectorAll('.stickyScore > .bars:has(.namedbubble)')
+        .forEach((e) => e.classList.add('collapseMotion'));
+    setTimeout(() => {
+        fn();
+        reviewSession.busy = false;
+        sync();
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300);
+}
+export function next() {
+    if (!groupReady(reviewSession.g)) {
+        if (reviewSession.d.expanded[reviewSession.g]) {
+            openDetail();
+            reviewSession.d.cursor[reviewSession.g] = reviewSession.d.details[reviewSession.g].indexOf(null);
+            sync('sub');
+        }
+        return;
+    }
+    move(() => {
+        if (reviewSession.g < 2)
+            visitGroup(reviewSession.g + 1);
+        else
+            enterBonus();
+    });
+}
+export function complete() {
+    return ppMissingKeys().length === 0;
+}
+export function beginSharedReview(game) {
+    reviewSession.d = blank();
+    reviewSession.d.name = game.name;
+    reviewSession.d.gameId = game.id;
+    navigation.page = 'review';
+    reviewSession.stage = 'overall';
+    reviewSession.g = 0;
+    reviewSession.settings = false;
+    reviewSession.warning = false;
+    sync('enter');
+    pp639Choose();
+}
+function gameInput() {
+    return `<input type="text" id="name" list="gamecatalog" placeholder="Search games or enter a title" autocomplete="off" value="${esc(reviewSession.d.name)}"><datalist id="gamecatalog">${catalog.map((x) => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>`;
+}
+function rankings() {
+    return (combined()
+        .map((x, i) => `<div class="game row"><strong>${i + 1}. ${gameTitle(x.id, x.name)}</strong><span>${fmt(x.score)} Â· ${tier(x.score)} Â· ${x.reviews.length} review(s)</span></div>`)
+        .join('') || '<p class="muted">No ranked games yet.</p>');
+}
+function awarded(x, k, v) {
+    return v === 5 && activeKeys(x).includes(k) && x.awards[k]
+        ? `<svg class="exceptional" viewBox="0 0 40 40" aria-label="Exceptional rating 6"><path fill="#efc44e" d="M20 1 26 13 39 15 29.5 25 32 38 20 31.5 8 38 10.5 25 1 15 14 13Z"/><text x="20" y="26" text-anchor="middle" fill="#111" font-size="19" font-weight="800">6</text></svg>`
+        : esc(v);
+}
+export function enterBonus() {
+    normalize(reviewSession.d);
+    reviewSession.stage =
+        (reviewSession.d.ppNewFlow && !reviewSession.d.deep) ||
+            activeKeys(reviewSession.d).some((k) => val(k) === 5)
+            ? 'bonus'
+            : 'writing';
+    window.scrollTo(0, 0);
+}
+export function bonusPage() {
+    if (reviewSession.d.ppNewFlow && !reviewSession.d.deep)
+        return pp639Bonus();
+    return `<div class="panel enter bonusPage">${reviewBack()}<div class="eyebrow">OPTIONAL BONUS POINTS</div><h2>Bonus Points</h2><div class="stickyScore"><div class="score" id="score">${fmt(score(reviewSession.d))}</div>${tracker()}</div><p>${activeKeys(reviewSession.d).filter((k) => val(k) === 5).length === 1 ? 'Award one bonus point to a category you rated as flawless that deserves extra recognition.' : 'Award up to two bonus points to categories you rated as flawless that deserve extra recognition.'}</p>${activeKeys(reviewSession.d)
+        .filter((k) => val(k) === 5)
+        .map((k) => `<button class="plain bonusChoice" data-awardkey="${k}" aria-pressed="${!!reviewSession.d.awards[k]}" ${bonus(reviewSession.d) >= 2 && !reviewSession.d.awards[k] ? 'disabled' : ''}><span>${name(k)}</span>${bonusChoiceContent(k)}</button>`)
+        .join('')}${btn('bonusnext', 'Continue to Written Review', 'primary')}</div>`;
+}
+function miniProgress() {
+    let z = calc(reviewSession.d);
+    return (track(z.score ?? 0, '#7662bd', 4) +
+        (reviewSession.d.deep
+            ? `<div class="miniRow">${groups.map((q, i) => track((z.groups[i].rate ?? 0) * 20, q.color, 5)).join('')}</div>`
+            : '') +
+        (reviewSession.stage === 'group' && detailView()
+            ? `<div class="miniRow">${reviewSession.d.details[reviewSession.g].map((v) => track(v === null ? 0 : 100, v === 'NA' ? '#888' : groups[reviewSession.g].color, 4)).join('')}</div>`
+            : ''));
+}
+export function dashboardState() {
+    let el = root.querySelector('.stickyScore:has(#bars)');
+    if (!el) {
+        compactState = false;
+        return;
+    }
+    let y = window.scrollY;
+    if (y > 100)
+        compactState = true;
+    else if (y < 18)
+        compactState = false;
+    el.classList.toggle('compact', compactState);
+}
+export function commitOverall(rect, fn) {
+    if (reviewSession.busy)
+        return;
+    reviewSession.busy = true;
+    let fill = root.querySelector('#bars .fill');
+    if (fill)
+        fill.style.width = (reviewSession.d.overall ?? 0) * 20 + '%';
+    particles(rect, 10, '#7662bd', false);
+    setTimeout(() => {
+        reviewSession.busy = false;
+        fn();
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
+}
+export function refreshMini() {
+    let e = root.querySelector('#miniProgress');
+    if (e)
+        e.innerHTML = miniProgress();
+}
+export function arrival(id) {
+    let el = [...root.querySelectorAll('[data-expandreview]')]
+        .find((e) => e.dataset.expandreview === id)
+        ?.closest('.reviewentry');
+    if (!el)
+        return;
+    let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let max = document.documentElement.scrollHeight - innerHeight;
+    window.scrollTo(0, max);
+    let start = window.scrollY, target = Math.max(0, Math.min(max, el.getBoundingClientRect().top + start - innerHeight / 2 + el.offsetHeight / 2)), cancel = false;
+    let stop = () => (cancel = true);
+    window.addEventListener('touchstart', stop, { once: true, passive: true });
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    let t0 = performance.now();
+    function tick(t) {
+        if (cancel || !el.isConnected) {
+            cleanup();
+            return;
+        }
+        let f = reduce ? 1 : Math.min(1, (t - t0) / 1400);
+        window.scrollTo(0, start + (target - start) * (1 - (1 - f) ** 3));
+        if (f < 1)
+            requestAnimationFrame(tick);
+        else {
+            cleanup();
+            el.classList.add('arrivalGlow');
+            setTimeout(() => el.classList.remove('arrivalGlow'), 1800);
+        }
+    }
+    function cleanup() {
+        window.removeEventListener('touchstart', stop);
+        window.removeEventListener('wheel', stop);
+    }
+    requestAnimationFrame(tick);
+}
+export function refreshTools() {
+    let ed = root.querySelector('#richEditor');
+    if (!ed || !ed.contains(getSelection()?.anchorNode))
+        return;
+    root.querySelectorAll('[data-format]').forEach((b) => {
+        let c = b.dataset.format;
+        if (['bold', 'italic', 'underline', 'insertUnorderedList'].includes(c)) {
+            let active = document.queryCommandState(c);
+            b.classList.toggle('toolactive', active);
+            b.setAttribute('aria-pressed', String(active));
+        }
+    });
+}
+function selectHistory(i) {
+    let old = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+    if (!old)
+        return;
+    let h = pp632History(old), x = h[i];
+    if (!x || x.id === navigation.selectedReview)
+        return;
+    let direction = i > h.indexOf(old) ? 1 : -1;
+    navigation.selectedReview = x.id;
+    let m = root.querySelector('#historyMarker'), line = root.querySelector('#pp632line'), px = 35 + (i * 260) / (h.length - 1), py = 110 - (score(x) * 100) / 102;
+    if (m) {
+        let dx = +m.getAttribute('cx') - px, dy = +m.getAttribute('cy') - py;
+        m.setAttribute('cx', String(px));
+        m.setAttribute('cy', String(py));
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+            m.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'translate(0,0)' }], {
+                duration: 180,
+            });
+        line.setAttribute('x1', String(px));
+        line.setAttribute('x2', String(px));
+    }
+    let date = pp644date(x.saved);
+    for (let id of ['pp632navdate'])
+        root.querySelector('#' + id).textContent = date;
+    root.querySelector('#pp632number').textContent = `Review ${i + 1} of ${h.length}`;
+    for (let id of ['pp632navscore']) {
+        let el = root.querySelector('#' + id);
+        el.textContent = fmt(score(x));
+        el.style.cssText = scoreStyle(score(x));
+    }
+    root.querySelector('[data-pp632step="-1"]').disabled = i === 0;
+    root.querySelector('[data-pp632step="1"]').disabled = i === h.length - 1;
+    root.querySelector('#historySocial').innerHTML = pp679History(x, true);
+    root.querySelector('#historyDetails').innerHTML = reviewDetails(x);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        root.querySelector('#pp632body').animate([
+            { transform: `translateX(${direction * 22}px)`, opacity: 0.3 },
+            { transform: 'translateX(0)', opacity: 1 },
+        ], { duration: 200, easing: 'ease-out' });
+}
+function graphPick(e, svg) {
+    let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+    if (!x)
+        return;
+    let n = reviewLibrary.library.filter((r) => gameKey(r) === gameKey(x)).length;
+    let p = svg.createSVGPoint();
+    p.x = e.clientX;
+    p.y = e.clientY;
+    let q = p.matrixTransform(svg.getScreenCTM().inverse());
+    selectHistory(Math.max(0, Math.min(n - 1, Math.round(((q.x - 35) / 260) * (n - 1)))));
+}
+export function stickyQuestions() {
+    if (expActive())
+        return '';
+    if (reviewSession.stage !== 'group')
+        return '';
+    return `${detailView()
+        ? `<div class="bars">${groups[reviewSession.g].items
+            .map((n, i) => {
+            let v = reviewSession.d.details[reviewSession.g][i];
+            return `<button class="bubble namedbubble ${v === 'NA' ? 'na' : num(v) ? 'done' : ''}" data-j="${i}" title="${n}" aria-label="${n}" style="outline:${i === reviewSession.d.cursor[reviewSession.g] ? '2px solid currentColor' : 'none'}"><span>${n}</span></button>`;
+        })
+            .join('')}</div>`
+        : ''}`;
+}
+// Scoring renderer: preserve persistent dashboard elements.
+export function renderScoring(markup) {
+    let t = document.createElement('template');
+    t.innerHTML = markup;
+    let old = root.querySelector('.stickyScore:has(#bars)'), fresh = t.content.querySelector('.stickyScore:has(#bars)');
+    if (!old || !fresh) {
+        root.replaceChildren(t.content);
+        return;
+    }
+    let oldBars = old.querySelector('#bars'), newBars = fresh.querySelector('#bars');
+    if (newBars.querySelectorAll('.primaryJump').length > 0 &&
+        oldBars.querySelectorAll('.primaryJump').length ===
+            newBars.querySelectorAll('.primaryJump').length) {
+        oldBars
+            .querySelectorAll('.collapseMotion')
+            .forEach((e) => e.classList.remove('collapseMotion'));
+        let os = oldBars.querySelectorAll('.primaryJump'), ns = newBars.querySelectorAll('.primaryJump');
+        os.forEach((el, i) => {
+            let n = ns[i];
+            if (n.hasAttribute('aria-current'))
+                el.setAttribute('aria-current', 'step');
+            else
+                el.removeAttribute('aria-current');
+            el.querySelector('.expandedPoints').textContent =
+                n.querySelector('.expandedPoints').textContent;
+            let p = el.querySelector('.compactPoints'), target = +n.querySelector('.compactPoints').dataset.earned;
+            let from = +p.textContent || 0;
+            p.dataset.earned = String(target);
+            let start = performance.now();
+            function tick(now) {
+                if (!p.isConnected || +p.dataset.earned !== target)
+                    return;
+                let f = Math.min(1, (now - start) / 220);
+                p.textContent = String(Math.round(from + (target - from) * f));
+                if (f < 1)
+                    requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+            el.querySelector('.fill').style.width =
+                n.querySelector('.fill').style.width;
+        });
+    }
+    else
+        oldBars.replaceChildren(...newBars.childNodes);
+    let ob = old.querySelector('.bars:has(.namedbubble)'), nb = fresh.querySelector('.bars:has(.namedbubble)');
+    if (ob &&
+        nb &&
+        ob.firstElementChild?.title ===
+            nb.firstElementChild?.title) {
+        [...ob.children].forEach((e, i) => {
+            let n = nb.children[i];
+            e.className = n.className;
+            e.style.outline = n.style.outline;
+        });
+    }
+    else {
+        ob?.remove();
+        if (nb)
+            old.append(nb);
+    }
+    let oldDock = old.querySelector('.expToggleDock'), dock = fresh.querySelector('.expToggleDock');
+    if (!dock)
+        oldDock?.remove();
+    else if (!oldDock)
+        old.append(dock);
+    old.querySelector('#score').textContent =
+        fresh.querySelector('#score').textContent;
+    let before = [...t.content.childNodes];
+    let idx = before.indexOf(fresh);
+    let prior = [...root.childNodes];
+    prior.forEach((n) => {
+        if (n !== old)
+            n.remove();
+    });
+    before.slice(0, idx).forEach((n) => root.insertBefore(n, old));
+    before.slice(idx + 1).forEach((n) => root.append(n));
+}
+function writtenRows(x) {
+    return reviewLibrary.library
+        .filter((r) => gameKey(r) === gameKey(x) &&
+        (() => {
+            let t = document.createElement('template');
+            t.innerHTML = written(r);
+            return !!t.content.textContent.trim();
+        })())
+        .sort((a, b) => b.saved - a.saved);
+}
+let writtenScroll = 0;
+let writtenListScroll = 0;
+let writtenId = null;
+let openedWrittenFromList = false;
+function writtenPreview(r) {
+    let t = document.createElement('template');
+    t.innerHTML = written(r);
+    return esc(t.content.textContent.replace(/\s+/g, ' ').trim());
+}
+export function writtenPage() {
+    let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview), r = reviewLibrary.library.find((r) => r.id === writtenId);
+    if (!x)
+        return sectionPage('Reviews', lib());
+    let full = navigation.page === 'writtenfull' && r;
+    return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-writtenback aria-label="Back">${ico('Back')}</button><h2>${full ? 'Written Review' : 'Written Reviews'}</h2></div><h3>${gameTitle(gameKey(x), x.name)}</h3>${full
+        ? `<div class="row"><small>${pp644date(r.saved)}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${written(r)}</div>${pp679History(r, true)}${writtenRows(x).length > 1 && !openedWrittenFromList ? `<button class="plain" data-writtenall>All written reviews</button>` : ''}`
+        : writtenRows(x)
+            .map((r) => `<article class="reviewentry"><button class="reviewrow writtenRow" data-writtenid="${esc(r.id)}"><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong><span class="reviewtitle"><strong>${pp644date(r.saved)}</strong><small class="writtenPreview">${writtenPreview(r)}</small></span><span>â€º</span></button>${pp679History(r, false)}</article>`)
+            .join('') || '<p class="muted">No written reviews yet.</p>'}</div>`;
+}
+export function reviewBack() {
+    return `<button class="reviewBack" data-a="reviewback" aria-label="Back" title="Back">${ico('Back')}</button>`;
+}
+export function bonusChoiceContent(k) {
+    return `<span class="bonusRating ${reviewSession.d.awards[k] ? 'awarded' : ''}">${awarded(reviewSession.d, k, 5)}</span><span class="bonusToggle ${reviewSession.d.awards[k] ? 'checked' : ''}">${reviewSession.d.awards[k] ? 'âœ“' : '+1'}</span>`;
+}
+// EXPANDED REVIEW FEATURE: presentation only, shared scoring and persistence.
+export function expDefault() {
+    return readPref('playprint.reviewLayout', 'guided') === 'expanded';
+}
+export function expActive() {
+    return (navigation.page === 'review' &&
+        reviewSession.stage === 'group' &&
+        reviewSession.d.reviewLayout === 'expanded');
+}
+export function expEnable() {
+    reviewSession.d.reviewLayout = 'expanded';
+    reviewSession.d.deep = true;
+    reviewSession.d.expanded = [true, true, true];
+    reviewSession.d.collapsed = [false, false, false];
+    reviewSession.d.detailDefault = true;
+    reviewSession.stage = 'group';
+}
+function expFirst() {
+    for (let i = 0; i < 3; i++) {
+        let j = reviewSession.d.details[i].findIndex((v) => v === null);
+        if (j >= 0)
+            return [i, j];
+    }
+    return [2, 5];
+}
+export function expToggle(on) {
+    return `<button class="plain expToggle" data-exp="toggle" aria-label="${on ? 'Guided View' : 'Expanded View'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${on ? '<path d="M4 4l6 6M5 10h5V5M20 20l-6-6m0 5v-5h5"/>' : '<path d="M10 10L4 4m0 5V4h5m5 10 6 6m0-5v5h-5"/>'}</svg></button>`;
+}
+export function expPreference() {
+    return `<div class="panel"><h3>Preferred Review Layout</h3><div class="themechoices">${['guided', 'expanded'].map((m) => `<button class="plain ${(expDefault() ? 'expanded' : 'guided') === m ? 'chosen' : ''}" data-exp="pref:${m}">${m === 'guided' ? 'Guided View' : 'Expanded View'}</button>`).join('')}</div></div>`;
+}
+function expShort(n) {
+    return ({
+        Enjoyment: 'Fun, engagement and satisfaction.',
+        Mechanics: 'Quality of gameplay systems and ideas.',
+        Controls: 'Responsiveness, comfort and intuition.',
+        Challenge: 'Difficulty, balance and challenges.',
+        'Level Design': 'Design and structure of playable spaces.',
+        Progression: 'Advancement, rewards and development.',
+        Depth: 'Meaningful layers and possibilities.',
+        Story: 'Narrative quality and storytelling.',
+        Characters: 'Personalities and development.',
+        Worldbuilding: 'Setting, lore and environmental detail.',
+        Variety: 'Different experiences without repetition.',
+        Replayability: 'Reward and enjoyment of revisiting.',
+        Visuals: 'Graphics, lighting and visual effects.',
+        'Art Direction': 'Artistic identity and consistency.',
+        Music: 'Quality and effectiveness of the soundtrack.',
+        'Sound Design': 'Effects, ambience and voice acting.',
+        Performance: 'Stability, frame rate and optimization.',
+        'Menus & UI': 'Menus, navigation and information.',
+    }[n] || descriptions[n]);
+}
+function expRow(i, j) {
+    let n = groups[i].items[j], k = `d${i}:${j}`, v = val(k), max = calc(reviewSession.d).groups[i].parts.find((p) => p.j === j)?.max ?? 0;
+    return `<div class="expQuestion" id="expQ${i}_${j}"><strong>${esc(n)}</strong><div class="expDesc" title="${esc(descriptions[n])}">${esc(expShort(n))}</div><div class="ratings expRatings">${colors.map((c, r) => `<button class="rating ${v === r ? 'selected' : ''} ${v !== null && v !== r ? 'expFaded' : ''}" data-exp="rate:${i}:${j}:${r}" aria-pressed="${v === r}" style="--ratingColor:${c};background:${c};color:${r === 3 || r === 4 ? '#161616' : 'white'}">${r}</button>`).join('')}</div><div class="row"><button class="plain expNA ${v === 'NA' ? 'excluded' : ''}" data-exp="rate:${i}:${j}:NA" aria-pressed="${v === 'NA'}">${v === 'NA' ? 'âœ“ ' : ''}Not relevant / No opinion</button><small class="muted">${v === 'NA' ? 'Redistributed' : `Worth ${fmt(max)} points`}</small></div></div>`;
+}
+export function expView() {
+    return `<div class="expView"><div class="row expControls">${reviewBack()}<button class="tag" data-exp="default">${expDefault() ? 'Default layout âœ“' : 'Make default'}</button></div>${groups.map((q, i) => `<section class="expSection" id="expGroup${i}" style="--groupColor:${q.color}"><header class="expHeader"><h2>${q.name}</h2><div class="bars">${q.items.map((n, j) => `<button class="bubble namedbubble ${val(`d${i}:${j}`) === 'NA' ? 'na' : num(val(`d${i}:${j}`)) ? 'done' : ''}" data-exp="jump:${i}:${j}" title="${esc(n)}"><span>${esc(n)}</span></button>`).join('')}</div></header>${q.items.map((_, j) => expRow(i, j)).join('')}</section>`).join('')}<button class="primary" data-exp="finish"  >Continue to Bonus Points</button><p class="muted">${complete() ? 'All questions completed.' : 'Rate or exclude every question to continue.'}</p></div>`;
+}
+function expMeasure() {
+    let el = root.querySelector('.expView'), dash = root.querySelector('.stickyScore:has(#bars)');
+    if (!el || !dash)
+        return;
+    let h = Math.ceil(dash.getBoundingClientRect().height);
+    el.style.setProperty('--expTop', h + 'px');
+    let sections = [...el.querySelectorAll('.expSection')];
+    let active = 0;
+    sections.forEach((x, i) => {
+        if (x.getBoundingClientRect().top <= h + 8)
+            active = i;
+    });
+    reviewSession.g = active;
+    root.querySelectorAll('[data-primaryjump]').forEach((b, i) => {
+        if (i === reviewSession.g)
+            b.setAttribute('aria-current', 'step');
+        else
+            b.removeAttribute('aria-current');
+    });
+    root
+        .querySelector('.activeCategoryOutline')
+        ?.style.setProperty('--active-index', String(reviewSession.g));
+}
+export function expJump(i, j) {
+    let el = document.getElementById(j === undefined ? 'expGroup' + i : `expQ${i}_${j}`);
+    if (!el)
+        return;
+    let h = root.querySelector('.stickyScore')?.offsetHeight || 0;
+    let extra = j === undefined
+        ? 0
+        : el.closest('.expSection').querySelector('.expHeader').offsetHeight;
+    window.scrollTo({
+        top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - h - extra - 8),
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+}
+export function pp639Choose() {
+    let q = v61dialog('<h3>How deep do you want to go?</h3><p>Choose how you would like to review this game.</p><button data-kind="quick">Quick Review</button><button data-kind="detail">Detailed Review</button>');
+    q.classList.add('ppPopup', 'pp6310choose');
+    q.onclick = (e) => {
+        let kind = e.target.closest('[data-kind]')?.dataset.kind;
+        if (!kind)
+            return;
+        q.close();
+        reviewSession.d.reviewLayout = 'guided';
+        if (kind === 'detail') {
+            reviewSession.d.deep = true;
+            reviewSession.d.expanded = [true, true, true];
+            reviewSession.d.collapsed = [false, false, false];
+            reviewSession.d.detailDefault = true;
+            reviewSession.stage = 'group';
+            reviewSession.g = 0;
+            if (expDefault())
+                expEnable();
+        }
+        reviewSession.settings = readPref('playprint.askWeights', false);
+        sync('main');
+    };
+    q.addEventListener('cancel', () => {
+        reviewSession.d.reviewLayout = 'guided';
+        sync();
+    });
+}
+function pp639Bonus() {
+    let n = bonus(reviewSession.d);
+    return `<div class="panel enter bonusPage">${reviewBack()}<div class="eyebrow">OPTIONAL BONUS POINTS</div><h2>Bonus Points</h2><div class="stickyScore"><div class="score" id="score">${fmt(score(reviewSession.d))}</div>${tracker()}</div><h3 class="pp6310bonusTitle">Award Bonus Points</h3><p class="pp6310bonusTitle">Give this game up to two extra points.</p><div class="pp6310counter"><button data-quickbonus="-1" aria-label="Remove bonus point" ${n === 0 ? 'disabled' : ''}>âˆ’</button><output aria-live="polite">${n}</output><button data-quickbonus="1" aria-label="Add bonus point" ${n === 2 ? 'disabled' : ''}>+</button></div>${btn('bonusnext', 'Continue to Written Review', 'primary')}</div>`;
+}
+export function attachReviewEditor() {
+    document.addEventListener('selectionchange', refreshTools);
+    root.addEventListener('click', (e) => {
+        let a = e.target.closest('#richEditor a');
+        if (a) {
+            e.preventDefault();
+            if (confirm('Open ' + a.href + '?'))
+                window.open(a.href, '_blank', 'noopener,noreferrer');
+        }
+    });
+    window.addEventListener('scroll', () => dashboardState(), { passive: true });
+    root.addEventListener('click', (e) => {
+        let p = e.target.closest('[data-history-point]');
+        if (p)
+            selectHistory(+p.dataset.historyPoint);
+    });
+    root.addEventListener('keydown', (e) => {
+        let p = e.target.closest('[data-history-point]');
+        if (p && ['Enter', ' '].includes(e.key)) {
+            e.preventDefault();
+            selectHistory(+p.dataset.historyPoint);
+        }
+    });
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('button');
+        if (!b)
+            return;
+        if (b.hasAttribute('data-writtenlist')) {
+            writtenScroll = window.scrollY;
+            const selected = reviewLibrary.library.find((review) => review.id === navigation.selectedReview);
+            writtenId = selected ? writtenRows(selected)[0]?.id ?? null : null;
+            openedWrittenFromList = false;
+            navigation.page = writtenId ? 'writtenfull' : 'writtenlist';
+            render();
+            window.scrollTo(0, 0);
+        }
+        else if (b.hasAttribute('data-writtenall')) {
+            navigation.page = 'writtenlist';
+            render();
+            window.scrollTo(0, 0);
+        }
+        else if (b.hasAttribute('data-writtenid')) {
+            openedWrittenFromList = true;
+            writtenListScroll = window.scrollY;
+            writtenId = b.dataset.writtenid;
+            navigation.page = 'writtenfull';
+            render();
+            window.scrollTo(0, 0);
+        }
+        else if (b.hasAttribute('data-writtenback')) {
+            const returnToList = navigation.page === 'writtenfull' && openedWrittenFromList;
+            navigation.page = returnToList ? 'writtenlist' : 'reviewdetail';
+            render();
+            window.scrollTo(0, returnToList ? writtenListScroll : writtenScroll);
+        }
+    });
+}
+export function attachExpandedReview() {
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('[data-exp]');
+        let primary = e.target.closest('[data-primaryjump]');
+        if (!b && !(primary && expActive()))
+            return;
+        e.stopImmediatePropagation();
+        if (reviewSession.busy)
+            return;
+        if (primary) {
+            expJump(+primary.dataset.primaryjump);
+            return;
+        }
+        let [a, i, j, r] = b.dataset.exp.split(':');
+        if (a === 'pref') {
+            writePref('playprint.reviewLayout', i);
+            render();
+            return;
+        }
+        if (a === 'default') {
+            writePref('playprint.reviewLayout', 'expanded');
+            b.textContent = 'Default layout âœ“';
+            return;
+        }
+        if (a === 'toggle') {
+            let [i, j] = expFirst();
+            if (expActive()) {
+                reviewSession.d.reviewLayout = 'guided';
+                reviewSession.g = i;
+                reviewSession.d.cursor[i] = j;
+                sync();
+                window.scrollTo(0, 0);
+            }
+            else {
+                expEnable();
+                reviewSession.g = i;
+                reviewSession.d.cursor[i] = j;
+                sync();
+                requestAnimationFrame(() => expJump(i, j));
+            }
+            return;
+        }
+        if (a === 'jump') {
+            expJump(+i, +j);
+            return;
+        }
+        if (a === 'finish') {
+            if (complete()) {
+                enterBonus();
+                sync('enter');
+            }
+            else
+                ppMissing(false);
+            return;
+        }
+        if (a === 'rate') {
+            let k = `d${i}:${j}`, v = r === 'NA' ? (val(k) === 'NA' ? null : 'NA') : +r, rect = b.getBoundingClientRect();
+            set(k, v);
+            normalize(reviewSession.d);
+            let y = window.scrollY;
+            render();
+            window.scrollTo(0, y);
+            animate(score(reviewSession.d));
+            let bubble = root.querySelector(`[data-exp="jump:${i}:${j}"]`);
+            if (bubble && v !== null) {
+                bubble.classList.remove('justdone', 'justna');
+                void bubble.offsetWidth;
+                bubble.classList.add(v === 'NA' ? 'justna' : 'justdone');
+            }
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+                particles(rect, typeof v === 'number' ? v : v === 'NA' ? 5 : 0, typeof v === 'number' ? colors[v] : '#888', false);
+            expMeasure();
+        }
+    }, true);
+    window.addEventListener('scroll', expMeasure, { passive: true });
+    window.addEventListener('resize', expMeasure);
+    new MutationObserver(() => {
+        requestAnimationFrame(expMeasure);
+    }).observe(root, { childList: true });
+}
+export function attachReviewHistory() {
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('[data-pp632step]');
+        if (!b)
+            return;
+        let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
+        if (x)
+            selectHistory(pp632History(x).indexOf(x) + Number(b.dataset.pp632step));
+    });
+}
+export function attachQuickReviewActions() {
+    root.addEventListener('click', (e) => {
+        let b = e.target.closest('[data-quickbonus]');
+        if (!b || b.disabled)
+            return;
+        e.stopImmediatePropagation();
+        let delta = +b.dataset.quickbonus, n = bonus(reviewSession.d), rect = b.getBoundingClientRect(), old = root.querySelector(`[data-star-slot="${n - 1}"]`)?.getBoundingClientRect();
+        reviewSession.d.quickBonus = Math.max(0, Math.min(2, n + delta));
+        if (reviewSession.d.quickBonus === n)
+            return;
+        update(delta > 0 ? rect : null, 16, '#efbb29', true);
+        if (delta > 0)
+            flyStar(rect);
+        else if (old && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            let star = document.createElement('span');
+            star.className = 'flyStar';
+            star.textContent = 'â˜…';
+            document.body.append(star);
+            let r = star.getBoundingClientRect();
+            star.style.left = old.left + old.width / 2 - r.width / 2 + 'px';
+            star.style.top = old.top + old.height / 2 - r.height / 2 + 'px';
+            let anim = star.animate([
+                { transform: 'scale(.8)', opacity: 1 },
+                {
+                    transform: `translate(${rect.left + rect.width / 2 - old.left - old.width / 2}px,${rect.top + rect.height / 2 - old.top - old.height / 2}px) scale(1.2)`,
+                    opacity: 0,
+                },
+            ], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' });
+            anim.onfinish = () => star.remove();
+            anim.oncancel = () => star.remove();
+        }
+    }, true);
+    root.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-pp6310exit]'))
+            return;
+        e.stopImmediatePropagation();
+        if (reviewSession.busy)
+            return;
+        let q = v61dialog('<div class="pp631alert">!</div><h3>Exit review?</h3><p>Your current review progress will be lost. Are you sure you want to exit?</p><div class="v626buttons"><button data-cancel>Keep Reviewing</button><button data-exit>Exit Review</button></div>');
+        q.classList.add('pp6310exitDialog', 'pp631clearDialog');
+        q.querySelector('[data-cancel]').onclick = () => q.close();
+        q.querySelector('[data-exit]').onclick = () => {
+            q.close();
+            clearTimeout(autoTimer);
+            writePref('playprint.draft.v1', null);
+            reviewSession.d = blank();
+            navigation.page = 'review';
+            reviewSession.stage = 'select';
+            reviewSession.g = 0;
+            reviewSession.settings = false;
+            reviewSession.warning = false;
+            reviewSession.notice = '';
+            reviewSession.busy = false;
+            sync();
+            window.scrollTo(0, 0);
+        };
+    }, true);
+}
