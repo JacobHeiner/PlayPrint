@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.4 Native Back Navigation
+## Current release: V6.11.5 Review Details Refinement
+
+- `src/ui/reviews.ts` renders the shared Category Breakdown control for personal, friend, and public review details. It starts collapsed, animates open and closed, and keeps engagement controls and review actions outside the panel.
+
+## Previous release: V6.11.4 Native Back Navigation
 
 - `src/state/browser-history.ts` keeps meaningful PlayPrint screens in browser history, restores the current route after refresh, and preserves the browser’s normal exit behavior.
 - `src/ui/shell.ts` synchronizes route identity, open dialogs, review stage, selected game, visitor profile, scroll position, and tier list view state with browser history.

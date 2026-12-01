@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.5', 'Review Details Refinement', [
+            'Keep reactions and comments visible while the Category Breakdown is collapsed by default on review details.',
+            'Expand or collapse category scores smoothly whenever you want to see the full breakdown.',
+        ]],
     ['6.11.4', 'Native Back Navigation', [
             'Use your device’s back gesture or browser back button to navigate through PlayPrint.',
             'Return to previous screens and dismiss open panels more naturally.',

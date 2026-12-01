@@ -301,6 +301,58 @@ html[data-theme='light'] .v626cancel {
   gap: 12px;
   margin: 12px;
 }
+.pp632breakdownToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--themeAccent, var(--accent, CanvasText));
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.pp632breakdownToggle:focus-visible {
+  outline: 2px solid var(--themeAccent, var(--accent, currentColor));
+  outline-offset: 2px;
+}
+.pp632breakdownChevron {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  transition: transform 250ms ease;
+}
+.pp632breakdownToggle[aria-expanded="true"] .pp632breakdownChevron {
+  transform: rotate(180deg);
+}
+.pp632breakdownPanel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 250ms ease;
+}
+.pp632breakdownInner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+.pp632expanded .pp632breakdownPanel {
+  grid-template-rows: 1fr;
+}
+.pp632expanded .pp632breakdownInner {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp632breakdownChevron,
+  .pp632breakdownPanel,
+  .pp632breakdownInner {
+    transition-duration: 0.01ms;
+  }
+}
 .pp632share {
   position: sticky;
   bottom: 80px;

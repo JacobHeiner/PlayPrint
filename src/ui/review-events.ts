@@ -107,7 +107,21 @@ export function attachReviewEventHandlers() {
     'click',
     (e) => {
       let b = (e.target as HTMLElement).closest('button');
-      if (!b || reviewSession.busy) return;
+      if (!b) return;
+      if (b.hasAttribute('data-pp632-breakdown')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const expanded = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', String(expanded));
+        b.closest('.reviewdetails')?.classList.toggle('pp632expanded', expanded);
+        const panel = b.parentElement?.querySelector<HTMLElement>('.pp632breakdownPanel');
+        if (panel) {
+          if (expanded) panel.removeAttribute('inert');
+          else panel.setAttribute('inert', '');
+        }
+        return;
+      }
+      if (reviewSession.busy) return;
       clearTimeout(autoTimer);
       if (b.hasAttribute('data-663start') && settingsState.onboarding) {
         e.stopImmediatePropagation();

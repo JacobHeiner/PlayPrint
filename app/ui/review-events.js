@@ -47,7 +47,24 @@ function tallyCalculatedScore() {
 export function attachReviewEventHandlers() {
     root.addEventListener('click', (e) => {
         let b = e.target.closest('button');
-        if (!b || reviewSession.busy)
+        if (!b)
+            return;
+        if (b.hasAttribute('data-pp632-breakdown')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const expanded = b.getAttribute('aria-expanded') !== 'true';
+            b.setAttribute('aria-expanded', String(expanded));
+            b.closest('.reviewdetails')?.classList.toggle('pp632expanded', expanded);
+            const panel = b.parentElement?.querySelector('.pp632breakdownPanel');
+            if (panel) {
+                if (expanded)
+                    panel.removeAttribute('inert');
+                else
+                    panel.setAttribute('inert', '');
+            }
+            return;
+        }
+        if (reviewSession.busy)
             return;
         clearTimeout(autoTimer);
         if (b.hasAttribute('data-663start') && settingsState.onboarding) {
