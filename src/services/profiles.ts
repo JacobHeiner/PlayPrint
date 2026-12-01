@@ -13,7 +13,7 @@ import { esc, v61dialog } from '../ui/dom.js';
 import { feedView, pp657Bell } from '../ui/feed.js';
 import { pp64avatar, pp64profile } from '../ui/profile.js';
 import { pp651Open } from '../ui/public-profile.js';
-import { favorites } from '../ui/settings.js';
+import { savedFavorites } from './preferences.js';
 import { visibilitySections, profileSections, sectionAudience } from './profile-sections.js';
 
 export const profileConnection = {} as { activeTab: string };
@@ -192,7 +192,7 @@ async function pp651Publish() {
       color: p.color || '#8265bd',
       iconColor: p.iconColor || '#ffffff',
       ringColor: p.ringColor || p.color || '#8265bd',
-      favorites: favorites.filter((x) => typeof x === 'string').slice(0, 4),
+      favorites: savedFavorites(),
       reviewCount: shareReviews ? reviewLibrary.library.length : 0,
       reviewSummary,
       artwork: shareReviews ? pp651Art() : '',

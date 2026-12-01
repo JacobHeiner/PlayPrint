@@ -134,7 +134,7 @@ export function cancelGameSearch(element) {
 }
 export function attachSearchPersistence() {
     document.addEventListener('click', (event) => {
-        if (event.target.closest('[data-pickgame],[data-favgame],[data-game],[data-652gameview]'))
+        if (event.target.closest('[data-pickgame],[data-game],[data-652gameview]'))
             pp660Save();
     }, true);
 }

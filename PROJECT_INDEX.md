@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.7 Feed Refinements & Game Page Polish
+## Current release: V6.11.8 All-Time Favorites Redesign
+
+- Owner and public profiles share the responsive favorites showcase. The owner drafts additions, removals, cover URLs, and order inline, then confirms through the existing favorites preference.
+- Older string IDs and empty slots still load. A favorite with a custom image stores its ID and HTTPS cover URL in the same list. The checked-in public profile rules already allow eight entries.
+
+## Previous release: V6.11.7 Feed Refinements & Game Page Polish
 
 - Home feed review eligibility, acknowledgement, and highlights follow the selected feed. Friends and Global share presentation for loaded 48-hour review groups.
 - Game details use the local platform library in `src/domain/platform-icons.ts` and `assets/platforms/`. Platform IDs from existing IGDB responses take priority over legacy names.

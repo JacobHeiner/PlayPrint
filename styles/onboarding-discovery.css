@@ -325,40 +325,6 @@ img[data-pp666-id][hidden] {
   border: 0 !important;
   box-shadow: none !important;
 }
-.pp668favslot {
-  position: relative;
-  min-width: 0;
-}
-.pp668favslot .favoritecase {
-  width: 100%;
-}
-.pp668favpopup {
-  position: absolute;
-  z-index: 10;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--pp631field);
-  box-shadow: 0 3px 12px #0005;
-}
-.pp668favpopup button {
-  padding: 6px !important;
-  min-width: 30px;
-  display: grid;
-  place-items: center;
-}
-.pp668favactions {
-  display: grid;
-  gap: 8px;
-  margin: 10px 0;
-}
-.pp668favactions button[data-favremove] {
-  color: #e55;
-}
 .pp668favgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));

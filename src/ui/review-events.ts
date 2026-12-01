@@ -27,7 +27,7 @@ import {
   set,
   visitGroup,
 } from '../state/review-session.js';
-import { gameResults, pp654Open } from './discovery.js';
+import { gameResults } from './discovery.js';
 import { cleanRich, root, safeLink } from './dom.js';
 import { journalState } from './journal.js';
 import { resetRankingsView } from './tier-lists.js';
@@ -61,9 +61,6 @@ import {
   update,
 } from './reviews.js';
 import {
-  favoriteResults,
-  favorites,
-  pp668FavGrid,
   prefPreview,
   priorityWheel,
   refreshAppearance,
@@ -72,7 +69,7 @@ import {
   toggleThemeDisclosure,
 } from './settings.js';
 import { navigateBrowserBack, ppMissing, render } from './shell.js';
-import { refreshBonus, tierLists, v625back, v625stash, v6game } from './tier-lists.js';
+import { refreshBonus, tierLists, v625back, v625stash } from './tier-lists.js';
 
 function val(key: string, review: ReviewDraft = reviewSession.d) {
   return reviewRating(key, review);
@@ -243,44 +240,6 @@ export function attachReviewEventHandlers() {
         refreshAppearance();
         return;
       }
-      if (b.dataset.favslot !== undefined) {
-        e.stopImmediatePropagation();
-        let slot = +b.dataset.favslot;
-        settingsState.favoriteSlot = settingsState.favoriteSlot === slot ? -1 : slot;
-        settingsState.pp668FavMode = favorites[slot] ? 'menu' : 'picker';
-        render();
-        root.querySelector<HTMLElement>('#favsearch')?.focus();
-        return;
-      }
-      if (b.dataset['668fav']) {
-        e.stopImmediatePropagation();
-        let a = b.dataset['668fav'];
-        if (a === 'view') {
-          let n = favorites[settingsState.favoriteSlot],
-            g = gameFor(n!) || v6game(n!);
-          settingsState.favoriteSlot = -1;
-          pp654Open(g);
-          return;
-        }
-        settingsState.pp668FavMode = a === 'edit' ? 'edit' : 'picker';
-        render();
-        root.querySelector<HTMLElement>('#favsearch')?.focus();
-        return;
-      }
-      if (
-        b.dataset.favgame !== undefined ||
-        b.hasAttribute('data-favremove') ||
-        b.hasAttribute('data-favcancel')
-      ) {
-        e.stopImmediatePropagation();
-        if (settingsState.favoriteSlot >= 0 && !b.hasAttribute('data-favcancel')) {
-          favorites[settingsState.favoriteSlot] = b.dataset.favgame ?? null;
-          writePref('playprint.favorites', favorites);
-        }
-        settingsState.favoriteSlot = -1;
-        render();
-        return;
-      }
       if (b.hasAttribute('data-profileback')) {
         e.stopImmediatePropagation();
         if (v625back()) return;
@@ -369,15 +328,6 @@ export function attachReviewEventHandlers() {
       root.querySelector<HTMLElement>('#prefpreview')!.innerHTML = prefPreview();
       root.querySelector<HTMLElement>('#prefimp' + (e.target as HTMLElement).dataset.pref)!.textContent =
         importance[+(e.target as HTMLInputElement).value];
-      return;
-    }
-    if ((e.target as HTMLElement).id === 'favsearch') {
-      root.querySelector<HTMLElement>('#favresults')!.innerHTML = favoriteResults(
-        (e.target as HTMLInputElement).value,
-      );
-      pp660Search(e.target as HTMLInputElement, root.querySelector<HTMLElement>('#favresults'), (rows) => {
-        root.querySelector<HTMLElement>('#favresults')!.innerHTML = pp668FavGrid(rows);
-      });
       return;
     }
     if ((e.target as HTMLElement).id === 'name') {

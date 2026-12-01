@@ -22,7 +22,8 @@ import {
   attachReviewHistory,
   attachQuickReviewActions,
 } from './ui/reviews.js';
-import { loadAppearanceAndPreferences, attachFavoritesDismissal } from './ui/settings.js';
+import { loadAppearanceAndPreferences } from './ui/settings.js';
+import { attachFavoritesEditor } from './ui/favorites.js';
 import { attachShellHandlers } from './ui/shell.js';
 import {
   loadTierListsAndAttachHandlers,
@@ -47,7 +48,7 @@ export function startApplication() {
   observeProfileStatus();
   resetActivityView();
   attachFeedNotifications();
-  attachFavoritesDismissal();
+  attachFavoritesEditor();
   attachFeedActions();
   attachReviewEventHandlers();
   restoreDraft();

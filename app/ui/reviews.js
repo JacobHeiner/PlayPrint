@@ -11,7 +11,9 @@ import { cleanRich, esc, pp644date, root, v61dialog } from './dom.js';
 import { pp679History } from './feed.js';
 import { ico, pp633Icon, pp633Star, ppIcon, ppMissingKeys } from './icons.js';
 import { journalState, pp64entries } from './journal.js';
-import { favorites, prioritySliders, priorityWheel } from './settings.js';
+import { savedFavorites } from '../services/preferences.js';
+import { favoriteId } from '../domain/favorites.js';
+import { prioritySliders, priorityWheel } from './settings.js';
 import { navigateBrowserBack, ppMissing, render, sectionPage } from './shell.js';
 import { tierLists, v624name, v624transition, v6newDraft } from './tier-lists.js';
 export const reviewView = { displayed: null, previousPrimaryIndex: null, reviewScroll: 0 };
@@ -250,6 +252,7 @@ export function reviewDetails(x, publicData = null) {
         .join('')}</div>${bonusPoints ? `<p class="muted">Bonus +${fmt(bonusPoints)}</p>` : ''}<div class="ppAdjustmentBreakdown"><span>Calculated score</span><strong>${fmt(calculated)}</strong><span>Personal Adjustment</span><strong class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}">${adjustment > 0 ? '+' : adjustment < 0 ? '−' : ''}${fmt(Math.abs(adjustment))}</strong><span>Final score</span><strong>${fmt(final)}</strong></div></div></div>${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
 }
 export function lib() {
+    const favorites = savedFavorites().map(favoriteId);
     let a = [...reviewLibrary.library].sort((x, y) => reviewLibrary.sort === 'name'
         ? x.name.localeCompare(y.name)
         : reviewLibrary.sort === 'recent'
@@ -267,7 +270,7 @@ export function lib() {
         ['name', 'Alphabetical'],
     ]
         .map(([v, t]) => `<option value="${v}" ${reviewLibrary.sort === v ? 'selected' : ''}>${t}</option>`)
-        .join('')}</select></span></div>${a.map((x, i) => `<article class="reviewentry"><button class="reviewrow" data-expandreview="${esc(x.id)}" aria-label="Open review">${reviewLibrary.sort === 'score' || reviewLibrary.sort === 'low' ? `<span class="reviewRank">${i + 1}</span>` : ''}<span class="reviewcover">${pp654Cover(gameKey(x), x.name)}</span><span class="reviewtitle"><strong>${gameTitle(gameKey(x), x.name)} ${favorites.some((f) => f && f.toLowerCase() === x.name.toLowerCase()) ? '<span style="color:#d85b78">♥</span>' : ''}</strong><small>${pp644date(x.saved)}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(score(x))}">${fmt(score(x))}</span></span><strong class="tierletter" style="color:${{ S: '#d6a72b', A: '#58a64c', B: '#b19a29', C: '#d28a38', D: '#d05c43', F: '#c84242', 'N/A': 'inherit' }[tier(score(x))] || 'inherit'}">${tier(score(x))}</strong><span>›</span></button>${pp679History(x)}${expandedReviews.has(x.id) ? `<div class="written">${written(x)}</div>${reviewDetails(x)}` : ''}</article>`).join('') || '<p class="muted">No reviews yet.</p>'}${btn('new', 'Review a game', 'primary')}</div>`;
+        .join('')}</select></span></div>${a.map((x, i) => `<article class="reviewentry"><button class="reviewrow" data-expandreview="${esc(x.id)}" aria-label="Open review">${reviewLibrary.sort === 'score' || reviewLibrary.sort === 'low' ? `<span class="reviewRank">${i + 1}</span>` : ''}<span class="reviewcover">${pp654Cover(gameKey(x), x.name)}</span><span class="reviewtitle"><strong>${gameTitle(gameKey(x), x.name)} ${favorites.some((f) => f.toLowerCase() === x.name.toLowerCase()) ? '<span style="color:#d85b78">♥</span>' : ''}</strong><small>${pp644date(x.saved)}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(score(x))}">${fmt(score(x))}</span></span><strong class="tierletter" style="color:${{ S: '#d6a72b', A: '#58a64c', B: '#b19a29', C: '#d28a38', D: '#d05c43', F: '#c84242', 'N/A': 'inherit' }[tier(score(x))] || 'inherit'}">${tier(score(x))}</strong><span>›</span></button>${pp679History(x)}${expandedReviews.has(x.id) ? `<div class="written">${written(x)}</div>${reviewDetails(x)}` : ''}</article>`).join('') || '<p class="muted">No reviews yet.</p>'}${btn('new', 'Review a game', 'primary')}</div>`;
 }
 export function pointLabels() {
     let el = root.querySelector('#points');

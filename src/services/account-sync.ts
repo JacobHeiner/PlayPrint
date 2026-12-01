@@ -2,6 +2,7 @@ import { backlogKey, collectionSections, visibilitySections, profileSections, sy
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
 import { pp660Restore } from './catalog.js';
 import { errorCode } from './firebase-types.js';
+import { favoritesKey } from './preferences.js';
 import { auth } from './auth.js';
 import { deletedKey, eventsKey, invalidateActivityReceipts, receiptKey, reviewsKey } from './activity-sync.js';
 import { pp652Schedule } from './community-feed.js';
@@ -204,7 +205,7 @@ export function initializePreferenceSync() {
     'playprint.customGames',
     deletedKey,
     'playprint.draft.v1',
-    'playprint.favorites',
+    favoritesKey,
     'playprint.journal.v1',
     'playprint.journalPins',
     'playprint.profile64',

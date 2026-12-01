@@ -6,6 +6,7 @@ import { pp653Load } from '../ui/game-search.js';
 import { pp652FeedRender, pp652Schedule } from './community-feed.js';
 import type { Account, FirebaseAuth, FirebaseAuthApi } from './firebase-types.js';
 import { pp651Init, pp651Refresh, pp651Schedule, pp651SearchRun, profileConnection } from './profiles.js';
+import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { screen, show } from '../ui/auth-screen.js';
@@ -75,7 +76,7 @@ export async function start(u: Account | null) {
           old = localStorage.getItem(key);
         localStorage.setItem(key, v);
         if (old !== v) pp680Write(k, v, old);
-        if (old !== v && ['playprint.profile64', 'playprint.favorites', 'playprint.reviews.v1'].includes(k))
+        if (old !== v && ['playprint.profile64', favoritesKey, 'playprint.reviews.v1'].includes(k))
           pp651Schedule();
         if (old !== v && ['playprint.deletedReviewIds', 'playprint.reviews.v1', 'playprint.activity.v1'].includes(k))
           pp652Schedule();

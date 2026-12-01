@@ -11,7 +11,7 @@ import { esc, v61dialog } from './dom.js';
 import { pp656Card } from './feed.js';
 import { ico } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
-import { favoriteView } from './settings.js';
+import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
 import { v6game, v6SharedRank, resetSharedRank, selectSharedRank } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
@@ -299,7 +299,7 @@ function pp689Page() {
         '<div class="profileCounters"><div class="profileCounter" role="button" tabindex="0" data-689section="Reviews"><strong>' +
         esc(v.reviewCount || 0) + '</strong><span>Reviews</span></div>' +
         ['Following', 'Followers'].map((k, i) => '<div class="profileCounter" role="button" tabindex="0" data-651list="' + k + '" data-uid="' + esc(id) + '"><strong>' + (s.counts?.[i] ?? '…') + '</strong><span>' + k + '</span></div>').join('') +
-        '</div>' + sharedProfileNavigation(false) + '<h3>All Time Favorites</h3>' + favoriteView(v.favorites || [], false) + '</div>';
+        '</div>' + sharedProfileNavigation(false) + favoriteView(v.favorites || [], false) + '</div>';
 }
 export function refreshVisibleProfile() {
     const state = pp689State;

@@ -1,3 +1,5 @@
+import type { Favorite } from './favorites.js';
+
 export type Page =
   | 'home'
   | 'browse'
@@ -131,7 +133,7 @@ export interface PublicPlayerProfile {
   reviewCount?: number;
   reviewSummary?: { name: string; score: number }[];
   artwork?: string;
-  favorites?: (string | null)[];
+  favorites?: (Favorite | null)[];
   iconColor?: string;
   ringColor?: string;
   visibility?: Partial<Record<'reviews' | 'activity' | 'backlog' | 'tierLists' | 'gameShelf' | 'statistics' | 'achievements', 'private' | 'friends' | 'public'>>;

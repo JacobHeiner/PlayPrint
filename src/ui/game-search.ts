@@ -163,7 +163,7 @@ export function attachSearchPersistence() {
   document.addEventListener(
     'click',
     (event) => {
-      if ((event.target as Element).closest('[data-pickgame],[data-favgame],[data-game],[data-652gameview]'))
+      if ((event.target as Element).closest('[data-pickgame],[data-game],[data-652gameview]'))
         pp660Save();
     },
     true,

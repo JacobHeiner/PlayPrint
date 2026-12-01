@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.8', 'All-Time Favorites Redesign', [
+            'Showcase up to eight games on your profile, with partial rows centered automatically.',
+            'Tap a cover to open its game page. Tap Edit or hold a cover on your profile to edit your lineup.',
+            'Add or remove favorites, customize covers, and hold a cover in the editor to drag it into place.',
+        ]],
     ['6.11.7', 'Feed Refinements & Game Page Polish', [
             'See new review alerts for the feed you’re viewing, and find more recent reviews from the same author in Global.',
             'Tap a game’s title or cover on a review to open its game page.',

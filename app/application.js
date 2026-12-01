@@ -17,7 +17,8 @@ import { observeProfileStatus, attachProfileHandlers } from './ui/profile.js';
 import { attachReleaseNotes } from './ui/release-notes.js';
 import { attachReviewEventHandlers } from './ui/review-events.js';
 import { attachReviewEditor, attachExpandedReview, attachReviewHistory, attachQuickReviewActions, } from './ui/reviews.js';
-import { loadAppearanceAndPreferences, attachFavoritesDismissal } from './ui/settings.js';
+import { loadAppearanceAndPreferences } from './ui/settings.js';
+import { attachFavoritesEditor } from './ui/favorites.js';
 import { attachShellHandlers } from './ui/shell.js';
 import { loadTierListsAndAttachHandlers, loadTierDraftsAndAttachHandlers, attachFloatingTierActions, } from './ui/tier-lists.js';
 // These handlers share delegated DOM events. The order preserves capture-phase
@@ -37,7 +38,7 @@ export function startApplication() {
     observeProfileStatus();
     resetActivityView();
     attachFeedNotifications();
-    attachFavoritesDismissal();
+    attachFavoritesEditor();
     attachFeedActions();
     attachReviewEventHandlers();
     restoreDraft();

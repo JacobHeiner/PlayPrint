@@ -7,15 +7,15 @@ import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
 import { blank, collapseDetail, detailView, key, openDetail, reviewSession, set, visitGroup, } from '../state/review-session.js';
-import { gameResults, pp654Open } from './discovery.js';
+import { gameResults } from './discovery.js';
 import { cleanRich, root, safeLink } from './dom.js';
 import { journalState } from './journal.js';
 import { resetRankingsView } from './tier-lists.js';
 import { pp635log } from './release-notes.js';
 import { animate, arrival, autoTimer, bars, collapseMotion, commitOverall, complete, enterBonus, expActive, expDefault, expEnable, flyStar, journalView, move, next, pointLabels, pp639Choose, queueAdvance, rankPreview, refreshMini, refreshTools, reviewView, ringReveal, saveDraft, sync, update, } from './reviews.js';
-import { favoriteResults, favorites, pp668FavGrid, prefPreview, priorityWheel, refreshAppearance, refreshPreferencePanel, settingsState, toggleThemeDisclosure, } from './settings.js';
+import { prefPreview, priorityWheel, refreshAppearance, refreshPreferencePanel, settingsState, toggleThemeDisclosure, } from './settings.js';
 import { navigateBrowserBack, ppMissing, render } from './shell.js';
-import { refreshBonus, tierLists, v625back, v625stash, v6game } from './tier-lists.js';
+import { refreshBonus, tierLists, v625back, v625stash } from './tier-lists.js';
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
 }
@@ -191,41 +191,6 @@ export function attachReviewEventHandlers() {
             refreshAppearance();
             return;
         }
-        if (b.dataset.favslot !== undefined) {
-            e.stopImmediatePropagation();
-            let slot = +b.dataset.favslot;
-            settingsState.favoriteSlot = settingsState.favoriteSlot === slot ? -1 : slot;
-            settingsState.pp668FavMode = favorites[slot] ? 'menu' : 'picker';
-            render();
-            root.querySelector('#favsearch')?.focus();
-            return;
-        }
-        if (b.dataset['668fav']) {
-            e.stopImmediatePropagation();
-            let a = b.dataset['668fav'];
-            if (a === 'view') {
-                let n = favorites[settingsState.favoriteSlot], g = gameFor(n) || v6game(n);
-                settingsState.favoriteSlot = -1;
-                pp654Open(g);
-                return;
-            }
-            settingsState.pp668FavMode = a === 'edit' ? 'edit' : 'picker';
-            render();
-            root.querySelector('#favsearch')?.focus();
-            return;
-        }
-        if (b.dataset.favgame !== undefined ||
-            b.hasAttribute('data-favremove') ||
-            b.hasAttribute('data-favcancel')) {
-            e.stopImmediatePropagation();
-            if (settingsState.favoriteSlot >= 0 && !b.hasAttribute('data-favcancel')) {
-                favorites[settingsState.favoriteSlot] = b.dataset.favgame ?? null;
-                writePref('playprint.favorites', favorites);
-            }
-            settingsState.favoriteSlot = -1;
-            render();
-            return;
-        }
         if (b.hasAttribute('data-profileback')) {
             e.stopImmediatePropagation();
             if (v625back())
@@ -314,13 +279,6 @@ export function attachReviewEventHandlers() {
             root.querySelector('#prefpreview').innerHTML = prefPreview();
             root.querySelector('#prefimp' + e.target.dataset.pref).textContent =
                 importance[+e.target.value];
-            return;
-        }
-        if (e.target.id === 'favsearch') {
-            root.querySelector('#favresults').innerHTML = favoriteResults(e.target.value);
-            pp660Search(e.target, root.querySelector('#favresults'), (rows) => {
-                root.querySelector('#favresults').innerHTML = pp668FavGrid(rows);
-            });
             return;
         }
         if (e.target.id === 'name') {

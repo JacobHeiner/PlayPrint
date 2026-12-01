@@ -1,14 +1,9 @@
 import { pp645contrast } from '../domain/color.js';
-import type { Game } from '../domain/models.js';
 import { balanced, groups, importance } from '../domain/scoring.js';
-import { canonical, catalog, gameFor, gameKey } from '../services/catalog.js';
-import { pp654Cover } from './game-artwork.js';
 import { readPref } from '../services/preferences.js';
 import { session } from '../services/runtime.js';
-import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
-import { esc, root } from './dom.js';
-import { pp64svg } from './icons.js';
+import { root } from './dom.js';
 
 interface SettingsState {
   onboarding: boolean;
@@ -17,9 +12,7 @@ interface SettingsState {
   prefEditing: boolean;
   themeExpanded: boolean;
   theme: string;
-  favoriteSlot: number;
   themeIndex: number;
-  pp668FavMode: string;
 }
 export const settingsState: SettingsState = {
   onboarding: false,
@@ -28,14 +21,10 @@ export const settingsState: SettingsState = {
   prefEditing: false,
   themeExpanded: false,
   theme: 'dark',
-  favoriteSlot: -1,
   themeIndex: 0,
-  pp668FavMode: 'menu',
 };
 
 let savedWeights: number[] | null;
-
-export let favorites: (string | null)[];
 
 const themePalette = [
   ['Turquoise', '#00DCC3', '#00DCC3'],
@@ -98,68 +87,6 @@ export function preferencesPanel(first = false) {
   return `<div class="panel preferencePanel"><h2>Score Preferences</h2><p><strong>Your default priorities for future reviews</strong></p><p class="muted">Give more scoring weight to the aspects of games that matter most to you. Categories you prioritize will contribute more points toward your overall game score. You can always adjust these preferences for individual reviews.</p><div id="prefpreview">${prefPreview()}</div>${editing ? `<div class="priorityControls"><p class="muted">What do you prioritize more?</p>${prioritySliders(settingsState.prefDraft, 'pref')}<button class="plain" data-prefbalanced>Balanced</button><button class="primary" data-prefsave>${first ? 'Save preferences' : 'Save scoring distribution'}</button></div>` : '<button class="plain priorityEdit" data-prefedit>Edit Preferences</button>'}</div>`;
 }
 
-export function pp668FavGrid(rows: Game[]) {
-  return rows.length
-    ? '<div class="pp668favgrid">' +
-        rows
-          .filter(
-            (x) =>
-              !favorites.some((v, i) => i !== settingsState.favoriteSlot && (v === x.id || v === x.name)),
-          )
-          .map(
-            (x) =>
-              '<button data-favgame="' +
-              esc(x.id) +
-              '" aria-label="' +
-              esc(x.name) +
-              '">' +
-              pp654Cover(x.id, x.name) +
-              '<small>' +
-              esc(x.name) +
-              '</small></button>',
-          )
-          .join('') +
-        '</div>'
-    : '<p class="muted">No matching games.</p>';
-}
-
-export function favoriteResults(q = '') {
-  let rows = [
-    ...new Map(
-      [...catalog, ...reviewLibrary.library.map((x) => ({ id: gameKey(x), name: x.name }))].map((x) => [
-        x.id,
-        x,
-      ]),
-    ).values(),
-  ];
-  return pp668FavGrid(rows.filter((x) => canonical(x.name).includes(canonical(q))));
-}
-
-export function favoriteView(ids: (string | null)[] = favorites, editable = true) {
-  return (
-    '<div class="favoritegrid">' +
-    ids
-      .map((n, i) => {
-        const gameName = n ? gameFor(n)?.name || n : '';
-        const action = editable ? `data-favslot="${i}" aria-label="${n ? 'Favorite options' : 'Add favorite'}"` : n ? `data-656game="${esc(n)}" data-name="${esc(gameName)}" aria-label="Open ${esc(gameName)}"` : 'disabled aria-label="No favorite"';
-        const popup = editable && settingsState.favoriteSlot === i && settingsState.pp668FavMode === 'menu'
-          ? '<div class="pp668favpopup"><button data-668fav="view" aria-label="View game">' +
-            pp64svg('M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z') +
-            '</button><button data-668fav="edit" aria-label="Edit favorite">' + pp64svg('M4 20l4-1L20 7l-3-3L5 16z') + '</button></div>' : '';
-        return `<div class="pp668favslot"><button class="favoritecase ${n ? 'filled pp656coverframe' : 'pp656coverframe'}" ${action}>${n ? pp654Cover(n) : '<span class="plus">+</span>'}</button>${popup}</div>`;
-      })
-      .join('') +
-    '</div>' +
-    (settingsState.favoriteSlot < 0 || settingsState.pp668FavMode === 'menu'
-      ? ''
-      : settingsState.pp668FavMode === 'edit'
-        ? '<div class="pp668favactions"><button data-668fav="replace">Replace favorite</button><button data-favremove>Remove from favorites</button><button data-favcancel>Cancel</button></div>'
-        : '<div class="favoritepicker"><div class="row"><strong>Choose a favorite</strong><button data-favcancel>Close</button></div><input id="favsearch" type="search" placeholder="Search games" autocomplete="off"><div id="favresults">' +
-          favoriteResults() +
-          '</div></div>')
-  );
-}
-
 export function refreshPreferencePanel() {
   let old = root.querySelector<HTMLElement>('.preferencePanel');
   if (old) {
@@ -217,32 +144,10 @@ export function loadAppearanceAndPreferences() {
   settingsState.prefEditing = false;
   settingsState.themeExpanded = false;
   settingsState.theme = readPref('playprint.theme', 'dark');
-  favorites = readPref('playprint.favorites', [null, null, null, null]);
-  settingsState.favoriteSlot = -1;
   if (!['light', 'dark'].includes(settingsState.theme)) settingsState.theme = 'dark';
-  if (!Array.isArray(favorites) || favorites.length > 8) favorites = [null, null, null, null];
-  favorites = favorites.slice(0, 4);
-  while (favorites.length < 4) favorites.push(null);
   document.documentElement.dataset.theme = settingsState.theme;
   settingsState.themeIndex = Number(readPref('playprint.accent', 0));
   if (!Number.isInteger(settingsState.themeIndex) || !themePalette[settingsState.themeIndex])
     settingsState.themeIndex = 0;
   applyAccent();
-}
-
-export function attachFavoritesDismissal() {
-  document.addEventListener(
-    'click',
-    (e) => {
-      if (
-        settingsState.favoriteSlot >= 0 &&
-        settingsState.pp668FavMode === 'menu' &&
-        !(e.target as HTMLElement).closest<HTMLElement>('.pp668favslot')
-      ) {
-        settingsState.favoriteSlot = -1;
-        root.querySelector<HTMLElement>('.pp668favpopup')?.remove();
-      }
-    },
-    true,
-  );
 }

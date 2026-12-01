@@ -1,3 +1,4 @@
+import { normalizeFavorites } from '../domain/favorites.js';
 import { session } from './runtime.js';
 
 // Storage boundary: preserve all existing keys and serialized formats.
@@ -18,4 +19,10 @@ export function writePref(key: string, value: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+export const favoritesKey = 'playprint.favorites';
+
+export function savedFavorites() {
+  return normalizeFavorites(readPref(favoritesKey, []));
 }
