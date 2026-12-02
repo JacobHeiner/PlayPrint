@@ -52,6 +52,7 @@ import { browserTierHistoryKey, restoreBrowserTierHistoryKey, tierLists, v624tip
 import { restoreExploreHistory } from './explore.js';
 import { restorePublicProfileHistory } from './public-profile.js';
 import { createBrowserHistoryCoordinator, type BrowserRouteEntry } from '../state/browser-history.js';
+import { prepareLoadingExit } from './cartridge-loading.js';
 
 function val(key: string, review: ReviewDraft = reviewSession.d) {
   return reviewRating(key, review);
@@ -235,6 +236,11 @@ function entrancePolicy(anim: string) {
 
 export function render(anim = '') {
   let suppressEntrance = entrancePolicy(anim);
+  const loadingExits = [...root.querySelectorAll<HTMLElement>('.pp6112loader')].map(element => ({
+    element,
+    label: element.getAttribute('aria-label') || '',
+    finish: prepareLoadingExit(element),
+  }));
   let existing = new Set(root.querySelectorAll<HTMLElement>('.enter,.reveal,.profileScreen'));
   const priorHeading = root.querySelector<HTMLElement>('.ratingHeading[data-category]');
   const priorTitle = priorHeading?.querySelector<HTMLElement>('.categoryHeading');
@@ -243,6 +249,13 @@ export function render(anim = '') {
   const previousTabName = previousTab?.dataset.shell;
   const previousTabRect = previousTab?.getBoundingClientRect();
   renderPage(anim);
+  const reusable = new Map<string, HTMLElement[]>();
+  loadingExits.forEach(({ element, label }) => reusable.set(label, [...(reusable.get(label) || []), element]));
+  root.querySelectorAll<HTMLElement>('.pp6112loader').forEach(next => {
+    const prior = reusable.get(next.getAttribute('aria-label') || '')?.shift();
+    if (prior) next.replaceWith(prior);
+  });
+  loadingExits.forEach(({ element, finish }) => { if (!element.isConnected) finish(); });
   syncBrowserRoute();
   const nextTab = root.querySelector<HTMLButtonElement>('.shellnav button.active');
   if (previousTabRect && nextTab && previousTabName !== nextTab.dataset.shell &&

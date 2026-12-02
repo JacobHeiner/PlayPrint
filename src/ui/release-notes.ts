@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.12', 'Cartridge Loading Animation', [
+    'See PlayPrint’s cartridge animation while the app, community feeds, profiles, or game reviews are loading without visible content.',
+    'Loaded content appears as soon as it is ready, with a brief fade from the animation.',
+    'Get a clear connection message and retry option when community or game reviews cannot load.',
+  ]],
   ['6.11.11', 'Smarter New Reviews & Spoiler Protection', [
     'Additional review alerts now count only reviews you have not seen, and expanded reviews keep their blue new review highlight until acknowledged.',
     'Mark a written review as containing spoilers to hide it until a viewer chooses to reveal it.',

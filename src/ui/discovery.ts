@@ -16,6 +16,7 @@ import { pp643slide } from './activity.js';
 import { pp654Backlog } from './backlog.js';
 import { esc } from './dom.js';
 import { ico } from './icons.js';
+import { cartridgeLoading } from './cartridge-loading.js';
 import { pp64current, pp64mark } from './profile.js';
 import { fmt, scoreStyle, track } from './reviews.js';
 import { pushNextBrowserRoute, render } from './shell.js';
@@ -306,7 +307,7 @@ export function pp654GamePage() {
           '</button>',
       )
       .join('') +
-    '</div><div id="pp654community">Loading reviews…</div></div>'
+    '</div><div id="pp654community">' + cartridgeLoading('Loading community reviews') + '</div></div>'
   );
 }
 
@@ -337,5 +338,5 @@ export function selectionPage() {
 }
 
 export function pp651Search() {
-  return '<div class="profileview pp651search"><div class="find-controls"><input id="pp651query" class="pp669search" type="search" placeholder="Search games" autocomplete="off"><div class="pp64tabs pp642feedtabs find-tabs"><button data-651tab="Games" class="chosen" aria-pressed="true">Games</button><button data-651tab="Users" aria-pressed="false">Users</button></div></div><div id="find-explore">' + exploreButtons() + '</div><div id="pp651results" aria-live="polite">Loading users…</div></div>';
+  return '<div class="profileview pp651search"><div class="find-controls"><input id="pp651query" class="pp669search" type="search" placeholder="Search games" autocomplete="off"><div class="pp64tabs pp642feedtabs find-tabs"><button data-651tab="Games" class="chosen" aria-pressed="true">Games</button><button data-651tab="Users" aria-pressed="false">Users</button></div></div><div id="find-explore">' + exploreButtons() + '</div><div id="pp651results" aria-live="polite">' + cartridgeLoading('Loading players') + '</div></div>';
 }

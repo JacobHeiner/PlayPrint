@@ -9,6 +9,7 @@ import { root } from './dom.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { ico } from './icons.js';
 import { navigateBrowserBack, render } from './shell.js';
+import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js';
 
 const categories = {
   awarded: {
@@ -78,7 +79,7 @@ export function explorePage() {
       <h1 id="explore-title">${title}</h1><p class="muted">${description}</p>
     </header>
     <div class="explore-grid"></div>
-    <p class="muted explore-status" role="status"></p>
+    <div class="muted explore-status" role="status"></div>
     <button type="button" class="tag explore-more" data-explore-more hidden>Load more games</button>
   </section>`;
 }
@@ -124,8 +125,10 @@ function paint() {
   const more = root.querySelector<HTMLButtonElement>('[data-explore-more]')!;
   const canScan = catalog.more || (category === 'gems' && catalog.moreGemMetadata);
   const canLoad = results.length > shown || canScan;
-  status.textContent = failed ? 'Unable to load more community reviews.' :
-    loading ? 'Loading games…' : !visible.length && !canLoad ? 'No games qualify yet.' : '';
+  const statusHtml = failed ? 'Unable to load more community reviews.' :
+    loading && !visible.length ? cartridgeLoading('Loading community games') :
+    !loading && !visible.length && !canLoad ? 'No games qualify yet.' : '';
+  replaceLoadingContent(status, statusHtml);
   more.hidden = !canLoad && !failed;
   more.disabled = Boolean(loading);
   more.textContent = failed ? 'Try again' : 'Load more games';

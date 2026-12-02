@@ -20,6 +20,7 @@ import { browserTierHistoryKey, restoreBrowserTierHistoryKey, tierLists, v624tip
 import { restoreExploreHistory } from './explore.js';
 import { restorePublicProfileHistory } from './public-profile.js';
 import { createBrowserHistoryCoordinator } from '../state/browser-history.js';
+import { prepareLoadingExit } from './cartridge-loading.js';
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
 }
@@ -195,6 +196,11 @@ function entrancePolicy(anim) {
 }
 export function render(anim = '') {
     let suppressEntrance = entrancePolicy(anim);
+    const loadingExits = [...root.querySelectorAll('.pp6112loader')].map(element => ({
+        element,
+        label: element.getAttribute('aria-label') || '',
+        finish: prepareLoadingExit(element),
+    }));
     let existing = new Set(root.querySelectorAll('.enter,.reveal,.profileScreen'));
     const priorHeading = root.querySelector('.ratingHeading[data-category]');
     const priorTitle = priorHeading?.querySelector('.categoryHeading');
@@ -203,6 +209,15 @@ export function render(anim = '') {
     const previousTabName = previousTab?.dataset.shell;
     const previousTabRect = previousTab?.getBoundingClientRect();
     renderPage(anim);
+    const reusable = new Map();
+    loadingExits.forEach(({ element, label }) => reusable.set(label, [...(reusable.get(label) || []), element]));
+    root.querySelectorAll('.pp6112loader').forEach(next => {
+        const prior = reusable.get(next.getAttribute('aria-label') || '')?.shift();
+        if (prior)
+            next.replaceWith(prior);
+    });
+    loadingExits.forEach(({ element, finish }) => { if (!element.isConnected)
+        finish(); });
     syncBrowserRoute();
     const nextTab = root.querySelector('.shellnav button.active');
     if (previousTabRect && nextTab && previousTabName !== nextTab.dataset.shell &&

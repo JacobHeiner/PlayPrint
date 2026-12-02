@@ -9,7 +9,7 @@ import { pp651Init, pp651Refresh, pp651Schedule, pp651SearchRun, profileConnecti
 import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
-import { screen, show } from '../ui/auth-screen.js';
+import { hideAuthScreen, screen, show, showConnectionFailure } from '../ui/auth-screen.js';
 import { pp654Community } from '../ui/game-community.js';
 import { hasRestoredBrowserRoute, render } from '../ui/shell.js';
 
@@ -92,7 +92,7 @@ export async function start(u: Account | null) {
   render();
   document.documentElement.classList.add('pp650ready');
   root.inert = false;
-  screen.hidden = true;
+  hideAuthScreen();
   pp653Load();
   new MutationObserver(() => {
     const el = document.querySelector<HTMLElement>('#pp651results');
@@ -173,9 +173,10 @@ export async function connectFirebaseAuth() {
         } else if (sessionGet()) guest();
         else show();
       },
-      () => show('welcome', 'Unable to check your session. You can browse as a guest.'),
+      () => showConnectionFailure('Unable to connect. Check your internet connection and try again.'),
     );
   } catch (e) {
-    show('welcome', 'Firebase is unavailable. You can still browse as a guest.');
+    console.warn('PlayPrint connection unavailable', e);
+    showConnectionFailure('Unable to connect. Check your internet connection and try again.');
   }
 }

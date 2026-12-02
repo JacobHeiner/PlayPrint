@@ -17,6 +17,12 @@ html.pp650ready #app {
   padding: 24px;
   font: 15px system-ui;
   --themeAccent: #00dcc3;
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+}
+#pp650screen.pp650leaving {
+  opacity: 0;
+  pointer-events: none;
 }
 #pp650screen[hidden] {
   display: none;
@@ -25,6 +31,14 @@ html.pp650ready #app {
   width: min(100%, 360px);
   text-align: center;
   margin: auto;
+}
+#pp650screen .pp650checking {
+  width: min(340px, 100%);
+}
+#pp650screen .pp650connectionError {
+  margin: 0 0 14px;
+  color: #ff9c9c;
+  line-height: 1.45;
 }
 #pp650screen .brand {
   justify-content: center;
@@ -115,6 +129,26 @@ html.pp650ready #app {
   width: 21px;
   height: 21px;
 }
+html[data-theme='light'] #pp650screen {
+  background: #f5f7fa;
+  color: #1b2430;
+}
+html[data-theme='light'] #pp650screen .pp650connectionError {
+  color: #a52828;
+}
+html[data-theme='light'] #pp650screen button {
+  background: #e7ebf0;
+  color: #1b2430;
+  border-color: #7d899866;
+}
+html[data-theme='light'] #pp650screen .pp650primary {
+  background: #25834b;
+  color: #fff;
+}
+html[data-theme='light'] #pp650screen .pp650link {
+  background: none;
+  color: #596779;
+}
 @keyframes pp650logo {
   0% {
     opacity: 0;
@@ -142,6 +176,9 @@ html.pp650ready #app {
 @media (prefers-reduced-motion: reduce) {
   #pp650screen * {
     animation: none !important;
+  }
+  #pp650screen {
+    transition: none;
   }
 }
 

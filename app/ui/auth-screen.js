@@ -3,6 +3,7 @@ import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { brand } from './brand.js';
 import { render } from './shell.js';
+import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js';
 export function pp651Logout() {
     return '<button class="pp650logout" data-650logout><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3m9-9h7v18h-7"/></svg>Log Out</button>';
 }
@@ -29,6 +30,7 @@ function message(e) {
 export function show(m = 'welcome', notice = '') {
     authState.mode = m;
     screen.hidden = false;
+    screen.classList.remove('pp650leaving');
     document.querySelector('#app').inert = true;
     let email = m === 'email' || m === 'create' || m === 'reset';
     let heading = m === 'create'
@@ -38,33 +40,32 @@ export function show(m = 'welcome', notice = '') {
             : m === 'email'
                 ? 'Sign in with email'
                 : 'Welcome to PlayPrint';
-    screen.innerHTML =
-        '<div class="pp650wrap">' +
-            brand +
-            '<h1>' +
-            heading
-                .split(' ')
-                .map((w, i) => '<span style="--i:' + i + '">' + w + '</span>')
-                .join(' ') +
-            '</h1><div class="pp650body"><p>' +
-            (email ? 'Use your email address' : 'Sign in to continue') +
-            '</p><div class="pp650error" role="status"></div>' +
-            (email
-                ? '<form id="pp650form"><input type="email" name="email" autocomplete="email" placeholder="Email address" required>' +
-                    (m === 'reset'
-                        ? ''
-                        : '<input type="password" name="password" autocomplete="' +
-                            (m === 'create' ? 'new-password' : 'current-password') +
-                            '" placeholder="Password" required minlength="6">') +
-                    '<button class="pp650primary" type="submit">' +
-                    (m === 'create' ? 'Create Account' : m === 'reset' ? 'Send Reset Email' : 'Sign In') +
-                    '</button></form>' +
-                    (m === 'email'
-                        ? '<button data-auth="create">Create Account</button><button class="pp650link" data-auth="reset">Forgot password?</button>'
-                        : '') +
-                    '<button class="pp650link" data-auth="welcome">Back</button>'
-                : '<button data-auth="google"><span style="color:#4285f4;font-size:23px;font-weight:800">G</span>Continue with Google</button><button data-auth="apple"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 12c0-2 1-3 3-4-1-2-3-3-5-3-1 0-2 1-3 1s-2-1-4-1c-3 0-5 3-5 6 0 5 3 10 6 10 1 0 2-1 3-1s2 1 3 1c2 0 4-3 5-6-2-1-3-2-3-3zM12 5c0-3 2-4 4-5 0 3-2 5-4 5z"/></svg>Continue with Apple</button><button data-auth="email">Continue with Email</button><button class="pp650link" data-auth="guest">Continue as Guest</button>') +
-            '</div></div>';
+    replaceLoadingContent(screen, '<div class="pp650wrap">' +
+        brand +
+        '<h1>' +
+        heading
+            .split(' ')
+            .map((w, i) => '<span style="--i:' + i + '">' + w + '</span>')
+            .join(' ') +
+        '</h1><div class="pp650body"><p>' +
+        (email ? 'Use your email address' : 'Sign in to continue') +
+        '</p><div class="pp650error" role="status"></div>' +
+        (email
+            ? '<form id="pp650form"><input type="email" name="email" autocomplete="email" placeholder="Email address" required>' +
+                (m === 'reset'
+                    ? ''
+                    : '<input type="password" name="password" autocomplete="' +
+                        (m === 'create' ? 'new-password' : 'current-password') +
+                        '" placeholder="Password" required minlength="6">') +
+                '<button class="pp650primary" type="submit">' +
+                (m === 'create' ? 'Create Account' : m === 'reset' ? 'Send Reset Email' : 'Sign In') +
+                '</button></form>' +
+                (m === 'email'
+                    ? '<button data-auth="create">Create Account</button><button class="pp650link" data-auth="reset">Forgot password?</button>'
+                    : '') +
+                '<button class="pp650link" data-auth="welcome">Back</button>'
+            : '<button data-auth="google"><span style="color:#4285f4;font-size:23px;font-weight:800">G</span>Continue with Google</button><button data-auth="apple"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 12c0-2 1-3 3-4-1-2-3-3-5-3-1 0-2 1-3 1s-2-1-4-1c-3 0-5 3-5 6 0 5 3 10 6 10 1 0 2-1 3-1s2 1 3 1c2 0 4-3 5-6-2-1-3-2-3-3zM12 5c0-3 2-4 4-5 0 3-2 5-4 5z"/></svg>Continue with Apple</button><button data-auth="email">Continue with Email</button><button class="pp650link" data-auth="guest">Continue as Guest</button>') +
+        '</div></div>');
     error(notice);
     if (!auth)
         screen
@@ -74,8 +75,27 @@ export function show(m = 'welcome', notice = '') {
 export function mountAuthScreen() {
     screen = document.createElement('div');
     screen.id = 'pp650screen';
-    screen.innerHTML = '<div class="pp650wrap"><p>Checking your session…</p></div>';
+    screen.innerHTML = '<div class="pp650wrap pp650checking">' + cartridgeLoading('Connecting to PlayPrint') + '</div>';
     document.body.append(screen);
+}
+export function hideAuthScreen() {
+    screen.classList.add('pp650leaving');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        screen.hidden = true;
+        return;
+    }
+    screen.addEventListener('transitionend', () => { screen.hidden = true; }, { once: true });
+}
+export function showConnectionFailure(messageText) {
+    authState.mode = 'connection-error';
+    screen.hidden = false;
+    screen.classList.remove('pp650leaving');
+    document.querySelector('#app').inert = true;
+    screen.innerHTML = '<div class="pp650wrap pp650checking">' +
+        cartridgeLoading('Connecting to PlayPrint') +
+        '<p class="pp650connectionError" role="alert">' + messageText + '</p>' +
+        '<button type="button" data-650retry>Retry connection</button>' +
+        '<button type="button" class="pp650link" data-auth="guest">Continue as Guest</button></div>';
 }
 export function attachAuthActions() {
     document.addEventListener('click', (e) => {
@@ -171,6 +191,10 @@ export function attachAuthActions() {
                         : 'Sign in to continue');
     }, true);
     screen.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-650retry]')) {
+            location.reload();
+            return;
+        }
         const b = e.target.closest('[data-auth]');
         if (!b || authState.pending)
             return;

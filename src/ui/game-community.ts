@@ -21,6 +21,7 @@ import { pp656Card } from './feed.js';
 import { beginSharedReview, fmt, ringReveal, scoreStyle } from './reviews.js';
 import { navigateBrowserBack, pushNextBrowserRoute, render } from './shell.js';
 import { v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
+import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js';
 
 let pp654Epoch = 0;
 
@@ -76,17 +77,19 @@ export async function pp654Community() {
       try {
         rows = (await rankableReactions(rows)).sort(reactionOrder);
       } catch {
-        if (el.isConnected && epoch === pp654Epoch) el.textContent = 'Unable to load reaction rankings.';
+        if (el.isConnected && epoch === pp654Epoch) {
+          replaceLoadingContent(el, '<p class="muted" role="alert">Unable to load community rankings.</p><button type="button" data-game-retry>Try again</button>');
+        }
         return;
       }
       if (epoch !== pp654Epoch || !el.isConnected) return;
     }
     let shown = 20;
     const paint = () => {
-      el.innerHTML =
+      replaceLoadingContent(el,
         (rows.slice(0, shown).map(row => pp656Card(row)).join('') || '<p class="muted">No reviews here yet.</p>') +
         (shown < rows.length ? '<button type="button" data-game-more>Load more reviews</button>' : '') +
-        '<p class="muted">' + all.length + (all.length === 1 ? ' community review' : ' community reviews') + '</p>';
+        '<p class="muted">' + all.length + (all.length === 1 ? ' community review' : ' community reviews') + '</p>');
       el.querySelector<HTMLButtonElement>('[data-game-more]')?.addEventListener('click', () => {
         shown += 20;
         paint();
@@ -96,11 +99,18 @@ export async function pp654Community() {
   } catch {
     if (!el.isConnected) return;
     if (scoreEl) scoreEl.textContent = 'Unavailable';
-    el.textContent = 'Unable to load community reviews.';
+    replaceLoadingContent(el, '<p class="muted" role="alert">Unable to connect to community reviews.</p><button type="button" data-game-retry>Try again</button>');
   }
 }
 
 export function attachGameCommunityActions() {
+  document.addEventListener('click', event => {
+    if (!(event.target as Element).closest('[data-game-retry]')) return;
+    const el = document.querySelector<HTMLElement>('#pp654community');
+    if (!el) return;
+    replaceLoadingContent(el, cartridgeLoading('Loading community reviews'));
+    void pp654Community();
+  });
   document.addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('[data-platform-name]');
     if (!button) return;

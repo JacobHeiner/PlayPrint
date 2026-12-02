@@ -16,6 +16,7 @@ import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
 import { v6game, v6SharedRank, resetSharedRank, selectSharedRank } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
+import { cartridgeLoading } from './cartridge-loading.js';
 
 let pp689State: {
   id: string;
@@ -172,7 +173,7 @@ function pp689Retry(section: string) {
 }
 
 function pp689Loading(section: string) {
-  return `<p class="muted">Loading ${esc(section.toLowerCase())}…</p>`;
+  return cartridgeLoading('Loading ' + section.toLowerCase());
 }
 
 function pp689ReviewHistory(posts: ActivityPost[]) {
@@ -218,7 +219,9 @@ function pp689Page() {
   const s = pp689State,
     back = '<button class="profileback" data-689back aria-label="Back">' + ico('Back') + '</button>';
   if (!s || !s.v)
-    return '<div class="profileview">' + back + '<p>' + esc(s?.error || 'Loading profile…') + '</p>' + (s?.error ? pp689Retry('Profile') : '') + '</div>';
+    return '<div class="profileview">' + back + (s?.error
+      ? '<p class="muted" role="alert">Unable to load this profile right now.</p>' + pp689Retry('Profile')
+      : cartridgeLoading('Loading profile')) + '</div>';
   const v = s.v,
     id = s.id,
     posts = s.posts || [],

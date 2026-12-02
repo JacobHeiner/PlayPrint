@@ -31,6 +31,7 @@ import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
 import { activityView, pp655Tab } from '../ui/activity.js';
 import { recommendationRail } from '../ui/discovery.js';
+import { cartridgeLoading, replaceLoadingContent } from '../ui/cartridge-loading.js';
 import { personalizedRecommendations } from './recommendation-catalog.js';
 import { categoryOrder, popularSorts, qualifiesForPopularUpdate, reactionOrder } from '../domain/popular-sort.js';
 import { rankableReactions } from './review-popularity.js';
@@ -309,18 +310,22 @@ export function pp652FeedRender() {
     const ordered = popularSort === 'reactions' ? rows.sort(reactionOrder) : categoryOrder(rows, popularSort);
     cards = ordered.map(row => pp656Card(row, false, false, '', tab)).join('');
   }
-  const message = !cache.loaded ? 'Connecting to community…' :
-    tab === 'Friends' ? 'Follow users to see their reviews here.' :
+  const message = tab === 'Friends' ? 'Follow users to see their reviews here.' :
     tab === 'Popular' && popularSort !== 'reactions' ? 'No recent reviews rated this category.' : 'No public reviews yet.';
   const activeSort = popularSorts.find(option => option.key === popularSort) ?? popularSorts[0];
   const sortButton = tab === 'Popular' ?
     '<button type="button" class="plain popular-sort-button" data-popular-sort aria-haspopup="dialog">' +
     pp633Icon(activeSort.icon) + '<span>Sort: ' + esc(activeSort.label) + '</span></button>' : '';
-  const html = sortButton + (cards || '<p class="muted">' + message + '</p>') +
-    (cache.error ? '<p class="muted">Couldn’t load reviews.</p><button data-feed-page>Try again</button>' :
+  const empty = cards || (!cache.loaded && !cache.error
+    ? cartridgeLoading('Loading community reviews')
+    : cache.error
+      ? '<p class="muted" role="alert">Couldn’t connect to the community.</p>'
+      : '<p class="muted">' + message + '</p>');
+  const html = sortButton + empty +
+    (cache.error ? '<button data-feed-page>Try again</button>' :
       cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more reviews</button>' : '');
   if (el.dataset.feedMarkup !== html) {
-    el.innerHTML = html;
+    replaceLoadingContent(el, html);
     el.dataset.feedMarkup = html;
     contentObserver?.disconnect();
     const sentinel = el.querySelector('[data-feed-page]');

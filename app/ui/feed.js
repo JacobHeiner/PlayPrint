@@ -16,6 +16,7 @@ import { pp645id } from './journal.js';
 import { pp64avatar, pp64profile, pp64word } from './profile.js';
 import { expandedReviews, fmt, lib, reviewDetails, ringReveal, scoreStyle, track, publishedWritten, } from './reviews.js';
 import { navigateBrowserBack, render } from './shell.js';
+import { cartridgeLoading } from './cartridge-loading.js';
 export const feedView = {};
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
@@ -304,7 +305,7 @@ function pp656Refresh() {
 export function pp64home() {
     const feed = pp655Tab;
     const tabs = ['Friends', 'Popular', 'Global'];
-    return `<div class="profileview pp642home"><div class="pp642feedbar"><div class="pp64tabs pp642feedtabs" role="tablist" style="--feed-index:${tabs.indexOf(feed)}">${tabs.map((x) => `<button role="tab" aria-selected="${feed === x}" data-64="feed" data-id="${x}" class="${feed === x ? 'chosen' : ''}">${pp655Icon(x)}<span>${x}</span></button>`).join('')}</div><div class="feed-new-wrap"><button type="button" data-feed-new hidden></button></div></div><div class="pp655body"><div id="pp652feed">Connecting to community…</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
+    return `<div class="profileview pp642home"><div class="pp642feedbar"><div class="pp64tabs pp642feedtabs" role="tablist" style="--feed-index:${tabs.indexOf(feed)}">${tabs.map((x) => `<button role="tab" aria-selected="${feed === x}" data-64="feed" data-id="${x}" class="${feed === x ? 'chosen' : ''}">${pp655Icon(x)}<span>${x}</span></button>`).join('')}</div><div class="feed-new-wrap"><button type="button" data-feed-new hidden></button></div></div><div class="pp655body"><div id="pp652feed">${cartridgeLoading('Loading community reviews')}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
 }
 // Local social data boundary; future account integration belongs here.
 export function social(x) {

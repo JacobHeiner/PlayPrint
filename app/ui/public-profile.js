@@ -15,6 +15,7 @@ import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
 import { v6game, v6SharedRank, resetSharedRank, selectSharedRank } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
+import { cartridgeLoading } from './cartridge-loading.js';
 let pp689State = null;
 let pp689Origin = null;
 let pp689Section = '';
@@ -148,7 +149,7 @@ function pp689Retry(section) {
     return `<button class="plain pp689retry" data-689retry="${esc(section)}">Retry</button>`;
 }
 function pp689Loading(section) {
-    return `<p class="muted">Loading ${esc(section.toLowerCase())}…</p>`;
+    return cartridgeLoading('Loading ' + section.toLowerCase());
 }
 function pp689ReviewHistory(posts) {
     const rows = posts.filter(post => post.type === 'review').slice().sort((a, b) => {
@@ -190,7 +191,9 @@ function pp689Statistics() {
 function pp689Page() {
     const s = pp689State, back = '<button class="profileback" data-689back aria-label="Back">' + ico('Back') + '</button>';
     if (!s || !s.v)
-        return '<div class="profileview">' + back + '<p>' + esc(s?.error || 'Loading profile…') + '</p>' + (s?.error ? pp689Retry('Profile') : '') + '</div>';
+        return '<div class="profileview">' + back + (s?.error
+            ? '<p class="muted" role="alert">Unable to load this profile right now.</p>' + pp689Retry('Profile')
+            : cartridgeLoading('Loading profile')) + '</div>';
     const v = s.v, id = s.id, posts = s.posts || [], empty = '<p class="muted">No public information available yet.</p>';
     for (const post of posts)
         pp656Posts.set(pp689PostKey(post), post);

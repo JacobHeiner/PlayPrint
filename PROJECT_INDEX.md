@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.11 Smarter New Reviews & Spoiler Protection
+## Current release: V6.11.12 Cartridge Loading Animation
+
+- `src/ui/cartridge-loading.ts` contains the inline V3 SVG loading animation and its exact 4.6-second CSS keyframes. It is used on startup, empty community feeds, visitor profile loading, and game community reviews.
+- Loaded content replaces the animation immediately while a paused visual snapshot fades away. Reduced-motion settings show the cartridge seated without animation. Startup connection failures offer retry and guest access; feed and game review failures offer retry controls.
+
+## Previous release: V6.11.11 Smarter New Reviews & Spoiler Protection
 
 - Additional review buttons count only unseen reviews in the active feed and respect the existing 48-hour grouping and per-feed acknowledgement. Expanded rows stay in the current feed presentation after acknowledgment.
 - `src/ui/spoilers.ts` stores viewer-specific reveal choices on the device. Shared review cards use the protected writing renderer in `src/ui/reviews.ts` and `src/ui/feed.ts`; missing spoiler flags remain disabled.
