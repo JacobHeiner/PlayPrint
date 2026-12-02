@@ -9,18 +9,19 @@ export function cartridgeLoading(label = 'Loading') {
   const shell = id + '-shell';
   const cart = id + '-cart';
   const keyframes = id.replace(/-/g, '');
+  const phaseStart = '-3.45s';
   return `<div class="pp6112loader" role="status" aria-label="${esc(label)}">
 <span class="pp6112sr">${esc(label)}</span>
-<svg viewBox="0 0 340 290" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<svg viewBox="0 0 340 290" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="--pp6112-phase-start:${phaseStart}">
 <style>
-.${keyframes}cart{animation:${keyframes}cart 4.6s infinite;transform-origin:170px 110px}
-.${keyframes}machine{animation:${keyframes}machine 4.6s infinite;transform-origin:170px 220px}
-.${keyframes}puffA{transform-box:fill-box;transform-origin:center;animation:${keyframes}puffA 4.6s infinite}
-.${keyframes}puffB{transform-box:fill-box;transform-origin:center;animation:${keyframes}puffB 4.6s infinite}
-.${keyframes}led{animation:${keyframes}led 4.6s infinite}
-.${keyframes}gust{stroke-dasharray:34 166;stroke-dashoffset:34;opacity:0;animation:${keyframes}gust 4.6s linear infinite}
-.${keyframes}gust:nth-child(2),.${keyframes}gust:nth-child(5){animation-delay:.035s}
-.${keyframes}gust:nth-child(3),.${keyframes}gust:nth-child(4){animation-delay:.07s}
+.${keyframes}cart{animation:${keyframes}cart 4.6s infinite;animation-delay:var(--pp6112-phase-start);transform-origin:170px 110px}
+.${keyframes}machine{animation:${keyframes}machine 4.6s infinite;animation-delay:var(--pp6112-phase-start);transform-origin:170px 220px}
+.${keyframes}puffA{transform-box:fill-box;transform-origin:center;animation:${keyframes}puffA 4.6s infinite;animation-delay:var(--pp6112-phase-start)}
+.${keyframes}puffB{transform-box:fill-box;transform-origin:center;animation:${keyframes}puffB 4.6s infinite;animation-delay:var(--pp6112-phase-start)}
+.${keyframes}led{animation:${keyframes}led 4.6s infinite;animation-delay:var(--pp6112-phase-start)}
+.${keyframes}gust{stroke-dasharray:34 166;stroke-dashoffset:34;opacity:0;animation:${keyframes}gust 4.6s linear infinite;animation-delay:var(--pp6112-phase-start)}
+.${keyframes}gust:nth-child(2),.${keyframes}gust:nth-child(5){animation-delay:calc(var(--pp6112-phase-start) + .035s)}
+.${keyframes}gust:nth-child(3),.${keyframes}gust:nth-child(4){animation-delay:calc(var(--pp6112-phase-start) + .07s)}
 @keyframes ${keyframes}gust{0%,44%{stroke-dashoffset:34;opacity:0}45%{stroke-dashoffset:34;opacity:1}56%{stroke-dashoffset:-100;opacity:1}57%,100%{stroke-dashoffset:-134;opacity:0}}
 @keyframes ${keyframes}cart{0%,18%{transform:translateY(68px)}20%{transform:translateY(71px);animation-timing-function:cubic-bezier(.15,.8,.25,1.3)}32%{transform:translateY(-37px) rotate(12deg);animation-timing-function:cubic-bezier(.2,.7,.3,1)}41%{transform:translateY(-25px) rotate(98deg)}46%,65%{transform:translateY(-23px) rotate(90deg)}76%{transform:translateY(-40px) rotate(-9deg)}81%{transform:translateY(-29px) rotate(0deg);animation-timing-function:cubic-bezier(.7,0,.9,.4)}89%{transform:translateY(71px)}93%{transform:translateY(64px)}97%,100%{transform:translateY(68px)}}
 @keyframes ${keyframes}machine{0%,19%,24%,88%,100%{transform:translateY(0) rotate(0)}21%{transform:translateY(2px) rotate(-.8deg)}90%{transform:translateY(4px) scaleY(.96) rotate(.8deg)}93%{transform:translateY(-2px) scaleY(1.025) rotate(-.6deg)}96%{transform:translateY(1px) rotate(.3deg)}}

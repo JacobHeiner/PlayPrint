@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.14', 'Cartridge Loading Animation Timing', [
+    'Start the cartridge loading animation just before its final bounce and insertion, while keeping the original animation loop and motion intact.',
+  ]],
   ['6.11.13', 'Cartridge Loading Polish', [
     'Keep loading transitions smooth as content appears, and clear the animation as soon as its fade finishes.',
   ]],

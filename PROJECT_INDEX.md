@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.13 Cartridge Loading Polish
+## Current release: V6.11.14 Cartridge Loading Animation Timing
+
+- `src/ui/cartridge-loading.ts` offsets every V3 animation element by the same 3.45 seconds within its original 4.6-second loop, so loading begins just before the cartridge's final bounce and insertion. Existing wind-line stagger remains intact.
+
+## Previous release: V6.11.13 Cartridge Loading Polish
 
 - Fade a paused image of the cartridge loading animation as new content appears, then remove it when the fade completes.
 
