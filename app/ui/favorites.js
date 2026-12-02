@@ -11,6 +11,8 @@ let picker = -1;
 let coverEditor = -1;
 let addedGame = false;
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const confirmSnapDuration = 440;
+const confirmImpactOffset = .62;
 function hasGame(slots, candidate) {
     return slots.some(favorite => {
         if (!favorite)
@@ -118,7 +120,7 @@ function moveCovers(section, before, settle = false) {
             { transform: `translate(${dx}px, ${dy}px) scale(.98)`, offset: 0 },
             { transform: `translate(${dx}px, ${dy + 2}px) scale(.965)`, offset: .14,
                 easing: 'cubic-bezier(.08,.82,.18,1)' },
-            { transform: `translate(${dx * .06}px, ${dy * .06 - 2}px) scale(1.025)`, offset: .62,
+            { transform: `translate(${dx * .06}px, ${dy * .06 - 2}px) scale(1.025)`, offset: confirmImpactOffset,
                 easing: 'cubic-bezier(.22,.75,.3,1)' },
             { transform: 'translateY(1px) scale(.99)', offset: .84, easing: 'ease-out' },
             { transform: 'none', offset: 1 },
@@ -127,7 +129,7 @@ function moveCovers(section, before, settle = false) {
             { transform: 'none' },
         ];
         cover.animate(frames, {
-            duration: settle ? 440 : 210,
+            duration: settle ? confirmSnapDuration : 210,
             easing: 'cubic-bezier(.22,.7,.25,1)',
         });
     });
@@ -190,7 +192,8 @@ function revealEditor(section) {
 function confirmEffects(section) {
     if (!motion())
         return;
-    const dustDirections = [[-16, -11], [0, -18], [16, -11]];
+    const dustDirections = [[-30, -18], [-18, -30], [0, -25], [18, -30], [30, -18]];
+    const puffDirections = [[-28, -12], [0, -24], [28, -12]];
     section.querySelectorAll('.favorites-slot').forEach((slot, index) => {
         const cover = slot.querySelector('.favorites-cover:not(.favorites-empty)');
         if (!cover)
@@ -206,37 +209,37 @@ function confirmEffects(section) {
             { transform: 'translateX(-120%) skewX(-18deg)', opacity: .62, offset: .18 },
             { transform: 'translateX(180%) skewX(-18deg)', opacity: .4, offset: .82 },
             { transform: 'translateX(260%) skewX(-18deg)', opacity: 0 },
-        ], { duration: 320, delay: 300 + index * 48, easing: 'ease-in-out' })
+        ], { duration: 320, delay: 300 + index * 48, easing: 'ease-in-out', fill: 'both' })
             .onfinish = () => shine.remove();
         const impact = document.createElement('span');
         impact.className = 'favorites-impact';
         impact.setAttribute('aria-hidden', 'true');
         slot.append(impact);
-        let remaining = dustDirections.length + 2;
+        let remaining = dustDirections.length + puffDirections.length;
         const cleanup = () => {
             if (--remaining === 0)
                 impact.remove();
         };
-        const delay = 248;
-        for (const [dx, dy] of [[-18, -8], [18, -8]]) {
+        const delay = Math.round(confirmSnapDuration * confirmImpactOffset);
+        for (const [dx, dy] of puffDirections) {
             const puff = document.createElement('i');
             puff.className = 'favorites-impact-puff';
             impact.append(puff);
             puff.animate([
                 { transform: 'translate(-50%, -50%) scale(.35)', opacity: 0 },
-                { transform: 'translate(-50%, -50%) scale(1.05)', opacity: .34, offset: .25 },
-                { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.8)`, opacity: 0 },
-            ], { duration: 310, delay, easing: 'ease-out' }).onfinish = cleanup;
+                { transform: 'translate(-50%, -50%) scale(1.25)', opacity: .52, offset: .25 },
+                { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(2.1)`, opacity: 0 },
+            ], { duration: 320, delay, easing: 'ease-out' }).onfinish = cleanup;
         }
         dustDirections.forEach(([dx, dy], particleIndex) => {
             const dust = document.createElement('i');
             dust.className = 'favorites-impact-dust';
             impact.append(dust);
             dust.animate([
-                { transform: 'translate(-50%, -50%) scale(.35)', opacity: 0 },
-                { transform: 'translate(-50%, -50%) scale(1)', opacity: .76, offset: .2 },
-                { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.18)`, opacity: 0 },
-            ], { duration: 285 + particleIndex * 12, delay, easing: 'cubic-bezier(.12,.72,.25,1)' }).onfinish = cleanup;
+                { transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 },
+                { transform: 'translate(-50%, -50%) scale(1.15)', opacity: .94, offset: .2 },
+                { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.16)`, opacity: 0 },
+            ], { duration: 300 + particleIndex * 10, delay, easing: 'cubic-bezier(.12,.72,.25,1)' }).onfinish = cleanup;
         });
     });
 }

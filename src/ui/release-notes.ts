@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.17', 'Favorites Animation Polish', [
+    'Make the favorites impact burst clearer and keep the gleam hidden until its smooth sweep begins.',
+  ]],
   ['6.11.16', 'Favorites Confirmation Animation', [
     'Snap saved favorites into place with a brief dust burst and a soft gleam across the covers.',
   ]],

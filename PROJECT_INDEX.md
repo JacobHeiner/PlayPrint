@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.16 Favorites Confirmation Animation
+## Current release: V6.11.17 Favorites Animation Polish
+
+- The favorites impact burst uses five small dust pieces and three soft puffs per cover, timed to the cover snap. The staggered 320ms gleam sweep keeps its prior timing and is hidden off-cover until it starts.
+
+## Previous release: V6.11.16 Favorites Confirmation Animation
 
 - `src/ui/favorites.ts` keeps the existing favorite save and rerender flow, then plays one confirmation sequence: a short cover snap, small impact puffs and dust, and a staggered gleam sweep. All effects are omitted for reduced-motion preferences and clean themselves up after finishing.
 - `styles/profile-activity.css` contains the scoped gleam and dust appearance, with separate light-theme dust contrast.
