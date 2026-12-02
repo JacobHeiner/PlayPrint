@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.11.10 Privacy & Visibility Redesign
+## Current release: V6.11.11 Smarter New Reviews & Spoiler Protection
+
+- Additional review buttons count only unseen reviews in the active feed and respect the existing 48-hour grouping and per-feed acknowledgement. Expanded rows stay in the current feed presentation after acknowledgment.
+- `src/ui/spoilers.ts` stores viewer-specific reveal choices on the device. Shared review cards use the protected writing renderer in `src/ui/reviews.ts` and `src/ui/feed.ts`; missing spoiler flags remain disabled.
+- Review spoiler state travels with the existing saved review and public activity post. Existing activity rules still restrict edits to the post author.
+
+## Previous release: V6.11.10 Privacy & Visibility Redesign
 
 - The Privacy dialog uses one inline audience control per section and saves through the existing Firestore sharing paths.
 - An activity audience change stays in progress until the public and protected copies finish moving. An interrupted move can be resumed from Privacy.

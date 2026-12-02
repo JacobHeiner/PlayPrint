@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.11', 'Smarter New Reviews & Spoiler Protection', [
+            'Additional review alerts now count only reviews you have not seen, and expanded reviews keep their blue new review highlight until acknowledged.',
+            'Mark a written review as containing spoilers to hide it until a viewer chooses to reveal it.',
+            'Remember spoiler reviews you have already revealed on this device.',
+        ]],
     ['6.11.10', 'Privacy & Visibility Redesign', [
             'Choose Private, Friends, or Public with a single control beside each privacy setting.',
             'See who can view each section at a glance. Changes save as you select them.',

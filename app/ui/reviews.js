@@ -16,6 +16,7 @@ import { favoriteId } from '../domain/favorites.js';
 import { prioritySliders, priorityWheel } from './settings.js';
 import { navigateBrowserBack, ppMissing, render, sectionPage } from './shell.js';
 import { tierLists, v624name, v624transition, v6newDraft } from './tier-lists.js';
+import { protectedReviewContent, spoilerReviewKey, spoilerWasRevealed } from './spoilers.js';
 export const reviewView = { displayed: null, previousPrimaryIndex: null, reviewScroll: 0 };
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
@@ -65,6 +66,9 @@ export function rankPreview() {
 export function written(x) {
     return x.richNote ? cleanRich(x.richNote) : esc(x.note || '');
 }
+export function publishedWritten(x) {
+    return protectedReviewContent(spoilerReviewKey(x), x.containsSpoilers === true, written(x));
+}
 export function journalView() {
     return `<div class="journalPanel"><h3>Play Journal</h3>${pp64entries(gameKey(reviewSession.d))}<button data-64="journalnew" data-id="${esc(gameKey(reviewSession.d))}">＋ New Journal Entry</button></div>`;
 }
@@ -79,7 +83,7 @@ export function writing() {
         ['redo', ppIcon('redo')],
     ]
         .map(([c, l]) => `<button class="tag" data-format="${c}" aria-label="${c}">${l}</button>`)
-        .join('')}<button class="tag ppBook" data-a="journal" aria-label="Play Journal" aria-expanded="${journalState.journalOpen}">${ppIcon('book')}</button></div><div id="journalHost">${journalState.journalOpen ? journalView() : ''}</div><div id="richEditor" class="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Written review">${written(reviewSession.d)}</div>${btn('submitreview', 'Submit Review', 'primary')}${btn('draft', 'Save Draft')}${btn('discarddraft', 'Discard draft')}</div>`;
+        .join('')}<button class="tag ppBook" data-a="journal" aria-label="Play Journal" aria-expanded="${journalState.journalOpen}">${ppIcon('book')}</button></div><div id="journalHost">${journalState.journalOpen ? journalView() : ''}</div><div id="richEditor" class="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Written review">${written(reviewSession.d)}</div><div class="spoilerSetting"><span class="spoilerSettingText"><strong>🤫 Contains spoilers</strong><small>Hide your written review until revealed.</small></span><button type="button" class="spoilerToggle ${reviewSession.d.containsSpoilers === true ? 'on' : ''}" data-review-spoiler role="switch" aria-checked="${reviewSession.d.containsSpoilers === true}" aria-label="Contains spoilers"><span></span></button></div>${btn('submitreview', 'Submit Review', 'primary')}${btn('draft', 'Save Draft')}${btn('discarddraft', 'Discard draft')}</div>`;
 }
 export function saveDraft() {
     if (reviewSession.stage === 'summary' || reviewSession.stage === 'select' || !reviewSession.d.name)
@@ -270,7 +274,7 @@ export function lib() {
         ['name', 'Alphabetical'],
     ]
         .map(([v, t]) => `<option value="${v}" ${reviewLibrary.sort === v ? 'selected' : ''}>${t}</option>`)
-        .join('')}</select></span></div>${a.map((x, i) => `<article class="reviewentry"><button class="reviewrow" data-expandreview="${esc(x.id)}" aria-label="Open review">${reviewLibrary.sort === 'score' || reviewLibrary.sort === 'low' ? `<span class="reviewRank">${i + 1}</span>` : ''}<span class="reviewcover">${pp654Cover(gameKey(x), x.name)}</span><span class="reviewtitle"><strong>${gameTitle(gameKey(x), x.name)} ${favorites.some((f) => f.toLowerCase() === x.name.toLowerCase()) ? '<span style="color:#d85b78">♥</span>' : ''}</strong><small>${pp644date(x.saved)}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(score(x))}">${fmt(score(x))}</span></span><strong class="tierletter" style="color:${{ S: '#d6a72b', A: '#58a64c', B: '#b19a29', C: '#d28a38', D: '#d05c43', F: '#c84242', 'N/A': 'inherit' }[tier(score(x))] || 'inherit'}">${tier(score(x))}</strong><span>›</span></button>${pp679History(x)}${expandedReviews.has(x.id) ? `<div class="written">${written(x)}</div>${reviewDetails(x)}` : ''}</article>`).join('') || '<p class="muted">No reviews yet.</p>'}${btn('new', 'Review a game', 'primary')}</div>`;
+        .join('')}</select></span></div>${a.map((x, i) => `<article class="reviewentry"><button class="reviewrow" data-expandreview="${esc(x.id)}" aria-label="Open review">${reviewLibrary.sort === 'score' || reviewLibrary.sort === 'low' ? `<span class="reviewRank">${i + 1}</span>` : ''}<span class="reviewcover">${pp654Cover(gameKey(x), x.name)}</span><span class="reviewtitle"><strong>${gameTitle(gameKey(x), x.name)} ${favorites.some((f) => f.toLowerCase() === x.name.toLowerCase()) ? '<span style="color:#d85b78">♥</span>' : ''}</strong><small>${pp644date(x.saved)}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(score(x))}">${fmt(score(x))}</span></span><strong class="tierletter" style="color:${{ S: '#d6a72b', A: '#58a64c', B: '#b19a29', C: '#d28a38', D: '#d05c43', F: '#c84242', 'N/A': 'inherit' }[tier(score(x))] || 'inherit'}">${tier(score(x))}</strong><span>›</span></button>${pp679History(x)}${expandedReviews.has(x.id) ? `<div class="written">${publishedWritten(x)}</div>${reviewDetails(x)}` : ''}</article>`).join('') || '<p class="muted">No reviews yet.</p>'}${btn('new', 'Review a game', 'primary')}</div>`;
 }
 export function pointLabels() {
     let el = root.querySelector('#points');
@@ -694,6 +698,8 @@ let writtenListScroll = 0;
 let writtenId = null;
 let openedWrittenFromList = false;
 function writtenPreview(r) {
+    if (r.containsSpoilers === true && !spoilerWasRevealed(spoilerReviewKey(r)))
+        return '🤫 This review may contain spoilers';
     let t = document.createElement('template');
     t.innerHTML = written(r);
     return esc(t.content.textContent.replace(/\s+/g, ' ').trim());
@@ -704,7 +710,7 @@ export function writtenPage() {
         return sectionPage('Reviews', lib());
     let full = navigation.page === 'writtenfull' && r;
     return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-writtenback aria-label="Back">${ico('Back')}</button><h2>${full ? 'Written Review' : 'Written Reviews'}</h2></div><h3>${gameTitle(gameKey(x), x.name)}</h3>${full
-        ? `<div class="row"><small>${pp644date(r.saved)}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${written(r)}</div>${pp679History(r, true)}${writtenRows(x).length > 1 && !openedWrittenFromList ? `<button class="plain" data-writtenall>All written reviews</button>` : ''}`
+        ? `<div class="row"><small>${pp644date(r.saved)}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${publishedWritten(r)}</div>${pp679History(r, true)}${writtenRows(x).length > 1 && !openedWrittenFromList ? `<button class="plain" data-writtenall>All written reviews</button>` : ''}`
         : writtenRows(x)
             .map((r) => `<article class="reviewentry"><button class="reviewrow writtenRow" data-writtenid="${esc(r.id)}"><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong><span class="reviewtitle"><strong>${pp644date(r.saved)}</strong><small class="writtenPreview">${writtenPreview(r)}</small></span><span>›</span></button>${pp679History(r, false)}</article>`)
             .join('') || '<p class="muted">No written reviews yet.</p>'}</div>`;

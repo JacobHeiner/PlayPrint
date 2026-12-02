@@ -44,6 +44,16 @@ export function additionalFriendReviews(
   return groups;
 }
 
+export function filterUnseenAdditionalReviews(
+  groups: Map<string, ActivityPost[]>,
+  isUnseen: (post: ActivityPost) => boolean,
+) {
+  return new Map([...groups].flatMap(([author, rows]) => {
+    const unseen = rows.filter(isUnseen);
+    return unseen.length ? [[author, unseen] as const] : [];
+  }));
+}
+
 export function popularOrder(cutoff: number) {
   return (a: ActivityPost, b: ActivityPost) =>
     Number(b.time >= cutoff) - Number(a.time >= cutoff) ||

@@ -36,6 +36,7 @@ export interface ReviewDraft {
   detailDefault?: boolean;
   note: string;
   richNote?: string;
+  containsSpoilers?: boolean;
   reviewLayout?: 'guided' | 'expanded' | null;
   ppNewFlow?: boolean;
   quickBonus?: number;
@@ -108,6 +109,7 @@ export interface JournalEntry {
   title?: string;
   text?: string;
   note?: string;
+  containsSpoilers?: boolean;
   richNote?: string;
   rich?: string;
   color?: string;

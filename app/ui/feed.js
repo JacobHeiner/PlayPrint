@@ -14,7 +14,7 @@ import { esc, pp64ago, v61dialog } from './dom.js';
 import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
 import { pp645id } from './journal.js';
 import { pp64avatar, pp64profile, pp64word } from './profile.js';
-import { expandedReviews, fmt, lib, reviewDetails, ringReveal, scoreStyle, track, written, } from './reviews.js';
+import { expandedReviews, fmt, lib, reviewDetails, ringReveal, scoreStyle, track, publishedWritten, } from './reviews.js';
 import { navigateBrowserBack, render } from './shell.js';
 export const feedView = {};
 function val(key, review = reviewSession.d) {
@@ -133,7 +133,7 @@ export function pp656Card(x, expanded = false, history = false, footer = '', fee
             : pp645id(x)
         : 'public:' + x.authorId + ':' + (x.postId || x.gameId + ':' + x.time + ':' + x.type);
     pp656Posts.set(id, x);
-    let v = social({ id }), remote = community.reactionState?.(pp672PostKey(x)), likes = remote?.count ?? (v.likers || []).length, author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(publicDisplayName(x)), note = x.local && x.type === 'review' ? written(x) : esc(x.note || ''), game = esc(x.gameId || '');
+    let v = social({ id }), remote = community.reactionState?.(pp672PostKey(x)), likes = remote?.count ?? (v.likers || []).length, author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(publicDisplayName(x)), note = x.type === 'review' ? publishedWritten({ ...x, id: id }) : esc(x.note || ''), game = esc(x.gameId || '');
     return ('<article class="pp64post pp656card ' +
         (expanded ? 'pp665expanded' : 'pp665compact') +
         (!expanded && !history && highlightReview(x, id, feedTab) ? ' pp686new" data-686new="' + esc(id) : '') +
@@ -259,7 +259,7 @@ export function pp656Expanded() {
         : 'public:' + x.authorId + ':' + (x.postId || x.gameId + ':' + x.time + ':' + x.type);
     pp656Posts.set(id, x);
     const game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
-    const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', note = x.local ? written(x) : esc(x.note || '');
+    const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', note = publishedWritten({ ...x, id: id });
     return ('<div class="profileview profileScreen pp632review pp682public"><div class="sectionhead"><button class="profileback" data-656back aria-label="Back">' +
         ico('Back') +
         '</button><h2>Review Details</h2></div><div class="pp656head"><button class="pp656author" ' +

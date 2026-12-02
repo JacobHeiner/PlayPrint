@@ -224,6 +224,33 @@
   display: block;
   overflow: visible;
 }
+.spoilerPanel {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-height: 112px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 2px 0;
+  padding: 14px 12px !important;
+  border: 1px solid color-mix(in srgb, currentColor 8%, transparent) !important;
+  border-radius: 12px !important;
+  background: light-dark(#f0f1f3, #292a2d) !important;
+  box-shadow: none !important;
+  color: light-dark(#45484d, #e0e1e3) !important;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.spoilerPanel:active { transform: scale(.99); }
+.pp656note:has(.spoilerPanel) { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.spoilerPanel .spoilerEmoji { font-size: 1.25rem; line-height: 1.2; }
+.spoilerPanel strong { font-size: .9rem; font-weight: 650; }
+.spoilerPanel small { color: light-dark(#71757c, #a9adb4); font-size: .8rem; }
+.spoilerRevealedContent { min-width: 0; overflow-wrap: anywhere; }
 .pp656more {
   align-self: flex-end;
   padding: 2px !important;
@@ -822,8 +849,12 @@ html[data-theme='light'] .privacy-dialog {
   overflow-wrap: anywhere;
   transition: transform 150ms ease;
 }
+#pp652feed .feed-more-reviews-status {
+  cursor: default;
+  pointer-events: none;
+}
 
-#pp652feed .feed-more-reviews:active {
+#pp652feed button.feed-more-reviews:active {
   transform: scale(.97);
 }
 

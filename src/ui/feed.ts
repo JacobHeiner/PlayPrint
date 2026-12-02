@@ -56,7 +56,7 @@ import {
   ringReveal,
   scoreStyle,
   track,
-  written,
+  publishedWritten,
 } from './reviews.js';
 import { navigateBrowserBack, render } from './shell.js';
 
@@ -201,7 +201,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
     likes = remote?.count ?? (v.likers || []).length,
     author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
     name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(publicDisplayName(x)),
-    note = x.local && x.type === 'review' ? written(x) : esc(x.note || ''),
+    note = x.type === 'review' ? publishedWritten({ ...x, id: id! }) : esc(x.note || ''),
     game = esc(x.gameId || '');
   return (
     '<article class="pp64post pp656card ' +
@@ -344,7 +344,7 @@ export function pp656Expanded() {
   pp656Posts.set(id!, x);
   const game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
   const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
-    note = x.local ? written(x) : esc(x.note || '');
+    note = publishedWritten({ ...x, id: id! });
   return (
     '<div class="profileview profileScreen pp632review pp682public"><div class="sectionhead"><button class="profileback" data-656back aria-label="Back">' +
     ico('Back') +

@@ -1,4 +1,48 @@
 /* Expanded review component only */
+.spoilerSetting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0 16px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 12px;
+  text-align: left;
+}
+.spoilerSettingText {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.spoilerSettingText strong { font-size: .92rem; }
+.spoilerSettingText small { color: var(--muted, #888); font-size: .8rem; }
+.spoilerToggle {
+  flex: none;
+  width: 42px;
+  height: 25px;
+  min-width: 42px;
+  padding: 2px !important;
+  border: 0 !important;
+  border-radius: 99px !important;
+  background: color-mix(in srgb, currentColor 22%, transparent) !important;
+  box-shadow: none !important;
+  transition: background-color 180ms ease;
+}
+.spoilerToggle span {
+  display: block;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: light-dark(#fff, #e8e8e8);
+  box-shadow: 0 1px 3px #0004;
+  transition: transform 180ms ease;
+}
+.spoilerToggle.on { background: var(--themeAccent, #3478bb) !important; }
+.spoilerToggle.on span { transform: translateX(17px); }
+@media (prefers-reduced-motion: reduce) {
+  .spoilerToggle, .spoilerToggle span { transition: none; }
+}
 .expToggle {
   display: inline-flex !important;
   align-items: center;

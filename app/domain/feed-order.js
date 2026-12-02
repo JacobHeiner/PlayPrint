@@ -41,6 +41,12 @@ export function additionalFriendReviews(latest, older, now) {
     }
     return groups;
 }
+export function filterUnseenAdditionalReviews(groups, isUnseen) {
+    return new Map([...groups].flatMap(([author, rows]) => {
+        const unseen = rows.filter(isUnseen);
+        return unseen.length ? [[author, unseen]] : [];
+    }));
+}
 export function popularOrder(cutoff) {
     return (a, b) => Number(b.time >= cutoff) - Number(a.time >= cutoff) ||
         (b.feedLikes ?? 0) - (a.feedLikes ?? 0) || newest(a, b);

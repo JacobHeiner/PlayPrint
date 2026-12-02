@@ -1,6 +1,6 @@
 import type { ActivityPost } from '../domain/models.js';
 import { reviewWeek } from '../domain/feed-order.js';
-import { session } from '../services/runtime.js';
+import { community, session } from '../services/runtime.js';
 
 const minimumViewTime = 3_000;
 const seen = new Map<string, number>();
@@ -34,6 +34,13 @@ export function highlightReview(post: ActivityPost, id: string, tab?: string) {
   if (post.type !== 'review' || post.local || post.authorId === session.uid) return false;
   loadSeen();
   return post.time >= Date.now() - reviewWeek && !seen.has(id) && (!tab || !seen.has(tab + '|' + id));
+}
+
+export function isUnseenReview(post: ActivityPost, id: string, tab: string) {
+  if (post.type !== 'review' || post.local || post.authorId === session.uid ||
+      post.time < Date.now() - reviewWeek) return false;
+  loadSeen();
+  return !seen.has(id) && !seen.has(tab + '|' + id);
 }
 
 function saveSeen() {
@@ -105,6 +112,12 @@ export function clearViewedFeedHighlights(tab = activeTab) {
     card.removeAttribute('data-686new');
     if (visible.delete(key)) fading.push(...card.getAnimations().filter(animation =>
       animation instanceof CSSTransition && animation.transitionProperty === 'background-color'));
+  }
+  const feed = document.getElementById('pp652feed');
+  if (feed?.dataset.feedTab === tab && community.refreshFeed) {
+    const scroll = window.scrollY;
+    community.refreshFeed();
+    window.scrollTo({ top: scroll, behavior: 'instant' });
   }
   return fading;
 }

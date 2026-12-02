@@ -3,10 +3,10 @@ import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { additionalFriendReviews, friendsOrder, globalRecentReviews, newest } from '../domain/feed-order.js';
+import { additionalFriendReviews, filterUnseenAdditionalReviews, friendsOrder, globalRecentReviews, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
 import type { FeedTab } from './review-feeds.js';
-import { clearViewedFeedHighlights, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
+import { clearViewedFeedHighlights, isUnseenReview, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
 import type { ActivityPost, SavedReview } from '../domain/models.js';
 import { calculatedScore, personalAdjustment, score } from '../domain/scoring.js';
@@ -149,7 +149,7 @@ let contentObserver: IntersectionObserver | undefined;
 const applying = new Set<FeedTab>();
 interface RecentReviewPresentation {
   available: Map<string, ActivityPost[]>;
-  revealed: Map<string, Set<string>>;
+  expanded: Map<string, ActivityPost[]>;
 }
 const recentReviewPresentations = new Map<FeedTab, RecentReviewPresentation>();
 
@@ -242,26 +242,31 @@ function openPopularSort() {
 function recentReviewCards(tab: FeedTab, available: Map<string, ActivityPost[]>) {
   let presentation = recentReviewPresentations.get(tab);
   if (!presentation) {
-    presentation = { available, revealed: new Map() };
+    presentation = { available, expanded: new Map() };
     recentReviewPresentations.set(tab, presentation);
   }
   presentation.available = available;
-  const { revealed } = presentation;
-  const visibleGroups = new Map([...available].flatMap(([author, rows]) => {
-    const ids = revealed.get(author);
-    const shown = rows.filter(row => ids?.has(row.postId!));
-    return shown.length ? [[author, shown] as const] : [];
-  }));
+  const unseen = filterUnseenAdditionalReviews(available, row => isUnseenReview(row,
+    'public:' + row.authorId + ':' + row.postId, tab));
+  presentation.available = unseen;
+  const visibleGroups = new Map([...presentation.expanded].filter(([, rows]) => rows.length));
   return {
     revealedIds: [...visibleGroups.values()].flatMap(rows => rows.map(row => row.postId!)),
     card(row: ActivityPost) {
       const author = row.authorId!;
       const shown = visibleGroups.get(author) ?? [];
-      const count = (available.get(author)?.length ?? 0) - shown.length;
+      const shownIds = new Set(shown.map(review => review.postId));
+      const count = (unseen.get(author) ?? []).filter(review => !shownIds.has(review.postId)).length;
+      const shownUnseen = shown.filter(review => isUnseenReview(review,
+        'public:' + review.authorId + ':' + review.postId, tab)).length;
       const button = count ? '<button type="button" class="feed-more-reviews" data-more-reviews="' +
-        esc(author) + '">' + count + (count === 1 ? ' more review from ' : ' more reviews from ') +
+        esc(author) + '">See ' + count + (count === 1 ? ' more new review from ' : ' more new reviews from ') +
         '<span data-feed-review-author>' + esc(publicDisplayName(row)) + '</span></button>' : '';
+      const status = shownUnseen ? '<span class="feed-more-reviews feed-more-reviews-status" aria-live="polite">' +
+        shownUnseen + (shownUnseen === 1 ? ' new review from ' : ' new reviews from ') +
+        esc(publicDisplayName(row)) + '</span>' : '';
       return pp656Card(row, false, false, button, tab) +
+        status +
         (shown.length ? '<div data-revealed-reviews="' + esc(author) + '">' +
           shown.map(review => pp656Card(review, false, false, '', tab)).join('') + '</div>' : '');
     },
@@ -405,15 +410,14 @@ async function applyNewReviews() {
     if (caches.get(tab) !== cache) return;
     const acknowledged = accepted.get(tab) ?? new Set<string>();
     accepted.set(tab, acknowledged);
-    const revealed = recentReviewPresentations.get(tab)?.revealed;
     for (const row of additions) {
       const id = row.postId!;
       acknowledged.add(id);
       cache.rows.set(id, row);
-      if (revealed && row.authorId) {
-        const ids = revealed.get(row.authorId) ?? new Set<string>();
-        ids.add(id);
-        revealed.set(row.authorId, ids);
+      const expanded = recentReviewPresentations.get(tab)?.expanded;
+      if (expanded && row.authorId && expanded.has(row.authorId)) {
+        const rows = expanded.get(row.authorId)!;
+        if (!rows.some(item => item.postId === id)) rows.push(row);
       }
     }
     if (fading.length) await Promise.allSettled(fading.map(animation => animation.finished));
@@ -501,6 +505,7 @@ async function pp652Publish() {
         !deleted.has(x.id)).map(x => ({
         id: 'review:' + x.id, source: reviewsKey, type: 'review',
         name: x.name, time: x.saved, score: score(x), calculatedScore: calculatedScore(x), personalAdjustment: personalAdjustment(x), finalScore: score(x), note: x.note,
+        ...(x.containsSpoilers === true ? { containsSpoilers: true } : {}),
         action: 'posted a review', gameId: gameKey(x), breakdown: pp667Breakdown(x),
       })),
       ...pp64events().map(x => ({
@@ -729,11 +734,12 @@ function revealRecentReviews(button: HTMLButtonElement) {
   const reviews = presentation?.available.get(author);
   if (!presentation || !reviews) return;
   const cutoff = Date.now() - 48 * 60 * 60 * 1000;
-  const recent = reviews.filter(review => review.time >= cutoff);
+  const recent = reviews.filter(review => review.time >= cutoff && isUnseenReview(review,
+    'public:' + review.authorId + ':' + review.postId, pp655Tab));
   const scroll = window.scrollY;
   const restoreFocus = document.activeElement === button;
   const startHeight = button.getBoundingClientRect().height;
-  if (recent.length) presentation.revealed.set(author, new Set(recent.map(review => review.postId!)));
+  if (recent.length) presentation.expanded.set(author, [...recent]);
   pp652FeedRender();
   const group = [...list.querySelectorAll<HTMLElement>('[data-revealed-reviews]')]
     .find(element => element.dataset.revealedReviews === author);

@@ -16,6 +16,7 @@ import { animate, arrival, autoTimer, bars, collapseMotion, commitOverall, compl
 import { prefPreview, priorityWheel, refreshAppearance, refreshPreferencePanel, settingsState, toggleThemeDisclosure, } from './settings.js';
 import { navigateBrowserBack, ppMissing, render } from './shell.js';
 import { refreshBonus, tierLists, v625back, v625stash } from './tier-lists.js';
+import { revealSpoiler } from './spoilers.js';
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
 }
@@ -62,6 +63,42 @@ export function attachReviewEventHandlers() {
                 else
                     panel.setAttribute('inert', '');
             }
+            return;
+        }
+        if (b.hasAttribute('data-spoiler-reveal')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const id = b.dataset.spoilerReveal;
+            const content = revealSpoiler(id);
+            if (content === null)
+                return;
+            const panelHeight = b.getBoundingClientRect().height;
+            const panelTop = b.getBoundingClientRect().top;
+            const revealed = document.createElement('div');
+            revealed.className = 'spoilerRevealedContent';
+            revealed.innerHTML = content;
+            b.replaceWith(revealed);
+            const fullHeight = revealed.scrollHeight;
+            const topShift = revealed.getBoundingClientRect().top - panelTop;
+            if (topShift)
+                window.scrollBy({ top: topShift, behavior: 'instant' });
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches && fullHeight > panelHeight) {
+                revealed.style.height = panelHeight + 'px';
+                revealed.style.overflow = 'clip';
+                const animation = revealed.animate([{ height: panelHeight + 'px' }, { height: fullHeight + 'px' }], { duration: 250, easing: 'ease-out' });
+                animation.onfinish = () => {
+                    revealed.style.height = '';
+                    revealed.style.overflow = '';
+                };
+            }
+            return;
+        }
+        if (b.hasAttribute('data-review-spoiler')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            reviewSession.d.containsSpoilers = reviewSession.d.containsSpoilers !== true;
+            saveDraft();
+            sync();
             return;
         }
         if (reviewSession.busy)

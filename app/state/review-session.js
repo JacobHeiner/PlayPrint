@@ -17,6 +17,7 @@ function newDraft(profileWeights) {
         awards: {},
         cursor: [0, 0, 0],
         note: '',
+        containsSpoilers: false,
     };
 }
 export const reviewSession = {

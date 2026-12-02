@@ -194,7 +194,7 @@ service cloud.firestore {
       allow read: if true;
       function validPost() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','action','gameId','breakdown'])
+        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','containsSpoilers','action','gameId','breakdown'])
           && d.authorId == request.auth.uid
           && d.type in ['review','status']
           && d.name is string && d.name.size() <= 160
@@ -206,6 +206,7 @@ service cloud.firestore {
             && d.personalAdjustment is int && d.personalAdjustment >= -102 && d.personalAdjustment <= 100
             && d.finalScore is number && d.finalScore >= 0 && d.finalScore <= 102 && d.score == d.finalScore))
           && d.note is string && d.note.size() <= 5000
+          && (d.type != 'review' || d.get('containsSpoilers', false) is bool)
           && d.action is string && d.action.size() <= 80
           && d.gameId is string && d.gameId.size() <= 300
           && d.get('breakdown', {}) is map

@@ -31,6 +31,7 @@ function newDraft(profileWeights: number[]): ReviewDraft {
     awards: {},
     cursor: [0, 0, 0],
     note: '',
+    containsSpoilers: false,
   };
 }
 

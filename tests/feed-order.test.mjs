@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { additionalFriendReviews, friendsOrder, globalRecentReviews, newest, popularOrder, reviewWeek } from '../app/domain/feed-order.js';
+import { additionalFriendReviews, filterUnseenAdditionalReviews, friendsOrder, globalRecentReviews, newest, popularOrder, reviewWeek } from '../app/domain/feed-order.js';
 
 const review = (postId, authorId, time, feedLikes = 0) => ({ postId, authorId, time, feedLikes, type: 'review' });
 
@@ -76,4 +76,15 @@ test('Global groups distinct recent reviews and leaves older cards in chronologi
   const { primary, groups } = globalRecentReviews([old, extra, head, other, { ...extra }], now);
   assert.deepEqual(primary, [head, other, old]);
   assert.deepEqual(groups.get('a'), [extra]);
+});
+
+test('Additional review counts exclude acknowledged rows and omit empty groups', () => {
+  const rows = Array.from({ length: 8 }, (_, i) => review('review-' + i, 'anna', 100 - i));
+  const seen = new Set(rows.slice(0, 6).map(row => row.postId));
+  seen.add('seen');
+  const available = new Map([['anna', rows], ['bo', [review('seen', 'bo', 90)]]]);
+  const unseen = filterUnseenAdditionalReviews(available, row => !seen.has(row.postId));
+  assert.equal(unseen.get('anna').length, 2);
+  assert.equal(unseen.has('bo'), false);
+  assert.equal(filterUnseenAdditionalReviews(new Map([['anna', [rows[7]]]]), () => true).get('anna').length, 1);
 });
