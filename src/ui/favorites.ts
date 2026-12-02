@@ -18,7 +18,7 @@ let addedGame = false;
 
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const confirmSnapDuration = 440;
-const confirmImpactOffset = .62;
+const confirmSnapBounceOffset = .62;
 function hasGame(slots: FavoriteSlot[], candidate: Game) {
   return slots.some(favorite => {
     if (!favorite) return false;
@@ -129,7 +129,7 @@ function moveCovers(section: HTMLElement, before: ReturnType<typeof positions>, 
       { transform: `translate(${dx}px, ${dy}px) scale(.98)`, offset: 0 },
       { transform: `translate(${dx}px, ${dy + 2}px) scale(.965)`, offset: .14,
         easing: 'cubic-bezier(.08,.82,.18,1)' },
-      { transform: `translate(${dx * .06}px, ${dy * .06 - 2}px) scale(1.025)`, offset: confirmImpactOffset,
+      { transform: `translate(${dx * .06}px, ${dy * .06 - 2}px) scale(1.025)`, offset: confirmSnapBounceOffset,
         easing: 'cubic-bezier(.22,.75,.3,1)' },
       { transform: 'translateY(1px) scale(.99)', offset: .84, easing: 'ease-out' },
       { transform: 'none', offset: 1 },
@@ -202,10 +202,8 @@ function revealEditor(section: HTMLElement) {
   else reveal();
 }
 
-function confirmEffects(section: HTMLElement) {
+function confirmGleam(section: HTMLElement) {
   if (!motion()) return;
-  const dustDirections = [[-30, -18], [-18, -30], [0, -25], [18, -30], [30, -18]];
-  const puffDirections = [[-28, -12], [0, -24], [28, -12]];
   section.querySelectorAll<HTMLElement>('.favorites-slot').forEach((slot, index) => {
     const cover = slot.querySelector<HTMLElement>('.favorites-cover:not(.favorites-empty)');
     if (!cover) return;
@@ -223,36 +221,6 @@ function confirmEffects(section: HTMLElement) {
       { transform: 'translateX(260%) skewX(-18deg)', opacity: 0 },
     ], { duration: 320, delay: 300 + index * 48, easing: 'ease-in-out', fill: 'both' })
       .onfinish = () => shine.remove();
-
-    const impact = document.createElement('span');
-    impact.className = 'favorites-impact';
-    impact.setAttribute('aria-hidden', 'true');
-    slot.append(impact);
-    let remaining = dustDirections.length + puffDirections.length;
-    const cleanup = () => {
-      if (--remaining === 0) impact.remove();
-    };
-    const delay = Math.round(confirmSnapDuration * confirmImpactOffset);
-    for (const [dx, dy] of puffDirections) {
-      const puff = document.createElement('i');
-      puff.className = 'favorites-impact-puff';
-      impact.append(puff);
-      puff.animate([
-        { transform: 'translate(-50%, -50%) scale(.35)', opacity: 0 },
-        { transform: 'translate(-50%, -50%) scale(1.25)', opacity: .52, offset: .25 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(2.1)`, opacity: 0 },
-      ], { duration: 320, delay, easing: 'ease-out' }).onfinish = cleanup;
-    }
-    dustDirections.forEach(([dx, dy], particleIndex) => {
-      const dust = document.createElement('i');
-      dust.className = 'favorites-impact-dust';
-      impact.append(dust);
-      dust.animate([
-        { transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 },
-        { transform: 'translate(-50%, -50%) scale(1.15)', opacity: .94, offset: .2 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.16)`, opacity: 0 },
-      ], { duration: 300 + particleIndex * 10, delay, easing: 'cubic-bezier(.12,.72,.25,1)' }).onfinish = cleanup;
-    });
   });
 }
 
@@ -271,7 +239,7 @@ function confirm(section: HTMLElement) {
   refresh(section, 'confirm');
   section.querySelector<HTMLElement>('[data-favorite-edit]')?.focus({ preventScroll: true });
   revealGrid(section, false);
-  confirmEffects(section);
+  confirmGleam(section);
 }
 
 function animateSlot(section: HTMLElement, slot: number, selector: string, frames: Keyframe[]) {

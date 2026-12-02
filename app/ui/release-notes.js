@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.18', 'Favorites Confirmation Simplified', [
+            'Keep the satisfying cover snap and sweeping gleam while removing the dust and particle effects.',
+        ]],
     ['6.11.17', 'Favorites Animation Polish', [
             'Make the favorites impact burst clearer and keep the gleam hidden until its smooth sweep begins.',
         ]],

@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.17 Favorites Animation Polish
+## Current release: V6.11.18 Favorites Confirmation Simplified
+
+- The All-Time Favorites confirmation keeps its existing cover snap and sweeping gleam, without dust, smoke, or particle effects.
+
+## Previous release: V6.11.17 Favorites Animation Polish
 
 - The favorites impact burst uses five small dust pieces and three soft puffs per cover, timed to the cover snap. The staggered 320ms gleam sweep keeps its prior timing and is hidden off-cover until it starts.
 

@@ -12,12 +12,11 @@ test('favorites gleam stays hidden during its stagger delay and preserves the sw
   assert.match(favorites, /translateX\(260%\) skewX\(-18deg\).*opacity: 0/s);
 });
 
-test('favorites dust burst starts at the cover impact and remains brief', () => {
+test('favorites confirmation keeps its cover snap and has no particle effects', () => {
   assert.match(favorites, /const confirmSnapDuration = 440;/);
-  assert.match(favorites, /const confirmImpactOffset = \.62;/);
-  assert.match(favorites, /offset: confirmImpactOffset/);
-  assert.match(favorites, /const delay = Math\.round\(confirmSnapDuration \* confirmImpactOffset\);/);
-  assert.match(favorites, /const dustDirections = \[\[-30, -18\], \[-18, -30\], \[0, -25\], \[18, -30\], \[30, -18\]\];/);
-  assert.match(favorites, /const puffDirections = \[\[-28, -12\], \[0, -24\], \[28, -12\]\];/);
-  assert.match(favorites, /duration: 320, delay, easing: 'ease-out'/);
+  assert.match(favorites, /const confirmSnapBounceOffset = \.62;/);
+  assert.match(favorites, /offset: confirmSnapBounceOffset/);
+  assert.doesNotMatch(favorites, /favorites-impact|dustDirections|puffDirections|confirmEffects/);
+  assert.doesNotMatch(styles, /favorites-impact|impact-puff|impact-dust/);
+  assert.match(favorites, /confirmGleam\(section\);/);
 });
