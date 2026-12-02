@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.15', 'Loading Screen Refinements', [
+            'Show LOADING beneath the cartridge while content is on its way.',
+            'Keep the cartridge animation smooth when a loading screen refreshes.',
+        ]],
     ['6.11.14', 'Cartridge Loading Animation Timing', [
             'Start the cartridge loading animation just before its final bounce and insertion, while keeping the original animation loop and motion intact.',
         ]],

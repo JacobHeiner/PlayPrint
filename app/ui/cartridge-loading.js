@@ -61,14 +61,13 @@ export function cartridgeLoading(label = 'Loading') {
 </g>
 <g class="${keyframes}puffA" fill="#d5e3ef"><path d="M141 63C132 63 130 53 138 50C136 40 150 36 155 44C166 39 174 51 167 57C169 66 154 71 149 64Z"/></g>
 <g class="${keyframes}puffB" fill="#b4c7d9"><path d="M141 111C134 111 132 103 139 100C137 92 148 89 153 96C162 93 169 104 161 108C160 116 148 119 144 111Z"/></g>
-<text x="170" y="267" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="4" font-family="sans-serif" fill="#91a0b6">PLAYPRINT</text>
+<text x="170" y="267" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="4" font-family="sans-serif" fill="#91a0b6">LOADING</text>
 </svg></div>`;
 }
 /** Keep a still image of the loader for its short fade after its live SVG is removed. */
-export function prepareLoadingExit(active) {
+export function prepareLoadingExit(active, rect = active.getBoundingClientRect()) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches)
         return () => { };
-    const rect = active.getBoundingClientRect();
     const snapshot = active.cloneNode(true);
     snapshot.classList.add('pp6112loader-exit');
     snapshot.setAttribute('aria-hidden', 'true');

@@ -199,7 +199,7 @@ export function render(anim = '') {
     const loadingExits = [...root.querySelectorAll('.pp6112loader')].map(element => ({
         element,
         label: element.getAttribute('aria-label') || '',
-        finish: prepareLoadingExit(element),
+        rect: element.getBoundingClientRect(),
     }));
     let existing = new Set(root.querySelectorAll('.enter,.reveal,.profileScreen'));
     const priorHeading = root.querySelector('.ratingHeading[data-category]');
@@ -216,8 +216,10 @@ export function render(anim = '') {
         if (prior)
             next.replaceWith(prior);
     });
-    loadingExits.forEach(({ element, finish }) => { if (!element.isConnected)
-        finish(); });
+    loadingExits.forEach(({ element, rect }) => {
+        if (!element.isConnected)
+            prepareLoadingExit(element, rect)();
+    });
     syncBrowserRoute();
     const nextTab = root.querySelector('.shellnav button.active');
     if (previousTabRect && nextTab && previousTabName !== nextTab.dataset.shell &&

@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.14 Cartridge Loading Animation Timing
+## Current release: V6.11.15 Loading Screen Refinements
+
+- The shared cartridge loading SVG labels itself `LOADING`; typography, position, color, phase, and the 4.6-second loop are unchanged.
+- `src/ui/shell.ts` captures loader geometry before rerendering and only clones the SVG when that loader is actually removed. Retained loading elements keep their animation instance.
+
+## Previous release: V6.11.14 Cartridge Loading Animation Timing
 
 - `src/ui/cartridge-loading.ts` offsets every V3 animation element by the same 3.45 seconds within its original 4.6-second loop, so loading begins just before the cartridge's final bounce and insertion. Existing wind-line stagger remains intact.
 
