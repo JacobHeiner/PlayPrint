@@ -80,8 +80,11 @@ export function prepareLoadingExit(active) {
     snapshot.querySelectorAll('*').forEach(node => node.style.animationPlayState = 'paused');
     return () => {
         document.body.append(snapshot);
-        requestAnimationFrame(() => snapshot.classList.add('pp6112loader-faded'));
-        snapshot.addEventListener('transitionend', () => snapshot.remove(), { once: true });
+        const fade = snapshot.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 180,
+            easing: 'ease-out',
+        });
+        fade.addEventListener('finish', () => snapshot.remove(), { once: true });
     };
 }
 /** Replace content immediately while fading a frozen, non-animated snapshot of the old loader. */

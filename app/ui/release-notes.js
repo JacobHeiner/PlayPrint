@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.13', 'Cartridge Loading Polish', [
+            'Keep loading transitions smooth as content appears, and clear the animation as soon as its fade finishes.',
+        ]],
     ['6.11.12', 'Cartridge Loading Animation', [
             'See PlayPrint’s cartridge animation while the app, community feeds, profiles, or game reviews are loading without visible content.',
             'Loaded content appears as soon as it is ready, with a brief fade from the animation.',

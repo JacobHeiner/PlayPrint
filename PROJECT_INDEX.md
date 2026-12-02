@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.12 Cartridge Loading Animation
+## Current release: V6.11.13 Cartridge Loading Polish
+
+- Fade a paused image of the cartridge loading animation as new content appears, then remove it when the fade completes.
+
+## Previous release: V6.11.12 Cartridge Loading Animation
 
 - `src/ui/cartridge-loading.ts` contains the inline V3 SVG loading animation and its exact 4.6-second CSS keyframes. It is used on startup, empty community feeds, visitor profile loading, and game community reviews.
 - Loaded content replaces the animation immediately while a paused visual snapshot fades away. Reduced-motion settings show the cartridge seated without animation. Startup connection failures offer retry and guest access; feed and game review failures offer retry controls.
