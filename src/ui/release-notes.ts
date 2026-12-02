@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.16', 'Favorites Confirmation Animation', [
+    'Snap saved favorites into place with a brief dust burst and a soft gleam across the covers.',
+  ]],
   ['6.11.15', 'Loading Screen Refinements', [
     'Show LOADING beneath the cartridge while content is on its way.',
     'Keep the cartridge animation smooth when a loading screen refreshes.',

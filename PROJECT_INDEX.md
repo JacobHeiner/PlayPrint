@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.15 Loading Screen Refinements
+## Current release: V6.11.16 Favorites Confirmation Animation
+
+- `src/ui/favorites.ts` keeps the existing favorite save and rerender flow, then plays one confirmation sequence: a short cover snap, small impact puffs and dust, and a staggered gleam sweep. All effects are omitted for reduced-motion preferences and clean themselves up after finishing.
+- `styles/profile-activity.css` contains the scoped gleam and dust appearance, with separate light-theme dust contrast.
+
+## Previous release: V6.11.15 Loading Screen Refinements
 
 - The shared cartridge loading SVG labels itself `LOADING`; typography, position, color, phase, and the 4.6-second loop are unchanged.
 - `src/ui/shell.ts` captures loader geometry before rerendering and only clones the SVG when that loader is actually removed. Retained loading elements keep their animation instance.

@@ -1176,6 +1176,8 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
   position: relative;
 }
 .favorites-showcase .favorites-cover {
+  position: relative;
+  isolation: isolate;
   display: block;
   width: 100%;
   aspect-ratio: 5/8;
@@ -1305,23 +1307,56 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 .favorites-drag-ghost .pp654cover {
   box-shadow: 0 8px 24px #0006;
 }
-.favorites-sparkles {
+.favorites-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 9px;
+  z-index: 2;
+}
+.favorites-shine i {
+  position: absolute;
+  left: 0;
+  top: -15%;
+  width: 58%;
+  height: 130%;
+  background: linear-gradient(90deg, transparent, #fff2 24%, #fff9 50%, #fff2 76%, transparent);
+  filter: blur(.6px);
+}
+.favorites-impact {
   position: absolute;
   z-index: 3;
   inset: 0;
   pointer-events: none;
+  overflow: visible;
 }
-.favorites-sparkles i {
+.favorites-impact-puff,
+.favorites-impact-dust {
   position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--themeAccent);
-  box-shadow: 0 0 5px color-mix(in srgb, var(--themeAccent) 75%, transparent);
+  left: 50%;
+  top: 72%;
+  display: block;
+  pointer-events: none;
 }
-.favorites-sparkles i:nth-child(3n) {
-  width: 8px;
+.favorites-impact-puff {
+  width: 14px;
+  height: 10px;
+  border-radius: 50%;
+  background: #dce5ef66;
+  filter: blur(4px);
+}
+.favorites-impact-dust {
+  width: 4px;
   height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--themeAccent) 74%, white);
+  border-radius: 50%;
+  background: #e7edf5;
+  box-shadow: 0 0 4px #e7edf588;
+}
+html[data-theme='light'] .favorites-impact-puff {
+  background: #7a879633;
+}
+html[data-theme='light'] .favorites-impact-dust {
+  background: #748196;
+  box-shadow: 0 0 4px #74819666;
 }

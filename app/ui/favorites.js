@@ -114,11 +114,22 @@ function moveCovers(section, before, settle = false) {
         const dx = old.x - rect.x, dy = old.y - rect.y;
         if (!dx && !dy && !settle)
             return;
-        cover.animate([
+        const frames = settle ? [
+            { transform: `translate(${dx}px, ${dy}px) scale(.98)`, offset: 0 },
+            { transform: `translate(${dx}px, ${dy + 2}px) scale(.965)`, offset: .14,
+                easing: 'cubic-bezier(.08,.82,.18,1)' },
+            { transform: `translate(${dx * .06}px, ${dy * .06 - 2}px) scale(1.025)`, offset: .62,
+                easing: 'cubic-bezier(.22,.75,.3,1)' },
+            { transform: 'translateY(1px) scale(.99)', offset: .84, easing: 'ease-out' },
+            { transform: 'none', offset: 1 },
+        ] : [
             { transform: `translate(${dx}px, ${dy}px)` },
-            ...(settle ? [{ transform: 'translateY(-2px) scale(1.025)', offset: 0.8 }] : []),
             { transform: 'none' },
-        ], { duration: settle ? 360 : 210, easing: 'cubic-bezier(.22,.7,.25,1)' });
+        ];
+        cover.animate(frames, {
+            duration: settle ? 440 : 210,
+            easing: 'cubic-bezier(.22,.7,.25,1)',
+        });
     });
 }
 function refresh(section, transition = 'update') {
@@ -176,29 +187,58 @@ function revealEditor(section) {
     else
         reveal();
 }
-function sparkle(section) {
+function confirmEffects(section) {
     if (!motion())
         return;
-    const grid = section.querySelector('.favorites-grid');
-    const layer = document.createElement('div');
-    layer.className = 'favorites-sparkles';
-    layer.setAttribute('aria-hidden', 'true');
-    grid.append(layer);
-    for (let i = 0; i < 18; i++) {
-        const dot = document.createElement('i');
-        const angle = i * Math.PI * 2 / 18;
-        const dx = Math.cos(angle) * (39 + 10 * (i % 3));
-        const dy = Math.sin(angle) * (32 + 8 * (i % 3));
-        dot.style.left = `${12 + (i % 9) * 9.5}%`;
-        dot.style.top = i < 9 ? '25%' : '72%';
-        layer.append(dot);
-        dot.animate([
-            { transform: 'scale(.55)', opacity: 0 },
-            { transform: `translate(${dx * .3}px, ${dy * .3}px) scale(1.1)`, opacity: 1, offset: .18 },
-            { transform: `translate(${dx}px, ${dy}px) scale(.4)`, opacity: 0 },
-        ], { duration: 660 + 25 * (i % 3), delay: 80, fill: 'backwards', easing: 'ease-out' });
-    }
-    setTimeout(() => layer.remove(), 810);
+    const dustDirections = [[-16, -11], [0, -18], [16, -11]];
+    section.querySelectorAll('.favorites-slot').forEach((slot, index) => {
+        const cover = slot.querySelector('.favorites-cover:not(.favorites-empty)');
+        if (!cover)
+            return;
+        const shine = document.createElement('span');
+        shine.className = 'favorites-shine';
+        shine.setAttribute('aria-hidden', 'true');
+        shine.innerHTML = '<i></i>';
+        cover.append(shine);
+        const gleam = shine.firstElementChild;
+        gleam.animate([
+            { transform: 'translateX(-180%) skewX(-18deg)', opacity: 0 },
+            { transform: 'translateX(-120%) skewX(-18deg)', opacity: .62, offset: .18 },
+            { transform: 'translateX(180%) skewX(-18deg)', opacity: .4, offset: .82 },
+            { transform: 'translateX(260%) skewX(-18deg)', opacity: 0 },
+        ], { duration: 320, delay: 300 + index * 48, easing: 'ease-in-out' })
+            .onfinish = () => shine.remove();
+        const impact = document.createElement('span');
+        impact.className = 'favorites-impact';
+        impact.setAttribute('aria-hidden', 'true');
+        slot.append(impact);
+        let remaining = dustDirections.length + 2;
+        const cleanup = () => {
+            if (--remaining === 0)
+                impact.remove();
+        };
+        const delay = 248;
+        for (const [dx, dy] of [[-18, -8], [18, -8]]) {
+            const puff = document.createElement('i');
+            puff.className = 'favorites-impact-puff';
+            impact.append(puff);
+            puff.animate([
+                { transform: 'translate(-50%, -50%) scale(.35)', opacity: 0 },
+                { transform: 'translate(-50%, -50%) scale(1.05)', opacity: .34, offset: .25 },
+                { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.8)`, opacity: 0 },
+            ], { duration: 310, delay, easing: 'ease-out' }).onfinish = cleanup;
+        }
+        dustDirections.forEach(([dx, dy], particleIndex) => {
+            const dust = document.createElement('i');
+            dust.className = 'favorites-impact-dust';
+            impact.append(dust);
+            dust.animate([
+                { transform: 'translate(-50%, -50%) scale(.35)', opacity: 0 },
+                { transform: 'translate(-50%, -50%) scale(1)', opacity: .76, offset: .2 },
+                { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.18)`, opacity: 0 },
+            ], { duration: 285 + particleIndex * 12, delay, easing: 'cubic-bezier(.12,.72,.25,1)' }).onfinish = cleanup;
+        });
+    });
 }
 function confirm(section) {
     if (!draft)
@@ -217,7 +257,7 @@ function confirm(section) {
     refresh(section, 'confirm');
     section.querySelector('[data-favorite-edit]')?.focus({ preventScroll: true });
     revealGrid(section, false);
-    sparkle(section);
+    confirmEffects(section);
 }
 function animateSlot(section, slot, selector, frames) {
     if (motion())
