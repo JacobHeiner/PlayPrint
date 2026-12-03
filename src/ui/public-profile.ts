@@ -14,7 +14,7 @@ import { ico } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
-import { v6game, v6SharedRank, resetSharedRank, selectSharedRank } from './tier-lists.js';
+import { v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, selectSharedRank } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
 
@@ -246,7 +246,7 @@ function pp689Page() {
         const tierMessage = !pp689CanViewState(s, 'tierLists') ? friendsOnlyMessage('tierLists') :
           shared?.status === 'restricted' ? friendsOnlyMessage('tierLists') || 'This user’s tier lists are private.' : '';
         const rankingMessage = friendsOnlyMessage('reviews', 'Reviews');
-        body = loading ? `<div class="v6"><div class="v6tabs"><button class="on">Tier Lists</button><button>All Time Rankings</button><button>Category Rankings</button></div>${pp689Loading('Rankings')}</div>` :
+        body = loading ? `<div class="v6">${v6SharedRankLoading()}${pp689Loading('Rankings')}</div>` :
           (failed ? `<p class="muted">Unable to load rankings right now. ${pp689Retry('Rankings')}</p>` : '') +
           v6SharedRank(s.postsByType?.review || [], lists, tierMessage, rankingMessage);
       } else if (failed) body = '<p class="muted">Unable to load this section right now. ' + pp689Retry(pp689Section) + '</p>';
@@ -257,7 +257,8 @@ function pp689Page() {
       else {
         const content = shared.content;
         body =
-        (sharedSection === 'backlog' ? gameLinks(sharedGames(content.games)) :
+        (sharedSection === 'backlog' ? gameLinks(sharedGames(content.games)) : sharedSection === 'gameShelf' ?
+          v6SharedCollections(readSharedLists(content.lists)) :
           readSharedLists(content.lists).map(list => '<section><h3>' + esc(list.title) + '</h3>' +
             list.groups.map(group => (group.label ? '<h4>' + esc(group.label) + '</h4>' : '') +
               gameLinks(group.games)).join('') + '</section>').join('')) || '<p class="muted">Nothing has been added yet.</p>';

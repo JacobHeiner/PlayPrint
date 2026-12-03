@@ -209,6 +209,14 @@ const v6b = (a: string, t: string, on = false) => {
   return `<button data-v6="${esc(a)}" class="${on ? 'on' : ''}${n ? ' v623iconbtn' : ''}${stacked ? ' v623stack' : ''}">${n ? v623svg(n) + `<span>${t.replace(/^[▤♜▥ϟ⚙▣＋]\s*/, '')}</span>` : t}</button>`;
 };
 
+function v6modeTabs(mode: string, shared = false) {
+  return `<div class="v6tabs v623modes">${[
+    ['tier', 'Tier Lists', 'layers'],
+    ['all', shared ? 'All Time' : 'All Time Rankings', 'trophy'],
+    ['cat', shared ? 'Categories' : 'Category Rankings', 'chart'],
+  ].map(([value, label, icon]) => `<button ${shared ? 'data-689rankmode' : 'data-v6'}="${shared ? value : 'mode:' + value}" class="${mode === value ? 'on' : ''} v623iconbtn v623stack">${v623svg(icon)}<span>${label}</span></button>`).join('')}</div>`;
+}
+
 export const v6cover = (id: string, sel = false) => {
   const { name, url } = pp666Info(id);
   return `<div class="v6cover ${sel ? 'selected' : ''}"><span class="v623placeholder">${v623svg('gamepad')}<span>${gameTitle(id, name)}</span></span>${pp666Image(id, name, url)}${sel ? '<b class="v6check">✓</b>' : ''}</div>`;
@@ -255,7 +263,7 @@ function v6sharedRow(id: string, n: number | null, latestReviews: ReadonlyMap<st
 
 function v6tiers(a: TierRow[], custom = false, source?: TierList, publicPosts?: ReadonlyMap<string, ActivityPost>) {
   const scores = source ? new Map(a.map(row => [row.id, row.score])) : undefined;
-  return `<div class="v6tabs v6nav">${v624title ? `<h2 class="v624title">${esc(v624title)}</h2>` : ''}${Object.keys(
+  return `<div class="v6tabs v6nav v6tiernav">${v624title ? `<h2 class="v624title">${esc(v624title)}</h2>` : ''}${Object.keys(
     v6colors,
   )
     .map((t) => v6b('jump:' + t, `<b style="color:${v6colors[t]}">${t}</b>`))
@@ -332,7 +340,7 @@ export function v6Shelf() {
       ['colrank:tier', 'Tier List', 'M4 5h16M4 12h16M4 19h16'],
       ['colrank:custom', 'Tier Maker', 'M4 20L15 9M10 4l5-2 7 7-4 4z'],
     ]
-      .map(([a, n, p]) => v6b(a, pp64svg(p) + `<span>${n}</span>`))
+      .map(([a, n, p]) => `<button data-v6="${a}" class="v6shelfAction">${pp64svg(p)}<span>${n}</span></button>`)
       .join('')}</div><select data-v6select="sort">${[
       ['manual', 'Custom Order'],
       ['high', 'Highest Rated'],
@@ -810,15 +818,7 @@ export function v6Rank() {
     v6mode === 'tier'
       ? saved?.name || (v6col(v6scope) ? v6col(v6scope)!.name + ' Tier List' : 'My Reviewed Games Tier List')
       : '';
-  return `<div class="v6"><div class="v6tabs">${[
-    ['tier', 'Tier Lists'],
-    ['all', 'All Time Rankings'],
-    ['cat', 'Category Rankings'],
-  ]
-    .map(([k, n]) => v6b('mode:' + k, n, v6mode === k))
-    .join(
-      '',
-    )}</div>${v624scope()}${v6mode === 'tier' ? v6tiers(a) + `<button class="v624maker ${v625drafts.length ? 'v625resume' : ''}" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>${v625drafts.length ? 'Return to Tier' : 'Create New Tier'}</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+  return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? v6tiers(a) + `<button class="v624maker ${v625drafts.length ? 'v625resume' : ''}" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>${v625drafts.length ? 'Return to Tier' : 'Create New Tier'}</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
 }
 
 export function resetRankingsView() {
@@ -885,8 +885,7 @@ export function v6SharedRank(posts: ActivityPost[], lists: TierList[], tierMessa
     const existing = latestReviews.get(post.gameId);
     if (!existing || post.time > existing.time) latestReviews.set(post.gameId, post);
   }
-  const tabs = [['tier', 'Tier Lists'], ['all', 'All Time'], ['cat', 'Categories']];
-  const modeNav = `<div class="v6tabs">${tabs.map(([value, label]) => `<button data-689rankmode="${value}" class="${sharedRankMode === value ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+  const modeNav = v6modeTabs(sharedRankMode, true);
   if (sharedRankMode === 'tier') {
     const listNav = `<div class="v6tabs v624sources"><button data-689tierlist="auto" class="${sharedTierList === 'auto' ? 'on' : ''}">Automatic</button>${lists.map((list, index) => `<button data-689tierlist="${index}" class="${sharedTierList === String(index) ? 'on' : ''}">${esc(list.name)}</button>`).join('')}</div>`;
     const selected = sharedTierList === 'auto' ? undefined : lists[Number(sharedTierList)];
@@ -895,6 +894,18 @@ export function v6SharedRank(posts: ActivityPost[], lists: TierList[], tierMessa
   }
   const category = sharedRankMode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-689category>${groups.map((group, i) => `<option value="g${i}" ${sharedCategory === `g${i}` ? 'selected' : ''}>${esc(group.name)} Overall</option>${group.items.map((name, j) => `<option value="d${i}:${j}" ${sharedCategory === `d${i}:${j}` ? 'selected' : ''}>${esc(name)}</option>`).join('')}`).join('')}</select>` : '';
   return `<div class="v6">${modeNav}${category}${rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : rows.map((row, index) => `<div class="row"><span>${index + 1}</span><div style="flex:1">${v6sharedRow(row.id, row.score, latestReviews)}</div></div>`).join('') || '<p class="muted">No rated games for this selection.</p>'}</div>`;
+}
+
+export function v6SharedRankLoading() {
+  return `<div class="v6">${v6modeTabs('tier', true)}</div>`;
+}
+
+export function v6SharedCollections(lists: { title: string; groups: { label: string; games: string[] }[] }[]) {
+  const cards = lists.map(list => {
+    const games = [...new Set(list.groups.flatMap(group => group.games))];
+    return `<section class="v6box"><div class="v6sharedCollectionTitle"><h3>${esc(list.title)}</h3><small>${games.length} ${games.length === 1 ? 'game' : 'games'}</small></div><div class="v6grid v62collectiongrid">${games.map(id => `<button class="v6tile v6sharedGame" data-656game="${esc(id)}" data-name="${esc(v6game(id).name)}">${v6cover(id)}<span>${gameTitle(id, v6game(id).name)}</span></button>`).join('')}</div>${games.length ? '' : '<small class="muted">No games in this collection.</small>'}</section>`;
+  }).join('');
+  return `<div class="v6"><div class="v6shelves">${cards || '<p class="muted">Nothing has been added yet.</p>'}</div></div>`;
 }
 
 export function v624name() {

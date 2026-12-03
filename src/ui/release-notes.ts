@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.19', 'Rankings & GameShelf Polish', [
+    'Keep all six tier buttons in one compact row, with equal touch targets and the existing tier colors.',
+    'Keep rankings, category lists, and GameShelf collections aligned across your profile and other player profiles.',
+    'Fix collection toolbar icon alignment and keep rankings and collection screens within the screen width.',
+  ]],
   ['6.11.18', 'Favorites Confirmation Simplified', [
     'Keep the satisfying cover snap and sweeping gleam while removing the dust and particle effects.',
   ]],

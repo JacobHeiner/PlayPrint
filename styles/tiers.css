@@ -1,10 +1,24 @@
 .v6 {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   width: 100%;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+}
+.v6 > *,
+.v6tabs,
+.v6scope,
+.v6tier,
+.v6wide,
+.v6grid,
+.v6shelves,
+.v6box,
+.v6rankrow,
+.v6 .row {
+  min-width: 0;
+  max-width: 100%;
 }
 .v6 button,
 .v6 select,
@@ -38,6 +52,38 @@
   overflow-wrap: anywhere;
   line-height: 1.2;
 }
+.v6tabs.v6tiernav {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center;
+  width: 100%;
+  gap: 5px;
+}
+.v6tiernav > button {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  aspect-ratio: 1;
+  padding: 4px;
+  font-size: 14px;
+}
+.v6tiernav > .v624title {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.v6tabs.v623modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.v6tabs.v623modes > button {
+  min-width: 0;
+  min-height: 58px;
+  padding: 6px 4px;
+  font-size: 12px;
+}
 .v6scope {
   display: flex;
   min-width: 0;
@@ -51,6 +97,11 @@
 }
 .v6scope select {
   max-width: 45%;
+  min-width: 0;
+}
+.v6 > select {
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
 }
 .v6grid {
@@ -161,6 +212,31 @@
   background: #8882;
   padding: 7px;
   touch-action: pan-y;
+}
+.v6sharedCollectionTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.v6sharedCollectionTitle h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.v6sharedGame {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  text-align: center;
+}
+.v6sharedGame .v6cover {
+  width: 100%;
 }
 .v6rankrow .v6cover {
   width: 38px;

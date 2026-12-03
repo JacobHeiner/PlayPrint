@@ -940,6 +940,26 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 .pp642colbar {
   background: var(--pp646card) !important;
 }
+.pp642colbar .v6shelfAction {
+  min-width: 0;
+  min-height: 54px;
+  padding: 5px 2px !important;
+  gap: 4px;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+.pp642colbar .v6shelfAction span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.pp642colbar .v6shelfAction svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
 .pp645pinrow > [data-645pin] {
   background: transparent !important;
   border: 0 !important;

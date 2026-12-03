@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.18 Favorites Confirmation Simplified
+## Current release: V6.11.19 Rankings & GameShelf Polish
+
+- Keep all six tier jump buttons in one row and fix mobile content sizing across ranking and collection screens.
+- Use matching ranking tabs and shared collection cards on owner and visitor profiles. Collection toolbar actions retain their existing behavior with one aligned icon each.
+
+## Previous release: V6.11.18 Favorites Confirmation Simplified
 
 - The All-Time Favorites confirmation keeps its existing cover snap and sweeping gleam, without dust, smoke, or particle effects.
 
