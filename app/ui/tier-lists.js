@@ -217,7 +217,7 @@ function v6rankData() {
 }
 function v6row(id, n, drag = '', action = '') {
     let sc = v6score(id);
-    return `<div class="v6rankrow" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${action ? v6b(action, '✎') : ''}</div>`;
+    return `<div class="v6rankrow" ${drag ? `data-v6drag="${esc(id)}" data-v6zone="${drag}"` : ''}>${v6cover(id)}<strong>${gameTitle(id, v6game(id).name)}</strong>${num(n) ? `<span class="v6score" style="${scoreStyle(n)}">${fmt(n)}</span>` : ''}${action ? `<button class="pp642pencil" data-v6="${esc(action)}" aria-label="Change tier assignment">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3')}</button>` : ''}</div>`;
 }
 function v6sharedRow(id, n, latestReviews) {
     const post = latestReviews.get(id);
@@ -569,7 +569,8 @@ function v62start(e, x, y, id, touch) {
     const backlogHandle = e.target.closest('[data-656handle]');
     if (el.dataset.v6zone === 'backlog' && !backlogHandle)
         return;
-    let r = el.getBoundingClientRect();
+    const preview = tierGame ? el.querySelector('.v6cover') || el : el;
+    let r = preview.getBoundingClientRect();
     let h = (v6hold = { el, id: el.dataset.v6drag, zone: el.dataset.v6zone, x, y, cx: x, cy: y, r, pid: id, touch, angle: 0, goal: 0 });
     if (tierLists.v6draft && h.id) {
         const z = h.zone || '';
@@ -578,11 +579,11 @@ function v62start(e, x, y, id, touch) {
     h.timer = setTimeout(() => {
         if (v6hold !== h || !el.isConnected)
             return;
-        h.ghost = el.cloneNode(true);
+        h.ghost = preview.cloneNode(true);
         h.ghost.classList.add('v6ghost');
         h.ghost.inert = true;
         h.ghost.querySelector('details[open]')?.removeAttribute('open');
-        h.ghost.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${x - r.left}px ${y - r.top}px`;
+        h.ghost.style.cssText = `left:${x - r.width / 2}px;top:${y - r.height / 2}px;width:${r.width}px;height:${r.height}px;transform-origin:50% 50%`;
         document.body.append(h.ghost);
         el.style.opacity = '.2';
         root.classList.add('v6dragActive');
@@ -748,9 +749,10 @@ function v62end(cancel = false) {
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const destinationZone = h.dropTarget?.dataset.v6drop;
     const assignedAcrossZones = tierLists.v6tab === 'custom' && destinationZone && destinationZone !== h.zone;
-    if (assignedAcrossZones && dragGhost && releaseRect && el) {
+    const destinationCover = el?.querySelector('.v6cover') || el;
+    if (assignedAcrossZones && dragGhost && releaseRect && destinationCover) {
         const color = v6colors[destinationZone] || getComputedStyle(document.documentElement).getPropertyValue('--themeAccent').trim() || '#888';
-        v61animatePlacement(dragGhost, releaseRect, el, color);
+        v61animatePlacement(dragGhost, releaseRect, destinationCover, color);
     }
     else if (!reducedMotion) {
         el?.classList.add('v6flash');
@@ -1815,9 +1817,9 @@ export function attachFloatingTierActions() {
     (function () {
         function syncFloat() {
             let bar = document.querySelector('.pp631float');
-            const inEditor = navigation.page === 'section' && navigation.section === 'Rankings' && tierLists.v6tab === 'custom';
+            const inTierListArea = navigation.page === 'section' && navigation.section === 'Rankings' && v6mode === 'tier' && (tierLists.v6tab === 'auto' || tierLists.v6tab === 'saved');
             const showShare = navigation.page === 'section' && navigation.section === 'Rankings' && v6mode === 'tier' && tierLists.v6tab === 'auto' && !tierLists.v6pick;
-            const showReturn = !!v6activeSessionId && !inEditor && !tierLists.v6pick && v6saved.some(x => x.id === v6activeSessionId);
+            const showReturn = !!v6activeSessionId && inTierListArea && !tierLists.v6pick && v6saved.some(x => x.id === v6activeSessionId);
             if (!showShare && !showReturn) {
                 bar?.remove();
                 return;

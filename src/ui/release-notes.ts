@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.23', 'Tier List Interaction Polish', [
+    'Keep dragged game covers close to their original size throughout a move.',
+    'Show Return to Tier List only within the Tier Lists area when an editing session is active.',
+    'Use PlayPrint’s familiar pencil icon for changing a game’s tier.',
+  ]],
   ['6.11.22', 'Tier List Drag & Drop Polish', [
     'Keep the Add Games action clearly visible in both GameShelf and Tier List Maker, including when it is disabled.',
     'Keep every custom tier list in one library and preserve independent edits without Draft labels or duplicate finish copies.',

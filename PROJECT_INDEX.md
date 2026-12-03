@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.11.22 Tier List Drag & Drop Polish
+## Current release: V6.11.23 Tier List Interaction Polish
+
+- Keep the dragged tier-list preview at the source cover size and centered on the pointer while it moves.
+- Show Return to Tier List only within the automatic or custom Tier Lists navigation while a saved editing session is active.
+- Use PlayPrint’s shared pencil SVG for game tier reassignment controls.
+
+## Previous release: V6.11.22 Tier List Drag & Drop Polish
 
 - Keep Add Games clearly visible in the GameShelf and Tier List Maker selection bars in enabled and disabled states.
 - Keep all custom tier lists in one library without draft labels or finish-created duplicates. Legacy unfinished lists migrate into the library, with ambiguous conflicts retained as private recovered copies.
