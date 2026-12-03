@@ -1,6 +1,14 @@
 # PlayPrint project index
 
-## Current release: V6.11.20 GameShelf & Custom Tier Lists
+## Current release: V6.11.21 Independent Tier Lists & Autosave
+
+- Give every custom tier list its own ID, preserve parallel drafts, and resume the selected draft without replacing other lists.
+- Persist editor changes locally as they happen and debounce synchronization through the existing account preference store. Existing saved lists stay completed while they are edited.
+- Merge legacy draft and saved data by ID at startup. Identical overlap is deduplicated, while divergent offline copies are retained as recovered lists.
+- Render Add Games and Cancel outside the scrolling app content so both remain viewport-anchored in GameShelf and Tier List Maker. Reserve space after results and account for safe areas and the mobile keyboard.
+- Finish Editing moves a draft into the completed library; Clear List only clears the current list's games and assignments.
+
+## Previous release: V6.11.20 GameShelf & Custom Tier Lists
 
 - Present GameShelf collections with compact cover previews, and simplify collection actions.
 - Create custom tier lists from complete collections and browse saved lists with miniature previews.
@@ -82,7 +90,7 @@
 
 - `src/state/browser-history.ts` keeps meaningful PlayPrint screens in browser history, restores the current route after refresh, and preserves the browser’s normal exit behavior.
 - `src/ui/shell.ts` synchronizes route identity, open dialogs, review stage, selected game, visitor profile, scroll position, and tier list view state with browser history.
-- Review ratings and tier list drafts remain in the existing live session and persistence flows; history entries store navigation state only.
+- Review ratings and tier list state use the existing account preference persistence flow; history entries store navigation state only.
 
 ## Previous release context: V6.11.2 Stability and Design Restoration
 
