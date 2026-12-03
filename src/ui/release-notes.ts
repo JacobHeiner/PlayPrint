@@ -1,6 +1,12 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.27', 'Game Page Refinements', [
+    'Show a calm gray dash and Not Reviewed label when you have not reviewed a game yet.',
+    'Browse game community reviews from Friends or All Reviews, with the existing review interactions and loading behavior.',
+    'Add games to GameShelf collections from a clearer collection picker, or create a collection directly from the game page.',
+    'Find IGDB and future provider credits together in Settings.',
+  ]],
   ['6.11.26', 'Rankings Navigation Cleanup', [
     'Open Rankings on one combined Tier Lists library with the automatic reviewed-games list shown only once.',
     'Open Category Rankings directly from the library and return to the same list page with in-app and device back controls.',

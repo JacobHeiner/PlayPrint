@@ -1,5 +1,3 @@
-import { reactionOrder } from '../domain/popular-sort.js';
-import { rankableReactions } from '../services/review-popularity.js';
 import { coverUrl } from '../domain/game-metadata.js';
 import { scoreHistory } from '../domain/game-reviews.js';
 import { gameReviewsFor, personalGameScore, reviewsForGame } from '../services/game-reviews.js';
@@ -20,7 +18,7 @@ import { esc, pp644date, v61dialog } from './dom.js';
 import { pp656Card } from './feed.js';
 import { beginSharedReview, fmt, ringReveal, scoreStyle } from './reviews.js';
 import { navigateBrowserBack, pushNextBrowserRoute, render } from './shell.js';
-import { v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
+import { v623svg, v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
 import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js';
 let pp654Epoch = 0;
 let history = [];
@@ -54,8 +52,14 @@ export async function pp654Community() {
         if (mineButton)
             mineButton.textContent = 'View my reviews (' + mine.length + ')';
         if (personal) {
-            personal.textContent = rating === null ? 'N/A' : fmt(rating);
-            personal.style.cssText = rating === null ? '' : scoreStyle(rating);
+            personal.textContent = rating === null ? '–' : fmt(rating);
+            personal.classList.toggle('pp654unreviewed', rating === null);
+            personal.style.cssText = rating === null ? 'background:#9ca3af;color:#fff' : scoreStyle(rating);
+            const label = personalCard?.querySelector('.pp654notReviewed');
+            if (rating === null && !label)
+                personalCard?.querySelector('.score-card-chevron')?.insertAdjacentHTML('beforebegin', '<small class="pp654notReviewed">Not Reviewed</small>');
+            if (rating !== null)
+                personalCard?.querySelector('.pp654notReviewed')?.remove();
         }
         if (metadataGame && metadataGame.id !== game.id) {
             const details = document.querySelector('[data-game-details]');
@@ -77,19 +81,6 @@ export async function pp654Community() {
             scoreEl.style.cssText = average === undefined ? '' : scoreStyle(average);
         }
         let rows = tab === 'Friends' ? all.filter(row => socialState.following.has(row.authorId)) : all;
-        if (tab === 'Popular') {
-            try {
-                rows = (await rankableReactions(rows)).sort(reactionOrder);
-            }
-            catch {
-                if (el.isConnected && epoch === pp654Epoch) {
-                    replaceLoadingContent(el, '<p class="muted" role="alert">Unable to load community rankings.</p><button type="button" data-game-retry>Try again</button>');
-                }
-                return;
-            }
-            if (epoch !== pp654Epoch || !el.isConnected)
-                return;
-        }
         let shown = 20;
         const paint = () => {
             replaceLoadingContent(el, (rows.slice(0, shown).map(row => pp656Card(row)).join('') || '<p class="muted">No reviews here yet.</p>') +
@@ -255,16 +246,14 @@ export function attachGameCommunityActions() {
             render();
         }
         if (action === 'collection') {
-            let dlg = v61dialog('<h3>Add to Collection</h3>' +
-                v6collections
-                    .map((c) => '<button data-654col="' +
-                    esc(c.id) +
-                    '">' +
-                    esc(c.name) +
-                    (c.games.includes(game.id) ? ' ✓' : '') +
-                    '</button>')
-                    .join('') +
-                '<button data-newcol>New Collection</button><button data-close>Cancel</button>');
+            let dlg = v61dialog('<div class="pp654collectionHead"><h3>Add to Collection</h3><p>Choose a GameShelf collection</p></div>' +
+                '<div class="pp654collectionList">' + (v6collections.map((c) => '<button class="pp654collectionOption" data-654col="' + esc(c.id) + '" ' +
+                (c.games.includes(game.id) ? 'aria-pressed="true"' : 'aria-pressed="false"') + '>' +
+                v623svg('folder') + '<span>' + esc(c.name) + '</span><span class="pp654collectionMark" aria-hidden="true">' +
+                (c.games.includes(game.id) ? '✓' : '›') + '</span></button>').join('') || '<p class="pp654collectionEmpty">No collections yet. Create one to get started.</p>') +
+                '</div><div class="pp654collectionActions"><button class="pp64primary" data-newcol>' +
+                v623svg('plus') + '<span>Create Collection</span></button><button data-close>Cancel</button></div>');
+            dlg.classList.add('pp654collectionDialog');
             dlg.onclick = (ev) => {
                 let z = ev.target.closest('button');
                 if (!z)
@@ -272,12 +261,39 @@ export function attachGameCommunityActions() {
                 if (z.hasAttribute('data-close'))
                     dlg.close();
                 if (z.hasAttribute('data-newcol')) {
-                    let n = prompt('Collection name');
-                    if (!n?.trim())
-                        return;
-                    v6collections.push({ id: v6id(), name: n.trim(), games: [game.id] });
-                    v6save();
                     dlg.close();
+                    const create = v61dialog('<h3>New Collection</h3><p>Give your collection a name.</p>' +
+                        '<input data-654collection-name maxlength="80" placeholder="Collection name">' +
+                        '<div class="v626buttons"><button data-close>Cancel</button><button class="pp64primary" data-654collection-create disabled>Create Collection</button></div>');
+                    create.classList.add('pp64dialog', 'v624tip');
+                    const input = create.querySelector('[data-654collection-name]');
+                    const submit = create.querySelector('[data-654collection-create]');
+                    input.focus();
+                    input.oninput = () => { input.setCustomValidity(''); submit.disabled = !input.value.trim(); };
+                    input.onkeydown = (key) => { if (key.key === 'Enter' && !submit.disabled)
+                        submit.click(); };
+                    create.onclick = (click) => {
+                        const target = click.target.closest('button');
+                        if (!target)
+                            return;
+                        if (target.hasAttribute('data-close'))
+                            create.close();
+                        if (target.hasAttribute('data-654collection-create')) {
+                            const name = input.value.trim();
+                            if (!name || submit.disabled)
+                                return;
+                            if (v6collections.some((item) => item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
+                                input.setCustomValidity('A collection with this name already exists.');
+                                input.reportValidity();
+                                return;
+                            }
+                            submit.disabled = true;
+                            v6collections.push({ id: v6id(), name, games: [game.id] });
+                            v6save();
+                            create.close();
+                            render();
+                        }
+                    };
                 }
                 if (z.dataset['654col']) {
                     let c = v6col(z.dataset['654col']);
@@ -286,6 +302,7 @@ export function attachGameCommunityActions() {
                         v6save();
                     }
                     dlg.close();
+                    render();
                 }
             };
         }

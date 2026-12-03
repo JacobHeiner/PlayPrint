@@ -102,6 +102,20 @@ export function pp653Credit(full = false) {
             : 'Game data provided by ') +
         '<a href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a>.</p>');
 }
+export function pp653DataSources() {
+    const providers = [
+        {
+            name: 'IGDB',
+            description: 'Provides game information, artwork, release dates, and other game metadata.',
+            url: 'https://www.igdb.com/',
+        },
+    ];
+    return ('<section class="pp653sources"><h3>Data Sources &amp; Credits</h3>' +
+        '<p class="muted">Information and artwork in PlayPrint are supported by these sources.</p>' +
+        providers.map((provider) => '<article class="pp653sourceRow">' + ico('Collections') + '<div><strong>' + provider.name +
+            '</strong><p>' + provider.description + '</p><a href="' + provider.url +
+            '" target="_blank" rel="noopener noreferrer">Visit IGDB</a></div></article>').join('') + '</section>');
+}
 function pp653Info(n, full = false) {
     const m = pp653Meta.get(canonical(n));
     if (!m)

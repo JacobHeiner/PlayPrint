@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.26 Rankings Navigation Cleanup
+## Current release: V6.11.27 Game Page Refinements
+
+- Unreviewed game pages show a neutral dash and Not Reviewed label without changing scores.
+- Community reviews are divided into Friends and All Reviews. All Reviews retains the existing incremental loading and visibility filtering.
+- The game page collection selector lists only custom GameShelf collections and supports creating a collection with the current game already included.
+- Settings has a permanent Data Sources & Credits section for IGDB and future providers. Official IGDB attribution guidance calls for user-facing, visible static attribution; the Settings section retains this attribution.
+
+## Previous release: V6.11.26 Rankings Navigation Cleanup
 
 - Open Rankings directly on the unified tier list library for owners and visitors, including when there are no custom lists.
 - Place Create Tier List and Rank by Category actions above one pinned automatic list and the existing custom list previews.

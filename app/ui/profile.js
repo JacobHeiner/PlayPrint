@@ -1,7 +1,7 @@
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
 import { gameKey } from '../services/catalog.js';
-import { pp653Credit } from './game-search.js';
+import { pp653DataSources } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
@@ -258,7 +258,7 @@ export function profilePage() {
                 v624tipSetting() +
                 '<button class="plain" data-privacy-info>Privacy</button>' +
                 pp651Logout() +
-                pp653Credit(true)
+                pp653DataSources()
             : navigation.section === 'Statistics'
                 ? pp670Stats()
                 : navigation.section === 'Playprint'

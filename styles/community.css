@@ -279,6 +279,78 @@
 .pp656scores strong {
   display: block;
 }
+.pp654notReviewed {
+  color: inherit;
+  opacity: 0.62;
+  font-size: 10px;
+  line-height: 1.1;
+  margin-top: -2px;
+}
+.pp654collectionDialog {
+  box-sizing: border-box;
+  width: min(92vw, 460px);
+  height: min(78dvh, 620px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.pp654collectionHead {
+  flex: none;
+  padding: 20px 20px 8px;
+}
+.pp654collectionHead h3 { margin: 0 0 4px; }
+.pp654collectionHead p { margin: 0; font-size: 13px; opacity: .68; }
+.pp654collectionList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px;
+}
+.v61dialog .pp654collectionOption {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pp631text) 5%, var(--pp631dialog));
+}
+.pp654collectionOption .v623icon { width: 20px; height: 20px; flex: none; opacity: .78; }
+.pp654collectionOption > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pp654collectionMark { font-size: 18px; opacity: .7; }
+.v61dialog .pp654collectionOption[aria-pressed="true"] { border-color: var(--themeAccent, #00bfae); }
+.pp654collectionEmpty { padding: 20px 8px; text-align: center; opacity: .68; }
+.pp654collectionActions {
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid #8884;
+  background: var(--pp631dialog);
+}
+.pp654collectionActions button { width: 100%; min-height: 44px; margin: 0; }
+.pp654collectionActions [data-newcol] { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.pp654collectionActions .v623icon { width: 18px; height: 18px; }
+.pp653sources {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #8884;
+  border-radius: 14px;
+}
+.pp653sources h3 { margin: 0 0 4px; }
+.pp653sources > p { margin: 0 0 14px; font-size: 13px; }
+.pp653sourceRow { display: flex; align-items: flex-start; gap: 12px; }
+.pp653sourceRow > svg { width: 22px; height: 22px; flex: none; opacity: .75; }
+.pp653sourceRow p { margin: 4px 0; font-size: 13px; }
+.pp653sourceRow a { color: var(--accent, #00bfae); font-size: 13px; }
 .pp657bell {
   display: inline-grid !important;
   place-items: center;

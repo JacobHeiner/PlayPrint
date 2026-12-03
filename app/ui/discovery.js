@@ -211,10 +211,11 @@ export function pp654GamePage() {
         gamePlatforms(m) +
         '</div></div></div><div class="pp656scores pp665scores">' +
         '<button type="button" data-654action="personal-score"' + (mine.length ? '' : ' disabled') +
-        '>Personal score <strong id="pp656personalscore" style="' +
-        (personal === null ? '' : scoreStyle(personal)) + '">' +
-        (personal === null ? 'N/A' : fmt(personal)) +
-        '</strong><span class="score-card-chevron" aria-hidden="true">›</span></button>' +
+        '>Personal score <strong id="pp656personalscore" class="' + (personal === null ? 'pp654unreviewed' : '') + '" style="' +
+        (personal === null ? 'background:#9ca3af;color:#fff' : scoreStyle(personal)) + '">' +
+        (personal === null ? '–' : fmt(personal)) +
+        '</strong>' + (personal === null ? '<small class="pp654notReviewed">Not Reviewed</small>' : '') +
+        '<span class="score-card-chevron" aria-hidden="true">›</span></button>' +
         '<button type="button" data-665history aria-haspopup="dialog" disabled>Community score <strong id="pp656communityscore">…</strong>' +
         '<span class="score-card-chevron" aria-hidden="true">›</span></button></div><div class="pp654actions">' +
         [
@@ -234,15 +235,14 @@ export function pp654GamePage() {
         '</div><button class="plain pp662mine" data-654action="mine">View my reviews (' +
         mine.length +
         ')</button>' +
-        (m ? pp653Credit() : '') +
         '<h3>Community Reviews</h3><div class="pp64tabs">' +
-        ['Friends', 'Popular', 'Global']
+        [['Friends', 'Friends'], ['Global', 'All Reviews']]
             .map((t) => '<button data-654tab="' +
-            t +
+            t[0] +
             '" class="' +
-            (t === navigation.pp654Tab ? 'chosen' : '') +
+            (t[0] === navigation.pp654Tab ? 'chosen' : '') +
             '">' +
-            t +
+            t[1] +
             '</button>')
             .join('') +
         '</div><div id="pp654community">' + cartridgeLoading('Loading community reviews') + '</div></div>');
