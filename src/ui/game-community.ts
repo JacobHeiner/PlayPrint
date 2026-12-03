@@ -1,6 +1,7 @@
 import { coverUrl } from '../domain/game-metadata.js';
 import { scoreHistory } from '../domain/game-reviews.js';
 import { gameReviewsFor, personalGameScore, reviewsForGame } from '../services/game-reviews.js';
+import { loadFriendGameActivity, type FriendGameActivity } from '../services/friend-game-activity.js';
 import { score } from '../domain/scoring.js';
 import { gate, scope } from '../services/auth.js';
 import { gameFor, pp660Register } from '../services/catalog.js';
@@ -26,6 +27,44 @@ let pp654Epoch = 0;
 let history: ReturnType<typeof scoreHistory> = [];
 let gameIds: string[] | undefined;
 
+function friendStatusName(status: FriendGameActivity['status']) {
+  return ({ Playing: 'Currently Playing', Paused: 'Paused', Completed: 'Recently Completed', Stopped: 'Stopped' })[status];
+}
+
+function friendStatusIcon(status: FriendGameActivity['status']) {
+  const shapes: Record<FriendGameActivity['status'], string> = {
+    Playing: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
+    Paused: '<path d="M8 5v14M16 5v14"/>',
+    Completed: '<path d="m5 12 4 4L19 6"/>',
+    Stopped: '<path d="M6 6h12v12H6z" fill="currentColor" stroke="none"/>',
+  };
+  return `<span class="pp9friendStatus pp9friendStatus-${status.toLowerCase()}" aria-hidden="true"><svg viewBox="0 0 24 24">${shapes[status]}</svg></span>`;
+}
+
+function friendActivitySection(rows: FriendGameActivity[]) {
+  if (!rows.length) return '';
+  return '<section class="pp9friendActivity" aria-label="Friend Activity"><div class="pp9friendHeading"><h3>Friend Activity</h3>' +
+    '<small>' + rows.length + (rows.length === 1 ? ' friend' : ' friends') + '</small></div><div class="pp9friendRail" aria-label="Friends playing this game">' +
+    rows.map(row => `<button type="button" class="pp9friendButton" data-pp9friend="${esc(row.uid)}" data-status="${esc(row.status)}" data-name="${esc(row.name)}" data-time="${row.time ?? ''}" aria-label="${esc(row.name)}, ${esc(friendStatusName(row.status))}" aria-haspopup="dialog"><span class="pp9friendAvatar">${row.avatar}</span>${friendStatusIcon(row.status)}</button>`).join('') +
+    '</div></section>';
+}
+
+function openFriendActivity(button: HTMLButtonElement) {
+  const status = button.dataset.status as FriendGameActivity['status'];
+  if (!['Playing', 'Paused', 'Completed', 'Stopped'].includes(status)) return;
+  const avatar = button.querySelector<HTMLElement>('.pp64avatar')?.outerHTML || '';
+  const time = Number(button.dataset.time);
+  const date = Number.isFinite(time) && time > 0 ? '<small class="pp9friendDate">Updated ' + esc(pp644date(time)) + '</small>' : '';
+  const dialog = v61dialog('<div class="pp9friendPopupAvatar">' + avatar + '</div><h3>' + esc(button.dataset.name || 'Player') +
+    '</h3><div class="pp9friendPopupStatus">' + friendStatusIcon(status) + '<span>' + esc(friendStatusName(status)) + '</span></div>' +
+    date + '<button class="pp64primary pp9viewProfile" data-651open="' + esc(button.dataset.pp9friend || '') + '">View Profile</button><button data-close>Close</button>');
+  dialog.classList.add('pp64dialog', 'pp9friendDialog');
+  dialog.onclick = event => {
+    if ((event.target as HTMLElement).closest('[data-close]')) dialog.close();
+    if ((event.target as HTMLElement).closest('[data-651open]')) dialog.close();
+  };
+}
+
 export async function pp654Community() {
   const el = document.querySelector<HTMLElement>('#pp654community');
   const game = navigation.pp654Game;
@@ -39,9 +78,14 @@ export async function pp654Community() {
   const historyButton = document.querySelector<HTMLButtonElement>('[data-665history]');
   if (historyButton) historyButton.disabled = true;
   try {
-    const { ids, metadataGame, posts: all } = await reviewsForGame(game);
+    const { ids, metadataGame, posts: all, statusPosts } = await reviewsForGame(game);
     if (epoch !== pp654Epoch || !el.isConnected) return;
     gameIds = ids;
+    void loadFriendGameActivity(ids, statusPosts).then(rows => {
+      if (epoch !== pp654Epoch || !el.isConnected) return;
+      const section = document.getElementById('pp654friendActivity');
+      if (section) section.innerHTML = friendActivitySection(rows);
+    }).catch(error => console.warn('Friend game activity unavailable', error));
     const mine = gameReviewsFor(game, reviewLibrary.library, ids);
     const rating = personalGameScore(mine);
     const personal = document.getElementById('pp656personalscore');
@@ -95,6 +139,33 @@ export async function pp654Community() {
 }
 
 export function attachGameCommunityActions() {
+  let friendGesture: { pointerId: number; x: number; y: number; rail: Element; moved: boolean } | null = null;
+  document.addEventListener('pointerdown', event => {
+    const rail = (event.target as Element).closest('.pp9friendRail');
+    friendGesture = rail && event.isPrimary ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, rail, moved: false } : null;
+  }, true);
+  document.addEventListener('pointermove', event => {
+    if (!friendGesture || event.pointerId !== friendGesture.pointerId) return;
+    if (Math.hypot(event.clientX - friendGesture.x, event.clientY - friendGesture.y) > 10) friendGesture.moved = true;
+  }, true);
+  const clearFriendGesture = () => window.setTimeout(() => { friendGesture = null; }, 0);
+  document.addEventListener('pointerup', clearFriendGesture, true);
+  document.addEventListener('pointercancel', clearFriendGesture, true);
+  document.addEventListener('click', event => {
+    const target = event.target as Element;
+    const railButton = target.closest<HTMLButtonElement>('.pp9friendButton');
+    if (friendGesture?.moved && railButton && friendGesture.rail.contains(railButton)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      friendGesture = null;
+      return;
+    }
+    friendGesture = null;
+    if (!railButton) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openFriendActivity(railButton);
+  }, true);
   document.addEventListener('click', event => {
     if (!(event.target as Element).closest('[data-game-retry]')) return;
     const el = document.querySelector<HTMLElement>('#pp654community');

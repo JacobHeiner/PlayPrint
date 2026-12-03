@@ -279,6 +279,78 @@
 .pp656scores strong {
   display: block;
 }
+.pp9friendActivity {
+  margin: 14px 0 18px;
+}
+.pp9friendHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.pp9friendHeading h3 { margin: 0; }
+.pp9friendHeading small { font-size: 12px; opacity: .62; }
+.pp9friendRail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+  padding: 8px 6px 7px;
+}
+.pp9friendRail::-webkit-scrollbar { display: none; }
+.pp9friendButton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 50px;
+  min-width: 48px;
+  padding: 2px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 50%;
+  background: transparent !important;
+  color: inherit;
+}
+.pp9friendButton:focus-visible { outline: 2px solid var(--accent, #00bfae); outline-offset: 2px; }
+.pp9friendAvatar, .pp9friendAvatar .pp64avatar {
+  display: block;
+  width: 42px;
+  height: 42px;
+}
+.pp9friendAvatar .pp64avatar { border: 1px solid #8885; }
+.pp9friendStatus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 19px;
+  height: 19px;
+  border: 2px solid var(--pp631dialog, #292929);
+  border-radius: 50%;
+  color: white;
+}
+.pp9friendStatus svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pp9friendStatus-playing { background: #25834b; box-shadow: 0 0 7px #25834b99; }
+.pp9friendStatus-paused { background: #b58a30; }
+.pp9friendStatus-completed { background: #3478bb; }
+.pp9friendStatus-stopped { background: #c74b4b; }
+.pp9friendPopupAvatar { display: grid; place-items: center; margin: 4px auto 12px; }
+.pp9friendPopupAvatar .pp64avatar { width: 72px; height: 72px; }
+.pp9friendDialog h3 { margin: 0 0 12px; }
+.pp9friendPopupStatus { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 8px 0; }
+.pp9friendPopupStatus .pp9friendStatus { position: static; flex: none; border-color: transparent; }
+.pp9friendDate { display: block; margin: 8px 0 12px; opacity: .65; font-size: 12px; }
+.v61dialog .pp9viewProfile { display: block; width: 100%; margin: 14px 0 6px; }
 .pp654notReviewed {
   color: inherit;
   opacity: 0.62;
@@ -365,16 +437,7 @@
 .pp635version {
   padding: 4px 7px !important;
   min-width: 0 !important;
-  font-size: 11px !important;
-  white-space: nowrap;
-}
-.pp635version small {
-  display: block;
-  font-size: 9px;
-}
-.pp657notice {
-  text-align: center;
-  animation: pp657in 0.3s ease-out;
+  font-size: 11…44 tokens truncated…se-out;
 }
 .pp657notice [data-657item] {
   display: block;

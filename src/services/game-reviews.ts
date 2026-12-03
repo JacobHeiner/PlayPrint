@@ -25,6 +25,7 @@ export function personalGameScore(reviews: SavedReview[]) {
 export interface GameReviews {
   ids: string[];
   posts: ActivityPost[];
+  statusPosts: ActivityPost[];
   metadataGame?: Game;
 }
 
@@ -55,12 +56,14 @@ export function reviewsForGame(game: Game) {
       }
     }
     const posts = new Map<string, ActivityPost>();
+    const statusPosts = new Map<string, ActivityPost>();
     for (let i = 0; i < ids.length; i += 30) {
       const byGame = fs.query(publicFeed, fs.where('gameId', 'in', ids.slice(i, i + 30)), fs.orderBy(fs.documentId()));
       let page = await fs.getDocsFromServer(fs.query(byGame, fs.limit(pageSize)));
       for (;;) {
         for (const doc of page.docs) {
           const post = activityPost(doc);
+          if (post.type === 'status' && post.authorId && Number.isFinite(post.time)) statusPosts.set(doc.id, post);
           if (post.type === 'review' && typeof post.score === 'number' && Number.isFinite(post.score) &&
               post.score >= 0 && post.score <= 102 && Number.isFinite(post.time)) posts.set(doc.id, post);
         }
@@ -70,7 +73,12 @@ export function reviewsForGame(game: Game) {
     }
     const metadataGame = candidates.find(candidate => candidate.id.startsWith('igdb:') &&
       ids.includes(candidate.id) && candidate.meta);
-    return { ids, metadataGame, posts: [...posts.values()].sort((a, b) => b.time - a.time || (a.postId ?? '').localeCompare(b.postId ?? '')) };
+    return {
+      ids,
+      metadataGame,
+      posts: [...posts.values()].sort((a, b) => b.time - a.time || (a.postId ?? '').localeCompare(b.postId ?? '')),
+      statusPosts: [...statusPosts.values()],
+    };
   })();
   const entry = { request, expires: Infinity };
   cache.set(key, entry);

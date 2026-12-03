@@ -294,7 +294,7 @@ export function pp654GamePage() {
     '</div><button class="plain pp662mine" data-654action="mine">View my reviews (' +
     mine.length +
     ')</button>' +
-    '<h3>Community Reviews</h3><div class="pp64tabs">' +
+    '<div id="pp654friendActivity"></div><h3>Community Reviews</h3><div class="pp64tabs">' +
     [['Friends', 'Friends'], ['Global', 'All Reviews']]
       .map(
         (t) =>
