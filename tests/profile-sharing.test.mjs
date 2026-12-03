@@ -30,6 +30,18 @@ test('shared tier list data retains all assigned games and excludes draft-only g
   assert.equal(JSON.stringify(shared).includes('draft-only'), false);
 });
 
+test('migrated private tier lists remain excluded from profile sharing', () => {
+  const shared = sharedLists('tierLists', [
+    { id: 'legacy-private', name: 'Private progress', _legacyPrivate: true, tiers: { S: ['private-game'] } },
+    { id: 'normal', name: 'Shared list', tiers: { A: ['shared-game'] } },
+  ]);
+  assert.deepEqual(readSharedLists(shared), [{
+    title: 'Shared list',
+    groups: [{ label: 'A', games: ['shared-game'] }],
+  }]);
+  assert.equal(JSON.stringify(shared).includes('private-game'), false);
+});
+
 test('shared Game Shelf collections retain all games for visitor views', () => {
   const shared = sharedLists('gameShelf', [{ name: 'Co-op', games: ['game-a', { id: 'game-b' }] }]);
   assert.deepEqual(readSharedLists(shared), [{ title: 'Co-op', groups: [{ label: '', games: ['game-a', 'game-b'] }] }]);

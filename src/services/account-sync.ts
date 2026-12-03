@@ -70,7 +70,7 @@ function pp680Backup(k: string, v: string | null | undefined) {
   if (v !== null) localStorage.setItem(pp680Local(k) + '.backup.' + Date.now(), v!);
 }
 
-function pp680MergeTierLists(baseRaw: string | null, localRaw: string | null, remoteRaw: string | null, drafts: boolean) {
+function pp680MergeTierLists(baseRaw: string | null, localRaw: string | null, remoteRaw: string | null) {
   const parse = (raw: string | null) => {
     try {
       const value = JSON.parse(raw || '[]');
@@ -93,7 +93,7 @@ function pp680MergeTierLists(baseRaw: string | null, localRaw: string | null, re
     } else if (JSON.stringify(l) !== JSON.stringify(r) && l) {
       const recovered = JSON.parse(JSON.stringify(l)) as { id: string; name?: string };
       recovered.id = `${id}-recovered-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      recovered.name = `${recovered.name || 'Untitled Tier List'} (${drafts ? 'Recovered Draft' : 'Recovered Copy'})`;
+      recovered.name = `${recovered.name || 'Untitled Tier List'} (Recovered Copy)`;
       result.set(recovered.id, recovered);
     }
   }
@@ -127,7 +127,7 @@ export async function pp680Prepare(u: Account | null) {
         if (local !== null && local !== v && local !== base) {
           pp680Backup(k, local);
           if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts') {
-            const merged = pp680MergeTierLists(base, local, v, k === 'playprint.tierDrafts');
+            const merged = pp680MergeTierLists(base, local, v);
             localStorage.setItem(pp680Local(k), merged);
             if (merged !== v) pp680Pending.set(k, merged);
             localStorage.setItem(pp680Local(k) + '.syncBase', v);
@@ -215,7 +215,7 @@ async function pp680Flush(k: string) {
       if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
       else if (k === 'playprint.seenTips' || k === deletedKey) v = pp681Merge(current, requested!);
       else if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts')
-        v = pp680MergeTierLists(base || null, requested!, current, k === 'playprint.tierDrafts');
+        v = pp680MergeTierLists(base || null, requested!, current);
       else if (current !== base && current !== v) throw Error('Cloud conflict');
       if (k === IGDB_CATALOG_KEY && new TextEncoder().encode(v).length > 850000)
         throw Error('Catalog exceeds cloud document size');

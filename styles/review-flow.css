@@ -28,6 +28,12 @@
   background: #268b4e;
   overflow: hidden;
 }
+.pp631float .v624return {
+  background: #268b4e;
+}
+.pp631float button[hidden] {
+  display: none;
+}
 .pp631share {
   background: #3478c8;
 }

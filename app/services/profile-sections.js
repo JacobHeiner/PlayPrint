@@ -38,6 +38,8 @@ export function sharedLists(name, value) {
     if (!Array.isArray(value))
         return [];
     return value.flatMap(entry => {
+        if (name === 'tierLists' && entry?._legacyPrivate === true)
+            return [];
         if (typeof entry?.name !== 'string')
             return [];
         const title = entry.name.slice(0, 160);

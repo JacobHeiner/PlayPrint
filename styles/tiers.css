@@ -257,6 +257,41 @@
   display: grid;
   gap: 7px;
 }
+.v6poolDrop {
+  min-height: 48px;
+  padding: 2px;
+  border-radius: 9px;
+  transition: background-color 140ms ease, outline-color 140ms ease;
+}
+.v6drop-active {
+  outline: 2px solid color-mix(in srgb, var(--themeAccent, #00dcc3) 70%, transparent);
+  background-color: color-mix(in srgb, var(--themeAccent, #00dcc3) 9%, transparent);
+}
+.v6drop-insert {
+  position: relative;
+}
+.v6drop-insert[data-drop-after='false']::before,
+.v6drop-insert[data-drop-after='true']::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: -5px;
+  right: -5px;
+  top: -5px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--themeAccent, #00dcc3);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--themeAccent, #00dcc3) 65%, transparent);
+  pointer-events: none;
+}
+.v6drop-insert[data-drop-after='true']::after {
+  top: auto;
+  bottom: -5px;
+}
+.v6dragActive,
+.v6dragActive * {
+  cursor: grabbing !important;
+}
 .v6dragging [data-v6drag] {
   opacity: 0.55;
   transform: scale(0.97);

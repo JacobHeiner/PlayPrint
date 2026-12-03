@@ -18,6 +18,9 @@ interface TierDrag {
   timer?: number;
   ghost?: HTMLElement;
   target?: HTMLElement;
+  dropTarget?: HTMLElement;
+  insertIndex?: number;
+  originIndex?: number;
   raf?: number;
 }
 
@@ -200,7 +203,6 @@ const v623map: Record<string, string> = {
   'tab:auto': 'zap',
   'tab:custom': 'sliders',
   'tab:saved': 'bookmark',
-  savelist: 'save',
   finishlist: 'save',
   newlist: 'fileplus',
   addcustom: 'plus',
@@ -239,13 +241,11 @@ function v61tierPreview(list: TierList) {
   }).join('')}${pool.length > 3 ? `<small>+${pool.length - 3}</small>` : ''}</div></div>` : ''}</div>`;
 }
 
-function v61listCard(list: TierList, draft = false) {
+function v61listCard(list: TierList) {
   const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
-  const action = draft ? `draft:${list.id}` : `listdetail:${list.id}`;
-  const management = draft
-    ? `<button class="v61cardMenu" data-v625delete="${esc(list.id)}" aria-label="Delete draft">${pp64svg('M5 12h.1M12 12h.1M19 12h.1')}</button>`
-    : v6b('listmenu:' + list.id, '<svg aria-label="More options" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>');
-  return `<article class="v61listCard"><button class="v61listOpen" data-v6="${esc(action)}">${v61tierPreview(list)}<strong>${esc(list.name || 'Untitled Tier List')}</strong><small>${count} ${count === 1 ? 'game' : 'games'}${draft ? '<span class="v61draftBadge">Draft</span>' : ''}</small></button>${management}</article>`;
+  const action = `listdetail:${list.id}`;
+  const management = v6b('listmenu:' + list.id, '<svg aria-label="More options" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>');
+  return `<article class="v61listCard"><button class="v61listOpen" data-v6="${esc(action)}">${v61tierPreview(list)}<strong>${esc(list.name || 'Untitled Tier List')}</strong><small>${count} ${count === 1 ? 'game' : 'games'}</small></button>${management}</article>`;
 }
 
 function v6modeTabs(mode: string, shared = false) {
@@ -448,6 +448,47 @@ function v61place(id: string, t: string) {
   v6save();
 }
 
+function v61animatePlacement(ghost: HTMLElement, from: DOMRect, dest: HTMLElement, color: string) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    ghost.remove();
+    return;
+  }
+  const q = dest.getBoundingClientRect();
+  ghost.classList.add('v6ghost');
+  Object.assign(ghost.style, {
+    left: from.left + 'px',
+    top: from.top + 'px',
+    width: from.width + 'px',
+    height: from.height + 'px',
+    transform: 'none',
+  });
+  document.body.append(ghost);
+  ghost.animate(
+    [
+      { transform: 'scale(1)' },
+      { transform: `translate(${q.left - from.left}px,${q.top - from.top}px) scale(.8)` },
+    ],
+    { duration: 480, easing: 'cubic-bezier(.2,.8,.3,1)' },
+  ).onfinish = () => {
+    ghost.remove();
+    dest.classList.add('v6flash');
+    for (let i = 0; i < 18; i++) {
+      let p = document.createElement('i');
+      p.className = 'v61particle';
+      p.style.cssText = `left:${Math.max(10, Math.min(innerWidth - 10, q.left + q.width / 2))}px;top:${Math.max(10, Math.min(innerHeight - 10, q.top + q.height / 2))}px;background:${color}`;
+      document.body.append(p);
+      let a = (i * Math.PI) / 9;
+      p.animate(
+        [
+          { transform: 'translate(0,0)', opacity: 1 },
+          { transform: `translate(${Math.cos(a) * 130}px,${Math.sin(a) * 130}px)`, opacity: 0 },
+        ],
+        { duration: 500 },
+      ).onfinish = () => p.remove();
+    }
+  };
+}
+
 function v61assign(id: string, b: HTMLElement) {
   let source = b.closest<HTMLElement>('.v6rankrow,.v6tile')?.querySelector<HTMLElement>('.v6cover') || b;
   let r = source.getBoundingClientRect(),
@@ -467,40 +508,8 @@ function v61assign(id: string, b: HTMLElement) {
     let dest = [...root.querySelectorAll<HTMLElement>('[data-v6drag]')].find(
       (x) => x.dataset.v6drag === id && x.dataset.v6zone === t,
     );
-    if (!dest || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let q = dest.getBoundingClientRect();
-    ghost.classList.add('v6ghost');
-    Object.assign(ghost.style, {
-      left: r.left + 'px',
-      top: r.top + 'px',
-      width: r.width + 'px',
-      height: r.height + 'px',
-    });
-    document.body.append(ghost);
-    ghost.animate(
-      [
-        { transform: 'scale(1)' },
-        { transform: `translate(${q.left - r.left}px,${q.top - r.top}px) scale(.8)` },
-      ],
-      { duration: 480, easing: 'cubic-bezier(.2,.8,.3,1)' },
-    ).onfinish = () => {
-      ghost.remove();
-      dest.classList.add('v6flash');
-      for (let i = 0; i < 18; i++) {
-        let p = document.createElement('i');
-        p.className = 'v61particle';
-        p.style.cssText = `left:${Math.max(10, Math.min(innerWidth - 10, q.left + q.width / 2))}px;top:${Math.max(10, Math.min(innerHeight - 10, q.top + q.height / 2))}px;background:${v6colors[t]}`;
-        document.body.append(p);
-        let a = (i * Math.PI) / 9;
-        p.animate(
-          [
-            { transform: 'translate(0,0)', opacity: 1 },
-            { transform: `translate(${Math.cos(a) * 130}px,${Math.sin(a) * 130}px)`, opacity: 0 },
-          ],
-          { duration: 500 },
-        ).onfinish = () => p.remove();
-      }
-    };
+    if (!dest) return;
+    v61animatePlacement(ghost, r, dest, v6colors[t]);
   };
 }
 
@@ -554,6 +563,7 @@ function v61menu(id: string) {
     if (a === 'Edit') {
       v625stash();
       tierLists.v6draft = JSON.parse(JSON.stringify(x));
+      v6activeSessionId = id;
       tierLists.v61editing = false;
       tierLists.v6tab = 'custom';
       v6libraryViewId = '';
@@ -568,6 +578,10 @@ function v61menu(id: string) {
       c.querySelector<HTMLElement>('[data-cancel]')!.onclick = () => c.close();
       c.querySelector<HTMLElement>('[data-delete]')!.onclick = () => {
         v6saved = v6saved.filter((y) => y.id !== id);
+        if (v6activeSessionId === id) {
+          v6activeSessionId = '';
+          tierLists.v6draft = null;
+        }
         v6save();
         c.close();
         v6refresh();
@@ -672,24 +686,17 @@ let oldCount: number;
 // Touch uses non-passive touch events so scrolling remains native until pickup.
 function v62start(e: TouchEvent | PointerEvent, x: number, y: number, id: number, touch: boolean) {
   let el = (e.target as HTMLElement).closest<HTMLElement>('[data-v6drag]');
-  if (!el || (e.target as HTMLElement).closest<HTMLElement>('[data-v6^="assign:"]') || v6hold) return;
+  const assignButton = (e.target as HTMLElement).closest<HTMLElement>('[data-v6^="assign:"]');
+  const tierGame = el?.dataset.v6zone === 'pool' || !!v6colors[el?.dataset.v6zone || ''];
+  if (!el || (assignButton && !tierGame) || v6hold) return;
   const backlogHandle = (e.target as HTMLElement).closest<HTMLElement>('[data-656handle]');
   if (el.dataset.v6zone === 'backlog' && !backlogHandle) return;
   let r = el.getBoundingClientRect();
-  let h: TierDrag = (v6hold = {
-    el,
-    id: el.dataset.v6drag,
-    zone: el.dataset.v6zone,
-    x,
-    y,
-    cx: x,
-    cy: y,
-    r,
-    pid: id,
-    touch,
-    angle: 0,
-    goal: 0,
-  });
+  let h: TierDrag = (v6hold = { el, id: el.dataset.v6drag, zone: el.dataset.v6zone, x, y, cx: x, cy: y, r, pid: id, touch, angle: 0, goal: 0 });
+  if (tierLists.v6draft && h.id) {
+    const z = h.zone || '';
+    h.originIndex = z === 'pool' ? tierLists.v6draft.pool.indexOf(h.id) : tierLists.v6draft.tiers[z]?.indexOf(h.id);
+  }
   h.timer = setTimeout(() => {
     if (v6hold !== h || !el.isConnected) return;
     h.ghost = el.cloneNode(true) as HTMLElement;
@@ -699,13 +706,11 @@ function v62start(e: TouchEvent | PointerEvent, x: number, y: number, id: number
     h.ghost.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;transform-origin:${x - r.left}px ${y - r.top}px`;
     document.body.append(h.ghost);
     el.style.opacity = '.2';
-    if (!touch)
-      try {
-        (backlogHandle || el).setPointerCapture(id);
-      } catch {}
+    root.classList.add('v6dragActive');
+    if (!touch) try { (backlogHandle || el).setPointerCapture(id); } catch {}
     navigator.vibrate?.(15);
     v62frame(h);
-  }, 350);
+  }, 400);
 }
 
 function v62frame(h: TierDrag) {
@@ -713,25 +718,61 @@ function v62frame(h: TierDrag) {
   h.angle += (h.goal - h.angle) * 0.25;
   h.goal *= 0.82;
   h.ghost.style.transform = `translate(${h.cx - h.x}px,${h.cy - h.y}px) rotate(${h.angle}deg) scale(1.05)`;
-  let dy = h.cy < 65 ? -9 : h.cy > innerHeight - 95 ? 9 : 0;
-  if (dy) window.scrollBy(0, dy);
-  let candidates = [...root.querySelectorAll<HTMLElement>('[data-v6drag]')].filter(
-    (el) => el.dataset.v6zone === h.zone,
-  );
-  let target = document.elementFromPoint(h.cx, h.cy)?.closest<HTMLElement>('[data-v6drag]');
-  if (target && target !== h.el && target.dataset.v6zone === h.zone && target !== h.target) {
-    h.target = target;
-    let from = candidates.indexOf(h.el),
-      to = candidates.indexOf(target);
-    candidates.forEach((el, i) => {
-      el.style.transition = 'transform 160ms ease';
-      el.style.transform =
-        i !== from && i >= Math.min(from, to) && i <= Math.max(from, to)
-          ? h.zone === 'collection'
-            ? `translateX(${from < to ? -12 : 12}px)`
-            : `translateY(${from < to ? -8 : 8}px)`
+
+  const nav = root.querySelector<HTMLElement>('.bottomnav,.bottomNav,.v6nav');
+  const bottomSafe = Math.max(96, (nav?.getBoundingClientRect().height || 58) + 28);
+  const edge = 78;
+  let speed = 0;
+  if (h.cy < edge) speed = -Math.ceil(12 * Math.pow((edge - h.cy) / edge, 2));
+  else if (h.cy > innerHeight - bottomSafe) {
+    const range = Math.max(42, bottomSafe);
+    speed = Math.ceil(12 * Math.pow((h.cy - (innerHeight - bottomSafe)) / range, 2));
+  }
+  if (speed) window.scrollBy(0, speed);
+
+  const isCustomEditor = tierLists.v6tab === 'custom' && !!tierLists.v6draft;
+  if (isCustomEditor && !['collection', 'shelves', 'backlog'].includes(h.zone || '')) {
+    const under = document.elementFromPoint(h.cx, h.cy) as HTMLElement | null;
+    const item = under?.closest<HTMLElement>('[data-v6drag]');
+    const tier = under?.closest<HTMLElement>('.v6tier');
+    const drop = item?.closest<HTMLElement>('[data-v6drop]') || under?.closest<HTMLElement>('[data-v6drop]') || tier?.querySelector<HTMLElement>('[data-v6drop]');
+    const zone = drop?.dataset.v6drop;
+    const validZone = zone === 'pool' || (!!zone && !!v6colors[zone]);
+    const candidates = validZone
+      ? [...root.querySelectorAll<HTMLElement>(`[data-v6drag][data-v6zone="${zone}"]`)].filter(el => el !== h.el)
+      : [];
+    root.querySelectorAll<HTMLElement>('.v6drop-active,.v6drop-insert').forEach(el => el.classList.remove('v6drop-active','v6drop-insert'));
+    h.dropTarget = undefined;
+    h.target = undefined;
+    h.insertIndex = undefined;
+    if (validZone && drop) {
+      h.dropTarget = drop;
+      h.target = item && item.dataset.v6zone === zone && item !== h.el ? item : undefined;
+      drop.classList.add('v6drop-active');
+      if (h.target) {
+        const rect = h.target.getBoundingClientRect();
+        const horizontal = matchMedia('(min-width:760px), (orientation:landscape) and (min-width:600px)').matches;
+        const nearRow = Math.abs(h.cy - (rect.top + rect.height / 2)) < rect.height / 2;
+        const after = horizontal && nearRow ? h.cx > rect.left + rect.width / 2 : h.cy > rect.top + rect.height / 2;
+        h.target.dataset.dropAfter = after ? 'true' : 'false';
+        h.target.classList.add('v6drop-insert');
+        const index = candidates.indexOf(h.target);
+        h.insertIndex = Math.max(0, index + (after ? 1 : 0));
+      } else h.insertIndex = item === h.el ? Math.max(0, h.originIndex || 0) : candidates.length;
+    }
+  } else {
+    const candidates = [...root.querySelectorAll<HTMLElement>('[data-v6drag]')].filter(el => el.dataset.v6zone === h.zone);
+    let target = document.elementFromPoint(h.cx, h.cy)?.closest<HTMLElement>('[data-v6drag]');
+    if (target && target !== h.el && target.dataset.v6zone === h.zone && target !== h.target) {
+      h.target = target;
+      let from = candidates.indexOf(h.el), to = candidates.indexOf(target);
+      candidates.forEach((el, i) => {
+        el.style.transition = 'transform 160ms ease';
+        el.style.transform = i !== from && i >= Math.min(from, to) && i <= Math.max(from, to)
+          ? h.zone === 'collection' ? `translateX(${from < to ? -12 : 12}px)` : `translateY(${from < to ? -8 : 8}px)`
           : '';
-    });
+      });
+    }
   }
   h.raf = requestAnimationFrame(() => v62frame(h));
 }
@@ -747,10 +788,7 @@ function v62move(e: TouchEvent | PointerEvent, x: number, y: number) {
     return;
   }
   if (e.cancelable) e.preventDefault();
-  h.goal = Math.max(
-    -9,
-    Math.min(9, ((h.x - h.r.left) / h.r.width - 0.5) * (y - h.cy) * 0.8 - (x - h.cx) * 0.15),
-  );
+  h.goal = Math.max(-9, Math.min(9, ((h.x - h.r.left) / h.r.width - 0.5) * (y - h.cy) * 0.8 - (x - h.cx) * 0.15));
   h.cx = x;
   h.cy = y;
 }
@@ -761,13 +799,19 @@ function v62end(cancel = false) {
   v6hold = null;
   clearTimeout(h.timer);
   cancelAnimationFrame(h.raf!);
-  if (!h.ghost) return;
-  h.ghost.remove();
+  const dragGhost = h.ghost;
+  const releaseRect = dragGhost?.getBoundingClientRect();
+  h.ghost?.remove();
   h.el.style.opacity = '';
-  root.querySelectorAll<HTMLElement>('[data-v6drag]').forEach((x) => {
+  root.classList.remove('v6dragActive');
+  root.querySelectorAll<HTMLElement>('[data-v6drag]').forEach(x => {
     x.style.transform = '';
     x.style.transition = '';
+    x.classList.remove('v6drop-insert');
+    delete x.dataset.dropAfter;
   });
+  root.querySelectorAll<HTMLElement>('[data-v6drop]').forEach(x => x.classList.remove('v6drop-active'));
+  if (!h.ghost) return;
   v6suppress = true;
   setTimeout(() => (v6suppress = false), 350);
   if (cancel) return;
@@ -775,36 +819,55 @@ function v62end(cancel = false) {
     const target = document.elementFromPoint(h.cx, h.cy)?.closest<HTMLElement>('[data-v6zone="backlog"]');
     if (!target || !h.el.isConnected || target === h.el) return;
     moveBacklogGame(h.id!, target.dataset.v6drag!);
+    return;
+  }
+  let placed = false;
+  if (tierLists.v6tab === 'custom' && tierLists.v6draft && !['collection','shelves'].includes(h.zone || '')) {
+    const targetZone = h.dropTarget?.dataset.v6drop;
+    if (!targetZone || !(targetZone === 'pool' || v6colors[targetZone]) || h.insertIndex === undefined) return;
+    const list = tierLists.v6draft;
+    const source = h.zone === 'pool' ? list.pool : list.tiers[h.zone || ''];
+    if (!source || !source.includes(h.id!)) return;
+    Object.keys(v6colors).forEach(t => { list.tiers[t] = list.tiers[t].filter(id => id !== h.id); });
+    list.pool = list.pool.filter(id => id !== h.id);
+    const finalList = targetZone === 'pool' ? list.pool : list.tiers[targetZone];
+    const at = Math.max(0, Math.min(h.insertIndex, finalList.length));
+    finalList.splice(at, 0, h.id!);
+    v625stash();
+    v6refresh();
+    placed = true;
   } else {
     if (!h.target) return;
     let a: (string | TierCollection)[] =
-      h.zone === 'collection'
-        ? v6col(v6cid)!.games
-        : h.zone === 'shelves'
-          ? v6collections
-          : tierLists.v6draft!.tiers[h.zone!];
-    let idx = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.id),
-      dest = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.target!.dataset.v6drag);
+      h.zone === 'collection' ? v6col(v6cid)!.games : h.zone === 'shelves' ? v6collections : tierLists.v6draft!.tiers[h.zone!];
+    let idx = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.id);
+    let dest = a.findIndex((x) => (typeof x === 'string' ? x : x.id) === h.target!.dataset.v6drag);
     if (idx < 0 || dest < 0 || idx === dest) return;
     a.splice(dest, 0, a.splice(idx, 1)[0]);
     v6save();
     v6refresh();
+    placed = true;
   }
-  let el = [...root.querySelectorAll<HTMLElement>('[data-v6drag]')].find(
-    (x) => x.dataset.v6drag === h.id && x.dataset.v6zone === h.zone,
-  );
-  if (h.zone === 'backlog' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  el?.classList.add('v6flash');
-  el?.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(.98)' }, { transform: 'scale(1)' }], {
-    duration: 240,
-  });
+  if (!placed) return;
+  let el = [...root.querySelectorAll<HTMLElement>('[data-v6drag]')].find(x => x.dataset.v6drag === h.id && (x.dataset.v6zone === h.zone || x.dataset.v6zone === h.dropTarget?.dataset.v6drop));
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const destinationZone = h.dropTarget?.dataset.v6drop;
+  const assignedAcrossZones = tierLists.v6tab === 'custom' && destinationZone && destinationZone !== h.zone;
+  if (assignedAcrossZones && dragGhost && releaseRect && el) {
+    const color = v6colors[destinationZone] || getComputedStyle(document.documentElement).getPropertyValue('--themeAccent').trim() || '#888';
+    v61animatePlacement(dragGhost, releaseRect, el, color);
+  } else if (!reducedMotion) {
+    el?.classList.add('v6flash');
+    el?.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(.98)' }, { transform: 'scale(1)' }], { duration: 240 });
+  }
 }
 
 // V6.2.4: ranking navigation and first-visit tips, independent of review scoring.
 
+
 let v625drafts: TierList[];
 
-let v625open = false;
+let v6activeSessionId = '';
 
 let v624selected = '';
 
@@ -844,13 +907,12 @@ export function v6Rank() {
   if (tierLists.v6tab === 'saved' && v6mode === 'tier') {
     const selected = v6saved.find(list => list.id === v6libraryViewId);
     if (selected) return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Custom Tier Lists</button><h2>${esc(selected.name)}</h2><small>${[...new Set(Object.values(selected.tiers || {}).flat())].length} ${Object.values(selected.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, selected)}<button class="v624maker v6libraryBackAction" data-v6="backlibrary">Back to Custom Tier Lists</button></div>`;
-    const drafts = v625drafts.map(list => v61listCard(list, true)).join('');
     const savedLists = v6saved.map(list => v61listCard(list)).join('');
-    return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Custom Tier Lists</h2><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button>${drafts ? `<h3 class="v6sectionTitle">Drafts</h3><div class="v61listGrid">${drafts}</div>` : ''}<h3 class="v6sectionTitle">My Tier Lists</h3>${savedLists ? `<div class="v61listGrid">${savedLists}</div>` : '<p class="muted v61empty">No custom tier lists yet. Create one to get started.</p>'}</div>`;
+    return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Custom Tier Lists</h2><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button><h3 class="v6sectionTitle">My Tier Lists</h3>${savedLists ? `<div class="v61listGrid">${savedLists}</div>` : '<p class="muted v61empty">No custom tier lists yet. Create one to get started.</p>'}</div>`;
   }
   if (tierLists.v6tab === 'custom' && v6mode === 'tier') {
     tierLists.v6draft ||= v6newDraft();
-    return `<div class="v6 v6tierEditor">${v61title()}<div class="v6tabs v61actions">${v6b('addcustom', 'Add Games')}${v6b('finishlist', 'Finish Editing')}<button class="pp631clear" data-pp631="clear"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg>Clear List</button></div><div class="v625syncStatus" role="status" aria-live="polite"></div>${tierLists.v6draft.pool.length ? `<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id)).join('')}</div>` : ''}${v6tiers([], true)}</div>`;
+    return `<div class="v6 v6tierEditor">${v61title()}<div class="v6tabs v61actions">${v6b('addcustom', 'Add Games')}${v6b('finishlist', 'Finish Editing')}<button class="pp631clear" data-pp631="clear"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg>Clear List</button></div><div class="v625syncStatus" role="status" aria-live="polite"></div>${tierLists.v6draft.pool.length ? `<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid v6poolDrop" data-v6drop="pool">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id, false, 'pool')).join('')}</div>` : `<div class="v6poolDrop" data-v6drop="pool" aria-label="Unassigned games"></div>`}${v6tiers([], true)}</div>`;
   }
   let a = v6rankData(),
     saved = v6saved.find((x) => x.id === v624selected);
@@ -859,7 +921,7 @@ export function v6Rank() {
     v6mode === 'tier'
       ? saved?.name || (v6col(v6scope) ? v6col(v6scope)!.name + ' Tier List' : 'My Reviewed Games Tier List')
       : '';
-  return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? `<button class="v624customnav" data-v624="saved">${v623svg('layers')}<span><strong>Custom Tier Lists</strong><small>Create and manage your own lists</small></span><b aria-hidden="true">›</b></button>${v6tiers(a)}<button class="v624maker" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>Create New Tier List</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+  return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? `<button class="v624customnav" data-v624="saved">${v623svg('layers')}<span><strong>Custom Tier Lists</strong><small>Create and manage your own lists</small></span><b aria-hidden="true">›</b></button>${v6tiers(a)}` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
 }
 
 export function resetRankingsView() {
@@ -1155,18 +1217,14 @@ function v625storeActive() {
   if (!active) return true;
   const snapshot = JSON.parse(JSON.stringify(active)) as TierList;
   if (!snapshot.name.trim()) snapshot.name = 'Untitled Tier List';
-  if (v6saved.some(x => x.id === snapshot.id)) {
-    v6saved = [...v6saved.filter(x => x.id !== snapshot.id), snapshot];
-    v625drafts = v625drafts.filter(x => x.id !== snapshot.id);
-    const draftsStored = v625persist();
-    const savedStored = writePref('playprint.tierlists.v6', v6saved);
-    if (!draftsStored || !savedStored) v625lastSync = 'error';
-    else if (pp680SyncStatus('playprint.tierDrafts') === 'saved' && pp680SyncStatus('playprint.tierlists.v6') === 'saved') v625lastSync = 'saved';
-  } else {
-    v625drafts = [...v625drafts.filter(x => x.id !== snapshot.id), snapshot];
-    if (!v625persist()) v625lastSync = 'error';
-    else if (pp680SyncStatus('playprint.tierDrafts') === 'saved') v625lastSync = 'saved';
-  }
+  const existingIndex = v6saved.findIndex(x => x.id === snapshot.id);
+  if (existingIndex < 0) v6saved = [...v6saved, snapshot];
+  else v6saved[existingIndex] = snapshot;
+  v625drafts = [];
+  v6activeSessionId = snapshot.id;
+  const savedStored = writePref('playprint.tierlists.v6', v6saved);
+  if (!savedStored) v625lastSync = 'error';
+  else if (pp680SyncStatus('playprint.tierlists.v6') === 'saved') v625lastSync = 'saved';
   v625renderSaveStatus();
   return v625lastSync !== 'error';
 }
@@ -1186,51 +1244,98 @@ function v625normalize(list: TierList): TierList {
   };
 }
 
+function v625mergeCompatible(saved: TierList, legacy: TierList): TierList | null {
+  if (saved.name && legacy.name && saved.name !== legacy.name) return null;
+  const assigned = (list: TierList) => {
+    const map = new Map<string, string>();
+    Object.keys(v6colors).forEach(t => list.tiers[t].forEach(id => map.set(id, t)));
+    return map;
+  };
+  const a = assigned(saved), b = assigned(legacy);
+  const allGames = new Set([...a.keys(), ...b.keys(), ...(saved.pool || []), ...(legacy.pool || [])]);
+  for (const id of allGames) {
+    const at = a.get(id), bt = b.get(id);
+    if (at && bt && at !== bt) return null;
+    if ((at || bt) && ((saved.pool || []).includes(id) !== (legacy.pool || []).includes(id))) return null;
+  }
+  const tiers = Object.fromEntries(Object.keys(v6colors).map(t => [
+    t,
+    [...new Set([...(legacy.tiers[t] || []), ...(saved.tiers[t] || [])])],
+  ]));
+  const pool = [...new Set([...(legacy.pool || []), ...(saved.pool || [])])]
+    .filter(id => !Object.values(tiers).some(games => games.includes(id)));
+  return { ...saved, ...legacy, id: saved.id, name: legacy.name || saved.name, cover: legacy.cover || saved.cover, tiers, pool };
+}
+
 function v625migrateLists() {
   const savedBefore = JSON.stringify(v6saved || []);
   const draftsBefore = JSON.stringify(v625drafts || []);
   const savedById = new Map<string, TierList>();
   for (const raw of v6saved || []) {
     const list = v625normalize(raw);
-    savedById.set(list.id, list);
+    const prior = savedById.get(list.id);
+    if (!prior) savedById.set(list.id, list);
+    else if (JSON.stringify(prior) !== JSON.stringify(list)) {
+      const recovered = { ...list, id: v625uniqueId(), name: (list.name || prior.name || 'Untitled Tier List') + ' (Recovered Copy)' };
+      savedById.set(recovered.id, recovered);
+    }
   }
   v6saved = [...savedById.values()];
-  const draftsById = new Map<string, TierList>();
   for (const raw of v625drafts || []) {
-    const draft = v625normalize(raw);
-    const saved = savedById.get(draft.id);
-    if (saved) {
-      if (JSON.stringify(saved) === JSON.stringify(draft)) continue;
-      draft.id = v625uniqueId();
-      draft.name = (draft.name || saved.name || 'Untitled Tier List') + ' (Recovered Draft)';
+    const legacy = v625normalize(raw);
+    const recoveredBase = legacy.name.match(/^(.*) \(Recovered Draft\)$/)?.[1];
+    if (recoveredBase) {
+      legacy.name = recoveredBase;
+      const matches = [...savedById.values()].filter(list => list.name === recoveredBase && list.id !== legacy.id);
+      if (matches.length === 1) {
+        const merged = v625mergeCompatible(matches[0], legacy);
+        if (merged) {
+          savedById.set(matches[0].id, merged);
+          continue;
+        }
+      }
+      legacy.name = recoveredBase + ' (Recovered Copy)';
     }
-    draftsById.set(draft.id, draft);
+    const saved = savedById.get(legacy.id);
+    if (saved && JSON.stringify(saved) === JSON.stringify(legacy)) continue;
+    if (saved) {
+      const merged = v625mergeCompatible(saved, legacy);
+      if (merged) {
+        savedById.set(saved.id, merged);
+        continue;
+      }
+      // The old stores have no trustworthy edit timestamp. Keep conflicts as
+      // a separate normal list rather than guessing which state is newer.
+      legacy.id = v625uniqueId();
+      legacy.name = (legacy.name || saved.name || 'Untitled Tier List') + ' (Recovered Copy)';
+    }
+    legacy._legacyPrivate = true;
+    savedById.set(legacy.id, legacy);
   }
-  v625drafts = [...draftsById.values()];
+  v6saved = [...savedById.values()];
+  v625drafts = [];
   if (JSON.stringify(v6saved) !== savedBefore) writePref('playprint.tierlists.v6', v6saved);
-  if (JSON.stringify(v625drafts) !== draftsBefore) v625persist();
+  // Clear the former draft preference after its contents have been copied.
+  if (draftsBefore !== '[]') v625persist();
 }
 
 function v625finish() {
   const active = tierLists.v6draft;
   if (!active) return;
-  if (!active.name.trim()) {
-    alert('Name your tier list first.');
-    root.querySelector<HTMLInputElement>('#v6listname')?.focus();
-    return;
-  }
+  if (!active.name.trim()) active.name = 'Untitled Tier List';
   const snapshot = JSON.parse(JSON.stringify(active)) as TierList;
-  v6saved = [...v6saved.filter(x => x.id !== snapshot.id), snapshot];
-  v625drafts = v625drafts.filter(x => x.id !== snapshot.id);
+  const existingIndex = v6saved.findIndex(x => x.id === snapshot.id);
+  if (existingIndex < 0) v6saved = [...v6saved, snapshot];
+  else v6saved[existingIndex] = snapshot;
   const savedStored = writePref('playprint.tierlists.v6', v6saved);
-  const draftsStored = v625persist();
-  if (!savedStored || !draftsStored) {
+  if (!savedStored) {
     v625lastSync = 'error';
     v625renderSaveStatus();
     alert('PlayPrint could not save this tier list on this device. Your editor remains open so you can retry.');
     return;
   }
   tierLists.v6draft = null;
+  v6activeSessionId = '';
   tierLists.v61editing = false;
   tierLists.v6tab = 'saved';
   v6libraryViewId = '';
@@ -1240,11 +1345,11 @@ function v625finish() {
 function v625renderSaveStatus() {
   const status = root.querySelector<HTMLElement>('.v625syncStatus');
   if (!status) return;
-  const state = pp680SyncStatus('playprint.tierDrafts') === 'saving' || pp680SyncStatus('playprint.tierlists.v6') === 'saving'
+  const state = pp680SyncStatus('playprint.tierlists.v6') === 'saving'
     ? 'saving'
-    : pp680SyncStatus('playprint.tierDrafts') === 'error' || pp680SyncStatus('playprint.tierlists.v6') === 'error'
+    : pp680SyncStatus('playprint.tierlists.v6') === 'error'
       ? 'error'
-      : pp680SyncStatus('playprint.tierDrafts') === 'offline' || pp680SyncStatus('playprint.tierlists.v6') === 'offline'
+      : pp680SyncStatus('playprint.tierlists.v6') === 'offline'
         ? 'offline'
         : v625lastSync;
   if (state === 'saved') {
@@ -1293,22 +1398,19 @@ function v6syncPickerPortal() {
 }
 
 function v625resume(id?: string) {
-  let x = id ? v625drafts.find((x) => x.id === id) : undefined;
+  let x = id ? v6saved.find((x) => x.id === id) : undefined;
   if (!x) return false;
   if (tierLists.v6draft?.id !== x.id) v625stash();
   tierLists.v6draft = JSON.parse(JSON.stringify(x));
+  v6activeSessionId = x.id;
   v6libraryViewId = '';
   tierLists.v6tab = 'custom';
   v6mode = 'tier';
   tierLists.v61editing = false;
+  navigation.page = 'section';
+  navigation.section = 'Rankings';
   v624transition();
   return true;
-}
-
-function v625draftRows() {
-  return v625drafts.length
-    ? `<details ${v625open ? 'open' : ''} class="v625drafts" ><summary>View Drafts (${v625drafts.length})</summary>${v625drafts.map((x) => `<div class="row"><button data-v625resume="${esc(x.id)}">${esc(x.name)}</button><button data-v625delete="${esc(x.id)}">Delete</button></div>`).join('')}</details>`
-    : '';
 }
 
 export function v625back() {
@@ -1338,26 +1440,6 @@ export function v625back() {
 
 export function v625weightSetting() {
   return `<div class="panel"><label><input type="checkbox" data-v625weights ${readPref('playprint.askWeights', false) ? 'checked' : ''}> Always ask for scoring weights</label></div>`;
-}
-
-function v625toast(id: string) {
-  document.querySelector<HTMLElement>('.v625toast')?.remove();
-  let n = document.createElement('div');
-  n.className = 'v625toast';
-  n.setAttribute('role', 'status');
-  n.innerHTML =
-    '<strong>✓ Tier list saved!</strong><button aria-label="Download tier list">' +
-    v626icon('Download') +
-    '</button>';
-  document.body.append(n);
-  n.querySelector('button')!.onclick = () => {
-    n.remove();
-    v61export(id);
-  };
-  setTimeout(() => {
-    n.classList.add('v626out');
-    setTimeout(() => n.remove(), 250);
-  }, 6500);
 }
 
 function pp642collection(c?: TierCollection) {
@@ -1400,6 +1482,7 @@ export function loadTierListsAndAttachHandlers() {
   v6layout = readPref('playprint.shelfLayout.v6', 'shelf');
   tierLists.v6tab = 'auto';
   tierLists.v6draft = null;
+  v6activeSessionId = '';
   tierLists.v6pick = null;
   root.addEventListener(
     'click',
@@ -1425,6 +1508,7 @@ export function loadTierListsAndAttachHandlers() {
       }
       if (a === 'create') {
         tierLists.v6draft = v6newDraft();
+        v6activeSessionId = tierLists.v6draft.id;
         tierLists.v6tab = 'custom';
         tierLists.v61editing = false;
         v624transition();
@@ -1435,6 +1519,7 @@ export function loadTierListsAndAttachHandlers() {
         v625stash();
         v6libraryViewId = '';
         tierLists.v6draft = v6newDraft();
+        v6activeSessionId = tierLists.v6draft.id;
         tierLists.v6tab = 'custom';
         v6mode = 'tier';
         tierLists.v61editing = true;
@@ -1507,11 +1592,6 @@ export function loadTierListsAndAttachHandlers() {
         v624transition();
         return;
       }
-      if (a === 'draft') {
-        v625stash();
-        v625resume(v);
-        return;
-      }
       if (a === 'backlibrary') {
         v6libraryViewId = '';
         tierLists.v6tab = 'saved';
@@ -1535,7 +1615,11 @@ export function loadTierListsAndAttachHandlers() {
       if (a === 'mode') v6mode = v;
       if (a === 'tab') {
         tierLists.v6tab = v;
-        if (v === 'custom' && !tierLists.v6draft) tierLists.v6draft = v6newDraft();
+        if (v === 'custom' && !tierLists.v6draft) {
+          tierLists.v6draft = v6newDraft();
+          v6activeSessionId = tierLists.v6draft.id;
+          v625stash();
+        }
       }
       if (a === 'scope') {
         let old = !!v6scope;
@@ -1610,6 +1694,7 @@ export function loadTierListsAndAttachHandlers() {
           v625stash();
           v6scope = '';
           tierLists.v6draft = v6newDraft();
+          v6activeSessionId = tierLists.v6draft.id;
           tierLists.v6draft.pool = [...new Set(c!.games)];
           tierLists.v6draft.name = c!.name + ' Tier List';
           v6mode = 'tier';
@@ -1661,33 +1746,24 @@ export function loadTierListsAndAttachHandlers() {
         v61assign(v, b);
         return;
       }
-      if (a === 'savelist') {
-        if (!tierLists.v6draft!.name.trim()) {
-          alert('Name your tier list first.');
-          return;
-        }
-        v6saved = v6saved.filter((x) => x.id !== tierLists.v6draft!.id);
-        v6saved.push(JSON.parse(JSON.stringify(tierLists.v6draft)));
-        tierLists.v61editing = false;
-        v625drafts = v625drafts.filter((x) => x.id !== tierLists.v6draft!.id);
-        v625persist();
-        v6save();
-        v625toast(tierLists.v6draft!.id);
-      }
-      if (a === 'finishlist') {
-        v625stash();
-        v625finish();
-        return;
-      }
+      if (a === 'finishlist') { v625finish(); return; }
       if (a === 'editlist') {
         tierLists.v61editing = false;
         tierLists.v6draft = JSON.parse(JSON.stringify(v6saved.find((x) => x.id === v)));
+        v6activeSessionId = v;
         tierLists.v6tab = 'custom';
       }
-      if (a === 'dellist' && confirm('Delete this tier list?')) v6saved = v6saved.filter((x) => x.id !== v);
+      if (a === 'dellist' && confirm('Delete this tier list?')) {
+        v6saved = v6saved.filter((x) => x.id !== v);
+        if (v6activeSessionId === v) {
+          v6activeSessionId = '';
+                  tierLists.v6draft = null;
+        }
+      }
       if (a === 'newlist') {
         v625stash();
         tierLists.v6draft = v6newDraft();
+        v6activeSessionId = tierLists.v6draft.id;
         tierLists.v61editing = true;
         v625stash();
       }
@@ -1807,23 +1883,13 @@ export function loadTierListsAndAttachHandlers() {
 }
 
 export function loadTierDraftsAndAttachHandlers() {
-  root.addEventListener(
-    'toggle',
-    (event) => {
-      const details = event.target;
-      if (details instanceof HTMLDetailsElement && details.classList.contains('v625drafts'))
-        v625open = details.open;
-    },
-    true,
-  );
   v625unsubscribe?.();
   const updateSaveState = (state: 'saving' | 'saved' | 'offline' | 'error') => {
     v625lastSync = state;
     v625renderSaveStatus();
   };
-  const unsubscribeDrafts = pp680Subscribe('playprint.tierDrafts', updateSaveState);
   const unsubscribeLists = pp680Subscribe('playprint.tierlists.v6', updateSaveState);
-  v625unsubscribe = () => { unsubscribeDrafts(); unsubscribeLists(); };
+  v625unsubscribe = () => { unsubscribeLists(); };
   const syncPickerKeyboardInset = () => {
     const viewport = window.visualViewport;
     const inset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
@@ -1856,23 +1922,6 @@ export function loadTierDraftsAndAttachHandlers() {
     },
     true,
   );
-  root.addEventListener(
-    'click',
-    (e) => {
-      let b = (e.target as HTMLElement).closest('button');
-      if (!b) return;
-      if (b.dataset.v625resume) {
-        v625resume(b.dataset.v625resume);
-        return;
-      }
-      if (b.dataset.v625delete && confirm('Delete this draft?')) {
-        v625drafts = v625drafts.filter((x) => x.id !== b.dataset.v625delete);
-        v625persist();
-        v6refresh();
-      }
-    },
-    true,
-  );
   window.addEventListener('pagehide', () => {
     if (tierLists.v6draft && tierLists.v6tab === 'custom') v625stash();
   });
@@ -1898,16 +1947,11 @@ export function loadTierDraftsAndAttachHandlers() {
 export function attachFloatingTierActions() {
   (function () {
     function syncFloat() {
-      let source = root.querySelector<HTMLElement>('.v624maker'),
-        bar = document.querySelector<HTMLElement>('.pp631float');
-      if (
-        !source ||
-        navigation.page !== 'section' ||
-        navigation.section !== 'Rankings' ||
-        v6mode !== 'tier' ||
-        tierLists.v6tab !== 'auto' ||
-        tierLists.v6pick
-      ) {
+      let bar = document.querySelector<HTMLElement>('.pp631float');
+      const inEditor = navigation.page === 'section' && navigation.section === 'Rankings' && tierLists.v6tab === 'custom';
+      const showShare = navigation.page === 'section' && navigation.section === 'Rankings' && v6mode === 'tier' && tierLists.v6tab === 'auto' && !tierLists.v6pick;
+      const showReturn = !!v6activeSessionId && !inEditor && !tierLists.v6pick && v6saved.some(x => x.id === v6activeSessionId);
+      if (!showShare && !showReturn) {
         bar?.remove();
         return;
       }
@@ -1915,7 +1959,7 @@ export function attachFloatingTierActions() {
         bar = document.createElement('div');
         bar.className = 'pp631float';
         bar.innerHTML =
-          '<button class="pp631share"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/></svg>Share</button><button class="v624maker"></button>';
+          '<button class="pp631share"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/></svg>Share</button><button class="v624return"></button>';
         document.body.append(bar);
         bar.querySelector<HTMLElement>('.pp631share')!.onclick = () => {
           let saved = v6saved.find((x) => x.id === v624selected);
@@ -1932,14 +1976,17 @@ export function attachFloatingTierActions() {
           };
           v61export(x, true);
         };
-        bar.querySelector<HTMLElement>('.v624maker')!.onclick = () =>
-          root.querySelector<HTMLElement>('.v624maker')?.click();
+        bar.querySelector<HTMLElement>('.v624return')!.onclick = () => {
+          if (!v625resume(v6activeSessionId)) {
+            v6activeSessionId = '';
+            syncFloat();
+          }
+        };
       }
-      let maker = bar.querySelector<HTMLElement>('.v624maker');
-      if (maker!.innerHTML !== source.innerHTML) maker!.innerHTML = source.innerHTML;
-      maker!.classList.toggle('v625resume', source.classList.contains('v625resume'));
-      maker!.classList.toggle('shine', source.classList.contains('shine'));
-      if (!source.classList.contains('pp631source')) source.classList.add('pp631source');
+      bar.querySelector<HTMLElement>('.pp631share')!.hidden = !showShare;
+      const ret = bar.querySelector<HTMLButtonElement>('.v624return')!;
+      ret.hidden = !showReturn;
+      ret.textContent = 'Return to Tier List';
     }
     new MutationObserver(syncFloat).observe(root, {
       childList: true,

@@ -186,6 +186,8 @@ export interface TierList {
   tiers: Record<string, string[]>;
   pool: string[];
   cover?: string;
+  /** Keeps migrated, previously private unfinished lists out of profile sharing. */
+  _legacyPrivate?: boolean;
 }
 
 export interface TierRow {

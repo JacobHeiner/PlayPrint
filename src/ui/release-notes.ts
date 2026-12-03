@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.22', 'Tier List Drag & Drop Polish', [
+    'Keep the Add Games action clearly visible in both GameShelf and Tier List Maker, including when it is disabled.',
+    'Keep every custom tier list in one library and preserve independent edits without Draft labels or duplicate finish copies.',
+    'Move games between tiers, reorder them, and return them to the unassigned area with edge scrolling and clear drop targets.',
+  ]],
   ['6.11.21', 'Independent Tier Lists & Autosave', [
     'Create, edit, pause, and resume independent custom tier lists without overwriting unfinished work.',
     'Keep tier list changes saved locally and synchronized with clear saving status, then finish editing without a manual save step.',

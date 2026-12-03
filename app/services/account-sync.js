@@ -60,7 +60,7 @@ function pp680Backup(k, v) {
     if (v !== null)
         localStorage.setItem(pp680Local(k) + '.backup.' + Date.now(), v);
 }
-function pp680MergeTierLists(baseRaw, localRaw, remoteRaw, drafts) {
+function pp680MergeTierLists(baseRaw, localRaw, remoteRaw) {
     const parse = (raw) => {
         try {
             const value = JSON.parse(raw || '[]');
@@ -90,7 +90,7 @@ function pp680MergeTierLists(baseRaw, localRaw, remoteRaw, drafts) {
         else if (JSON.stringify(l) !== JSON.stringify(r) && l) {
             const recovered = JSON.parse(JSON.stringify(l));
             recovered.id = `${id}-recovered-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-            recovered.name = `${recovered.name || 'Untitled Tier List'} (${drafts ? 'Recovered Draft' : 'Recovered Copy'})`;
+            recovered.name = `${recovered.name || 'Untitled Tier List'} (Recovered Copy)`;
             result.set(recovered.id, recovered);
         }
     }
@@ -123,7 +123,7 @@ export async function pp680Prepare(u) {
                 if (local !== null && local !== v && local !== base) {
                     pp680Backup(k, local);
                     if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts') {
-                        const merged = pp680MergeTierLists(base, local, v, k === 'playprint.tierDrafts');
+                        const merged = pp680MergeTierLists(base, local, v);
                         localStorage.setItem(pp680Local(k), merged);
                         if (merged !== v)
                             pp680Pending.set(k, merged);
@@ -218,7 +218,7 @@ async function pp680Flush(k) {
             else if (k === 'playprint.seenTips' || k === deletedKey)
                 v = pp681Merge(current, requested);
             else if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts')
-                v = pp680MergeTierLists(base || null, requested, current, k === 'playprint.tierDrafts');
+                v = pp680MergeTierLists(base || null, requested, current);
             else if (current !== base && current !== v)
                 throw Error('Cloud conflict');
             if (k === IGDB_CATALOG_KEY && new TextEncoder().encode(v).length > 850000)
