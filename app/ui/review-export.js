@@ -3,10 +3,10 @@ import { reviewSession } from '../state/review-session.js';
 import { pp63Stage } from './artwork.js';
 import { root, v61dialog } from './dom.js';
 import { pp64profile } from './profile.js';
-import { fmt } from './reviews.js';
+import { fmt, getReviewForSharing } from './reviews.js';
 import { ppDrawBrand } from './shell.js';
-async function pp633ReviewShare() {
-    let x = JSON.parse(JSON.stringify(reviewSession.d)), c = document.createElement('canvas');
+async function pp633ReviewShare(source = reviewSession.d) {
+    let x = JSON.parse(JSON.stringify(source)), c = document.createElement('canvas');
     c.width = 1080;
     c.height = 960;
     let ctx = c.getContext('2d'), dark = document.documentElement.dataset.theme !== 'light', fg = dark ? '#f4f4f4' : '#202020', bg = dark ? '#202020' : '#f5f5f5';
@@ -145,9 +145,13 @@ export async function pp632Share(canvas, n) {
 }
 export function attachReviewExport() {
     root.addEventListener('click', (e) => {
-        if (e.target.closest('[data-pp633share]')) {
+        const target = e.target.closest('[data-pp633share], [data-pp633share-review]');
+        if (target) {
             e.stopImmediatePropagation();
-            pp633ReviewShare().catch(() => {
+            const review = target.dataset['pp633shareReview'] ? getReviewForSharing(target.dataset['pp633shareReview']) : undefined;
+            if (target.dataset['pp633shareReview'] && !review)
+                return;
+            pp633ReviewShare(review).catch(() => {
                 let q = v61dialog('<h3>Unable to prepare image</h3><button data-cancel>Close</button>');
                 q.querySelector('button').onclick = () => q.close();
             });

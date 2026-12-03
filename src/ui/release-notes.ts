@@ -1,6 +1,15 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.25', 'Tier List Editing Polish', [
+    'Return an assigned game to Unassigned from its tier reassignment menu while keeping it in the list.',
+    'Keep unassigned game drags cover-only and show the full game card when dragging an assigned game.',
+  ]],
+  ['6.11.24', 'Unified Tier Lists & Rankings', [
+    'Browse automatic reviewed game rankings and custom tier lists together, with compact grid and list views.',
+    'Switch between Tier Lists and Category Rankings, and choose ranking categories from a clear icon menu.',
+    'Share visible reviews and tier lists, and keep long game titles readable in category rankings.',
+  ]],
   ['6.11.23', 'Tier List Interaction Polish', [
     'Keep dragged game covers close to their original size throughout a move.',
     'Show Return to Tier List only within the Tier Lists area when an editing session is active.',

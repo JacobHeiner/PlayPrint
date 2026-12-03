@@ -281,6 +281,13 @@ export function finalCount() {
 
 export const expandedReviews = new Set<string>();
 
+const reviewShareRegistry = new Map<string, ReviewDraft>();
+
+export function getReviewForSharing(id: string) { return reviewShareRegistry.get(id); }
+export function registerReviewForSharing(id: string, review: ReviewDraft) {
+  if (id) reviewShareRegistry.set(id, structuredClone({ ...review, id }));
+}
+
 
 function pp632History(x: SavedReview) {
   return reviewLibrary.library.filter((r) => gameKey(r) === gameKey(x)).sort((a, b) => a.saved - b.saved);
@@ -324,6 +331,7 @@ export function scoreStyle(n: unknown) {
 }
 
 export function reviewDetails(x: ReviewDraft, publicData: { points: (number | null)[]; weights?: number[]; bonus?: number; calculatedScore?: number; personalAdjustment?: number; finalScore?: number } | null = null) {
+  if (x.id) registerReviewForSharing(x.id, x);
   let earned = publicData ? publicData.points : displayEarned(x),
     weights = x.deep ? (publicData ? publicData.weights : displayMax(x)) : undefined,
     bonusPoints = publicData ? publicData.bonus : bonus(x);
@@ -347,7 +355,7 @@ export function reviewDetails(x: ReviewDraft, publicData: { points: (number | nu
     })
     .join(
       '',
-    )}</div>${bonusPoints ? `<p class="muted">Bonus +${fmt(bonusPoints)}</p>` : ''}<div class="ppAdjustmentBreakdown"><span>Calculated score</span><strong>${fmt(calculated)}</strong><span>Personal Adjustment</span><strong class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}">${adjustment > 0 ? '+' : adjustment < 0 ? '−' : ''}${fmt(Math.abs(adjustment))}</strong><span>Final score</span><strong>${fmt(final)}</strong></div></div></div>${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+    )}</div>${bonusPoints ? `<p class="muted">Bonus +${fmt(bonusPoints)}</p>` : ''}<div class="ppAdjustmentBreakdown"><span>Calculated score</span><strong>${fmt(calculated)}</strong><span>Personal Adjustment</span><strong class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}">${adjustment > 0 ? '+' : adjustment < 0 ? '−' : ''}${fmt(Math.abs(adjustment))}</strong><span>Final score</span><strong>${fmt(final)}</strong></div></div></div>${x.id ? `<div class="reviewactions">${publicData ? '' : `<button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button>`}<button data-pp633share-review="${esc(x.id)}" class="tag">${ico('Share')} Share</button></div>` : ''}</div>`;
 }
 
 export function lib() {

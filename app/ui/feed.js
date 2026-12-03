@@ -14,7 +14,7 @@ import { esc, pp64ago, v61dialog } from './dom.js';
 import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
 import { pp645id } from './journal.js';
 import { pp64avatar, pp64profile, pp64word } from './profile.js';
-import { expandedReviews, fmt, lib, reviewDetails, ringReveal, scoreStyle, track, publishedWritten, } from './reviews.js';
+import { expandedReviews, fmt, lib, reviewDetails, registerReviewForSharing, ringReveal, scoreStyle, track, publishedWritten, } from './reviews.js';
 import { navigateBrowserBack, render } from './shell.js';
 import { cartridgeLoading } from './cartridge-loading.js';
 export const feedView = {};
@@ -220,7 +220,7 @@ function pp682Breakdown(x) {
         name: x.name || '',
         note: x.note || '',
         cursor: [0, 0, 0],
-        id: '',
+        id: x.postId || `shared:${x.authorId || 'viewer'}:${x.gameId}:${x.time}`,
         deep,
         overall: valid(b.overall) ? b.overall : null,
         weights: [1, 1, 1],
@@ -261,6 +261,15 @@ export function pp656Expanded() {
     pp656Posts.set(id, x);
     const game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
     const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', note = publishedWritten({ ...x, id: id });
+    const shareOnly = x.type === 'review' && !x.local && !x.breakdown;
+    if (shareOnly)
+        registerReviewForSharing(id, {
+            id: id, name: x.name || x.gameName || 'Game review', gameId: x.gameId,
+            note: x.note || '', overall: typeof x.rating === 'number' ? x.rating : typeof x.score === 'number' ? x.score / 20 : null,
+            deep: false, weights: [1, 1, 1], direct: [null, null, null], details: groups.map(() => groups[0].items.map(() => null)),
+            cursor: [0, 0, 0], expanded: [false, false, false], awards: {}, calculatedScore: x.calculatedScore ?? undefined,
+            personalAdjustment: x.personalAdjustment, finalScore: x.finalScore ?? x.score ?? undefined,
+        });
     return ('<div class="profileview profileScreen pp632review pp682public"><div class="sectionhead"><button class="profileback" data-656back aria-label="Back">' +
         ico('Back') +
         '</button><h2>Review Details</h2></div><div class="pp656head"><button class="pp656author" ' +
@@ -285,6 +294,7 @@ export function pp656Expanded() {
         '">' +
         pp654Cover(x.gameId || x.name, x.name) +
         '</button></div>' +
+        (shareOnly ? `<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share-review="${esc(id)}">${pp633Icon('share')}Share</button></div>` : '') +
         (note
             ? '<div class="written pp682written">' + note + '</div>'
             : '<p class="muted">No written review.</p>') +

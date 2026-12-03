@@ -53,6 +53,7 @@ import {
   fmt,
   lib,
   reviewDetails,
+  registerReviewForSharing,
   ringReveal,
   scoreStyle,
   track,
@@ -295,7 +296,7 @@ function pp682Breakdown(x: ActivityPost) {
     name: x.name || '',
     note: x.note || '',
     cursor: [0, 0, 0],
-    id: '',
+    id: x.postId || `shared:${x.authorId || 'viewer'}:${x.gameId}:${x.time}`,
     deep,
     overall: valid(b.overall) ? b.overall : null,
     weights: [1, 1, 1],
@@ -346,6 +347,14 @@ export function pp656Expanded() {
   const game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
   const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
     note = publishedWritten({ ...x, id: id! });
+  const shareOnly = x.type === 'review' && !x.local && !x.breakdown;
+  if (shareOnly) registerReviewForSharing(id!, {
+    id: id!, name: x.name || x.gameName || 'Game review', gameId: x.gameId,
+    note: x.note || '', overall: typeof x.rating === 'number' ? x.rating : typeof x.score === 'number' ? x.score / 20 : null,
+    deep: false, weights: [1, 1, 1], direct: [null, null, null], details: groups.map(() => groups[0]!.items.map(() => null)),
+    cursor: [0, 0, 0], expanded: [false, false, false], awards: {}, calculatedScore: x.calculatedScore ?? undefined,
+    personalAdjustment: x.personalAdjustment, finalScore: x.finalScore ?? x.score ?? undefined,
+  });
   return (
     '<div class="profileview profileScreen pp632review pp682public"><div class="sectionhead"><button class="profileback" data-656back aria-label="Back">' +
     ico('Back') +
@@ -371,6 +380,7 @@ export function pp656Expanded() {
     '">' +
     pp654Cover(x.gameId || x.name!, x.name) +
     '</button></div>' +
+    (shareOnly ? `<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share-review="${esc(id)}">${pp633Icon('share')}Share</button></div>` : '') +
     (note
       ? '<div class="written pp682written">' + note + '</div>'
       : '<p class="muted">No written review.</p>') +

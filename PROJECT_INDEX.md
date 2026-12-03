@@ -1,6 +1,18 @@
 # PlayPrint project index
 
-## Current release: V6.11.23 Tier List Interaction Polish
+## Current release: V6.11.25 Tier List Editing Polish
+
+- Add Return to Unassigned inside the tier reassignment menu for games currently assigned to a tier. The game stays in its list and autosaves in the unassigned pool.
+- Drag previews are chosen at pickup: unassigned games use their cover; assigned games keep their full horizontal card appearance. Both remain inert visual clones.
+
+## Previous release: V6.11.24 Unified Tier Lists & Rankings
+
+- Rankings presents Tier Lists and Category Rankings only. Both default to the profile owner's full reviewed library.
+- The Tier Lists library pins the automatic reviewed-games list above custom lists, supports compact grid and list views, and stores that display preference locally.
+- Category selection uses a compact icon chooser; category ranking titles wrap inside consistent card widths.
+- The existing tier list and review image sharing flows are available from list details and review details, subject to the existing visible-content permissions.
+
+## Previous release: V6.11.23 Tier List Interaction Polish
 
 - Keep the dragged tier-list preview at the source cover size and centered on the pointer while it moves.
 - Show Return to Tier List only within the automatic or custom Tier Lists navigation while a saved editing session is active.

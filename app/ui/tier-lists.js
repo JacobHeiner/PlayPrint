@@ -3,6 +3,7 @@ import { pp660Search, pp653Credit } from './game-search.js';
 import { relevance } from '../domain/search.js';
 import { v626image, v625exportPreview } from './tier-export.js';
 import { bonus, groups, num, score, tier } from '../domain/scoring.js';
+import { categoryIcons } from '../domain/popular-sort.js';
 import { catalog } from '../services/catalog.js';
 import { gameTitle, pp666Image, pp666Info } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -76,6 +77,9 @@ let v6sort = 'manual';
 let v6category = 'g0';
 let v6query = '';
 let v6libraryViewId = '';
+let v6libraryLayout = 'grid';
+let v6categoryDialog = null;
+const v6shareItems = new Map();
 export function browserTierHistoryKey() {
     return JSON.stringify({ screen: v6screen, mode: v6mode, scope: v6scope, collection: v6cid,
         tab: tierLists.v6tab || 'auto', editing: !!tierLists.v61editing, libraryViewId: v6libraryViewId,
@@ -132,6 +136,25 @@ const v623icons = {
     library: '<path d="M4 4h3v16H4zM10 4h3v16h-3zM16 4l4-1 3 16-4 1z"/>',
     folder: '<path d="M3 5h7l2 3h9v11H3z"/>',
     gamepad: '<path d="M6 7h12c3 0 5 9 3 11-2 2-5-3-6-3H9c-1 0-4 5-6 3S3 7 6 7zM7 10v4M5 12h4M16 11h.1M18 13h.1"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/>',
+    music: '<path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="15" rx="3" ry="2"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22zM4 5.5V22M8 7h8M8 11h8"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2m10-10 2-2"/>',
+    joystick: '<circle cx="12" cy="5" r="3"/><path d="M12 8v8M4 16h16v5H4zM7 13h2"/>',
+    swords: '<path d="m3 3 5 1 12 12-4 4L4 8zM21 3l-5 1-5 5M3 21l6-6"/>',
+    map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/>',
+    trend: '<path d="m3 18 7-7 4 4 7-9m-6 0h6v6"/>',
+    users: '<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5v2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+    shapes: '<circle cx="6" cy="6" r="3"/><path d="m16 3 5 8H11zM4 14h7v7H4zM15 15h6v6h-6z"/>',
+    repeat: '<path d="M4 7h15l-4-4m4 4-4 4M20 17H5l4 4m-4-4 4-4"/>',
+    eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1-4c-2-2 0-4 2-4h2c5 0 2-10-7-10z"/>',
+    headphones: '<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 13h4v8H5a2 2 0 0 1-2-2zM21 13h-4v8h2a2 2 0 0 0 2-2z"/>',
+    gauge: '<path d="M4 19a10 10 0 1 1 16 0zM12 13l5-5"/><circle cx="12" cy="13" r="1"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/>',
+    restart: '<path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/>',
 };
 export const v623svg = (n) => `<svg class="v623icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${v623icons[n] || ''}</svg>`;
 const v623map = {
@@ -173,6 +196,59 @@ function v61tierPreview(list) {
         return `<span class="v61previewCover">${url ? pp666Image(id, name, url) : v623svg('gamepad')}</span>`;
     }).join('')}${pool.length > 3 ? `<small>+${pool.length - 3}</small>` : ''}</div></div>` : ''}</div>`;
 }
+function v6automaticList(rows = v6rankData(), ownerName = '') {
+    const tiers = Object.fromEntries(Object.keys(v6colors).map(key => [key, []]));
+    rows.forEach(row => {
+        const rank = tier(row.score);
+        if (rank in tiers)
+            tiers[rank].push(row.id);
+    });
+    return { id: 'automatic-reviewed-games', name: ownerName ? `${ownerName}'s Reviewed Games` : 'My Reviewed Games Tier List', tiers, pool: [] };
+}
+function v61autoCard(ownerName = '') {
+    const list = v6automaticList(v6rankData(), ownerName);
+    v6shareItems.set('auto', list);
+    const label = ownerName ? `${esc(ownerName)}'s Reviewed Games` : 'My Reviewed Games Tier List';
+    const count = Object.values(list.tiers).flat().length;
+    return `<article class="v61listCard v61automaticCard"><button class="v61listOpen" data-v6="openauto">${v61tierPreview(list)}<span class="v61automaticLabel">Automatic Tier List</span><strong>${label}</strong><small>${count} ${count === 1 ? 'game' : 'games'} · Automatically ranked by review scores</small></button></article>`;
+}
+function v61autoRow(ownerName = '') {
+    const list = v6automaticList(v6rankData(), ownerName);
+    list.name = ownerName ? `${ownerName}'s Reviewed Games` : 'My Reviewed Games Tier List';
+    v6shareItems.set('auto', list);
+    const ids = Object.keys(v6colors).flatMap(rank => list.tiers[rank] || []).slice(0, 4);
+    const covers = ids.map(id => `<div class="v6collectionCover">${v6cover(id)}</div>`).join('');
+    const count = Object.values(list.tiers).flat().length;
+    return `<article class="v61listRow v61automaticRow"><button class="v61rowOpen" data-v6="openauto"><span class="v6collectionCovers">${covers || '<span class="v6collectionCover v6collectionEmpty">' + v623svg('gamepad') + '</span>'}</span><span class="v6collectionMeta"><small class="v61automaticLabel">Automatic Tier List</small><strong>${esc(list.name)}</strong><small>${count} ${count === 1 ? 'game' : 'games'} · Ranked by review scores</small></span><span class="v6collectionChevron" aria-hidden="true">›</span></button></article>`;
+}
+function v61sharedRow(list, index) {
+    const ids = [];
+    for (const rank of Object.keys(v6colors))
+        for (const id of list.tiers?.[rank] || [])
+            if (!ids.includes(id) && ids.length < 4)
+                ids.push(id);
+    const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
+    const covers = ids.map(id => `<div class="v6collectionCover">${v6cover(id)}</div>`).join('');
+    return `<article class="v61listRow"><button class="v61rowOpen" data-689tierlist="${index}"><span class="v6collectionCovers">${covers || '<span class="v6collectionCover v6collectionEmpty">' + v623svg('gamepad') + '</span>'}</span><span class="v6collectionMeta"><strong>${esc(list.name)}</strong><small>${count} ${count === 1 ? 'game' : 'games'}</small></span><span class="v6collectionChevron" aria-hidden="true">›</span></button></article>`;
+}
+export function setTierListLibraryLayout(layout) {
+    v6libraryLayout = layout === 'list' ? 'list' : 'grid';
+    try {
+        localStorage.setItem('playprint.rankingsTierListLayout.v1', v6libraryLayout);
+    }
+    catch { }
+}
+function v61listListCard(list) {
+    const ids = [];
+    for (const rank of Object.keys(v6colors)) {
+        for (const id of list.tiers?.[rank] || [])
+            if (!ids.includes(id) && ids.length < 4)
+                ids.push(id);
+    }
+    const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
+    const covers = ids.map(id => `<div class="v6collectionCover">${v6cover(id)}</div>`).join('');
+    return `<article class="v61listRow"><button class="v61rowOpen" data-v6="listdetail:${esc(list.id)}"><div class="v6collectionCovers">${covers || '<div class="v6collectionCover v6collectionEmpty">' + v623svg('gamepad') + '</div>'}</div><span class="v6collectionMeta"><strong>${esc(list.name || 'Untitled Tier List')}</strong><small>${count} ${count === 1 ? 'game' : 'games'}</small></span><span class="v6collectionChevron" aria-hidden="true">›</span></button>${v6b('listmenu:' + list.id, '<svg aria-label="More options" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>')}</article>`;
+}
 function v61listCard(list) {
     const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
     const action = `listdetail:${list.id}`;
@@ -182,10 +258,44 @@ function v61listCard(list) {
 function v6modeTabs(mode, shared = false) {
     return `<div class="v6tabs v623modes">${[
         ['tier', 'Tier Lists', 'layers'],
-        ['all', shared ? 'All Time' : 'All Time Rankings', 'trophy'],
         ['cat', shared ? 'Categories' : 'Category Rankings', 'chart'],
     ].map(([value, label, icon]) => `<button ${shared ? 'data-689rankmode' : 'data-v6'}="${shared ? value : 'mode:' + value}" class="${mode === value ? 'on' : ''} v623iconbtn v623stack">${v623svg(icon)}<span>${label}</span></button>`).join('')}</div>`;
 }
+function v6categoryChoices(selected, shared = false) {
+    const attr = shared ? 'data-689category-choice' : 'data-v6category-choice';
+    const choices = [];
+    groups.forEach((group, i) => {
+        choices.push({ value: `g${i}`, label: `${group.name} Overall`, icon: categoryIcons[i]?.[0] || 'gamepad' });
+        group.items.forEach((label, j) => choices.push({ value: `d${i}:${j}`, label, icon: categoryIcons[i]?.[j] || 'gamepad' }));
+    });
+    return `<div class="v6categorySummary"><small>Rank games by individual ratings.</small><button class="v6categoryCurrent" ${shared ? 'data-689category-open' : 'data-v6="category-open"'}>${v623svg('chart')}<span>${esc(choices.find(x => x.value === selected)?.label || 'Choose category')}</span><b aria-hidden="true">⌄</b></button></div>`;
+}
+function openCategoryDialog(selected, shared = false) {
+    v6categoryDialog?.close();
+    const choices = [];
+    groups.forEach((group, i) => {
+        choices.push({ value: `g${i}`, label: `${group.name} Overall`, icon: categoryIcons[i]?.[0] || 'gamepad' });
+        group.items.forEach((label, j) => choices.push({ value: `d${i}:${j}`, label, icon: categoryIcons[i]?.[j] || 'gamepad' }));
+    });
+    const choiceAttr = shared ? 'data-689category-choice' : 'data-v6category-choice';
+    const dialog = v6categoryDialog = v61dialog(`<h3>Choose a ranking category</h3><div class="v6categoryGrid">${choices.map(item => `<button class="popular-sort-button" ${choiceAttr}="${item.value}" aria-pressed="${selected === item.value}">${v623svg(item.icon)}<span>${esc(item.label)}</span></button>`).join('')}</div><div class="popular-sort-actions"><button data-category-close>Close</button></div>`);
+    dialog.classList.add('pp64dialog', 'v624tip', 'v6categoryDialog');
+    dialog.addEventListener('click', event => {
+        const target = event.target;
+        if (target.closest('[data-category-close]'))
+            dialog.close();
+        const button = target.closest(`[${choiceAttr}]`);
+        if (!button)
+            return;
+        if (shared)
+            selectSharedRank(undefined, undefined, button.dataset['689categoryChoice']);
+        else
+            v6category = button.dataset['v6categoryChoice'] || v6category;
+        dialog.close();
+        render();
+    });
+}
+export function openSharedCategoryDialog() { openCategoryDialog(sharedCategory, true); }
 export const v6cover = (id, sel = false) => {
     const { name, url } = pp666Info(id);
     return `<div class="v6cover ${sel ? 'selected' : ''}"><span class="v623placeholder">${v623svg('gamepad')}<span>${gameTitle(id, name)}</span></span>${pp666Image(id, name, url)}${sel ? '<b class="v6check">✓</b>' : ''}</div>`;
@@ -384,13 +494,32 @@ function v61animatePlacement(ghost, from, dest, color) {
 function v61assign(id, b) {
     let source = b.closest('.v6rankrow,.v6tile')?.querySelector('.v6cover') || b;
     let r = source.getBoundingClientRect(), ghost = source.cloneNode(true);
+    const assignedTier = Object.keys(v6colors).find(t => tierLists.v6draft?.tiers[t]?.includes(id));
     let d = v61dialog(`<h3>${gameTitle(id, v6game(id).name)}</h3><p>Assign to tier</p><div class="v61choices">${Object.keys(v6colors)
         .map((t) => `<button data-t="${t}" style="background:${v6colors[t]}">${t}</button>`)
-        .join('')}</div><button data-close>Cancel</button>`);
+        .join('')}</div>${assignedTier ? `<button class="v61returnUnassigned" data-return-unassigned>${v623svg('restart')}<span>Return to Unassigned</span></button>` : ''}<button data-close>Cancel</button>`);
     d.onclick = (e) => {
-        let t = e.target.dataset.t;
-        if (e.target.hasAttribute('data-close'))
+        const target = e.target.closest('[data-return-unassigned],[data-close],[data-t]');
+        if (!target)
+            return;
+        if (target.hasAttribute('data-close')) {
             d.close();
+            return;
+        }
+        if (target.hasAttribute('data-return-unassigned')) {
+            const list = tierLists.v6draft;
+            const assigned = list && Object.keys(v6colors).find(t => list.tiers[t]?.includes(id));
+            if (!list || !assigned)
+                return;
+            list.tiers[assigned] = list.tiers[assigned].filter(gameId => gameId !== id);
+            if (!list.pool.includes(id))
+                list.pool.push(id);
+            d.close();
+            v625stash();
+            v6refresh();
+            return;
+        }
+        let t = target.dataset.t;
         if (!t)
             return;
         d.close();
@@ -569,7 +698,8 @@ function v62start(e, x, y, id, touch) {
     const backlogHandle = e.target.closest('[data-656handle]');
     if (el.dataset.v6zone === 'backlog' && !backlogHandle)
         return;
-    const preview = tierGame ? el.querySelector('.v6cover') || el : el;
+    const previewMode = tierGame ? (el.dataset.v6zone === 'pool' ? 'cover' : 'card') : 'other';
+    const preview = previewMode === 'cover' ? el.querySelector('.v6cover') || el : el;
     let r = preview.getBoundingClientRect();
     let h = (v6hold = { el, id: el.dataset.v6drag, zone: el.dataset.v6zone, x, y, cx: x, cy: y, r, pid: id, touch, angle: 0, goal: 0 });
     if (tierLists.v6draft && h.id) {
@@ -584,6 +714,16 @@ function v62start(e, x, y, id, touch) {
         h.ghost.inert = true;
         h.ghost.querySelector('details[open]')?.removeAttribute('open');
         h.ghost.style.cssText = `left:${x - r.width / 2}px;top:${y - r.height / 2}px;width:${r.width}px;height:${r.height}px;transform-origin:50% 50%`;
+        if (tierGame)
+            h.ghost.querySelectorAll('[data-v6drag],[data-v6zone]').forEach(node => {
+                node.removeAttribute('data-v6drag');
+                node.removeAttribute('data-v6zone');
+            });
+        if (previewMode === 'card') {
+            h.ghost.classList.add('v6ghostCard');
+            h.ghost.style.backgroundColor = getComputedStyle(preview).backgroundColor;
+            h.ghost.style.borderRadius = getComputedStyle(preview).borderRadius;
+        }
         document.body.append(h.ghost);
         el.style.opacity = '.2';
         root.classList.add('v6dragActive');
@@ -688,7 +828,9 @@ function v62end(cancel = false) {
     clearTimeout(h.timer);
     cancelAnimationFrame(h.raf);
     const dragGhost = h.ghost;
-    const releaseRect = dragGhost?.getBoundingClientRect();
+    const releaseCover = dragGhost?.querySelector('.v6cover');
+    const placementGhost = releaseCover ? releaseCover.cloneNode(true) : dragGhost;
+    const releaseRect = releaseCover?.getBoundingClientRect() || dragGhost?.getBoundingClientRect();
     h.ghost?.remove();
     h.el.style.opacity = '';
     root.classList.remove('v6dragActive');
@@ -750,9 +892,9 @@ function v62end(cancel = false) {
     const destinationZone = h.dropTarget?.dataset.v6drop;
     const assignedAcrossZones = tierLists.v6tab === 'custom' && destinationZone && destinationZone !== h.zone;
     const destinationCover = el?.querySelector('.v6cover') || el;
-    if (assignedAcrossZones && dragGhost && releaseRect && destinationCover) {
+    if (assignedAcrossZones && placementGhost && releaseRect && destinationCover) {
         const color = v6colors[destinationZone] || getComputedStyle(document.documentElement).getPropertyValue('--themeAccent').trim() || '#888';
-        v61animatePlacement(dragGhost, releaseRect, destinationCover, color);
+        v61animatePlacement(placementGhost, releaseRect, destinationCover, color);
     }
     else if (!reducedMotion) {
         el?.classList.add('v6flash');
@@ -793,10 +935,15 @@ export function v6Rank() {
     v624title = '';
     if (tierLists.v6tab === 'saved' && v6mode === 'tier') {
         const selected = v6saved.find(list => list.id === v6libraryViewId);
+        if (v6libraryViewId === 'auto')
+            return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-v6="share-auto">${v623svg('share')}Share</button></div><h2>My Reviewed Games Tier List</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(v6rankData())}${v6saved.length ? '' : `<button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button>`}</div>`;
         if (selected)
-            return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Custom Tier Lists</button><h2>${esc(selected.name)}</h2><small>${[...new Set(Object.values(selected.tiers || {}).flat())].length} ${Object.values(selected.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, selected)}<button class="v624maker v6libraryBackAction" data-v6="backlibrary">Back to Custom Tier Lists</button></div>`;
+            return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><h2>${esc(selected.name)}</h2><button class="pp631share" data-v6="share-list:${esc(selected.id)}">${v623svg('share')}Share</button></div><small>${[...new Set(Object.values(selected.tiers || {}).flat())].length} ${Object.values(selected.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, selected)}<button class="v624maker v6libraryBackAction" data-v6="backlibrary">Back to Tier Lists</button></div>`;
         const savedLists = v6saved.map(list => v61listCard(list)).join('');
-        return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Custom Tier Lists</h2><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button><h3 class="v6sectionTitle">My Tier Lists</h3>${savedLists ? `<div class="v61listGrid">${savedLists}</div>` : '<p class="muted v61empty">No custom tier lists yet. Create one to get started.</p>'}</div>`;
+        const allLists = v6libraryLayout === 'grid'
+            ? `<div class="v61listGrid">${v61autoCard()}${savedLists}</div>`
+            : `<div class="v61listRows">${v61autoRow()}${v6saved.map(v61listListCard).join('')}</div>`;
+        return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Tier Lists</h2><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button><div class="v6librarySectionHead"><h3 class="v6sectionTitle">My Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button data-v6="libraryview:grid" aria-label="Grid view" aria-pressed="${v6libraryLayout === 'grid'}">${v623svg('grid')}</button><button data-v6="libraryview:list" aria-label="List view" aria-pressed="${v6libraryLayout === 'list'}">${v623svg('list')}</button></div></div>${allLists}${!savedLists ? '<p class="muted v61empty">No custom tier lists yet. Create one to get started.</p>' : ''}</div>`;
     }
     if (tierLists.v6tab === 'custom' && v6mode === 'tier') {
         tierLists.v6draft ||= v6newDraft();
@@ -809,17 +956,27 @@ export function v6Rank() {
         v6mode === 'tier'
             ? saved?.name || (v6col(v6scope) ? v6col(v6scope).name + ' Tier List' : 'My Reviewed Games Tier List')
             : '';
-    return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? `<button class="v624customnav" data-v624="saved">${v623svg('layers')}<span><strong>Custom Tier Lists</strong><small>Create and manage your own lists</small></span><b aria-hidden="true">›</b></button>${v6tiers(a)}` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+    const autoDetail = v6tabAuto() && v6mode === 'tier';
+    if (autoDetail)
+        v6shareItems.set('auto', v6automaticList(a));
+    return `<div class="v6">${v6modeTabs(v6mode)}${v6mode === 'tier' ? `${v6saved.length ? `<button class="v624customnav v6unifiednav" data-v6="library">${v623svg('layers')}<span><strong>Browse Tier Lists</strong><small>Automatic and custom lists</small></span><b aria-hidden="true">›</b></button>` : `<span class="v61automaticLabel">Automatic Tier List</span>`}${v624title ? `<h2 class="v6automaticTitle">${esc(v624title)}</h2>` : ''}${v6saved.length ? '' : `<small>Games are automatically ranked by review scores.</small><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button>`}${v6tiers(a)}` : `${v6mode === 'cat' ? `${v6categoryChoices(v6category)}` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+}
+function v6tabAuto() { return tierLists.v6tab === 'auto'; }
+export function shareTierList(key) {
+    const list = v6shareItems.get(key) || v6saved.find(item => item.id === key);
+    if (list)
+        void v61export(list, true);
 }
 export function resetRankingsView() {
     v6mode = 'tier';
-    tierLists.v6tab = 'auto';
+    v6scope = '';
+    tierLists.v6tab = v6saved?.length ? 'saved' : 'auto';
     v624selected = '';
-    v6libraryViewId = '';
+    v6libraryViewId = v6saved?.length ? '' : 'auto';
 }
 let sharedRankMode = 'tier';
-let sharedTierList = 'auto';
-let sharedCategory = 'overall';
+let sharedTierList = 'library';
+let sharedCategory = 'g0';
 let sharedCollectionIndex = '';
 export function resetSharedCollections() {
     sharedCollectionIndex = '';
@@ -829,8 +986,8 @@ export function selectSharedCollection(index) {
 }
 export function resetSharedRank() {
     sharedRankMode = 'tier';
-    sharedTierList = 'auto';
-    sharedCategory = 'overall';
+    sharedTierList = 'library';
+    sharedCategory = 'g0';
 }
 export function selectSharedRank(mode, list, category) {
     if (mode && ['tier', 'all', 'cat'].includes(mode))
@@ -877,7 +1034,7 @@ function sharedRankRows(posts, category) {
     return [...perGame].map(([id, data]) => ({ id, score: data.values.reduce((sum, item) => sum + item, 0) / data.values.length }))
         .sort((a, b) => (b.score || 0) - (a.score || 0));
 }
-export function v6SharedRank(posts, lists, tierMessage = '', rankingMessage = '') {
+export function v6SharedRank(posts, lists, tierMessage = '', rankingMessage = '', ownerName = '') {
     const rows = sharedRankRows(posts, sharedRankMode === 'cat' ? sharedCategory : 'overall');
     const latestReviews = new Map();
     for (const post of posts) {
@@ -889,17 +1046,32 @@ export function v6SharedRank(posts, lists, tierMessage = '', rankingMessage = ''
     }
     const modeNav = v6modeTabs(sharedRankMode, true);
     if (sharedRankMode === 'tier') {
-        const listNav = sharedTierList === 'auto'
-            ? `<button class="v624customnav v6sharedAutomatic" data-689tierlist="auto">${v623svg('zap')}<span><strong>Automatic Tier List</strong><small>Based on reviewed game scores</small></span><b aria-hidden="true">›</b></button>${lists.length ? `<h3 class="v6sectionTitle">Custom Tier Lists</h3><div class="v61listGrid">${lists.map((list, index) => {
+        ownerName = ownerName || posts.find(post => post.displayName)?.displayName || '';
+        const sharedAuto = v6automaticList(rows, ownerName);
+        v6shareItems.set('public:auto', { ...sharedAuto, authorName: ownerName });
+        lists.forEach((list, index) => v6shareItems.set(`public:${index}`, { ...list, authorName: ownerName }));
+        if (lists.length && sharedTierList === 'library') {
+            const auto = `<article class="v61listCard v61automaticCard"><button class="v61listOpen" data-689tierlist="auto">${v61tierPreview(sharedAuto)}<span class="v61automaticLabel">Automatic Tier List</span><strong>${esc(sharedAuto.name)}</strong><small>Automatically ranked by review scores</small></button></article>`;
+            const cards = lists.map((list, index) => {
                 const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
                 return `<article class="v61listCard"><button class="v61listOpen" data-689tierlist="${index}">${v61tierPreview(list)}<strong>${esc(list.name)}</strong><small>${count} ${count === 1 ? 'game' : 'games'}</small></button></article>`;
-            }).join('')}</div>` : ''}`
-            : `<button class="v6libraryBack" data-689tierlist="auto">‹ Custom Tier Lists</button>`;
-        const selected = sharedTierList === 'auto' ? undefined : lists[Number(sharedTierList)];
-        const detail = selected ? `<h3>${esc(selected.name)}</h3>${v6tiers(rows, false, selected, latestReviews)}` : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, undefined, latestReviews);
-        return `<div class="v6">${modeNav}${listNav}${detail}</div>`;
+            }).join('');
+            const autoIds = Object.keys(v6colors).flatMap(rank => sharedAuto.tiers[rank] || []).slice(0, 4);
+            const autoCovers = autoIds.map(id => `<div class="v6collectionCover">${v6cover(id)}</div>`).join('');
+            const autoRow = `<article class="v61listRow v61automaticRow"><button class="v61rowOpen" data-689tierlist="auto"><span class="v6collectionCovers">${autoCovers || '<span class="v6collectionCover v6collectionEmpty">' + v623svg('gamepad') + '</span>'}</span><span class="v6collectionMeta"><small class="v61automaticLabel">Automatic Tier List</small><strong>${esc(sharedAuto.name)}</strong><small>Ranked by review scores</small></span><span class="v6collectionChevron" aria-hidden="true">›</span></button></article>`;
+            const listMarkup = v6libraryLayout === 'grid'
+                ? `<div class="v61listGrid">${auto}${cards}</div>`
+                : `<div class="v61listRows">${autoRow}${lists.map(v61sharedRow).join('')}</div>`;
+            return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Tier Lists</h2><div class="v6librarySectionHead"><h3 class="v6sectionTitle">Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button data-689libraryview="grid" aria-label="Grid view" aria-pressed="${v6libraryLayout === 'grid'}">${v623svg('grid')}</button><button data-689libraryview="list" aria-label="List view" aria-pressed="${v6libraryLayout === 'list'}">${v623svg('list')}</button></div></div>${listMarkup}</div>`;
+        }
+        const selected = sharedTierList === 'auto' || !lists.length ? undefined : lists[Number(sharedTierList)];
+        const title = selected ? `<h2>${esc(selected.name)}</h2>` : tierMessage || rankingMessage ? `<h2>${esc(sharedAuto.name)}</h2>` : `<div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-689sharelist="public:auto">${v623svg('share')}Share</button></div><h2>${esc(sharedAuto.name)}</h2><small>Games are automatically ranked by review scores.</small>`;
+        const back = lists.length ? `<button class="v6libraryBack" data-689tierlist="library">‹ Tier Lists</button>` : '';
+        const share = selected ? `<button class="pp631share" data-689sharelist="public:${lists.indexOf(selected)}">${v623svg('share')}Share</button>` : '';
+        const detail = selected ? v6tiers(rows, false, selected, latestReviews) : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, sharedAuto, latestReviews);
+        return `<div class="v6">${modeNav}${back}${title}${share}${detail}</div>`;
     }
-    const category = sharedRankMode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-689category>${groups.map((group, i) => `<option value="g${i}" ${sharedCategory === `g${i}` ? 'selected' : ''}>${esc(group.name)} Overall</option>${group.items.map((name, j) => `<option value="d${i}:${j}" ${sharedCategory === `d${i}:${j}` ? 'selected' : ''}>${esc(name)}</option>`).join('')}`).join('')}</select>` : '';
+    const category = sharedRankMode === 'cat' ? v6categoryChoices(sharedCategory, true) : '';
     return `<div class="v6">${modeNav}${category}${rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : rows.map((row, index) => `<div class="row"><span>${index + 1}</span><div style="flex:1">${v6sharedRow(row.id, row.score, latestReviews)}</div></div>`).join('') || '<p class="muted">No rated games for this selection.</p>'}</div>`;
 }
 export function v6SharedRankLoading() {
@@ -1369,6 +1541,12 @@ export function loadTierListsAndAttachHandlers() {
     v6saved = readPref('playprint.tierlists.v6', []);
     v625migrateLists();
     v6layout = readPref('playprint.shelfLayout.v6', 'shelf');
+    try {
+        v6libraryLayout = localStorage.getItem('playprint.rankingsTierListLayout.v1') === 'list' ? 'list' : 'grid';
+    }
+    catch {
+        v6libraryLayout = 'grid';
+    }
     tierLists.v6tab = 'auto';
     tierLists.v6draft = null;
     v6activeSessionId = '';
@@ -1378,6 +1556,8 @@ export function loadTierListsAndAttachHandlers() {
         if (old && /^(scope:|mode:)/.test(old.dataset.v6)) {
             v624selected = '';
             tierLists.v6tab = 'auto';
+            if (old.dataset.v6.startsWith('mode:'))
+                v6scope = '';
         }
         let b = e.target.closest('[data-v624]');
         if (!b)
@@ -1480,6 +1660,39 @@ export function loadTierListsAndAttachHandlers() {
             v6libraryViewId = '';
             tierLists.v6tab = 'saved';
             v624transition();
+            return;
+        }
+        if (a === 'library') {
+            tierLists.v6tab = v6saved.length ? 'saved' : 'auto';
+            v6libraryViewId = '';
+            v624transition();
+            return;
+        }
+        if (a === 'openauto') {
+            tierLists.v6tab = 'saved';
+            v6libraryViewId = 'auto';
+            v624transition();
+            return;
+        }
+        if (a === 'libraryview') {
+            v6libraryLayout = v === 'list' ? 'list' : 'grid';
+            try {
+                localStorage.setItem('playprint.rankingsTierListLayout.v1', v6libraryLayout);
+            }
+            catch { }
+            v624transition();
+            return;
+        }
+        if (a === 'category-open') {
+            openCategoryDialog(v6category);
+            return;
+        }
+        if (a === 'share-auto') {
+            shareTierList('auto');
+            return;
+        }
+        if (a === 'share-list') {
+            shareTierList(v);
             return;
         }
         if (a === 'listmenu') {

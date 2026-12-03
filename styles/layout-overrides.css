@@ -227,6 +227,12 @@ body:has(.pp631float) .v61top {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.v6 .v6rankrow > strong {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
 .pp632hero h2,
 .pp654page h2 {
   min-width: 0;

@@ -14,7 +14,7 @@ import { ico } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
-import { v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank } from './tier-lists.js';
+import { v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
 
@@ -248,7 +248,7 @@ function pp689Page() {
         const rankingMessage = friendsOnlyMessage('reviews', 'Reviews');
         body = loading ? `<div class="v6">${v6SharedRankLoading()}${pp689Loading('Rankings')}</div>` :
           (failed ? `<p class="muted">Unable to load rankings right now. ${pp689Retry('Rankings')}</p>` : '') +
-          v6SharedRank(s.postsByType?.review || [], lists, tierMessage, rankingMessage);
+          v6SharedRank(s.postsByType?.review || [], lists, tierMessage, rankingMessage, s.v?.displayName || '');
       } else if (failed) body = '<p class="muted">Unable to load this section right now. ' + pp689Retry(pp689Section) + '</p>';
       else if (loading) body = pp689Loading(pp689Section);
       else if (!pp689CanViewState(s, sharedSection)) body = friendsOnlyMessage(sharedSection);
@@ -504,10 +504,13 @@ export function attachPublicProfileActions() {
       window.scrollTo(0, 0);
       return;
     }
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-689rankmode],[data-689tierlist]');
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-689category-open],[data-689sharelist],[data-689libraryview],[data-689rankmode],[data-689tierlist]');
     if (!button || navigation.page !== 'publicprofile' || pp689Section !== 'Rankings') return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (button.hasAttribute('data-689category-open')) { openSharedCategoryDialog(); return; }
+    if (button.dataset['689sharelist']) { shareTierList(button.dataset['689sharelist']!); return; }
+    if (button.dataset['689libraryview']) { setTierListLibraryLayout(button.dataset['689libraryview']!); render(); return; }
     selectSharedRank(button.dataset['689rankmode'], button.dataset['689tierlist']);
     render();
   }, true);

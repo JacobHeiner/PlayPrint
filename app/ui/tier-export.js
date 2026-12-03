@@ -15,7 +15,7 @@ export async function v626image(x) {
     ctx.font = 'bold 36px sans-serif';
     ctx.fillText(x.name, w / 2, 55, w - 50);
     ctx.font = '22px sans-serif';
-    ctx.fillText('Made by ' + readPref('playprint.profileName', 'Your profile'), w / 2, 90, w - 50);
+    ctx.fillText('Made by ' + (x.authorName || readPref('playprint.profileName', 'Your profile')), w / 2, 90, w - 50);
     const load = async (src) => {
         if (!src)
             return null;

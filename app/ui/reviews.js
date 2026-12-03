@@ -202,6 +202,12 @@ export function finalCount() {
     requestAnimationFrame(tick);
 }
 export const expandedReviews = new Set();
+const reviewShareRegistry = new Map();
+export function getReviewForSharing(id) { return reviewShareRegistry.get(id); }
+export function registerReviewForSharing(id, review) {
+    if (id)
+        reviewShareRegistry.set(id, structuredClone({ ...review, id }));
+}
 function pp632History(x) {
     return reviewLibrary.library.filter((r) => gameKey(r) === gameKey(x)).sort((a, b) => a.saved - b.saved);
 }
@@ -238,6 +244,8 @@ export function scoreStyle(n) {
     return `background:rgb(${rgb.join(',')});color:${l > 0.179 ? '#000' : '#fff'}`;
 }
 export function reviewDetails(x, publicData = null) {
+    if (x.id)
+        registerReviewForSharing(x.id, x);
     let earned = publicData ? publicData.points : displayEarned(x), weights = x.deep ? (publicData ? publicData.weights : displayMax(x)) : undefined, bonusPoints = publicData ? publicData.bonus : bonus(x);
     const calculated = publicData?.calculatedScore ?? calculatedScore(x) ?? 0;
     const adjustment = publicData?.personalAdjustment ?? personalAdjustment(x);
@@ -253,7 +261,7 @@ export function reviewDetails(x, publicData = null) {
         })
             .join('')}</div>`;
     })
-        .join('')}</div>${bonusPoints ? `<p class="muted">Bonus +${fmt(bonusPoints)}</p>` : ''}<div class="ppAdjustmentBreakdown"><span>Calculated score</span><strong>${fmt(calculated)}</strong><span>Personal Adjustment</span><strong class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}">${adjustment > 0 ? '+' : adjustment < 0 ? '−' : ''}${fmt(Math.abs(adjustment))}</strong><span>Final score</span><strong>${fmt(final)}</strong></div></div></div>${publicData ? '' : `<div class="reviewactions"><button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button><button disabled class="tag">${ico('Share')} Share</button></div>`}</div>`;
+        .join('')}</div>${bonusPoints ? `<p class="muted">Bonus +${fmt(bonusPoints)}</p>` : ''}<div class="ppAdjustmentBreakdown"><span>Calculated score</span><strong>${fmt(calculated)}</strong><span>Personal Adjustment</span><strong class="${adjustment > 0 ? 'positive' : adjustment < 0 ? 'negative' : ''}">${adjustment > 0 ? '+' : adjustment < 0 ? '−' : ''}${fmt(Math.abs(adjustment))}</strong><span>Final score</span><strong>${fmt(final)}</strong></div></div></div>${x.id ? `<div class="reviewactions">${publicData ? '' : `<button data-open="${esc(x.id)}" class="tag">${ico('Reviews')} Edit</button><button data-delete="${esc(x.id)}" class="tag">${ico('Trash')} Delete</button>`}<button data-pp633share-review="${esc(x.id)}" class="tag">${ico('Share')} Share</button></div>` : ''}</div>`;
 }
 export function lib() {
     const favorites = savedFavorites().map(favoriteId);

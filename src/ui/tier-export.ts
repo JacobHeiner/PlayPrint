@@ -5,7 +5,7 @@ import { v61dialog } from './dom.js';
 import { ppDrawBrand } from './shell.js';
 import { v6colors, v6game } from './tier-lists.js';
 
-export async function v626image(x: Pick<TierList, 'name' | 'tiers'>) {
+export async function v626image(x: Pick<TierList, 'name' | 'tiers'> & { authorName?: string }) {
   const rows = Object.keys(v6colors),
     cols = 8,
     w = 1100,
@@ -21,7 +21,7 @@ export async function v626image(x: Pick<TierList, 'name' | 'tiers'>) {
   ctx!.font = 'bold 36px sans-serif';
   ctx!.fillText(x.name, w / 2, 55, w - 50);
   ctx!.font = '22px sans-serif';
-  ctx!.fillText('Made by ' + readPref('playprint.profileName', 'Your profile'), w / 2, 90, w - 50);
+  ctx!.fillText('Made by ' + (x.authorName || readPref('playprint.profileName', 'Your profile')), w / 2, 90, w - 50);
   const load = async (src: string) => {
     if (!src) return null;
     try {
