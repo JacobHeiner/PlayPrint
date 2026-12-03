@@ -159,7 +159,172 @@ export const pp635log: [string, string, string[]][] = [
     'Popular ranks public reviews by reactions on Home and game pages. On Home, you can also sort recent reviews by category.',
     'Read how PlayPrint uses your account information under Settings → Privacy.',
   ]],
-  ['6.9.2…2399 tokens truncated…mber acknowledged tips across devices',
+  ['6.9.26', 'Game Search and Community Scores', [
+    'Find recognizable games faster with short searches, and see exact titles first as you type.',
+    'Find distinct editions like Mario Kart 8 Deluxe alongside the original game.',
+    'Game pages combine published reviews into one community score and score history, alongside your personal score and a community review count.',
+  ]],
+  ['6.9.25', 'Database Reliability', [
+    'Activity sync skips unchanged posts and checks cloud-saved changes before publishing.',
+    'Reactions and comment counts load as you scroll. Feeds and shared game search reuse recent results.',
+    'New review alerts work without the rankings service.',
+  ]],
+  ['6.9.24', 'Review Breakdown and Friends Feed', [
+    'See category weights on their own line and use the category breakdown in expanded feed reviews.',
+    'Your personal review details show the reaction summary, and your Friends feed cards still let you react.',
+    'Your reviews appear by date among the remaining Friends feed posts, labeled You posted a review.',
+  ]],
+  ['6.9.23', 'Review Details and Comment Previews', [
+    'See reactions and comments for each review as you browse your own review history.',
+    'See category weights alongside points earned in your review breakdown.',
+    'Open comments from the preview card on an expanded review, with the count and rotating comment previews together.',
+  ]],
+  ['6.9.22', 'See Who Reacted', [
+    'Tap the reaction breakdown on an expanded review to see who reacted and which emoji they used, even as a guest.',
+    'Your review list shows total reactions and comments. Expand a review to see more.',
+  ]],
+  ['6.9.21', 'Comment Composer Alignment', [
+    'The avatar and send button align with the comment field and stay in place as the field grows upward.',
+  ]],
+  ['6.9.20', 'Clearer Comment Send Button', [
+    'The send icon is easier to see in light mode and stays visible while the comment field is empty.',
+  ]],
+  ['6.9.19', 'Send Feedback', [
+    'Tap Feedback next to the notification bell to send a bug report, suggestion, or general comment.',
+  ]],
+  ['6.9.18', 'Feedback Form Preparation', [
+    'Prepared an in-app feedback form with section selection and retry. The Feedback button will appear after email delivery is verified.',
+  ]],
+  ['6.9.17', 'Redesigned Comments', [
+    'Read comments in a compact sheet and tap an avatar or username to open a profile',
+    'Reply in threads that expand on demand, and edit or delete your own comments and replies',
+    'Write with a growing composer that saves unfinished drafts on this device',
+    'Browse newest comments first and load more when you need them',
+  ]],
+  ['6.9.16', 'Smarter Game Recommendations', [
+    'Find personalized recommendations that learn from your reviews',
+    'Discover a mix of recognizable favorites and lesser-known games, including games without PlayPrint reviews',
+    'See why a game was suggested when it closely matches something you enjoyed',
+    'Start a review from a centered game picker with your recent play activity',
+  ]],
+  ['6.9.15', 'Explore Redesign', [
+    'Open five animated Explore pages from Find and browse more games as you scroll',
+    'See category scores and statistics on each game card',
+    'Find Hidden Gems with strong community scores and low IGDB rating counts',
+  ]],
+  ['6.9.14', 'Backlog Redesign', [
+    'Browse compact backlog cards and refreshed covers in profile favorites',
+    'Hold and drag the handle to reorder games in My Priority',
+    'See play status at a glance and find relevant actions on each card',
+    'Switch sorting with the new selector',
+  ]],
+  ['6.9.13', 'New review highlights stay visible', [
+    'Blue highlights stay while you scroll or switch feed tabs',
+    'Reviews you’ve had time to see clear when you leave Home or load new reviews',
+    'Incoming reviews still pulse blue twice when the feed scrolls to the top',
+  ]],
+  ['6.9.12', 'Community feed and blue review highlights', [
+    'See each friend’s latest review first, then your own latest review and older reviews from friends',
+    'Browse more reviews as you scroll Global and see recent favorites ranked by likes in Popular',
+    'Choose when to load new reviews and spot them with a blue highlight that pulses twice and fades as you read',
+    'Switch feed tabs with a smooth slide and pick up where you left off',
+  ]],
+  ['6.9.11', 'A better community feed', [
+    'See each friend’s latest review first, then your own latest review and older reviews from friends',
+    'Browse more reviews as you scroll Global and see recent favorites ranked by likes in Popular',
+    'Choose when to load new reviews and spot them with a blue highlight that fades as you read',
+    'Switch feed tabs with a smooth slide and pick up where you left off',
+  ]],
+  ['6.9.10', 'Automatic game metadata recovery', [
+    'Restore missing titles, covers, and game details using saved IGDB IDs',
+    'Share recovered game details across signed-in devices',
+  ]],
+  ['6.9.9', 'Reliable application updates', ['Reorganized source and generated application files to keep future updates consistent', 'Added automated build and synchronization checks', 'Preserved existing reviews, scoring and discovery features']],
+  ['6.9.8', 'Find and game discovery', ['Find replaces Search in navigation', 'Explore five community discovery categories', 'Live catalog search and four column cover grids in Game Shelf and Rankings']],
+  ['6.9.7', 'Cleaner search relevance', ['Hide recognizable promotional browser minigames from broad searches', 'Prioritize standalone releases while preserving legitimate browser and arcade games', 'Keep exact title searches available']],
+  ['6.9.6', 'Smarter game search', ['Match Roman numerals and regular numbers in game titles', 'Search by title and platform together', 'Preserve official release filters']],
+  ['6.9.5', 'Official game search', ['Require recognized release classifications for search results', 'Filter previously cached unofficial or unclassified games without deleting reviews', 'Keep official originals, remakes and remasters']],
+  ['6.9.4', 'Smooth navigation', ['Sliding selection highlight across the bottom navigation', 'Directional page transitions with reduced motion support']],
+  ['6.9.3', 'More relevant game results', ['Exclude randomizers, fan adaptations and unofficial demos', 'Filter regional edition markers and nonstandard database categories', 'Keep legitimate original games, remakes and remasters']],
+  ['6.9.2', 'Cleaner game search', ['Hide ports, expansions, fan projects and other nonstandard release types', 'Reduce duplicate titles while keeping official remakes and remasters', 'Preserve existing reviews and fuzzy search']],
+  ['6.9.1', 'Reliable application updates', ['Version display and release notes stay in sync', 'Updated application files use release-specific URLs', 'Game search improvements from V6.9.0 remain included']],
+  ['6.9.0', 'Smarter game search', ['Search tolerates common typos and abbreviations', 'Local and live results are combined and ranked', 'Local results remain available when live search fails']],
+  [
+    '6.8.9',
+    'Public player profiles',
+    [
+      'Public profiles use the familiar personal profile layout',
+      'Browse public reviews, rankings, artwork and activity without editing access',
+      'Profile pictures open in a tap-to-close viewer; unpublished sections remain unavailable',
+    ],
+  ],
+  [
+    '6.8.8',
+    'Animated profile status titles',
+    [
+      'Long game titles scroll within the existing profile status row',
+      'Status icon and action stay fixed while the title moves',
+      'Short titles remain still and reduced motion preferences are respected',
+    ],
+  ],
+  [
+    '6.8.7',
+    'Refined home review cards',
+    [
+      'Larger cover artwork on community review cards',
+      'Tighter spacing and slightly smaller game titles',
+      'Review text and artwork align more naturally',
+    ],
+  ],
+  [
+    '6.8.6',
+    'New community post highlights',
+    [
+      'Recent unseen posts glow blue across home feed tabs',
+      'Highlights fade after viewing or scrolling past',
+      'Viewed status stays on your device with no extra database usage',
+    ],
+  ],
+  [
+    '6.8.5',
+    'Shared profile pictures and icons',
+    [
+      'Public activity and review avatars load from the account profile',
+      'Profile pictures are compressed to fit Firebase limits',
+      'Existing profile pictures are republished on sign in',
+    ],
+  ],
+  [
+    '6.8.4',
+    'Firebase infrastructure',
+    [
+      'Protected database foundation for future public libraries, rankings and player statistics',
+      'Reserved verified achievements and official community statistics for trusted backend operations',
+      'No new personal information is published by this update',
+    ],
+  ],
+  [
+    '6.8.3',
+    'Compact public review header',
+    [
+      'Smaller reviewer avatar, artwork and score tile',
+      'Aligned two-line game title and tighter header spacing',
+    ],
+  ],
+  [
+    '6.8.2',
+    'Public review details redesign',
+    [
+      'Personal review layout reused for public reviews',
+      'Written review, reactions and comment carousel above category breakdown',
+      'Weighted category wheel for reviews with contribution data',
+    ],
+  ],
+  [
+    '6.8.1',
+    'Account wide tutorial progress',
+    [
+      'Remember acknowledged tips across devices',
       'Merge previously seen tips without losing progress',
       'Keep the existing Always show introductory tips setting',
     ],
