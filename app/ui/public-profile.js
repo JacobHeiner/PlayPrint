@@ -375,15 +375,54 @@ export async function pp651Open(id, refresh = false) {
     }
 }
 export function restorePublicProfileHistory(key) {
-    const id = key.startsWith('user:') ? key.slice('user:'.length).split('/')[0] : '';
+    const path = key.startsWith('user:') ? key.slice('user:'.length).split('/') : [];
+    const id = path[0] || '';
     if (!id)
         return;
-    pp689Section = key.includes('/') ? key.slice(key.indexOf('/') + 1) : '';
-    if (pp689State?.id === id) {
+    pp689Section = path[1] || '';
+    const sameProfile = pp689State?.id === id;
+    if (!sameProfile)
+        resetSharedRank();
+    if (pp689Section === 'Rankings') {
+        if (path[2] === 'category')
+            selectSharedRank('cat', 'library');
+        else if (path[2] === 'list') {
+            let list = 'auto';
+            try {
+                list = decodeURIComponent(path[3] || 'auto');
+            }
+            catch { }
+            selectSharedRank('tier', list);
+        }
+        else
+            selectSharedRank('tier', 'library');
+    }
+    if (sameProfile) {
         render();
         return;
     }
-    void pp651Open(id);
+    const opening = pp651Open(id);
+    pp689Section = path[1] || '';
+    navigation.routeKey = key;
+    if (pp689Section === 'Rankings') {
+        if (path[2] === 'category')
+            selectSharedRank('cat', 'library');
+        else if (path[2] === 'list') {
+            let list = 'auto';
+            try {
+                list = decodeURIComponent(path[3] || 'auto');
+            }
+            catch { }
+            selectSharedRank('tier', list);
+        }
+        else
+            selectSharedRank('tier', 'library');
+    }
+    render();
+    void opening.then(() => {
+        if (pp689State?.id === id && pp689Section)
+            pp689LoadSection(pp689State, pp689Section);
+    });
 }
 function pp689LoadSection(state, section) {
     const jobs = [];
@@ -536,7 +575,15 @@ export function attachPublicProfileActions() {
             render();
             return;
         }
-        selectSharedRank(button.dataset['689rankmode'], button.dataset['689tierlist']);
+        const mode = button.dataset['689rankmode'] || 'tier';
+        const list = button.dataset['689tierlist'];
+        selectSharedRank(mode, list);
+        const base = `user:${pp689State?.id || ''}/Rankings`;
+        navigation.routeKey = mode === 'cat'
+            ? `${base}/category`
+            : list && list !== 'library'
+                ? `${base}/list/${encodeURIComponent(list)}`
+                : base;
         render();
     }, true);
 }

@@ -285,6 +285,28 @@ html[data-theme='light'] .v6 .v6nav {
   box-shadow: none;
   text-decoration: none;
 }
+.v6 .v6libraryCategory {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid #8884 !important;
+  border-radius: 14px;
+  background: var(--pp646card, var(--card, #8882));
+  color: inherit;
+  font-weight: 700;
+}
+.v6 .v6libraryCategory svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  color: var(--accent, #37b6a4);
+}
 .v6 .v6createCollection:after,
 .v6 .v6libraryCreate:after,
 .v6 .v6collectionCreate:after,

@@ -158,6 +158,11 @@ export function restoreBrowserTierHistoryKey(value: string) {
     if (state.editing !== undefined) tierLists.v61editing = state.editing;
     if (state.libraryViewId !== undefined) v6libraryViewId = state.libraryViewId;
     if (state.pick !== undefined) tierLists.v6pick = state.pick;
+    if (navigation.section === 'Rankings' && tierLists.v6tab === 'auto' && !v6scope) {
+      tierLists.v6tab = 'saved';
+      v6mode = 'tier';
+      v6libraryViewId = '';
+    }
   } catch {
     // Ignore malformed route keys and let the normal screen state render.
   }
@@ -322,13 +327,6 @@ function v61listCard(list: TierList) {
   const action = `listdetail:${list.id}`;
   const management = v6b('listmenu:' + list.id, '<svg aria-label="More options" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>');
   return `<article class="v61listCard"><button class="v61listOpen" data-v6="${esc(action)}">${v61tierPreview(list)}<strong>${esc(list.name || 'Untitled Tier List')}</strong><small>${count} ${count === 1 ? 'game' : 'games'}</small></button>${management}</article>`;
-}
-
-function v6modeTabs(mode: string, shared = false) {
-  return `<div class="v6tabs v623modes">${[
-    ['tier', 'Tier Lists', 'layers'],
-    ['cat', shared ? 'Categories' : 'Category Rankings', 'chart'],
-  ].map(([value, label, icon]) => `<button ${shared ? 'data-689rankmode' : 'data-v6'}="${shared ? value : 'mode:' + value}" class="${mode === value ? 'on' : ''} v623iconbtn v623stack">${v623svg(icon)}<span>${label}</span></button>`).join('')}</div>`;
 }
 
 function v6categoryChoices(selected: string, shared = false) {
@@ -1027,10 +1025,11 @@ export function v624transition() {
 
 function v61view(id: string) {
   if (!v6saved.some((x) => x.id === id)) return;
-  v624selected = id;
-  tierLists.v6tab = 'auto';
+  v624selected = '';
+  tierLists.v6tab = 'saved';
   v6mode = 'tier';
   v6scope = '';
+  v6libraryViewId = id;
   v624transition();
 }
 
@@ -1041,19 +1040,31 @@ function v624scope() {
 export function v6Rank() {
   if (tierLists.v6pick) return v6picker();
   v624title = '';
+  if (tierLists.v6tab === 'saved' && v6mode === 'cat') {
+    const a = v6rankData();
+    return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="ranklibrary">‹ Tier Lists</button><h3 class="v6sectionTitle">Category Rankings</h3>${v6categoryChoices(v6category)}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}</div>`;
+  }
   if (tierLists.v6tab === 'saved' && v6mode === 'tier') {
     const selected = v6saved.find(list => list.id === v6libraryViewId);
-    if (v6libraryViewId === 'auto') return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-v6="share-auto">${v623svg('share')}Share</button></div><h2>My Reviewed Games Tier List</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(v6rankData())}${v6saved.length ? '' : `<button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button>`}</div>`;
+    if (v6libraryViewId === 'auto') {
+      v6shareItems.set('auto', v6automaticList(v6rankData()));
+      return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-v6="share-auto">${v623svg('share')}Share</button></div><h2>My Reviewed Games Tier List</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(v6rankData())}</div>`;
+    }
     if (selected) return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><h2>${esc(selected.name)}</h2><button class="pp631share" data-v6="share-list:${esc(selected.id)}">${v623svg('share')}Share</button></div><small>${[...new Set(Object.values(selected.tiers || {}).flat())].length} ${Object.values(selected.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, selected)}<button class="v624maker v6libraryBackAction" data-v6="backlibrary">Back to Tier Lists</button></div>`;
     const savedLists = v6saved.map(list => v61listCard(list)).join('');
     const allLists = v6libraryLayout === 'grid'
       ? `<div class="v61listGrid">${v61autoCard()}${savedLists}</div>`
       : `<div class="v61listRows">${v61autoRow()}${v6saved.map(v61listListCard).join('')}</div>`;
-    return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Tier Lists</h2><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button><div class="v6librarySectionHead"><h3 class="v6sectionTitle">My Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button data-v6="libraryview:grid" aria-label="Grid view" aria-pressed="${v6libraryLayout === 'grid'}">${v623svg('grid')}</button><button data-v6="libraryview:list" aria-label="List view" aria-pressed="${v6libraryLayout === 'list'}">${v623svg('list')}</button></div></div>${allLists}${!savedLists ? '<p class="muted v61empty">No custom tier lists yet. Create one to get started.</p>' : ''}</div>`;
+    return `<div class="v6 v6customLibrary"><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create Tier List</span></button><button class="v6libraryCategory" data-v6="rankcategory">${v623svg('zap')}<span>Rank by Category</span></button><div class="v6librarySectionHead"><h3 class="v6sectionTitle">Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button data-v6="libraryview:grid" aria-label="Grid view" aria-pressed="${v6libraryLayout === 'grid'}">${v623svg('grid')}</button><button data-v6="libraryview:list" aria-label="List view" aria-pressed="${v6libraryLayout === 'list'}">${v623svg('list')}</button></div></div>${allLists}${!savedLists ? '<p class="muted v61empty">No custom tier lists yet. Create one to get started.</p>' : ''}</div>`;
   }
   if (tierLists.v6tab === 'custom' && v6mode === 'tier') {
     tierLists.v6draft ||= v6newDraft();
     return `<div class="v6 v6tierEditor">${v61title()}<div class="v6tabs v61actions">${v6b('addcustom', 'Add Games')}${v6b('finishlist', 'Finish Editing')}<button class="pp631clear" data-pp631="clear"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg>Clear List</button></div><div class="v625syncStatus" role="status" aria-live="polite"></div>${tierLists.v6draft.pool.length ? `<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid v6poolDrop" data-v6drop="pool">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id, false, 'pool')).join('')}</div>` : `<div class="v6poolDrop" data-v6drop="pool" aria-label="Unassigned games"></div>`}${v6tiers([], true)}</div>`;
+  }
+  if (tierLists.v6tab === 'auto' && !v6scope && !v624selected) {
+    tierLists.v6tab = 'saved';
+    v6libraryViewId = '';
+    return v6Rank();
   }
   let a = v6rankData(),
     saved = v6saved.find((x) => x.id === v624selected);
@@ -1064,7 +1075,8 @@ export function v6Rank() {
       : '';
   const autoDetail = v6tabAuto() && v6mode === 'tier';
   if (autoDetail) v6shareItems.set('auto', v6automaticList(a));
-  return `<div class="v6">${v6modeTabs(v6mode)}${v6mode === 'tier' ? `${v6saved.length ? `<button class="v624customnav v6unifiednav" data-v6="library">${v623svg('layers')}<span><strong>Browse Tier Lists</strong><small>Automatic and custom lists</small></span><b aria-hidden="true">›</b></button>` : `<span class="v61automaticLabel">Automatic Tier List</span>`}${v624title ? `<h2 class="v6automaticTitle">${esc(v624title)}</h2>` : ''}${v6saved.length ? '' : `<small>Games are automatically ranked by review scores.</small><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button>`}${v6tiers(a)}` : `${v6mode === 'cat' ? `${v6categoryChoices(v6category)}` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+  if (saved) return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="library">‹ Tier Lists</button><div class="v61automaticDetailHead"><h2>${esc(saved.name)}</h2><button class="pp631share" data-v6="share-list:${esc(saved.id)}">${v623svg('share')}Share</button></div><small>${Object.values(saved.tiers || {}).flat().length} ${Object.values(saved.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, saved)}</div>`;
+  return `<div class="v6 v6customLibrary">${v6scope ? `<button class="v6libraryBack" data-v6="shelfback">‹ GameShelf</button><span class="v61automaticLabel">Automatic Tier List</span><h2 class="v6automaticTitle">${esc(v624title)}</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(a)}` : `<div class="v6librarySectionHead"><h3 class="v6sectionTitle">Automatic Tier List</h3></div>${v6tiers(a)}`}</div>`;
 }
 
 function v6tabAuto() { return tierLists.v6tab === 'auto'; }
@@ -1077,9 +1089,9 @@ export function shareTierList(key: string) {
 export function resetRankingsView() {
   v6mode = 'tier';
   v6scope = '';
-  tierLists.v6tab = v6saved?.length ? 'saved' : 'auto';
+  tierLists.v6tab = 'saved';
   v624selected = '';
-  v6libraryViewId = v6saved?.length ? '' : 'auto';
+  v6libraryViewId = '';
 }
 
 let sharedRankMode = 'tier';
@@ -1102,7 +1114,7 @@ export function resetSharedRank() {
 }
 
 export function selectSharedRank(mode?: string, list?: string, category?: string) {
-  if (mode && ['tier', 'all', 'cat'].includes(mode)) sharedRankMode = mode;
+  if (mode && ['tier', 'cat'].includes(mode)) sharedRankMode = mode;
   if (list !== undefined) sharedTierList = list;
   if (category && /^(?:overall|g\d+|d\d+:\d+)$/.test(category)) sharedCategory = category;
 }
@@ -1149,39 +1161,43 @@ export function v6SharedRank(posts: ActivityPost[], lists: TierList[], tierMessa
     const existing = latestReviews.get(post.gameId);
     if (!existing || post.time > existing.time) latestReviews.set(post.gameId, post);
   }
-  const modeNav = v6modeTabs(sharedRankMode, true);
   if (sharedRankMode === 'tier') {
     ownerName = ownerName || posts.find(post => post.displayName)?.displayName || '';
     const sharedAuto = v6automaticList(rows, ownerName);
     v6shareItems.set('public:auto', { ...sharedAuto, authorName: ownerName });
     lists.forEach((list, index) => v6shareItems.set(`public:${index}`, { ...list, authorName: ownerName }));
-    if (lists.length && sharedTierList === 'library') {
-      const auto = `<article class="v61listCard v61automaticCard"><button class="v61listOpen" data-689tierlist="auto">${v61tierPreview(sharedAuto)}<span class="v61automaticLabel">Automatic Tier List</span><strong>${esc(sharedAuto.name)}</strong><small>Automatically ranked by review scores</small></button></article>`;
-      const cards = lists.map((list, index) => {
+    if (sharedTierList === 'library') {
+      const auto = !rankingMessage ? `<article class="v61listCard v61automaticCard"><button class="v61listOpen" data-689tierlist="auto">${v61tierPreview(sharedAuto)}<span class="v61automaticLabel">Automatic Tier List</span><strong>${esc(sharedAuto.name)}</strong><small>Automatically ranked by review scores</small></button></article>` : '';
+      const visibleLists = tierMessage ? [] : lists;
+      const cards = visibleLists.map((list, index) => {
         const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
         return `<article class="v61listCard"><button class="v61listOpen" data-689tierlist="${index}">${v61tierPreview(list)}<strong>${esc(list.name)}</strong><small>${count} ${count === 1 ? 'game' : 'games'}</small></button></article>`;
       }).join('');
       const autoIds = Object.keys(v6colors).flatMap(rank => sharedAuto.tiers[rank] || []).slice(0, 4);
       const autoCovers = autoIds.map(id => `<div class="v6collectionCover">${v6cover(id)}</div>`).join('');
-      const autoRow = `<article class="v61listRow v61automaticRow"><button class="v61rowOpen" data-689tierlist="auto"><span class="v6collectionCovers">${autoCovers || '<span class="v6collectionCover v6collectionEmpty">' + v623svg('gamepad') + '</span>'}</span><span class="v6collectionMeta"><small class="v61automaticLabel">Automatic Tier List</small><strong>${esc(sharedAuto.name)}</strong><small>Ranked by review scores</small></span><span class="v6collectionChevron" aria-hidden="true">›</span></button></article>`;
+      const autoRow = !rankingMessage ? `<article class="v61listRow v61automaticRow"><button class="v61rowOpen" data-689tierlist="auto"><span class="v6collectionCovers">${autoCovers || '<span class="v6collectionCover v6collectionEmpty">' + v623svg('gamepad') + '</span>'}</span><span class="v6collectionMeta"><small class="v61automaticLabel">Automatic Tier List</small><strong>${esc(sharedAuto.name)}</strong><small>Ranked by review scores</small></span><span class="v6collectionChevron" aria-hidden="true">›</span></button></article>` : '';
       const listMarkup = v6libraryLayout === 'grid'
         ? `<div class="v61listGrid">${auto}${cards}</div>`
-        : `<div class="v61listRows">${autoRow}${lists.map(v61sharedRow).join('')}</div>`;
-      return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Tier Lists</h2><div class="v6librarySectionHead"><h3 class="v6sectionTitle">Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button data-689libraryview="grid" aria-label="Grid view" aria-pressed="${v6libraryLayout === 'grid'}">${v623svg('grid')}</button><button data-689libraryview="list" aria-label="List view" aria-pressed="${v6libraryLayout === 'list'}">${v623svg('list')}</button></div></div>${listMarkup}</div>`;
+        : `<div class="v61listRows">${autoRow}${visibleLists.map(v61sharedRow).join('')}</div>`;
+      const categoryButton = rankingMessage ? '' : `<button class="v6libraryCategory" data-689rankmode="cat">${v623svg('zap')}<span>Rank by Category</span></button>`;
+      const tierNotice = tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : '';
+      const empty = !tierMessage && !lists.length ? '<p class="muted v61empty">No custom tier lists are visible.</p>' : '';
+      return `<div class="v6 v6customLibrary">${categoryButton}<div class="v6librarySectionHead"><h3 class="v6sectionTitle">Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button data-689libraryview="grid" aria-label="Grid view" aria-pressed="${v6libraryLayout === 'grid'}">${v623svg('grid')}</button><button data-689libraryview="list" aria-label="List view" aria-pressed="${v6libraryLayout === 'list'}">${v623svg('list')}</button></div></div>${listMarkup}${tierNotice}${rankingMessage && !tierMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : ''}${empty}</div>`;
     }
     const selected = sharedTierList === 'auto' || !lists.length ? undefined : lists[Number(sharedTierList)];
     const title = selected ? `<h2>${esc(selected.name)}</h2>` : tierMessage || rankingMessage ? `<h2>${esc(sharedAuto.name)}</h2>` : `<div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-689sharelist="public:auto">${v623svg('share')}Share</button></div><h2>${esc(sharedAuto.name)}</h2><small>Games are automatically ranked by review scores.</small>`;
-    const back = lists.length ? `<button class="v6libraryBack" data-689tierlist="library">‹ Tier Lists</button>` : '';
+    const back = `<button class="v6libraryBack" data-689rankmode="tier" data-689tierlist="library">‹ Tier Lists</button>`;
     const share = selected ? `<button class="pp631share" data-689sharelist="public:${lists.indexOf(selected)}">${v623svg('share')}Share</button>` : '';
     const detail = selected ? v6tiers(rows, false, selected, latestReviews) : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, sharedAuto, latestReviews);
-    return `<div class="v6">${modeNav}${back}${title}${share}${detail}</div>`;
+    return `<div class="v6 v6customLibrary">${back}${title}${share}${detail}</div>`;
   }
-  const category = sharedRankMode === 'cat' ? v6categoryChoices(sharedCategory, true) : '';
-  return `<div class="v6">${modeNav}${category}${rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : rows.map((row, index) => `<div class="row"><span>${index + 1}</span><div style="flex:1">${v6sharedRow(row.id, row.score, latestReviews)}</div></div>`).join('') || '<p class="muted">No rated games for this selection.</p>'}</div>`;
+  const category = v6categoryChoices(sharedCategory, true);
+  const rankBack = `<button class="v6libraryBack" data-689rankmode="tier" data-689tierlist="library">‹ Tier Lists</button>`;
+  return `<div class="v6 v6customLibrary">${rankBack}<h3 class="v6sectionTitle">Category Rankings</h3>${rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : category + (rows.map((row, index) => `<div class="row"><span>${index + 1}</span><div style="flex:1">${v6sharedRow(row.id, row.score, latestReviews)}</div></div>`).join('') || '<p class="muted">No rated games for this selection.</p>')}</div>`;
 }
 
 export function v6SharedRankLoading() {
-  return `<div class="v6">${v6modeTabs('tier', true)}</div>`;
+  return `<div class="v6 v6customLibrary"><div class="v6librarySectionHead"><h3 class="v6sectionTitle">Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button disabled aria-label="Grid view">${v623svg('grid')}</button><button disabled aria-label="List view">${v623svg('list')}</button></div></div></div>`;
 }
 
 export function v6SharedCollections(lists: { title: string; groups: { label: string; games: string[] }[] }[]) {
@@ -1585,14 +1601,17 @@ export function v625back() {
     v624transition();
     return true;
   }
-  if (navigation.section === 'Rankings' && tierLists.v6tab !== 'auto') {
-    if (tierLists.v6tab === 'custom') {
-      v625stash();
-      tierLists.v6tab = 'saved';
-    } else {
-      v6libraryViewId = '';
-      tierLists.v6tab = 'auto';
-    }
+  if (navigation.section === 'Rankings' && tierLists.v6tab === 'custom') {
+    v625stash();
+    tierLists.v6tab = 'saved';
+    v6mode = 'tier';
+    v6libraryViewId = '';
+    v624transition();
+    return true;
+  }
+  if (navigation.section === 'Rankings' && tierLists.v6tab === 'saved' && (v6mode === 'cat' || v6libraryViewId)) {
+    v6mode = 'tier';
+    v6libraryViewId = '';
     v624transition();
     return true;
   }
@@ -1763,12 +1782,34 @@ export function loadTierListsAndAttachHandlers() {
       if (a === 'backlibrary') {
         v6libraryViewId = '';
         tierLists.v6tab = 'saved';
+        v6mode = 'tier';
         v624transition();
         return;
       }
       if (a === 'library') {
-        tierLists.v6tab = v6saved.length ? 'saved' : 'auto';
+        tierLists.v6tab = 'saved';
+        v6mode = 'tier';
         v6libraryViewId = '';
+        v624transition();
+        return;
+      }
+      if (a === 'rankcategory') {
+        tierLists.v6tab = 'saved';
+        v6libraryViewId = '';
+        v6mode = 'cat';
+        v624transition();
+        return;
+      }
+      if (a === 'ranklibrary') {
+        tierLists.v6tab = 'saved';
+        v6libraryViewId = '';
+        v6mode = 'tier';
+        v624transition();
+        return;
+      }
+      if (a === 'shelfback') {
+        navigation.section = 'Game Shelf';
+        v6screen = 'detail';
         v624transition();
         return;
       }

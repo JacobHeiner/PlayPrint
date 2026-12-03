@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.26', 'Rankings Navigation Cleanup', [
+    'Open Rankings on one combined Tier Lists library with the automatic reviewed-games list shown only once.',
+    'Open Category Rankings directly from the library and return to the same list page with in-app and device back controls.',
+    'Keep list creation controls available only on your own profile and respect other players’ visibility settings.',
+  ]],
   ['6.11.25', 'Tier List Editing Polish', [
     'Return an assigned game to Unassigned from its tier reassignment menu while keeping it in the list.',
     'Keep unassigned game drags cover-only and show the full game card when dragging an assigned game.',
