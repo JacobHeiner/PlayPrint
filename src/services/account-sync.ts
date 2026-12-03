@@ -15,6 +15,8 @@ let pp680Base: Map<string, string | null>;
 let pp680Pending: Map<string, string>;
 
 let pp680Busy: Set<string>;
+let pp680Timers: Map<string, number>;
+let pp680Listeners: Map<string, Set<(state: 'saving' | 'saved' | 'offline' | 'error') => void>>;
 
 let pp680FS: FirestoreApi;
 
@@ -24,6 +26,37 @@ let pp680Uid: string;
 const activityKeys = new Set([deletedKey, reviewsKey, eventsKey]);
 const sharingDenied = new Set<ProfileSection>();
 const denied = new Map<string, string>();
+const failed = new Set<string>();
+const transient = new Set<string>();
+
+function pp680Notify(k: string) {
+  const state = (!navigator.onLine || transient.has(k)) && pp680Pending.has(k)
+    ? 'offline'
+    : (denied.has(k) || failed.has(k) || (!pp680FS && pp680Pending.has(k)))
+      ? 'error'
+      : pp680Pending.has(k) || pp680Busy.has(k)
+        ? 'saving'
+        : 'saved';
+  pp680Listeners.get(k)?.forEach((listener) => listener(state));
+}
+
+export function pp680SyncStatus(k: string): 'saving' | 'saved' | 'offline' | 'error' {
+  if (!pp680Pending?.has(k) && !pp680Busy?.has(k)) return 'saved';
+  if (!navigator.onLine || transient.has(k)) return 'offline';
+  if (denied.has(k) || failed.has(k) || !pp680FS) return 'error';
+  return 'saving';
+}
+
+export function pp680Subscribe(k: string, listener: (state: 'saving' | 'saved' | 'offline' | 'error') => void) {
+  const listeners = pp680Listeners.get(k) || new Set();
+  listeners.add(listener);
+  pp680Listeners.set(k, listeners);
+  listener(pp680SyncStatus(k));
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) pp680Listeners.delete(k);
+  };
+}
 
 function pp680Local(k: string) {
   return 'playprint.account.playprint-4fae8.' + pp680Uid + '.' + k;
@@ -35,6 +68,36 @@ function pp680Ref(k: string) {
 
 function pp680Backup(k: string, v: string | null | undefined) {
   if (v !== null) localStorage.setItem(pp680Local(k) + '.backup.' + Date.now(), v!);
+}
+
+function pp680MergeTierLists(baseRaw: string | null, localRaw: string | null, remoteRaw: string | null, drafts: boolean) {
+  const parse = (raw: string | null) => {
+    try {
+      const value = JSON.parse(raw || '[]');
+      return Array.isArray(value) ? value.filter((item): item is { id: string; name?: string } => !!item && typeof item.id === 'string') : [];
+    } catch { return []; }
+  };
+  const base = new Map(parse(baseRaw).map(item => [item.id, item]));
+  const local = new Map(parse(localRaw).map(item => [item.id, item]));
+  const remote = new Map(parse(remoteRaw).map(item => [item.id, item]));
+  const result = new Map(remote);
+  const ids = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
+  for (const id of ids) {
+    const b = base.get(id), l = local.get(id), r = remote.get(id);
+    const localChanged = JSON.stringify(l) !== JSON.stringify(b);
+    const remoteChanged = JSON.stringify(r) !== JSON.stringify(b);
+    if (!localChanged) continue;
+    if (!remoteChanged) {
+      if (l) result.set(id, l);
+      else result.delete(id);
+    } else if (JSON.stringify(l) !== JSON.stringify(r) && l) {
+      const recovered = JSON.parse(JSON.stringify(l)) as { id: string; name?: string };
+      recovered.id = `${id}-recovered-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      recovered.name = `${recovered.name || 'Untitled Tier List'} (${drafts ? 'Recovered Draft' : 'Recovered Copy'})`;
+      result.set(recovered.id, recovered);
+    }
+  }
+  return JSON.stringify([...result.values()]);
 }
 
 export async function pp680Prepare(u: Account | null) {
@@ -63,6 +126,13 @@ export async function pp680Prepare(u: Account | null) {
         }
         if (local !== null && local !== v && local !== base) {
           pp680Backup(k, local);
+          if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts') {
+            const merged = pp680MergeTierLists(base, local, v, k === 'playprint.tierDrafts');
+            localStorage.setItem(pp680Local(k), merged);
+            if (merged !== v) pp680Pending.set(k, merged);
+            localStorage.setItem(pp680Local(k) + '.syncBase', v);
+            continue;
+          }
           if (base === v) {
             pp680Pending.set(k, local);
             continue;
@@ -130,6 +200,9 @@ async function pp680Flush(k: string) {
   if (!pp680Base.has(k) || pp680Busy.has(k) || !pp680Pending.has(k) ||
       !navigator.onLine || auth.currentUser?.uid !== pp680Uid || denied.get(k) === pp680Pending.get(k)) return;
   pp680Busy.add(k);
+  failed.delete(k);
+  transient.delete(k);
+  pp680Notify(k);
   let v = pp680Pending.get(k);
   const requested = v,
     base = pp680Base.get(k);
@@ -141,6 +214,8 @@ async function pp680Flush(k: string) {
         current = d.exists() ? d.data().value : null;
       if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
       else if (k === 'playprint.seenTips' || k === deletedKey) v = pp681Merge(current, requested!);
+      else if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts')
+        v = pp680MergeTierLists(base || null, requested!, current, k === 'playprint.tierDrafts');
       else if (current !== base && current !== v) throw Error('Cloud conflict');
       if (k === IGDB_CATALOG_KEY && new TextEncoder().encode(v).length > 850000)
         throw Error('Catalog exceeds cloud document size');
@@ -151,20 +226,34 @@ async function pp680Flush(k: string) {
     localStorage.setItem(pp680Local(k) + '.syncBase', v!);
     if (pp680Pending.get(k) === requested) {
       pp680Pending.delete(k);
-      if (k === 'playprint.seenTips' || k === deletedKey) localStorage.setItem(pp680Local(k), v!);
+      if (k === 'playprint.seenTips' || k === deletedKey || k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts')
+        localStorage.setItem(pp680Local(k), v!);
     }
   } catch (e) {
     const code = errorCode(e);
     console.warn('Account sync', k, code || (e instanceof Error ? e.message : 'unknown'));
     if (code === 'permission-denied') denied.set(k, requested!);
-    if (!navigator.onLine || ['unavailable', 'deadline-exceeded', 'aborted'].includes(code || '')) return;
+    if (!navigator.onLine || ['unavailable', 'deadline-exceeded', 'aborted'].includes(code || '')) {
+      transient.add(k);
+      pp680Notify(k);
+      window.setTimeout(() => {
+        if (navigator.onLine && pp680Pending.has(k)) {
+          transient.delete(k);
+          void pp680Flush(k);
+        }
+      }, 4000);
+      return;
+    }
     if (k === IGDB_CATALOG_KEY) return;
+    failed.add(k);
     pp680Backup(k, v);
+    pp680Notify(k);
     alert('Could not sync ' + k + '. Your local data is preserved. Reopen PlayPrint to reconcile.');
     return;
   } finally {
     pp680Busy.delete(k);
   }
+  pp680Notify(k);
   const section = collectionSections.find(name => profileSections[name].key === k);
   if (section) updateSharedSection(section);
   if (activityKeys.has(k)) pp652Schedule();
@@ -183,7 +272,19 @@ export function pp680Write(k: string, v: string, old: string | null) {
   if (!pp680Keys.has(k)) return;
   if (k === reviewsKey || k === eventsKey) clearActivityReceipts(k, old, v);
   pp680Pending.set(k, v);
-  pp680Flush(k);
+  failed.delete(k);
+  transient.delete(k);
+  pp680Notify(k);
+  if (k === 'playprint.tierDrafts' || k === 'playprint.tierlists.v6') {
+    const prior = pp680Timers.get(k);
+    if (prior) clearTimeout(prior);
+    pp680Timers.set(k, window.setTimeout(() => {
+      pp680Timers.delete(k);
+      void pp680Flush(k);
+    }, 700));
+  } else {
+    void pp680Flush(k);
+  }
 }
 
 function updateSharedSection(name: ProfileSection) {
@@ -228,4 +329,13 @@ export function initializePreferenceSync() {
   pp680Base = new Map();
   pp680Pending = new Map();
   pp680Busy = new Set();
+  pp680Timers = new Map();
+  pp680Listeners = new Map();
+  window.addEventListener('online', () => {
+    pp680Listeners.forEach((_, key) => {
+      transient.delete(key);
+      pp680Notify(key);
+    });
+  });
+  window.addEventListener('offline', () => pp680Listeners.forEach((_, key) => pp680Notify(key)));
 }

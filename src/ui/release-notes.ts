@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.21', 'Independent Tier Lists & Autosave', [
+    'Create, edit, pause, and resume independent custom tier lists without overwriting unfinished work.',
+    'Keep tier list changes saved locally and synchronized with clear saving status, then finish editing without a manual save step.',
+    'Keep Add Games and Cancel anchored above navigation while searching long game lists in GameShelf and Tier List Maker.',
+  ]],
   ['6.11.20', 'GameShelf & Custom Tier Lists', [
     'Browse GameShelf collections with compact game cover previews and clearer collection actions.',
     'Create custom tier lists from a collection and browse saved lists with previews of their actual tiers and games.',

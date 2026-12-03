@@ -586,8 +586,94 @@ html[data-theme='light'] .v6 .v6nav {
 .v6sharedCollection .v62collectiongrid {
   margin: 0 2px;
 }
-.v6gamePicker {
-  padding-bottom: 0;
+.v6.v6hasPicker {
+  padding-bottom: max(190px, calc(170px + env(safe-area-inset-bottom, 0px) + var(--v6-keyboard-inset, 0px)));
+}
+.v61pickerProxy {
+  display: none !important;
+}
+.v6pickerPortal {
+  position: fixed;
+  left: 50%;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px) + var(--v6-keyboard-inset, 0px));
+  z-index: 10001;
+  display: flex;
+  gap: 6px;
+  width: min(calc(100vw - 32px), 520px);
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid #8884;
+  border-radius: 999px;
+  background: var(--bg, #222);
+  box-shadow: 0 4px 18px #0004;
+  transform: translateX(-50%);
+}
+.v6pickerPortal button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card, #414141);
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px #0002;
+}
+.v6pickerPortal button.on {
+  background: var(--accent);
+  color: #102522;
+}
+html[data-theme='light'] .v6pickerPortal {
+  background: #fff;
+  color: #222;
+}
+html[data-theme='light'] .v6pickerPortal button:not(.on) {
+  background: #e4e4e4;
+  color: #222;
+}
+.v6pickerPortal button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+body:has(dialog[open]) #v6PickerActionPortal { display: none; }
+.v625syncStatus {
+  position: fixed;
+  right: max(12px, calc((100vw - 660px) / 2 + 12px));
+  bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  padding: 5px 9px;
+  border: 1px solid #8883;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card, #333) 94%, transparent);
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease;
+}
+.v625syncStatus[data-state="saving"],
+.v625syncStatus[data-state="offline"],
+.v625syncStatus[data-state="error"] {
+  opacity: .92;
+}
+.v625syncStatus.v625saved { opacity: .82; }
+.v625syncStatus.v625fade { opacity: 0; }
+.v625syncStatus[data-state="error"] { color: #e78370; }
+.v625syncStatus[data-state="offline"] { color: #d7b453; }
+html[data-theme='light'] .v625syncStatus {
+  background: color-mix(in srgb, #fff 94%, transparent);
+  color: #222;
+}
+html[data-theme='light'] .v625syncStatus[data-state="error"] { color: #a83221; }
+html[data-theme='light'] .v625syncStatus[data-state="offline"] { color: #76570a; }
+.v625spinner { display: inline-block; animation: v625spin .8s linear infinite; }
+@keyframes v625spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .v6pickerPortal *, .v625syncStatus { transition: none; animation: none; }
 }
 .v6pickerImport {
   display: flex;

@@ -6,13 +6,14 @@ import { bonus, groups, num, score, tier } from '../domain/scoring.js';
 import { catalog } from '../services/catalog.js';
 import { gameTitle, pp666Image, pp666Info } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
+import { pp680Subscribe, pp680SyncStatus } from '../services/account-sync.js';
 import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { combined } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
 import { esc, root, v61dialog } from './dom.js';
 import { pp64svg } from './icons.js';
-import { animate, bonusChoiceContent, flyStar, fmt, pp632Discarded, saveDraft, scoreStyle, tracker, } from './reviews.js';
+import { animate, bonusChoiceContent, flyStar, fmt, saveDraft, scoreStyle, tracker, } from './reviews.js';
 import { settingsState } from './settings.js';
 import { render } from './shell.js';
 export const tierLists = {};
@@ -109,6 +110,8 @@ export const v6save = () => {
     writePref('playprint.collections.v6', v6collections);
     writePref('playprint.tierlists.v6', v6saved);
     writePref('playprint.shelfLayout.v6', v6layout);
+    if (tierLists.v6tab === 'custom' && tierLists.v6draft)
+        v625storeActive();
 };
 export const v6games = () => [
     ...new Map([...combined().map((x) => ({ id: x.id, name: x.name })), ...catalog].map((x) => [x.id, x])).values(),
@@ -139,6 +142,7 @@ const v623map = {
     'tab:custom': 'sliders',
     'tab:saved': 'bookmark',
     savelist: 'save',
+    finishlist: 'save',
     newlist: 'fileplus',
     addcustom: 'plus',
     addcol: 'plus',
@@ -146,7 +150,7 @@ const v623map = {
 };
 const v6b = (a, t, on = false) => {
     let n = v623map[a] || (a.startsWith('scope:') ? 'folder' : '');
-    let stacked = /^(mode:|tab:|savelist$|newlist$|addcustom$)/.test(a);
+    let stacked = /^(mode:|tab:|savelist$|finishlist$|newlist$|addcustom$)/.test(a);
     return `<button data-v6="${esc(a)}" class="${on ? 'on' : ''}${n ? ' v623iconbtn' : ''}${stacked ? ' v623stack' : ''}">${n ? v623svg(n) + `<span>${t.replace(/^[▤♜▥ϟ⚙▣＋]\s*/, '')}</span>` : t}</button>`;
 };
 function v61collectionCard(name, games, action, countLabel, publicAction = false) {
@@ -240,9 +244,15 @@ function v6tiers(a, custom = false, source, publicPosts) {
     })
         .join('')}`;
 }
+function v625uniqueId() {
+    let id = v6id();
+    while (v6saved?.some(x => x.id === id) || v625drafts?.some(x => x.id === id))
+        id = v6id();
+    return id;
+}
 export function v6newDraft() {
     return {
-        id: v6id(),
+        id: v625uniqueId(),
         name: '',
         tiers: Object.fromEntries(Object.keys(v6colors).map((t) => [t, []])),
         pool: [],
@@ -257,7 +267,7 @@ function v6picker() {
         (!v6query.trim() || relevance(g.name, v6query) > 0));
     const selected = tierLists.v6pick.ids.length;
     const label = selected === 0 ? 'Add Games' : `Add ${selected} ${selected === 1 ? 'Game' : 'Games'}`;
-    return `<div class="v6 v6gamePicker"><h3>Select Games</h3>${tierLists.v6pick.type !== 'collection' ? `<div class="v6pickerImport"><button data-v624="import">${v623svg('folder')} Import from GameShelf ›</button><button data-v624="allgames">Full Library</button></div>` : ''}<div class="v6tabs v61pickerbar">${v6b('pickcancel', 'Cancel')}<button data-v6="pickdone" class="on" ${selected ? '' : 'disabled'}>${label}</button></div><input id="v6search" placeholder="Search games" value="${esc(v6query)}"><div id="v6results" class="v6grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${pickerTiles(v6query.trim() && pickerRows ? pickerRows : ids)}</div></div>`;
+    return `<div class="v6 v6gamePicker v6hasPicker"><h3>Select Games</h3>${tierLists.v6pick.type !== 'collection' ? `<div class="v6pickerImport"><button data-v624="import">${v623svg('folder')} Import from GameShelf ›</button><button data-v624="allgames">Full Library</button></div>` : ''}<div class="v61pickerProxy" hidden>${v6b('pickcancel', 'Cancel')}<button data-v6="pickdone" class="on" ${selected ? '' : 'disabled'}>${label}</button></div><input id="v6search" placeholder="Search games" value="${esc(v6query)}"><div id="v6results" class="v6grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${pickerTiles(v6query.trim() && pickerRows ? pickerRows : ids)}</div></div>`;
 }
 function v624LegacyRank() {
     if (tierLists.v6pick)
@@ -277,7 +287,7 @@ function v624LegacyRank() {
         ]
             .map(([k, n]) => v6b('tab:' + k, n, tierLists.v6tab === k))
             .join('')}</div>`
-        : ''}${v6mode === 'tier' && tierLists.v6tab === 'saved' ? v6saved.map((x) => v61savedRow(x)).join('') || '<p>No saved tier lists.</p>' : v6scopeUI() + (v6mode === 'tier' && tierLists.v6tab === 'custom' ? `${v61title()}<div class="v6tabs v61actions">${v6b('savelist', '▣ Save Tier List')}${v6b('newlist', '＋ New Tier List')}${v6b('addcustom', '＋ Add Games')}</div>${v6tiers([], true)}<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id)).join('')}</div>` : v6mode === 'tier' ? v6tiers(a) : `${v6mode === 'cat' ? `<select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`)}</div>`;
+        : ''}${v6mode === 'tier' && tierLists.v6tab === 'saved' ? v6saved.map((x) => v61savedRow(x)).join('') || '<p>No saved tier lists.</p>' : v6scopeUI() + (v6mode === 'tier' && tierLists.v6tab === 'custom' ? `${v61title()}<div class="v6tabs v61actions">${v6b('addcustom', 'Add Games')}${v6b('finishlist', 'Finish Editing')}${v6b('newlist', '＋ New Tier List')}</div><div class="v625syncStatus" role="status" aria-live="polite"></div>${v6tiers([], true)}<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id)).join('')}</div>` : v6mode === 'tier' ? v6tiers(a) : `${v6mode === 'cat' ? `<select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`)}</div>`;
 }
 export function v6Shelf() {
     if (v6layout === 'grid')
@@ -338,6 +348,7 @@ function v61place(id, t) {
     Object.keys(v6colors).forEach((k) => (tierLists.v6draft.tiers[k] = tierLists.v6draft.tiers[k].filter((x) => x !== id)));
     tierLists.v6draft.pool = tierLists.v6draft.pool.filter((x) => x !== id);
     tierLists.v6draft.tiers[t].push(id);
+    v6save();
 }
 function v61assign(id, b) {
     let source = b.closest('.v6rankrow,.v6tile')?.querySelector('.v6cover') || b;
@@ -713,7 +724,7 @@ export function v6Rank() {
     }
     if (tierLists.v6tab === 'custom' && v6mode === 'tier') {
         tierLists.v6draft ||= v6newDraft();
-        return `<div class="v6">${v61title()}<div class="v6tabs v61actions">${v6b('addcustom', 'Add Games')}${v6b('savelist', 'Save Tier List')}<button class="pp631clear" data-pp631="clear"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg>Clear List</button></div>${tierLists.v6draft.pool.length ? `<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id)).join('')}</div>` : ''}${v6tiers([], true)}</div>`;
+        return `<div class="v6 v6tierEditor">${v61title()}<div class="v6tabs v61actions">${v6b('addcustom', 'Add Games')}${v6b('finishlist', 'Finish Editing')}<button class="pp631clear" data-pp631="clear"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg>Clear List</button></div><div class="v625syncStatus" role="status" aria-live="polite"></div>${tierLists.v6draft.pool.length ? `<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id)).join('')}</div>` : ''}${v6tiers([], true)}</div>`;
     }
     let a = v6rankData(), saved = v6saved.find((x) => x.id === v624selected);
     if (!saved)
@@ -722,7 +733,7 @@ export function v6Rank() {
         v6mode === 'tier'
             ? saved?.name || (v6col(v6scope) ? v6col(v6scope).name + ' Tier List' : 'My Reviewed Games Tier List')
             : '';
-    return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? `<button class="v624customnav" data-v624="saved">${v623svg('layers')}<span><strong>Custom Tier Lists</strong><small>Create and manage your own lists</small></span><b aria-hidden="true">›</b></button>${v6tiers(a)}<button class="v624maker ${v625drafts.length ? 'v625resume' : ''}" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>${v625drafts.length ? 'Return to Tier' : 'Create New Tier'}</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+    return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? `<button class="v624customnav" data-v624="saved">${v623svg('layers')}<span><strong>Custom Tier Lists</strong><small>Create and manage your own lists</small></span><b aria-hidden="true">›</b></button>${v6tiers(a)}<button class="v624maker" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>Create New Tier List</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
 }
 export function resetRankingsView() {
     v6mode = 'tier';
@@ -842,6 +853,7 @@ export function v624name() {
             return;
         tierLists.v6draft.name = n;
         tierLists.v61editing = false;
+        v625stash();
         dlg.close();
         v6refresh();
     };
@@ -995,32 +1007,168 @@ function v624shine() {
     setTimeout(v624shine, 8000 + Math.random() * 12000);
 }
 function v625persist() {
-    writePref('playprint.tierDrafts', v625drafts);
+    return writePref('playprint.tierDrafts', v625drafts);
+}
+let v625lastSync = 'saved';
+let v625unsubscribe = null;
+let v625savedTimer = 0;
+function v625storeActive() {
+    const active = tierLists.v6draft;
+    if (!active)
+        return true;
+    const snapshot = JSON.parse(JSON.stringify(active));
+    if (!snapshot.name.trim())
+        snapshot.name = 'Untitled Tier List';
+    if (v6saved.some(x => x.id === snapshot.id)) {
+        v6saved = [...v6saved.filter(x => x.id !== snapshot.id), snapshot];
+        v625drafts = v625drafts.filter(x => x.id !== snapshot.id);
+        const draftsStored = v625persist();
+        const savedStored = writePref('playprint.tierlists.v6', v6saved);
+        if (!draftsStored || !savedStored)
+            v625lastSync = 'error';
+        else if (pp680SyncStatus('playprint.tierDrafts') === 'saved' && pp680SyncStatus('playprint.tierlists.v6') === 'saved')
+            v625lastSync = 'saved';
+    }
+    else {
+        v625drafts = [...v625drafts.filter(x => x.id !== snapshot.id), snapshot];
+        if (!v625persist())
+            v625lastSync = 'error';
+        else if (pp680SyncStatus('playprint.tierDrafts') === 'saved')
+            v625lastSync = 'saved';
+    }
+    v625renderSaveStatus();
+    return v625lastSync !== 'error';
 }
 export function v625stash() {
-    if (!tierLists.v6draft)
+    v625storeActive();
+}
+function v625normalize(list) {
+    const tiers = Object.fromEntries(Object.keys(v6colors).map(key => [key, Array.isArray(list?.tiers?.[key]) ? [...list.tiers[key]] : []]));
+    return {
+        ...list,
+        id: typeof list?.id === 'string' && list.id ? list.id : v625uniqueId(),
+        name: typeof list?.name === 'string' ? list.name : '',
+        tiers,
+        pool: Array.isArray(list?.pool) ? [...list.pool] : [],
+    };
+}
+function v625migrateLists() {
+    const savedBefore = JSON.stringify(v6saved || []);
+    const draftsBefore = JSON.stringify(v625drafts || []);
+    const savedById = new Map();
+    for (const raw of v6saved || []) {
+        const list = v625normalize(raw);
+        savedById.set(list.id, list);
+    }
+    v6saved = [...savedById.values()];
+    const draftsById = new Map();
+    for (const raw of v625drafts || []) {
+        const draft = v625normalize(raw);
+        const saved = savedById.get(draft.id);
+        if (saved) {
+            if (JSON.stringify(saved) === JSON.stringify(draft))
+                continue;
+            draft.id = v625uniqueId();
+            draft.name = (draft.name || saved.name || 'Untitled Tier List') + ' (Recovered Draft)';
+        }
+        draftsById.set(draft.id, draft);
+    }
+    v625drafts = [...draftsById.values()];
+    if (JSON.stringify(v6saved) !== savedBefore)
+        writePref('playprint.tierlists.v6', v6saved);
+    if (JSON.stringify(v625drafts) !== draftsBefore)
+        v625persist();
+}
+function v625finish() {
+    const active = tierLists.v6draft;
+    if (!active)
         return;
-    const hasGames = [...Object.values(tierLists.v6draft.tiers || {}).flat(), ...(tierLists.v6draft.pool || [])].length > 0;
-    if (!tierLists.v6draft.name?.trim() && !hasGames)
+    if (!active.name.trim()) {
+        alert('Name your tier list first.');
+        root.querySelector('#v6listname')?.focus();
         return;
-    const draft = JSON.parse(JSON.stringify(tierLists.v6draft));
-    if (!draft.name.trim())
-        draft.name = 'Untitled Tier List';
-    let old = v6saved.find((x) => x.id === draft.id);
-    if (old && JSON.stringify(old) === JSON.stringify(draft))
+    }
+    const snapshot = JSON.parse(JSON.stringify(active));
+    v6saved = [...v6saved.filter(x => x.id !== snapshot.id), snapshot];
+    v625drafts = v625drafts.filter(x => x.id !== snapshot.id);
+    const savedStored = writePref('playprint.tierlists.v6', v6saved);
+    const draftsStored = v625persist();
+    if (!savedStored || !draftsStored) {
+        v625lastSync = 'error';
+        v625renderSaveStatus();
+        alert('PlayPrint could not save this tier list on this device. Your editor remains open so you can retry.');
         return;
-    v625drafts = [
-        ...v625drafts.filter((x) => x.id !== draft.id),
-        draft,
-    ];
-    v6saved = v6saved.filter((x) => x.id !== draft.id);
-    v625persist();
-    v6save();
+    }
+    tierLists.v6draft = null;
+    tierLists.v61editing = false;
+    tierLists.v6tab = 'saved';
+    v6libraryViewId = '';
+    v624transition();
+}
+function v625renderSaveStatus() {
+    const status = root.querySelector('.v625syncStatus');
+    if (!status)
+        return;
+    const state = pp680SyncStatus('playprint.tierDrafts') === 'saving' || pp680SyncStatus('playprint.tierlists.v6') === 'saving'
+        ? 'saving'
+        : pp680SyncStatus('playprint.tierDrafts') === 'error' || pp680SyncStatus('playprint.tierlists.v6') === 'error'
+            ? 'error'
+            : pp680SyncStatus('playprint.tierDrafts') === 'offline' || pp680SyncStatus('playprint.tierlists.v6') === 'offline'
+                ? 'offline'
+                : v625lastSync;
+    if (state === 'saved') {
+        status.dataset.state = 'saved';
+        status.innerHTML = '<span aria-hidden="true">✓</span> Saved';
+        status.classList.add('v625saved');
+        window.clearTimeout(v625savedTimer);
+        v625savedTimer = window.setTimeout(() => status.isConnected && status.classList.add('v625fade'), 1500);
+    }
+    else {
+        status.dataset.state = state;
+        status.classList.remove('v625saved', 'v625fade');
+        status.innerHTML = state === 'saving'
+            ? '<span class="v625spinner" aria-hidden="true">↻</span> Saving'
+            : state === 'offline'
+                ? '<span aria-hidden="true">⌁</span> Saved locally · waiting to sync'
+                : '<span aria-hidden="true">!</span> Sync issue · saved locally';
+    }
+}
+function v6syncPickerPortal() {
+    const active = !!tierLists.v6pick && !!root.querySelector('.v6gamePicker');
+    let portal = document.getElementById('v6PickerActionPortal');
+    if (!active) {
+        portal?.remove();
+        return;
+    }
+    const count = tierLists.v6pick.ids.length;
+    if (!portal) {
+        portal = document.createElement('div');
+        portal.id = 'v6PickerActionPortal';
+        portal.className = 'v6pickerPortal';
+        portal.setAttribute('role', 'group');
+        portal.setAttribute('aria-label', 'Game selection actions');
+        portal.innerHTML = '<button type="button" data-picker-action="cancel">Cancel</button><button type="button" class="on" data-picker-action="confirm"></button>';
+        portal.addEventListener('click', event => {
+            const action = event.target.closest('[data-picker-action]')?.dataset.pickerAction;
+            if (action === 'cancel')
+                root.querySelector('[data-v6="pickcancel"]')?.click();
+            if (action === 'confirm')
+                root.querySelector('[data-v6="pickdone"]')?.click();
+        });
+        document.body.append(portal);
+    }
+    const confirm = portal.querySelector('[data-picker-action="confirm"]');
+    confirm.disabled = count === 0;
+    const label = count === 0 ? 'Add Games' : `Add ${count} ${count === 1 ? 'Game' : 'Games'}`;
+    if (confirm.textContent !== label)
+        confirm.textContent = label;
 }
 function v625resume(id) {
-    let x = id ? v625drafts.find((x) => x.id === id) : v625drafts.at(-1);
+    let x = id ? v625drafts.find((x) => x.id === id) : undefined;
     if (!x)
         return false;
+    if (tierLists.v6draft?.id !== x.id)
+        v625stash();
     tierLists.v6draft = JSON.parse(JSON.stringify(x));
     v6libraryViewId = '';
     tierLists.v6tab = 'custom';
@@ -1113,8 +1261,10 @@ function pp642collection(c) {
     };
 }
 export function loadTierListsAndAttachHandlers() {
+    v625drafts = readPref('playprint.tierDrafts', []);
     v6collections = readPref('playprint.collections.v6', []);
     v6saved = readPref('playprint.tierlists.v6', []);
+    v625migrateLists();
     v6layout = readPref('playprint.shelfLayout.v6', 'shelf');
     tierLists.v6tab = 'auto';
     tierLists.v6draft = null;
@@ -1141,12 +1291,11 @@ export function loadTierListsAndAttachHandlers() {
             v624transition();
         }
         if (a === 'create') {
-            if (v625resume())
-                return;
             tierLists.v6draft = v6newDraft();
             tierLists.v6tab = 'custom';
             tierLists.v61editing = false;
             v624transition();
+            v625stash();
             v624name();
         }
         if (a === 'create-new') {
@@ -1157,6 +1306,7 @@ export function loadTierListsAndAttachHandlers() {
             v6mode = 'tier';
             tierLists.v61editing = true;
             v624transition();
+            v625stash();
             root.querySelector('#v6listname')?.focus();
         }
         if (a === 'allgames') {
@@ -1333,6 +1483,7 @@ export function loadTierListsAndAttachHandlers() {
                 tierLists.v6tab = 'custom';
                 tierLists.v61editing = false;
                 v6libraryViewId = '';
+                v625stash();
             }
             else {
                 v6mode = 'tier';
@@ -1352,14 +1503,10 @@ export function loadTierListsAndAttachHandlers() {
             tmp.innerHTML = v6picker();
             root.querySelector('#v6results').innerHTML =
                 tmp.querySelector('#v6results').innerHTML;
-            root.querySelector('.v61pickerbar').innerHTML =
-                tmp.querySelector('.v61pickerbar').innerHTML;
-            root
-                .querySelector('.v61pickerbar')
-                .classList.toggle('v623show', !!tierLists.v6pick.ids.length);
-            const confirmButton = root.querySelector('[data-v6="pickdone"]');
-            if (confirmButton)
-                confirmButton.disabled = !tierLists.v6pick.ids.length;
+            const proxy = root.querySelector('.v61pickerProxy');
+            if (proxy)
+                proxy.innerHTML = tmp.querySelector('.v61pickerProxy').innerHTML;
+            v6syncPickerPortal();
             window.scrollTo(0, y);
             return;
         }
@@ -1370,7 +1517,7 @@ export function loadTierListsAndAttachHandlers() {
                 return;
             b.disabled = true;
             if (tierLists.v6pick.type === 'collection')
-                c.games = [...tierLists.v6pick.ids];
+                c.games = [...new Set(tierLists.v6pick.ids)];
             else if (tierLists.v6pick.type.startsWith('tier:')) {
                 let t = tierLists.v6pick.type.slice(5);
                 tierLists.v6pick.ids.forEach((id) => v61place(id, t));
@@ -1380,6 +1527,8 @@ export function loadTierListsAndAttachHandlers() {
                     ...new Set([...tierLists.v6draft.pool, ...tierLists.v6pick.ids]),
                 ].filter((id) => !Object.values(tierLists.v6draft.tiers).flat().includes(id));
             tierLists.v6pick = null;
+            if (tierLists.v6tab === 'custom')
+                v625stash();
         }
         if (a === 'assign') {
             v61assign(v, b);
@@ -1398,6 +1547,11 @@ export function loadTierListsAndAttachHandlers() {
             v6save();
             v625toast(tierLists.v6draft.id);
         }
+        if (a === 'finishlist') {
+            v625stash();
+            v625finish();
+            return;
+        }
         if (a === 'editlist') {
             tierLists.v61editing = false;
             tierLists.v6draft = JSON.parse(JSON.stringify(v6saved.find((x) => x.id === v)));
@@ -1406,15 +1560,19 @@ export function loadTierListsAndAttachHandlers() {
         if (a === 'dellist' && confirm('Delete this tier list?'))
             v6saved = v6saved.filter((x) => x.id !== v);
         if (a === 'newlist') {
+            v625stash();
             tierLists.v6draft = v6newDraft();
             tierLists.v61editing = true;
+            v625stash();
         }
         v6save();
         v6refresh();
     }, true);
     root.addEventListener('input', (e) => {
-        if (e.target.id === 'v6listname')
+        if (e.target.id === 'v6listname') {
             tierLists.v6draft.name = e.target.value;
+            v625stash();
+        }
         if (e.target.id === 'v6search') {
             v6query = e.target.value;
             pickerRows = null;
@@ -1513,7 +1671,14 @@ export function loadTierDraftsAndAttachHandlers() {
         if (details instanceof HTMLDetailsElement && details.classList.contains('v625drafts'))
             v625open = details.open;
     }, true);
-    v625drafts = readPref('playprint.tierDrafts', []);
+    v625unsubscribe?.();
+    const updateSaveState = (state) => {
+        v625lastSync = state;
+        v625renderSaveStatus();
+    };
+    const unsubscribeDrafts = pp680Subscribe('playprint.tierDrafts', updateSaveState);
+    const unsubscribeLists = pp680Subscribe('playprint.tierlists.v6', updateSaveState);
+    v625unsubscribe = () => { unsubscribeDrafts(); unsubscribeLists(); };
     const syncPickerKeyboardInset = () => {
         const viewport = window.visualViewport;
         const inset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
@@ -1527,7 +1692,12 @@ export function loadTierDraftsAndAttachHandlers() {
             writePref('playprint.alwaysTips', e.target.checked);
     }, true);
     tierLists.v624lastTip = '';
-    new MutationObserver(v624tips).observe(root, { childList: true });
+    new MutationObserver(() => {
+        v624tips();
+        v6syncPickerPortal();
+        v625renderSaveStatus();
+    }).observe(root, { childList: true });
+    v6syncPickerPortal();
     setTimeout(v624shine, 8000);
     root.addEventListener('change', (e) => {
         if (e.target.hasAttribute('data-v625weights'))
@@ -1548,7 +1718,7 @@ export function loadTierDraftsAndAttachHandlers() {
         }
     }, true);
     window.addEventListener('pagehide', () => {
-        if (navigation.page === 'section' && navigation.section === 'Rankings' && tierLists.v6tab === 'custom')
+        if (tierLists.v6draft && tierLists.v6tab === 'custom')
             v625stash();
     });
     root.addEventListener('click', (e) => {
@@ -1621,21 +1791,16 @@ export function attachFloatingTierActions() {
             if (!tierLists.v6draft)
                 return;
             let id = tierLists.v6draft.id;
-            let d = v61dialog('<div class="pp631alert">⚠</div><h3>Discard tier list?</h3><p>Are you sure you want to delete this draft? This cannot be undone.</p><div class="v626buttons"><button data-cancel>Cancel</button><button class="pp631red" data-clear>Delete Draft</button></div>');
+            let d = v61dialog('<div class="pp631alert">⚠</div><h3>Clear this tier list?</h3><p>This removes all games and tier assignments from the current list. The list itself will remain in your library.</p><div class="v626buttons"><button data-cancel>Cancel</button><button class="pp631red" data-clear>Clear List</button></div>');
             d.classList.add('pp631clearDialog');
             d.querySelector('[data-cancel]').onclick = () => d.close();
             d.querySelector('[data-clear]').onclick = () => {
                 if (tierLists.v6draft?.id === id) {
-                    v625drafts = v625drafts.filter((x) => x.id !== id);
-                    v6saved = v6saved.filter((x) => x.id !== id);
-                    tierLists.v6draft = null;
-                    v625persist();
-                    v6save();
+                    Object.keys(v6colors).forEach(t => tierLists.v6draft.tiers[t] = []);
+                    tierLists.v6draft.pool = [];
+                    v625stash();
                     d.close();
-                    tierLists.v6tab = 'auto';
-                    v624selected = '';
                     v624transition();
-                    pp632Discarded();
                 }
                 else
                     d.close();
