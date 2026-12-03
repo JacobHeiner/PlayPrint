@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.20', 'GameShelf & Custom Tier Lists', [
+    'Browse GameShelf collections with compact game cover previews and clearer collection actions.',
+    'Create custom tier lists from a collection and browse saved lists with previews of their actual tiers and games.',
+    'Keep game selection controls visible while browsing, with a live count and clear cancel and add actions.',
+  ]],
   ['6.11.19', 'Rankings & GameShelf Polish', [
     'Keep all six tier buttons in one compact row, with equal touch targets and the existing tier colors.',
     'Keep rankings, category lists, and GameShelf collections aligned across your profile and other player profiles.',

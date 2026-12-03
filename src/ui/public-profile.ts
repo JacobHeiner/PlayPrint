@@ -14,7 +14,7 @@ import { ico } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
-import { v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, selectSharedRank } from './tier-lists.js';
+import { v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
 
@@ -341,6 +341,7 @@ export async function pp651Open(id: string, refresh = false) {
     pp689Section = '';
     pp689Sort = 'recent';
     resetSharedRank();
+    resetSharedCollections();
   }
   const seq = ++pp689Epoch;
   navigation.page = 'publicprofile';
@@ -477,6 +478,7 @@ export function attachPublicProfileActions() {
         pp689Section = b.dataset['689section']!;
         navigation.routeKey = `user:${pp689State?.id || ''}/${pp689Section}`;
         if (pp689Section === 'Rankings') resetSharedRank();
+        if (pp689Section === 'Game Shelf') resetSharedCollections();
       }
       render();
       window.scrollTo(0, 0);
@@ -493,6 +495,15 @@ export function attachPublicProfileActions() {
     render();
   });
   document.addEventListener('click', event => {
+    const collection = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-689collection]');
+    if (collection && navigation.page === 'publicprofile' && pp689Section === 'Game Shelf') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      selectSharedCollection(collection.dataset['689collection'] === 'back' ? '' : collection.dataset['689collection']!);
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-689rankmode],[data-689tierlist]');
     if (!button || navigation.page !== 'publicprofile' || pp689Section !== 'Rankings') return;
     event.preventDefault();

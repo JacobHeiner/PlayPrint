@@ -174,29 +174,24 @@ html[data-theme='light'] .pp6112loader text {
 .v6 .v61pickerbar {
   position: fixed;
   top: auto;
-  bottom: 88px;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px) + var(--v6-keyboard-inset, 0px));
   left: 50%;
   width: min(calc(100% - 32px), 520px);
-  z-index: 45;
-  background: none;
-  transform: translate(-50%, 25px);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    transform 0.22s ease,
-    opacity 0.22s ease,
-    visibility 0.22s;
-}
-.v6 .v61pickerbar.v623show {
-  transform: translate(-50%, 0);
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+  z-index: 60;
+  background: var(--bg, #222);
+  border: 1px solid #8884;
+  border-radius: 999px;
+  padding: 5px;
+  box-shadow: 0 4px 18px #0004;
+  transform: translateX(-50%);
+  flex-wrap: nowrap;
 }
 .v6 .v61pickerbar button {
   border-radius: 999px;
   min-height: 44px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   background: var(--card);
   box-shadow: 0 3px 12px #0002;
 }
@@ -205,7 +200,11 @@ html[data-theme='light'] .pp6112loader text {
   color: #102522;
 }
 .v6:has(.v61pickerbar) {
-  padding-bottom: 150px;
+  padding-bottom: 170px;
+}
+.v6 .v61pickerbar button:disabled {
+  cursor: default;
+  opacity: 0.48;
 }
 @media (prefers-reduced-motion: reduce) {
   .v6 .v61pickerbar {

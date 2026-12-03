@@ -129,21 +129,24 @@ let v6category = 'g0';
 
 let v6query = '';
 
+let v6libraryViewId = '';
+
 export function browserTierHistoryKey() {
   return JSON.stringify({ screen: v6screen, mode: v6mode, scope: v6scope, collection: v6cid,
-    tab: tierLists.v6tab || 'auto', editing: !!tierLists.v61editing,
+    tab: tierLists.v6tab || 'auto', editing: !!tierLists.v61editing, libraryViewId: v6libraryViewId,
     pick: tierLists.v6pick ? { ...tierLists.v6pick, ids: [...tierLists.v6pick.ids] } : null });
 }
 
 export function restoreBrowserTierHistoryKey(value: string) {
   try {
-    const state = JSON.parse(value) as { screen?: string; mode?: string; scope?: string; collection?: string; tab?: string; editing?: boolean; pick?: { type: string; ids: string[]; scope: string } | null };
+    const state = JSON.parse(value) as { screen?: string; mode?: string; scope?: string; collection?: string; tab?: string; editing?: boolean; libraryViewId?: string; pick?: { type: string; ids: string[]; scope: string } | null };
     if (state.screen) v6screen = state.screen;
     if (state.mode) v6mode = state.mode;
     if (state.scope !== undefined) v6scope = state.scope;
     if (state.collection !== undefined) v6cid = state.collection;
     if (state.tab) tierLists.v6tab = state.tab;
     if (state.editing !== undefined) tierLists.v61editing = state.editing;
+    if (state.libraryViewId !== undefined) v6libraryViewId = state.libraryViewId;
     if (state.pick !== undefined) tierLists.v6pick = state.pick;
   } catch {
     // Ignore malformed route keys and let the normal screen state render.
@@ -208,6 +211,40 @@ const v6b = (a: string, t: string, on = false) => {
   let stacked = /^(mode:|tab:|savelist$|newlist$|addcustom$)/.test(a);
   return `<button data-v6="${esc(a)}" class="${on ? 'on' : ''}${n ? ' v623iconbtn' : ''}${stacked ? ' v623stack' : ''}">${n ? v623svg(n) + `<span>${t.replace(/^[▤♜▥ϟ⚙▣＋]\s*/, '')}</span>` : t}</button>`;
 };
+
+function v61collectionCard(name: string, games: string[], action?: string, countLabel?: string, publicAction = false) {
+  const covers = games.slice(0, 4).map(id =>
+    `<div class="v6collectionCover">${v6cover(id)}</div>`
+  ).join('');
+  const contents = `<div class="v6collectionCovers">${covers || '<div class="v6collectionCover v6collectionEmpty">' + v623svg('gamepad') + '</div>'}</div><div class="v6collectionMeta"><strong>${esc(name)}</strong><small>${countLabel || `${games.length} ${games.length === 1 ? 'game' : 'games'}`}</small></div><span class="v6collectionChevron" aria-hidden="true">›</span>`;
+  return action
+    ? `<button class="v6collectionCard" ${publicAction ? 'data-689collection="' : 'data-v6="'}${esc(action)}">${contents}</button>`
+    : `<article class="v6collectionCard v6collectionReadonly">${contents}</article>`;
+}
+
+function v61tierPreview(list: TierList) {
+  const tiers = Object.keys(v6colors).map(t => {
+    const games = list.tiers?.[t] || [];
+    return `<div class="v61previewRow"><b style="--tier:${v6colors[t]}">${t}</b><div class="v61previewCovers">${games.slice(0, 3).map(id => {
+      const { name, url } = pp666Info(id);
+      return `<span class="v61previewCover">${url ? pp666Image(id, name, url) : v623svg('gamepad')}</span>`;
+    }).join('')}${games.length > 3 ? `<small>+${games.length - 3}</small>` : ''}</div></div>`;
+  }).join('');
+  const pool = list.pool || [];
+  return `<div class="v61tierPreview" aria-label="Tier list preview">${tiers}${pool.length ? `<div class="v61previewRow v61previewUnassigned"><b>+</b><div class="v61previewCovers">${pool.slice(0, 3).map(id => {
+    const { name, url } = pp666Info(id);
+    return `<span class="v61previewCover">${url ? pp666Image(id, name, url) : v623svg('gamepad')}</span>`;
+  }).join('')}${pool.length > 3 ? `<small>+${pool.length - 3}</small>` : ''}</div></div>` : ''}</div>`;
+}
+
+function v61listCard(list: TierList, draft = false) {
+  const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
+  const action = draft ? `draft:${list.id}` : `listdetail:${list.id}`;
+  const management = draft
+    ? `<button class="v61cardMenu" data-v625delete="${esc(list.id)}" aria-label="Delete draft">${pp64svg('M5 12h.1M12 12h.1M19 12h.1')}</button>`
+    : v6b('listmenu:' + list.id, '<svg aria-label="More options" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>');
+  return `<article class="v61listCard"><button class="v61listOpen" data-v6="${esc(action)}">${v61tierPreview(list)}<strong>${esc(list.name || 'Untitled Tier List')}</strong><small>${count} ${count === 1 ? 'game' : 'games'}${draft ? '<span class="v61draftBadge">Draft</span>' : ''}</small></button>${management}</article>`;
+}
 
 function v6modeTabs(mode: string, shared = false) {
   return `<div class="v6tabs v623modes">${[
@@ -300,7 +337,9 @@ function v6picker() {
       (!tierLists.v6pick!.scope || v6col(tierLists.v6pick!.scope)?.games.includes(g.id)) &&
       (!v6query.trim() || relevance(g.name, v6query) > 0),
   );
-  return `<div class="v6"><h3>Select Games</h3>${tierLists.v6pick!.type !== 'collection' ? `<button data-v624="import">${v623svg('folder')} Import from GameShelf ›</button><button data-v624="allgames">Full Library</button>` : ''}<div class="v6tabs v61pickerbar ${tierLists.v6pick!.ids.length ? 'v623show' : ''}">${v6b('pickcancel', 'Cancel')}${v6b('pickdone', tierLists.v6pick!.ids.length === 1 ? 'Add Game' : 'Add ' + tierLists.v6pick!.ids.length + ' Games', true)}</div><input id="v6search" placeholder="Search games" value="${esc(v6query)}"><div id="v6results" class="v6grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${pickerTiles(v6query.trim() && pickerRows ? pickerRows : ids)}</div></div>`;
+  const selected = tierLists.v6pick!.ids.length;
+  const label = selected === 0 ? 'Add Games' : `Add ${selected} ${selected === 1 ? 'Game' : 'Games'}`;
+  return `<div class="v6 v6gamePicker"><h3>Select Games</h3>${tierLists.v6pick!.type !== 'collection' ? `<div class="v6pickerImport"><button data-v624="import">${v623svg('folder')} Import from GameShelf ›</button><button data-v624="allgames">Full Library</button></div>` : ''}<div class="v6tabs v61pickerbar">${v6b('pickcancel', 'Cancel')}<button data-v6="pickdone" class="on" ${selected ? '' : 'disabled'}>${label}</button></div><input id="v6search" placeholder="Search games" value="${esc(v6query)}"><div id="v6results" class="v6grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${pickerTiles(v6query.trim() && pickerRows ? pickerRows : ids)}</div></div>`;
 }
 
 function v624LegacyRank() {
@@ -334,14 +373,7 @@ export function v6Shelf() {
     if (v6sort === 'az') ids.sort((a, b) => v6game(a).name.localeCompare(v6game(b).name));
     if (v6sort === 'high' || v6sort === 'low')
       ids.sort((a, b) => ((v6score(b) ?? -1) - (v6score(a) ?? -1)) * (v6sort === 'high' ? 1 : -1));
-    return `<div class="v6"><div class="row"><h2>${esc(c.name)}</h2><button data-v6="colmenu" aria-label="Collection options">${pp64svg('M5 12h.1M12 12h.1M19 12h.1')}</button></div><small>${ids.length} games · ${ids.filter((id) => num(v6score(id))).length} reviewed</small><div class="pp642colbar">${[
-      ['addcol', 'Add Games', 'M12 4v16M4 12h16'],
-      ['colrank:all', 'Rankings', 'M5 4h14v5q0 6-7 6T5 9z M12 15v5M8 20h8'],
-      ['colrank:tier', 'Tier List', 'M4 5h16M4 12h16M4 19h16'],
-      ['colrank:custom', 'Tier Maker', 'M4 20L15 9M10 4l5-2 7 7-4 4z'],
-    ]
-      .map(([a, n, p]) => `<button data-v6="${a}" class="v6shelfAction">${pp64svg(p)}<span>${n}</span></button>`)
-      .join('')}</div><select data-v6select="sort">${[
+    return `<div class="v6"><div class="v6collectionHeading"><h2>${esc(c.name)}</h2><button data-v6="colmenu" aria-label="Collection options">${pp64svg('M5 12h.1M12 12h.1M19 12h.1')}</button></div><small>${ids.length} games · ${ids.filter((id) => num(v6score(id))).length} reviewed</small><div class="pp642colbar v6collectionActions"><button data-v6="addcol" class="v6shelfAction">${pp64svg('M12 4v16M4 12h16')}<span>Add Games</span></button><button data-v6="colrank:all" class="v6shelfAction">${pp64svg('M5 4h14v5q0 6-7 6T5 9z M12 15v5M8 20h8')}<span>Rankings</span></button></div><button data-v6="colrank:custom" class="v624maker v6collectionCreate">${v623svg('layers')}<span>Create Tier List</span></button><select data-v6select="sort">${[
       ['manual', 'Custom Order'],
       ['high', 'Highest Rated'],
       ['low', 'Lowest Rated'],
@@ -362,18 +394,11 @@ export function v6Shelf() {
       .map((id) => v6tile(id, 'removecol:' + id, false, v6sort === 'manual' ? 'collection' : ''))
       .join('')}</div></div>`;
   }
-  return `<div class="v6"><div class="v6tabs">${v6b('layout:shelf', '▤ Shelf', v6layout === 'shelf')}${v6b('layout:list', '☰ List', v6layout === 'list')}</div>${v6b('newcol', '＋ New Collection')}<div class="v6shelves ${v6layout}">${
+  return `<div class="v6"><h2 class="v6pageTitle">GameShelf</h2><button class="v624maker v6createCollection" data-v6="newcol">${v623svg('plus')}<span>Create Collection</span></button><h3 class="v6sectionTitle">My Collections</h3><div class="v6shelves v6collectionList">${
     v6collections
       .map(
         (c) =>
-          `<div class="v6box" data-v6drag="${esc(c.id)}" data-v6zone="shelves">${v6b('opencol:' + c.id, `<strong>${esc(c.name)}</strong> · ${c.games.length} games ›`)}${
-            v6layout === 'list'
-              ? ''
-              : `<div class="v6strip">${c.games
-                  .slice(0, 4)
-                  .map((id) => v6tile(id, 'opencol:' + c.id))
-                  .join('')}</div>`
-          }</div>`,
+          `<div class="v6collectionDrag" data-v6drag="${esc(c.id)}" data-v6zone="shelves">${v61collectionCard(c.name, c.games, 'opencol:' + c.id)}</div>`,
       )
       .join('') || '<p class="muted">Create your first collection.</p>'
   }</div></div>`;
@@ -518,9 +543,11 @@ function v61menu(id: string) {
     d.close();
     if (a === 'View') v61view(id);
     if (a === 'Edit') {
+      v625stash();
       tierLists.v6draft = JSON.parse(JSON.stringify(x));
       tierLists.v61editing = false;
       tierLists.v6tab = 'custom';
+      v6libraryViewId = '';
       v624transition();
     }
     if (a === 'Share') v61export(id, true);
@@ -799,14 +826,19 @@ function v61view(id: string) {
 }
 
 function v624scope() {
-  return `<div class="v6scope"><div class="v6tabs v624sources">${v6b('scope:', 'Full Library', !v6scope && !v624selected)}${v6b('scope:' + (v6scope || v6collections[0]?.id || 'none'), 'GameShelf', !!v6scope && !v624selected)}${v6mode === 'tier' ? `<button data-v624="saved" class="${v624selected ? 'on' : ''}">${v623svg('bookmark')}<span>Saved Lists</span> ›</button>` : ''}</div><div class="v62scopefold ${v6scope ? 'open' : ''}"><div><select data-v6select="scope" ${v6scope ? '' : 'disabled'}><option value="none">Select GameShelf</option>${v6collections.map((c) => `<option value="${esc(c.id)}" ${v6scope === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>`;
+  return `<div class="v6scope"><div class="v6tabs v624sources">${v6b('scope:', 'Full Library', !v6scope && !v624selected)}${v6b('scope:' + (v6scope || v6collections[0]?.id || 'none'), 'GameShelf', !!v6scope && !v624selected)}</div><div class="v62scopefold ${v6scope ? 'open' : ''}"><div><select data-v6select="scope" ${v6scope ? '' : 'disabled'}><option value="none">Select GameShelf</option>${v6collections.map((c) => `<option value="${esc(c.id)}" ${v6scope === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div></div>`;
 }
 
 export function v6Rank() {
   if (tierLists.v6pick) return v6picker();
   v624title = '';
-  if (tierLists.v6tab === 'saved' && v6mode === 'tier')
-    return `<div class="v6"><h2>Saved Tier Lists</h2>${v625draftRows()}${v6saved.map(v61savedRow).join('') || '<p>No saved tier lists.</p>'}</div>`;
+  if (tierLists.v6tab === 'saved' && v6mode === 'tier') {
+    const selected = v6saved.find(list => list.id === v6libraryViewId);
+    if (selected) return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Custom Tier Lists</button><h2>${esc(selected.name)}</h2><small>${[...new Set(Object.values(selected.tiers || {}).flat())].length} ${Object.values(selected.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, selected)}<button class="v624maker v6libraryBackAction" data-v6="backlibrary">Back to Custom Tier Lists</button></div>`;
+    const drafts = v625drafts.map(list => v61listCard(list, true)).join('');
+    const savedLists = v6saved.map(list => v61listCard(list)).join('');
+    return `<div class="v6 v6customLibrary"><h2 class="v6pageTitle">Custom Tier Lists</h2><button class="v624maker v6libraryCreate" data-v624="create-new">${v623svg('plus')}<span>Create New Tier List</span></button>${drafts ? `<h3 class="v6sectionTitle">Drafts</h3><div class="v61listGrid">${drafts}</div>` : ''}<h3 class="v6sectionTitle">My Tier Lists</h3>${savedLists ? `<div class="v61listGrid">${savedLists}</div>` : '<p class="muted v61empty">No custom tier lists yet. Create one to get started.</p>'}</div>`;
+  }
   if (tierLists.v6tab === 'custom' && v6mode === 'tier') {
     tierLists.v6draft ||= v6newDraft();
     return `<div class="v6">${v61title()}<div class="v6tabs v61actions">${v6b('addcustom', 'Add Games')}${v6b('savelist', 'Save Tier List')}<button class="pp631clear" data-pp631="clear"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg>Clear List</button></div>${tierLists.v6draft.pool.length ? `<h3>Unassigned Games</h3><small>Tap a game to assign it to a tier.</small><div class="v6grid">${tierLists.v6draft.pool.map((id) => v6tile(id, 'assign:' + id)).join('')}</div>` : ''}${v6tiers([], true)}</div>`;
@@ -818,18 +850,28 @@ export function v6Rank() {
     v6mode === 'tier'
       ? saved?.name || (v6col(v6scope) ? v6col(v6scope)!.name + ' Tier List' : 'My Reviewed Games Tier List')
       : '';
-  return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? v6tiers(a) + `<button class="v624maker ${v625drafts.length ? 'v625resume' : ''}" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>${v625drafts.length ? 'Return to Tier' : 'Create New Tier'}</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
+  return `<div class="v6">${v6modeTabs(v6mode)}${v624scope()}${v6mode === 'tier' ? `<button class="v624customnav" data-v624="saved">${v623svg('layers')}<span><strong>Custom Tier Lists</strong><small>Create and manage your own lists</small></span><b aria-hidden="true">›</b></button>${v6tiers(a)}<button class="v624maker ${v625drafts.length ? 'v625resume' : ''}" data-v624="create"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9M17.64 15 22 10.64M20.91 11.7l-1.25-1.25a2.4 2.4 0 0 1-.7-1.7V8l-4-4a5 5 0 0 0-7 0l-1 1h2l3 3v2l5 5"/></svg>${v625drafts.length ? 'Return to Tier' : 'Create New Tier'}</button>` : `${v6mode === 'cat' ? `<small>Rank games by individual ratings, such as music or story.</small><select data-v6select="category">${groups.map((g, i) => `<option value="g${i}" ${v6category === 'g' + i ? 'selected' : ''}>${g.name} Overall</option>${g.items.map((n, j) => `<option value="d${i}:${j}" ${v6category === `d${i}:${j}` ? 'selected' : ''}>${n}</option>`).join('')}`).join('')}</select>` : ''}${a.map((x, i) => `<div class="row"><span>${i + 1}</span><div style="flex:1">${v6row(x.id, x.score)}</div></div>`).join('') || '<p>No rated games for this selection.</p>'}`}</div>`;
 }
 
 export function resetRankingsView() {
   v6mode = 'tier';
   tierLists.v6tab = 'auto';
   v624selected = '';
+  v6libraryViewId = '';
 }
 
 let sharedRankMode = 'tier';
 let sharedTierList = 'auto';
 let sharedCategory = 'overall';
+let sharedCollectionIndex = '';
+
+export function resetSharedCollections() {
+  sharedCollectionIndex = '';
+}
+
+export function selectSharedCollection(index: string) {
+  sharedCollectionIndex = index;
+}
 
 export function resetSharedRank() {
   sharedRankMode = 'tier';
@@ -887,7 +929,12 @@ export function v6SharedRank(posts: ActivityPost[], lists: TierList[], tierMessa
   }
   const modeNav = v6modeTabs(sharedRankMode, true);
   if (sharedRankMode === 'tier') {
-    const listNav = `<div class="v6tabs v624sources"><button data-689tierlist="auto" class="${sharedTierList === 'auto' ? 'on' : ''}">Automatic</button>${lists.map((list, index) => `<button data-689tierlist="${index}" class="${sharedTierList === String(index) ? 'on' : ''}">${esc(list.name)}</button>`).join('')}</div>`;
+    const listNav = sharedTierList === 'auto'
+      ? `<button class="v624customnav v6sharedAutomatic" data-689tierlist="auto">${v623svg('zap')}<span><strong>Automatic Tier List</strong><small>Based on reviewed game scores</small></span><b aria-hidden="true">›</b></button>${lists.length ? `<h3 class="v6sectionTitle">Custom Tier Lists</h3><div class="v61listGrid">${lists.map((list, index) => {
+          const count = [...new Set([...Object.values(list.tiers || {}).flat(), ...(list.pool || [])])].length;
+          return `<article class="v61listCard"><button class="v61listOpen" data-689tierlist="${index}">${v61tierPreview(list)}<strong>${esc(list.name)}</strong><small>${count} ${count === 1 ? 'game' : 'games'}</small></button></article>`;
+        }).join('')}</div>` : ''}`
+      : `<button class="v6libraryBack" data-689tierlist="auto">‹ Custom Tier Lists</button>`;
     const selected = sharedTierList === 'auto' ? undefined : lists[Number(sharedTierList)];
     const detail = selected ? `<h3>${esc(selected.name)}</h3>${v6tiers(rows, false, selected, latestReviews)}` : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, undefined, latestReviews);
     return `<div class="v6">${modeNav}${listNav}${detail}</div>`;
@@ -901,11 +948,19 @@ export function v6SharedRankLoading() {
 }
 
 export function v6SharedCollections(lists: { title: string; groups: { label: string; games: string[] }[] }[]) {
-  const cards = lists.map(list => {
+  if (sharedCollectionIndex !== '') {
+    const selected = lists[Number(sharedCollectionIndex)];
+    if (selected) {
+      const games = [...new Set(selected.groups.flatMap(group => group.games))];
+      return `<div class="v6"><button class="v6libraryBack" data-689collection="back">‹ GameShelf</button><div class="v6collectionHeading"><h2>${esc(selected.title)}</h2></div><small>${games.length} games · ${games.filter(id => num(v6score(id))).length} reviewed</small><div class="v6grid v62collectiongrid">${games.map(id => `<button class="v6tile v6sharedGame" data-656game="${esc(id)}" data-name="${esc(v6game(id).name)}">${v6cover(id)}<span>${gameTitle(id, v6game(id).name)}</span></button>`).join('')}</div></div>`;
+    }
+    sharedCollectionIndex = '';
+  }
+  const cards = lists.map((list, index) => {
     const games = [...new Set(list.groups.flatMap(group => group.games))];
-    return `<section class="v6box"><div class="v6sharedCollectionTitle"><h3>${esc(list.title)}</h3><small>${games.length} ${games.length === 1 ? 'game' : 'games'}</small></div><div class="v6grid v62collectiongrid">${games.map(id => `<button class="v6tile v6sharedGame" data-656game="${esc(id)}" data-name="${esc(v6game(id).name)}">${v6cover(id)}<span>${gameTitle(id, v6game(id).name)}</span></button>`).join('')}</div>${games.length ? '' : '<small class="muted">No games in this collection.</small>'}</section>`;
+    return v61collectionCard(list.title, games, String(index), undefined, true);
   }).join('');
-  return `<div class="v6"><div class="v6shelves">${cards || '<p class="muted">Nothing has been added yet.</p>'}</div></div>`;
+  return `<div class="v6"><h2 class="v6pageTitle">GameShelf</h2><h3 class="v6sectionTitle">Collections</h3><div class="v6shelves v6collectionList">${cards || '<p class="muted">Nothing has been added yet.</p>'}</div></div>`;
 }
 
 export function v624name() {
@@ -1082,14 +1137,18 @@ function v625persist() {
 }
 
 export function v625stash() {
-  if (!tierLists.v6draft?.name?.trim()) return;
-  let old = v6saved.find((x) => x.id === tierLists.v6draft!.id);
-  if (old && JSON.stringify(old) === JSON.stringify(tierLists.v6draft)) return;
+  if (!tierLists.v6draft) return;
+  const hasGames = [...Object.values(tierLists.v6draft.tiers || {}).flat(), ...(tierLists.v6draft.pool || [])].length > 0;
+  if (!tierLists.v6draft.name?.trim() && !hasGames) return;
+  const draft = JSON.parse(JSON.stringify(tierLists.v6draft)) as TierList;
+  if (!draft.name.trim()) draft.name = 'Untitled Tier List';
+  let old = v6saved.find((x) => x.id === draft.id);
+  if (old && JSON.stringify(old) === JSON.stringify(draft)) return;
   v625drafts = [
-    ...v625drafts.filter((x) => x.id !== tierLists.v6draft!.id),
-    JSON.parse(JSON.stringify(tierLists.v6draft)),
+    ...v625drafts.filter((x) => x.id !== draft.id),
+    draft,
   ];
-  v6saved = v6saved.filter((x) => x.id !== tierLists.v6draft!.id);
+  v6saved = v6saved.filter((x) => x.id !== draft.id);
   v625persist();
   v6save();
 }
@@ -1098,6 +1157,7 @@ function v625resume(id?: string) {
   let x = id ? v625drafts.find((x) => x.id === id) : v625drafts.at(-1);
   if (!x) return false;
   tierLists.v6draft = JSON.parse(JSON.stringify(x));
+  v6libraryViewId = '';
   tierLists.v6tab = 'custom';
   v6mode = 'tier';
   tierLists.v61editing = false;
@@ -1118,8 +1178,13 @@ export function v625back() {
     return true;
   }
   if (navigation.section === 'Rankings' && tierLists.v6tab !== 'auto') {
-    if (tierLists.v6tab === 'custom') v625stash();
-    tierLists.v6tab = 'auto';
+    if (tierLists.v6tab === 'custom') {
+      v625stash();
+      tierLists.v6tab = 'saved';
+    } else {
+      v6libraryViewId = '';
+      tierLists.v6tab = 'auto';
+    }
     v624transition();
     return true;
   }
@@ -1208,10 +1273,12 @@ export function loadTierListsAndAttachHandlers() {
       let a = b.dataset.v624;
       if (a === 'saved') {
         tierLists.v6tab = 'saved';
+        v6libraryViewId = '';
         v624transition();
       }
       if (a === 'back') {
         tierLists.v6tab = 'auto';
+        v6libraryViewId = '';
         v624transition();
       }
       if (a === 'create') {
@@ -1221,6 +1288,16 @@ export function loadTierListsAndAttachHandlers() {
         tierLists.v61editing = false;
         v624transition();
         v624name();
+      }
+      if (a === 'create-new') {
+        v625stash();
+        v6libraryViewId = '';
+        tierLists.v6draft = v6newDraft();
+        tierLists.v6tab = 'custom';
+        v6mode = 'tier';
+        tierLists.v61editing = true;
+        v624transition();
+        root.querySelector<HTMLInputElement>('#v6listname')?.focus();
       }
       if (a === 'allgames') {
         tierLists.v6pick!.scope = '';
@@ -1278,6 +1355,24 @@ export function loadTierListsAndAttachHandlers() {
       }
       if (a === 'viewlist') {
         v61view(v);
+        return;
+      }
+      if (a === 'listdetail') {
+        v6libraryViewId = v;
+        tierLists.v6tab = 'saved';
+        v6mode = 'tier';
+        v624transition();
+        return;
+      }
+      if (a === 'draft') {
+        v625stash();
+        v625resume(v);
+        return;
+      }
+      if (a === 'backlibrary') {
+        v6libraryViewId = '';
+        tierLists.v6tab = 'saved';
+        v624transition();
         return;
       }
       if (a === 'listmenu') {
@@ -1368,12 +1463,19 @@ export function loadTierListsAndAttachHandlers() {
         v624selected = '';
         v6scope = c!.id;
         navigation.section = 'Rankings';
-        v6mode = v === 'all' ? 'all' : 'tier';
-        tierLists.v6tab = v === 'custom' ? 'custom' : 'auto';
         if (v === 'custom') {
+          v625stash();
+          v6scope = '';
           tierLists.v6draft = v6newDraft();
-          tierLists.v6draft.pool = [...c!.games];
+          tierLists.v6draft.pool = [...new Set(c!.games)];
           tierLists.v6draft.name = c!.name + ' Tier List';
+          v6mode = 'tier';
+          tierLists.v6tab = 'custom';
+          tierLists.v61editing = false;
+          v6libraryViewId = '';
+        } else {
+          v6mode = 'tier';
+          tierLists.v6tab = 'auto';
         }
       }
       if (a === 'addcustom') {
@@ -1395,12 +1497,16 @@ export function loadTierListsAndAttachHandlers() {
         root
           .querySelector<HTMLElement>('.v61pickerbar')!
           .classList.toggle('v623show', !!tierLists.v6pick!.ids.length);
+        const confirmButton = root.querySelector<HTMLButtonElement>('[data-v6="pickdone"]');
+        if (confirmButton) confirmButton.disabled = !tierLists.v6pick!.ids.length;
         window.scrollTo(0, y);
         return;
       }
       if (a === 'pickcancel') tierLists.v6pick = null;
       if (a === 'pickdone') {
-        if (tierLists.v6pick!.type === 'collection') c!.games = [...tierLists.v6pick!.ids];
+        if (!tierLists.v6pick || !tierLists.v6pick.ids.length || b.disabled) return;
+        b.disabled = true;
+        if (tierLists.v6pick.type === 'collection') c!.games = [...tierLists.v6pick.ids];
         else if (tierLists.v6pick!.type.startsWith('tier:')) {
           let t = tierLists.v6pick!.type.slice(5);
           tierLists.v6pick!.ids.forEach((id) => v61place(id, t));
@@ -1561,6 +1667,14 @@ export function loadTierDraftsAndAttachHandlers() {
     true,
   );
   v625drafts = readPref('playprint.tierDrafts', []);
+  const syncPickerKeyboardInset = () => {
+    const viewport = window.visualViewport;
+    const inset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+    document.documentElement.style.setProperty('--v6-keyboard-inset', `${inset}px`);
+  };
+  syncPickerKeyboardInset();
+  window.visualViewport?.addEventListener('resize', syncPickerKeyboardInset);
+  window.visualViewport?.addEventListener('scroll', syncPickerKeyboardInset);
   root.addEventListener(
     'change',
     (e) => {
