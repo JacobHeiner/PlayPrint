@@ -529,10 +529,141 @@ html:not([data-theme='light']) .pp64status strong {
   text-overflow: ellipsis;
   max-width: 100%;
 }
+.pp64profileHeader {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.pp64profileHeader .pp64avatarButton {
+  flex: none;
+}
+.pp64profileIdentity {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+}
+.pp64profileIdentity h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pp64profileIdentity .pp643bio {
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ppProfileTools {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 7px;
+  margin-left: auto;
+}
+.ppProfileTools .gear {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 8px;
+  justify-content: center;
+  border-radius: 10px;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.ppProfileTools .gear:active { transform: scale(.92); }
+.ppProfileTools .gear svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ppCardDialog {
+  width: min(420px, calc(100vw - 32px));
+  max-width: 420px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 18px;
+}
+.ppCardDialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ppCardDialogHead h3 { margin: 0; }
+.ppCardClose {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid #8885;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 23px;
+  line-height: 1;
+}
+.ppCardPreview {
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #8882;
+  color: var(--pp631text);
+}
+.ppCardPreview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ppCardActions {
+  width: min(100%, 240px);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.ppCardActions button {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #8885;
+  border-radius: 14px;
+  background: transparent;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.ppCardActions button:active { transform: scale(.93); }
+.ppCardActions svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 360px) {
+  .pp64profileHeader { gap: 9px; }
+  .ppProfileTools .gear { width: 36px; height: 36px; padding: 7px; }
+}
 .profileview > .row:has(.pp64avatarButton) > div {
   flex: 1;
   min-width: 0;
 }
+.profileview > .pp64profileHeader > .ppProfileTools { flex: none; }
 .profileview > .pp64status {
   margin: 10px 0 !important;
   width: 100%;

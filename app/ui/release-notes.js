@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.35', 'Shareable Profile Cards', [
+            'Create a themed profile card with a scannable QR code, profile details, and sharing and download options.',
+            'Open a shared profile link directly in PlayPrint, with existing profile visibility settings still in effect.',
+        ]],
     ['6.11.34', 'My PlayPrint Refinements', [
             'Explore a more personal My PlayPrint page with a clear guide to how your reviews shape your artwork.',
             'Play, pause, replay, and adjust evolution speed from compact controls beneath your PlayPrint.',

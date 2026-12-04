@@ -1,8 +1,11 @@
-import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync} from 'node:fs';
 import {join} from 'node:path';
 const version=readFileSync('src/ui/release-notes.ts','utf8').match(/\[\s*['"](\d+\.\d+(?:\.\d+)?)['"]/)[1];
 const walk=p=>readdirSync(p,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(join(p,e.name)):[join(p,e.name)]);
 const imports=Object.fromEntries(walk('app').filter(p=>p.endsWith('.js')).sort().map(p=>['./'+p,'./'+p+'?v='+version]));
+mkdirSync('app/vendor',{recursive:true});
+copyFileSync('node_modules/qrcode-generator/dist/qrcode.mjs','app/vendor/qrcode-generator.mjs');
+imports['qrcode-generator']='./app/vendor/qrcode-generator.mjs?v='+version;
 let html=readFileSync('index.html','utf8');
 html=html.replace(/<title>PlayPrint V[^<]+<\/title>/,'<title>PlayPrint V'+version+'</title>').replace(/(href="\.\/styles\/[^"?]+\.css)(?:\?v=[^"]*)?"/g,'$1?v='+version+'"').replace(/(href="\.\/icon\.svg)(?:\?v=[^"]*)?"/g,'$1?v='+version+'"').replace(/(href="\.\/manifest\.webmanifest)(?:\?v=[^"]*)?"/g,'$1?v='+version+'"').replace(/(content="https:\/\/jacobheiner\.github\.io\/PlayPrint\/icon\.svg)(?:\?v=[^"]*)?"/g,'$1?v='+version+'"').replace(/(src="\.\/app\/main\.js)(?:\?v=[^"]*)?"/g,'$1?v='+version+'"').replace(/(<script type="importmap" id="release-imports">)[\s\S]*?(<\/script>)/,(_,a,b)=>a+JSON.stringify({imports})+b);
 writeFileSync('index.html',html);

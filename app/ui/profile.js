@@ -1,9 +1,15 @@
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
+import { profileLink, profileQrSvg } from '../domain/profile-qr.js';
+import { score } from '../domain/scoring.js';
+import { readActivityAudience } from '../services/activity-visibility.js';
+import { fs, db } from '../services/profiles.js';
+import { sectionAudience } from '../services/profile-sections.js';
 import { gameKey } from '../services/catalog.js';
 import { pp653DataSources } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
+import { reviewLibrary } from '../state/review-library.js';
 import { navigation } from '../state/navigation.js';
 import { pp641image, pp64activity, pp64update, pp655Switch, profileStatus } from './activity.js';
 import { pp63Page } from './artwork.js';
@@ -17,8 +23,8 @@ import { pp645icon, pp645imageMenu } from './avatar-editor.js';
 import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
-import { appearance, preferencesPanel } from './settings.js';
-import { profileCounters, render, sectionPage } from './shell.js';
+import { appearance, preferencesPanel, themeAccent } from './settings.js';
+import { ppDrawBrand, profileCounters, render, sectionPage } from './shell.js';
 import { v624tipSetting, v625weightSetting, v6Rank, v6Shelf } from './tier-lists.js';
 export function pp64profile() {
     return readPref('playprint.profile64', {
@@ -111,6 +117,230 @@ function pp64edit() {
             render();
         }
     };
+}
+function ppProfileLink(uid) {
+    return profileLink(uid);
+}
+function ppProfileImage(src) {
+    return new Promise(resolve => {
+        if (!/^data:image\/(png|jpeg|webp);base64,/.test(src))
+            return resolve(null);
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+        image.src = src;
+        setTimeout(() => resolve(null), 2500);
+    });
+}
+async function ppProfileCard(uid) {
+    const profile = pp64profile();
+    let statsPublic = false, achievementsPublic = false;
+    try {
+        const [reviews, statistics, achievements] = await Promise.all([
+            readActivityAudience(fs, db, uid, 'reviews'),
+            sectionAudience(fs, db, uid, 'statistics'),
+            sectionAudience(fs, db, uid, 'achievements'),
+        ]);
+        statsPublic = reviews.audience === 'public' && !reviews.moving && statistics === 'public';
+        achievementsPublic = achievements === 'public';
+    }
+    catch { /* Hide statistics when current visibility cannot be checked. */ }
+    const scored = reviewLibrary.library.map(review => score(review)).filter((value) => typeof value === 'number');
+    const average = scored.length ? (scored.reduce((sum, value) => sum + value, 0) / scored.length).toFixed(1) : 'N/A';
+    const stats = [
+        { value: statsPublic ? String(reviewLibrary.library.length) : 'Private', label: 'Total Reviews' },
+        { value: statsPublic ? average : 'Private', label: 'Average Review Score' },
+        { value: achievementsPublic ? '0' : 'Private', label: 'Achievements' },
+    ];
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1200;
+    const ctx = canvas.getContext('2d');
+    if (!ctx)
+        throw Error('Canvas is unavailable.');
+    const light = document.documentElement.dataset.theme === 'light';
+    const page = light ? '#e3e3e3' : '#101010';
+    const card = light ? '#ffffff' : '#242424';
+    const ink = light ? '#171717' : '#f4f4f4';
+    const muted = light ? '#666666' : '#b9b9b9';
+    const accent = themeAccent();
+    ctx.fillStyle = page;
+    ctx.fillRect(0, 0, 1200, 1200);
+    ctx.fillStyle = card;
+    ctx.beginPath();
+    ctx.roundRect(24, 24, 1152, 1152, 42);
+    ctx.fill();
+    await ppDrawBrand(ctx, 1200, 55, 1.05, ppProfileImage);
+    const qrBlob = new Blob([profileQrSvg(ppProfileLink(uid))], { type: 'image/svg+xml' });
+    const qrUrl = URL.createObjectURL(qrBlob);
+    try {
+        const qrImage = new Image();
+        qrImage.src = qrUrl;
+        await qrImage.decode();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(325, 142, 550, 550, 34);
+        ctx.fill();
+        ctx.drawImage(qrImage, 350, 167, 500, 500);
+    }
+    finally {
+        URL.revokeObjectURL(qrUrl);
+    }
+    const avatar = await ppProfileImage(profile.image || '');
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(600, 417, 80, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(600, 417, 68, 0, Math.PI * 2);
+    ctx.clip();
+    if (avatar)
+        ctx.drawImage(avatar, 532, 349, 136, 136);
+    else {
+        const avatarColor = /^#[0-9a-f]{6}$/i.test(profile.color) ? profile.color : accent;
+        ctx.fillStyle = avatarColor;
+        ctx.fillRect(532, 349, 136, 136);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 72px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText((profile.name || 'P').trim().charAt(0).toUpperCase(), 600, 417);
+    }
+    ctx.restore();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = ink;
+    const name = profile.name.trim() || session.defaultName || 'Player';
+    let nameSize = 58;
+    ctx.font = `700 ${nameSize}px system-ui, sans-serif`;
+    while (ctx.measureText(name).width > 1020 && nameSize > 38) {
+        nameSize -= 2;
+        ctx.font = `700 ${nameSize}px system-ui, sans-serif`;
+    }
+    ctx.fillText(name, 600, 782, 1020);
+    const username = '@' + name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 32);
+    ctx.fillStyle = muted;
+    ctx.font = '500 32px system-ui, sans-serif';
+    ctx.fillText(username, 600, 832, 1000);
+    ctx.strokeStyle = light ? '#00000018' : '#ffffff20';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(88, 875);
+    ctx.lineTo(1112, 875);
+    ctx.stroke();
+    stats.forEach((stat, index) => {
+        const x = 210 + index * 390;
+        ctx.fillStyle = accent;
+        ctx.font = stat.value.length > 8 ? '700 36px system-ui, sans-serif' : '700 48px system-ui, sans-serif';
+        ctx.fillText(stat.value, x, 958, 330);
+        ctx.fillStyle = muted;
+        ctx.font = '500 25px system-ui, sans-serif';
+        ctx.fillText(stat.label, x, 1008, 340);
+    });
+    return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not create the profile card image.')), 'image/png'));
+}
+function ppProfileToast(message) {
+    const toast = document.createElement('div');
+    toast.className = 'v61toast';
+    toast.textContent = message;
+    document.body.append(toast);
+    setTimeout(() => toast.remove(), 2200);
+}
+function ppProfileDownload(blob, username) {
+    const file = new File([blob], `PlayPrint-${username.replace(/[^a-z0-9_-]/gi, '') || 'profile'}.png`, { type: 'image/png' });
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = file.name;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return file;
+}
+function pp64shareProfile() {
+    const uid = session.uid;
+    if (!uid)
+        return;
+    const link = ppProfileLink(uid);
+    const close = '<button class="ppCardClose" data-close aria-label="Close Share Profile">×</button>';
+    const dialog = v61dialog(`<div class="ppCardDialogHead"><h3>Share Profile</h3>${close}</div><div class="ppCardPreview" aria-live="polite"><span>Preparing your profile card…</span></div><div class="ppCardActions"><button type="button" data-card-share aria-label="Share profile card" title="Share">${ppCardIcon('share')}</button><button type="button" data-card-link aria-label="Copy profile link" title="Copy link">${ppCardIcon('link')}</button><button type="button" data-card-download aria-label="Download profile card" title="Download">${ppCardIcon('download')}</button></div>`);
+    dialog.classList.add('ppCardDialog');
+    let blob = null;
+    let previewUrl = '';
+    const username = pp64profile().name || 'profile';
+    dialog.addEventListener('close', () => { if (previewUrl)
+        URL.revokeObjectURL(previewUrl); });
+    void ppProfileCard(uid).then(result => {
+        if (!dialog.isConnected)
+            return;
+        blob = result;
+        previewUrl = URL.createObjectURL(result);
+        dialog.querySelector('.ppCardPreview').innerHTML = `<img src="${previewUrl}" alt="Shareable PlayPrint profile card">`;
+    }).catch(() => {
+        const preview = dialog.querySelector('.ppCardPreview');
+        if (preview)
+            preview.textContent = 'Could not prepare the profile card. Please try again.';
+    });
+    dialog.onclick = async (event) => {
+        if (event.target.closest('[data-close]')) {
+            dialog.close();
+            return;
+        }
+        const button = event.target.closest('[data-card-share],[data-card-link],[data-card-download]');
+        if (!button)
+            return;
+        if (button.hasAttribute('data-card-link')) {
+            try {
+                if (navigator.clipboard?.writeText)
+                    await navigator.clipboard.writeText(link);
+                else {
+                    const input = document.createElement('textarea');
+                    input.value = link;
+                    input.style.position = 'fixed';
+                    input.style.opacity = '0';
+                    document.body.append(input);
+                    input.select();
+                    const copied = document.execCommand('copy');
+                    input.remove();
+                    if (!copied)
+                        throw Error('Clipboard unavailable');
+                }
+                ppProfileToast('Link copied to clipboard');
+            }
+            catch {
+                ppProfileToast('Could not copy the link');
+            }
+            return;
+        }
+        if (!blob)
+            return;
+        if (!button.hasAttribute('data-card-share')) {
+            ppProfileDownload(blob, username);
+            return;
+        }
+        const file = new File([blob], `PlayPrint-${username.replace(/[^a-z0-9_-]/gi, '') || 'profile'}.png`, { type: 'image/png' });
+        try {
+            if (!navigator.share || !navigator.canShare?.({ files: [file] }))
+                throw Error('Image sharing unavailable');
+            await navigator.share({ files: [file], title: `${username} on PlayPrint` });
+        }
+        catch (error) {
+            if (error.name === 'AbortError')
+                return;
+            ppProfileDownload(blob, username);
+            ppProfileToast('Image saved to your device');
+        }
+    };
+}
+function ppCardIcon(name) {
+    const paths = {
+        share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/>',
+        link: '<path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/>',
+        download: '<path d="M12 3v12m-5-5 5 5 5-5M5 19v2h14v-2"/>',
+    };
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
+}
+function pp64qrIcon() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2m2 2v3h-3m-4 0h-2v-2m-3-5h2m3 4v3"/><path d="M5.5 5.5h2v2h-2zM16.5 5.5h2v2h-2zM5.5 16.5h2v2h-2z"/></svg>';
 }
 export function pp64events() {
     return readPref('playprint.activity.v1', [])
@@ -211,6 +441,8 @@ function pp64click(e) {
     let a = b.dataset['64'], id = b.dataset.id, t = +b.dataset.time;
     if (a === 'profile')
         pp64edit();
+    if (a === 'qr')
+        pp64shareProfile();
     if (a === 'event') {
         let x = pp64events().find((x) => x.gameId === id && x.time === t);
         if (x)
@@ -282,7 +514,7 @@ export function profilePage() {
         return pp656Expanded();
     if (navigation.page !== 'profile')
         return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
-    return `<div class="profileview"><div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton" data-64="profile" aria-label="Edit profile">${pp64avatar(pp64profile())}</button><div><h2 style="font-size:22px">${esc(pp64profile().name)}</h2><div class="pp643bio">${esc(pp64profile().bio || '')}</div></div><button class="gear" data-section="Settings" aria-label="Settings">${ico('Settings')}</button></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', 'Achievements'].map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div>${favoriteView()}</div>`;
+    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton" data-64="profile" aria-label="Edit profile">${pp64avatar(pp64profile())}</button><div class="pp64profileIdentity"><h2>${esc(pp64profile().name)}</h2><div class="pp643bio">${esc(pp64profile().bio || '')}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', 'Achievements'].map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div>${favoriteView()}</div>`;
 }
 export function observeProfileStatus() {
     pp688Animations = new Map();

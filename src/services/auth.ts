@@ -9,6 +9,7 @@ import { pp651Init, pp651Refresh, pp651Schedule, pp651SearchRun, profileConnecti
 import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
+import { profileUidFromSearch } from '../domain/profile-qr.js';
 import { hideAuthScreen, screen, show, showConnectionFailure } from '../ui/auth-screen.js';
 import { pp654Community } from '../ui/game-community.js';
 import { hasRestoredBrowserRoute, render } from '../ui/shell.js';
@@ -88,7 +89,11 @@ export async function start(u: Account | null) {
     },
   };
   startApplication();
-  if (!hasRestoredBrowserRoute()) navigation.page = 'home';
+  const validSharedProfile = profileUidFromSearch(location.search);
+  if (validSharedProfile) {
+    navigation.page = 'publicprofile';
+    navigation.routeKey = `user:${validSharedProfile}`;
+  } else if (!hasRestoredBrowserRoute()) navigation.page = 'home';
   render();
   document.documentElement.classList.add('pp650ready');
   root.inert = false;
@@ -112,7 +117,9 @@ export async function start(u: Account | null) {
       void pp654Community();
     }
   }).observe(root, { childList: true });
-  pp651Init();
+  void pp651Init().then(() => {
+    if (validSharedProfile) return import('../ui/public-profile.js').then(({ pp651Open }) => pp651Open(validSharedProfile));
+  }).catch(() => {});
 }
 
 export function guest() {
@@ -171,6 +178,7 @@ export async function connectFirebaseAuth() {
           sessionSet(false);
           start(u);
         } else if (sessionGet()) guest();
+        else if (profileUidFromSearch(location.search)) guest();
         else show();
       },
       () => showConnectionFailure('Unable to connect. Check your internet connection and try again.'),
