@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.11.28 Friend Game Activity
+## Current release: V6.11.29 Interactive Game Box Viewer
+
+- Game page covers open a local CSS perspective viewer with a physically thick case, front cover art, neutral back, side faces, rotation-responsive reflection, pointer/touch rotation, Front/Back/Exit controls, native dialog dismissal, and reduced-motion handling. Rotation is temporary UI state only. A larger IGDB cover variant is requested only when the viewer opens, falling back to the already-loaded cover.
+- The current catalog integration stores one standard front-cover ID per game. It does not retain IGDB artwork records or image classifications. IGDB's official API documentation describes cover and artwork images but does not document a dependable edition-matched back-cover field, so the viewer does not make extra catalog or Firebase reads and shows “Back cover artwork unavailable” on the back. Existing IGDB attribution remains intact.
+- Friend Activity badges now sit absolutely within a fixed-size avatar wrapper, so they cannot alter profile-image centering. Selecting View Profile closes the activity popup before opening that friend's profile.
+
+## Previous release: V6.11.28 Friend Game Activity
 
 - Individual game pages show a compact, horizontally scrollable avatar bar for mutual friends with a current or recent status for that exact game. The empty bar is omitted.
 - Existing public status posts are reused from the game page's game-ID query. No extra public feed reads are needed for them. Current activity visibility is checked against each author's server-side activity section before any public status is shown. Friends-only archives are queried only for mutual friends whose current audience is friends, filtered by the selected game IDs. Firestore rules independently enforce access; private or visibility-migrating activity is not displayed.

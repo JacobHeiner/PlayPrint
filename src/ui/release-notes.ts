@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.29', 'Interactive Game Box Viewer', [
+    'Open a physical-style game case from the game cover and rotate it to explore the front, back, spine, and sides.',
+    'View a neutral back panel when back cover artwork is unavailable, and return to the game page without losing your place.',
+    'See friend avatars centered correctly, and open a friend’s profile directly from their activity popup.',
+  ]],
   ['6.11.28', 'Friend Game Activity', [
     'See which friends are playing, paused, recently completed, or stopped playing a game.',
     'Swipe through friend avatars and tap one to see their status and open their profile.',

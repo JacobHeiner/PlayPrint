@@ -325,7 +325,14 @@
   width: 42px;
   height: 42px;
 }
-.pp9friendAvatar .pp64avatar { border: 1px solid #8885; }
+.pp9friendAvatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+.pp9friendAvatar .pp64avatar { display: inline-flex; border: 1px solid #8885; }
 .pp9friendStatus {
   position: absolute;
   top: 0;
@@ -351,6 +358,109 @@
 .pp9friendPopupStatus .pp9friendStatus { position: static; flex: none; border-color: transparent; }
 .pp9friendDate { display: block; margin: 8px 0 12px; opacity: .65; font-size: 12px; }
 .v61dialog .pp9viewProfile { display: block; width: 100%; margin: 14px 0 6px; }
+.pp654hero .pp10viewerTrigger {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 9px;
+  background: transparent !important;
+  color: inherit;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.pp10dialog {
+  width: min(540px, 92vw);
+  max-width: 92vw;
+  max-height: min(88dvh, 760px);
+  padding: clamp(12px, 3vw, 22px);
+  overflow: hidden;
+  text-align: center;
+}
+.pp10viewer { width: 100%; }
+.pp10stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: min(55dvh, 530px);
+  min-height: 250px;
+  overflow: visible;
+  perspective: 1050px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.pp10stage:active { cursor: grabbing; }
+.pp10case {
+  position: relative;
+  width: min(62vw, 270px);
+  height: auto;
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  --pp10depth: 12px;
+  --pp10light-x: 50%;
+  --pp10light-y: 42%;
+  transform: rotateX(0deg) rotateY(0deg);
+  will-change: transform;
+  filter: drop-shadow(0 18px 18px #0005);
+}
+.pp10case.pp10dragging { transition: none; }
+.pp10case.pp10settling { transition: transform 480ms cubic-bezier(.2,.75,.25,1); }
+.pp10face,
+.pp10side {
+  position: absolute;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  border: 1px solid #ffffff24;
+  background: linear-gradient(135deg, #56606a, #171b21 70%);
+}
+.pp10face { inset: 0; border-radius: 4px; }
+.pp10front { transform: translateZ(calc(var(--pp10depth) / 2)); background: #171b21; }
+.pp10front img { display: block; width: 100%; height: 100%; object-fit: contain; background: #111820; pointer-events: none; }
+.pp10back {
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  transform: rotateY(180deg) translateZ(calc(var(--pp10depth) / 2));
+  background: linear-gradient(145deg, #555e68, #242a31 58%, #171b21);
+}
+.pp10backMessage { max-width: 170px; color: #eef1f4; font-size: 14px; line-height: 1.45; }
+.pp10side { background: linear-gradient(90deg, #aeb5bc, #333a42 48%, #15191e); }
+.pp10spine, .pp10right { top: 0; width: var(--pp10depth); height: 100%; }
+.pp10spine { left: calc(var(--pp10depth) / -2); transform: rotateY(-90deg) translateZ(calc(var(--pp10depth) / 2)); }
+.pp10right { right: calc(var(--pp10depth) / -2); transform: rotateY(90deg) translateZ(calc(var(--pp10depth) / 2)); }
+.pp10top, .pp10bottom { left: 0; width: 100%; height: var(--pp10depth); }
+.pp10top { top: calc(var(--pp10depth) / -2); transform: rotateX(90deg) translateZ(calc(var(--pp10depth) / 2)); }
+.pp10bottom { bottom: calc(var(--pp10depth) / -2); transform: rotateX(-90deg) translateZ(calc(var(--pp10depth) / 2)); }
+.pp10gloss {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at var(--pp10light-x) var(--pp10light-y), #ffffff38 0, #ffffff16 18%, transparent 52%);
+  opacity: .58;
+}
+.pp10instruction { margin: 0 0 10px; opacity: .68; font-size: 13px; }
+.pp10controls { display: flex; justify-content: center; gap: 8px; }
+.pp10controls button { flex: 1 1 0; max-width: 140px; min-height: 42px; margin: 0 !important; border-radius: 999px !important; }
+.pp10controls [data-pp10front] { background: var(--accent, #00dcc3) !important; color: #102522 !important; border-color: transparent !important; }
+@media (max-width: 380px) {
+  .pp10stage { min-height: 220px; }
+  .pp10case { width: min(58vw, 230px); }
+  .pp10controls { gap: 5px; }
+  .pp10controls button { padding-inline: 5px; }
+}
+@media (max-height: 560px) {
+  .pp10stage { height: 42dvh; min-height: 160px; }
+  .pp10case { width: min(48vw, 180px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp10case.pp10settling { transition-duration: 1ms; }
+}
 .pp654notReviewed {
   color: inherit;
   opacity: 0.62;

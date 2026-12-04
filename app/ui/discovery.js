@@ -6,7 +6,7 @@ import { coverUrl, formatGameRelease } from '../domain/game-metadata.js';
 import { num } from '../domain/scoring.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
 import { canonical, catalog, gameFor, gameKey, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
-import { gameTitle, pp654Cover, pp666Image } from './game-artwork.js';
+import { gameTitle, pp654Cover, pp666Image, pp666Info } from './game-artwork.js';
 import { pp653Credit, pp661Rows } from './game-search.js';
 import { navigation } from '../state/navigation.js';
 import { combined, reviewLibrary } from '../state/review-library.js';
@@ -194,9 +194,9 @@ export function pp654GamePage() {
     const personal = personalGameScore(mine);
     return ('<div class="profileview pp654page"><button class="profileback" data-654action="back" aria-label="Back">' +
         ico('Back') +
-        '</button><div class="pp654hero">' +
+        '</button><div class="pp654hero"><button type="button" class="pp10viewerTrigger" data-pp10open data-name="' + esc(x.name) + '" data-cover="' + esc(pp666Info(x.id, x.name).url) + '" aria-label="Open interactive game case viewer">' +
         pp654Cover(x.id, x.name) +
-        '</div><h2>' +
+        '</button></div><h2>' +
         gameTitle(x.id, x.name, true) +
         '</h2><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
         [

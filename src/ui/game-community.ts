@@ -16,11 +16,13 @@ import { pp643slide, pp64update } from './activity.js';
 import { pp654Backlog, pp656Add } from './backlog.js';
 import { paintGameMetadata, pp654Open } from './discovery.js';
 import { esc, pp644date, v61dialog } from './dom.js';
+import { openGameBoxViewer } from './game-box-viewer.js';
 import { pp656Card } from './feed.js';
 import { beginSharedReview, fmt, ringReveal, scoreStyle } from './reviews.js';
 import { navigateBrowserBack, pushNextBrowserRoute, render } from './shell.js';
 import { v623svg, v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
 import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js';
+import { pp651Open } from './public-profile.js';
 
 let pp654Epoch = 0;
 
@@ -45,7 +47,7 @@ function friendActivitySection(rows: FriendGameActivity[]) {
   if (!rows.length) return '';
   return '<section class="pp9friendActivity" aria-label="Friend Activity"><div class="pp9friendHeading"><h3>Friend Activity</h3>' +
     '<small>' + rows.length + (rows.length === 1 ? ' friend' : ' friends') + '</small></div><div class="pp9friendRail" aria-label="Friends playing this game">' +
-    rows.map(row => `<button type="button" class="pp9friendButton" data-pp9friend="${esc(row.uid)}" data-status="${esc(row.status)}" data-name="${esc(row.name)}" data-time="${row.time ?? ''}" aria-label="${esc(row.name)}, ${esc(friendStatusName(row.status))}" aria-haspopup="dialog"><span class="pp9friendAvatar">${row.avatar}</span>${friendStatusIcon(row.status)}</button>`).join('') +
+    rows.map(row => `<button type="button" class="pp9friendButton" data-pp9friend="${esc(row.uid)}" data-status="${esc(row.status)}" data-name="${esc(row.name)}" data-time="${row.time ?? ''}" aria-label="${esc(row.name)}, ${esc(friendStatusName(row.status))}" aria-haspopup="dialog"><span class="pp9friendAvatar">${row.avatar}${friendStatusIcon(row.status)}</span></button>`).join('') +
     '</div></section>';
 }
 
@@ -59,10 +61,13 @@ function openFriendActivity(button: HTMLButtonElement) {
     '</h3><div class="pp9friendPopupStatus">' + friendStatusIcon(status) + '<span>' + esc(friendStatusName(status)) + '</span></div>' +
     date + '<button class="pp64primary pp9viewProfile" data-651open="' + esc(button.dataset.pp9friend || '') + '">View Profile</button><button data-close>Close</button>');
   dialog.classList.add('pp64dialog', 'pp9friendDialog');
-  dialog.onclick = event => {
-    if ((event.target as HTMLElement).closest('[data-close]')) dialog.close();
-    if ((event.target as HTMLElement).closest('[data-651open]')) dialog.close();
-  };
+  dialog.querySelector<HTMLElement>('[data-close]')?.addEventListener('click', () => dialog.close());
+  dialog.querySelector<HTMLButtonElement>('[data-651open]')?.addEventListener('click', event => {
+    event.preventDefault();
+    const uid = button.dataset.pp9friend;
+    dialog.close();
+    if (uid) void pp651Open(uid);
+  });
 }
 
 export async function pp654Community() {
@@ -140,6 +145,17 @@ export async function pp654Community() {
 
 export function attachGameCommunityActions() {
   let friendGesture: { pointerId: number; x: number; y: number; rail: Element; moved: boolean } | null = null;
+  let coverGesture: { pointerId: number; x: number; y: number; trigger: Element; moved: boolean } | null = null;
+  document.addEventListener('pointerdown', event => {
+    const trigger = (event.target as Element).closest('.pp10viewerTrigger');
+    coverGesture = trigger && event.isPrimary ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, trigger, moved: false } : null;
+  }, true);
+  document.addEventListener('pointermove', event => {
+    if (!coverGesture || event.pointerId !== coverGesture.pointerId) return;
+    if (Math.hypot(event.clientX - coverGesture.x, event.clientY - coverGesture.y) > 9) coverGesture.moved = true;
+  }, true);
+  document.addEventListener('pointerup', () => window.setTimeout(() => { coverGesture = null; }, 400), true);
+  document.addEventListener('pointercancel', () => { coverGesture = null; }, true);
   document.addEventListener('pointerdown', event => {
     const rail = (event.target as Element).closest('.pp9friendRail');
     friendGesture = rail && event.isPrimary ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, rail, moved: false } : null;
@@ -245,6 +261,21 @@ export function attachGameCommunityActions() {
   document.addEventListener(
     'click',
     (e) => {
+      const viewerButton = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pp10open]');
+      if (viewerButton) {
+        const gesture = coverGesture;
+        coverGesture = null;
+        if (e.detail !== 0 && gesture?.trigger === viewerButton && gesture.moved) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const cover = viewerButton.dataset.cover || viewerButton.querySelector<HTMLImageElement>('img')?.currentSrc || '';
+        openGameBoxViewer(viewerButton.dataset.name || 'Game cover', cover);
+        return;
+      }
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(
         '[data-654action],[data-654tab],[data-654open],[data-reviewback]',
       );
