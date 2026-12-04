@@ -8,10 +8,10 @@ import { publicFeed } from '../services/community-feed.js';
 import { db, edges, fs, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
 import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
-import { pp643slide, pp656Posts } from './activity.js';
+import { pp643slide, pp64renderGameLibrary, pp656Posts } from './activity.js';
 import { esc, v61dialog } from './dom.js';
 import { pp656Card } from './feed.js';
-import { ico } from './icons.js';
+import { ico, pp64icons, pp64svg } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
@@ -21,7 +21,7 @@ import { cartridgeLoading } from './cartridge-loading.js';
 let pp689State = null;
 let pp689Origin = null;
 let pp689Section = '';
-let pp689ActivityTab = 'Games';
+let pp689ActivityTab = 'Activity';
 let pp689Sort = 'recent';
 let pp689Epoch = 0;
 function profileAudience(state, section) {
@@ -172,8 +172,11 @@ function pp689GameGrid(ids, latest) {
     }).join('')}</div>`;
 }
 function pp689ActivityTabs() {
-    const activeIndex = pp689ActivityTab === 'Games' ? 0 : 1;
-    return `<div class="privacy-segments pp689ActivitySegments privacy-ready" role="tablist" aria-label="Play Activity" style="--privacy-index:${activeIndex}">${['Games', 'Activity'].map(label => `<button type="button" role="tab" data-689activity-tab="${label}" aria-selected="${pp689ActivityTab === label}" aria-pressed="${pp689ActivityTab === label}">${label}</button>`).join('')}</div>`;
+    const tabs = [
+        ['Activity', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2'],
+        ['My Games', pp64icons()[3]],
+    ];
+    return `<div class="pp64tabs pp689PublicActivityTabs" role="tablist" aria-label="Play Activity">${tabs.map(([label, icon]) => `<button type="button" role="tab" data-689activity-tab="${label}" class="${pp689ActivityTab === label ? 'chosen' : ''}" aria-selected="${pp689ActivityTab === label}" aria-pressed="${pp689ActivityTab === label}">${pp64svg(icon)}${label}</button>`).join('')}</div>`;
 }
 function pp689ReviewHistory(posts) {
     const rows = posts.filter(post => post.type === 'review').slice().sort((a, b) => {
@@ -304,10 +307,8 @@ function pp689Page() {
                 body = pp689ActivityTabs() + '<p class="muted">Unable to load play activity right now. ' + pp689Retry('Play Activity') + '</p>';
             else {
                 const posts = (s.postsByType?.status || []).slice().sort((a, b) => b.time - a.time);
-                const latest = pp689LatestStatusByGame(posts);
-                const activeGames = [...latest.entries()].filter(([, post]) => ['Playing', 'Paused', 'Dropped'].includes(pp689Status(post))).map(([gameId]) => gameId);
-                const content = pp689ActivityTab === 'Games'
-                    ? activeGames.length ? `<small class="pp689GameCount">${activeGames.length} ${activeGames.length === 1 ? 'game' : 'games'}</small>${pp689GameGrid(activeGames, latest)}` : '<p class="muted">No games in play activity yet.</p>'
+                const content = pp689ActivityTab === 'My Games'
+                    ? pp64renderGameLibrary(posts.map(post => ({ ...post, status: pp689Status(post) })), `public:${s.id}`)
                     : posts.map(post => pp656Card(post)).join('') || '<p class="muted">No play activity yet.</p>';
                 body = `<div class="pp689ActivityView">${pp689ActivityTabs()}<div class="pp689ActivityContent">${content}</div></div>`;
             }
@@ -365,7 +366,7 @@ export async function pp651Open(id, refresh = false) {
     const state = pp689State;
     if (!refresh) {
         pp689Section = '';
-        pp689ActivityTab = 'Games';
+        pp689ActivityTab = 'Activity';
         pp689Sort = 'recent';
         resetSharedRank();
         resetSharedCollections();
@@ -563,7 +564,7 @@ export function attachPublicProfileActions() {
             return;
         }
         if (b.hasAttribute('data-689activity-tab')) {
-            pp689ActivityTab = b.dataset['689activityTab'] === 'Activity' ? 'Activity' : 'Games';
+            pp689ActivityTab = b.dataset['689activityTab'] === 'My Games' ? 'My Games' : 'Activity';
             render();
             return;
         }
@@ -572,7 +573,7 @@ export function attachPublicProfileActions() {
         else {
             pp689Section = b.dataset['689section'];
             if (pp689Section === 'Play Activity')
-                pp689ActivityTab = 'Games';
+                pp689ActivityTab = 'Activity';
             navigation.routeKey = `user:${pp689State?.id || ''}/${pp689Section}`;
             if (pp689Section === 'Rankings')
                 resetSharedRank();

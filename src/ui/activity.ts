@@ -22,17 +22,71 @@ import { v6cover, v6game, v6games } from './tier-lists.js';
 
 export const activityView = {} as { pp656Selected: ActivityPost | null; pp656Scroll: number };
 
-function pp64profileGames() {
-  return ['Playing', 'Completed']
-    .map((st) => {
-      let a = pp64current().filter(
-        (x) => x.status === st && (st !== 'Completed' || Date.now() - x.time < 604800000),
-      );
-      return a.length
-        ? `<h3>${st === 'Playing' ? 'Currently Playing' : 'Recently Completed'}</h3>${a.map((x) => pp64row(x, true)).join('')}`
-        : '';
-    })
-    .join('');
+const pp64ExpandedGameCategories = new Set<string>();
+
+export function pp64toggleGameCategory(key: string, expanded: boolean) {
+  if (expanded) pp64ExpandedGameCategories.delete(key);
+  else pp64ExpandedGameCategories.add(key);
+}
+
+function pp64libraryStatus(item: { status?: string; action?: string }) {
+  const aliases: Record<string, string> = { 'Currently Playing': 'Playing', 'Recently Completed': 'Completed', Stopped: 'Dropped' };
+  return (item.status && (aliases[item.status] || item.status)) || ({
+    'Currently Playing': 'Playing',
+    'Recently Completed': 'Completed',
+    Stopped: 'Dropped',
+    'Started playing': 'Playing',
+    'Resumed playing': 'Playing',
+    'Started playing again': 'Playing',
+    'Started replaying': 'Playing',
+    'Paused playing': 'Paused',
+    Completed: 'Completed',
+    Dropped: 'Dropped',
+  }[item.action || ''] || '');
+}
+
+export function pp64renderGameLibrary(
+  items: Array<{ gameId: string; name?: string; status?: string; action?: string; time: number }>,
+  ownerKey: string,
+  owner = false,
+) {
+  const latest = new Map<string, (typeof items)[number]>();
+  items.slice().sort((a, b) => b.time - a.time).forEach(item => {
+    if (item.gameId && !latest.has(item.gameId)) latest.set(item.gameId, item);
+  });
+  const definitions: Array<[string, string]> = [
+    ['Playing', 'Currently Playing'],
+    ['Paused', 'Paused'],
+    ['Completed', 'Completed'],
+    ['Dropped', 'Stopped'],
+  ];
+  const categories = definitions.flatMap(([status, title]) => {
+    const games = [...latest.values()].filter(item => pp64libraryStatus(item) === status);
+    if (!games.length) return [];
+    const key = `${ownerKey}:${status}`;
+    const expanded = pp64ExpandedGameCategories.has(key);
+    const tiles = games.map(item => {
+      const game = v6game(item.gameId), label = pp64word({ ...item, status: pp64libraryStatus(item) }, true);
+      const statusMark = owner
+        ? `<button type="button" class="pp64gameStatus pp64gameStatusButton" data-64="status" data-id="${esc(item.gameId)}" aria-label="Update ${esc(game.name)} status" title="Update status">${pp64mark(pp64libraryStatus(item))}</button>`
+        : `<span class="pp64gameStatus" role="img" aria-label="${esc(label || title)}">${pp64mark(pp64libraryStatus(item))}</span>`;
+      return `<article class="pp64gameTile"><button type="button" class="pp64gameCover" data-656game="${esc(item.gameId)}" data-name="${esc(game.name)}" aria-label="Open ${esc(game.name)}">${v6cover(item.gameId)}</button><div class="pp64gameCaption"><span title="${esc(game.name)}">${gameTitle(item.gameId, game.name)}</span>${owner ? `<button type="button" class="pp64gameHistory" data-64="gamehistory" data-id="${esc(item.gameId)}" aria-label="View activity for ${esc(game.name)}" title="View activity">${pp64svg('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2')}</button>` : ''}</div>${statusMark}</article>`;
+    }).join('');
+    return `<section class="pp64gameCategory"><button type="button" class="pp64categoryHeading" data-64="game-category" data-category-key="${esc(key)}" aria-expanded="${expanded}">${pp64mark(status)}<span>${title}</span><small>${games.length}</small><span class="pp64categoryChevron" aria-hidden="true">⌄</span></button><div class="pp64categoryPanel${expanded ? ' expanded' : ''}" data-expanded="${expanded}"><div class="pp64categoryTiles">${tiles}</div></div></section>`;
+  }).join('');
+  return categories ? `<div class="pp64gameLibrary">${categories}</div>` : '<p class="muted pp64gameEmpty">No tracked games yet.</p>';
+}
+
+export function pp64gameHistory(id: string) {
+  const game = v6game(id);
+  const entries = pp64events().filter(item => item.gameId === id);
+  const dialog = v61dialog(
+    `<h3>${esc(game.name)} Activity</h3><div class="pp64gameHistoryEntries">${entries.map(pp645statusCard).join('') || '<p class="muted">No activity for this game yet.</p>'}</div><button type="button" data-close>Close</button>`,
+  );
+  dialog.classList.add('pp64dialog', 'pp64gameHistoryDialog');
+  dialog.addEventListener('click', event => {
+    if ((event.target as HTMLElement).closest('[data-close]')) dialog.close();
+  });
 }
 
 function pp64row(x: ActivityEvent, current = false) {
@@ -180,8 +234,7 @@ export function pp64update(
 export function pp64activity() {
   let tab = readPref('playprint.activityTab', 'Activity'),
     id = readPref('playprint.journalGame', ''),
-    book = readPref('playprint.journalMode', 'Book') === 'Book',
-    a = pp64current().filter((x) => ['Playing', 'Paused'].includes(x.status));
+    book = readPref('playprint.journalMode', 'Book') === 'Book';
   return `<div class="pp644activity">${
     tab === 'Journal' && id
       ? `<div class="pp644journalhead"><button data-64="journalback" aria-label="Back">${pp64svg('M19 12H5m7-7-7 7 7 7')}</button><h2>${esc(v6game(id).name)}</h2><span></span></div><p class="pp644count">${pp645entries(id).length} journal entries</p><div class="pp64tabs pp644modes">${['Book', 'List'].map((x) => `<button data-644mode="${x}" class="${(book ? 'Book' : 'List') === x ? 'chosen' : ''}">${pp64svg(x === 'Book' ? 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' : 'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1')}${x}</button>`).join('')}</div>${pp64entries(id, book)}`
@@ -191,7 +244,7 @@ export function pp64activity() {
                 .map((x) => pp64row(x))
                 .join('') || '<p class="muted">No activity yet.</p>'
             : tab === 'My Games'
-              ? a.map((x) => pp64row(x, true)).join('') || '<p class="muted">No games in progress.</p>'
+              ? pp64renderGameLibrary(pp64current(), 'self', true)
               : pp645journalList() || '<p class="muted">No journals yet.</p>'
         }`
   }<button class="v624maker pp643float ${tab === 'Journal' ? 'pp644blue' : ''}" data-64="${tab === 'Journal' ? 'journalnew' : 'status'}" ${tab === 'Journal' && id ? `data-id="${esc(id)}"` : ''}>${tab === 'Journal' ? pp64svg('M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z') : pp633Icon('play')} ${tab === 'Journal' ? 'New Journal Entry' : 'Update Status'}</button></div>`;
@@ -289,7 +342,7 @@ export function profileStatus() {
 }
 
 function profileActivity() {
-  return pp64profileGames();
+  return pp64renderGameLibrary(pp64current(), 'self-profile', true);
 }
 
 function pp641event(id: string, t: number) {

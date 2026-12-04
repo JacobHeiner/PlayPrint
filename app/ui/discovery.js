@@ -211,12 +211,12 @@ export function pp654GamePage() {
         gamePlatforms(m) +
         '</div></div></div><div class="pp656scores pp665scores">' +
         '<button type="button" data-654action="personal-score"' + (mine.length ? '' : ' disabled') +
-        '>Personal score <strong id="pp656personalscore" class="' + (personal === null ? 'pp654unreviewed' : '') + '" style="' +
+        '><span class="pp665scoreLabel">Personal score</span><strong id="pp656personalscore" class="' + (personal === null ? 'pp654unreviewed' : '') + '" style="' +
         (personal === null ? 'background:#9ca3af;color:#fff' : scoreStyle(personal)) + '">' +
         (personal === null ? '–' : fmt(personal)) +
-        '</strong>' + (personal === null ? '<small class="pp654notReviewed">Not Reviewed</small>' : '') +
+        '</strong><small class="pp665scoreSupport pp654notReviewed">' + (personal === null ? 'Not reviewed' : '&nbsp;') + '</small>' +
         '<span class="score-card-chevron" aria-hidden="true">›</span></button>' +
-        '<button type="button" data-665history aria-haspopup="dialog" disabled>Community score <strong id="pp656communityscore">…</strong>' +
+        '<button type="button" data-665history aria-haspopup="dialog" disabled><span class="pp665scoreLabel">Community score</span><strong id="pp656communityscore">…</strong><small id="pp656communitySupport" class="pp665scoreSupport">&nbsp;</small>' +
         '<span class="score-card-chevron" aria-hidden="true">›</span></button></div><div class="pp654actions">' +
         [
             ['status', 'Update status', 'play'],
@@ -235,7 +235,7 @@ export function pp654GamePage() {
         '</div><button class="plain pp662mine" data-654action="mine">View my reviews (' +
         mine.length +
         ')</button>' +
-        '<div id="pp654friendActivity"></div><h3>Community Reviews</h3><div class="pp64tabs">' +
+        '<div id="pp654friendActivity"></div><h3>Community Reviews</h3><div class="pp64tabs pp654reviewTabs">' +
         [['Friends', 'Friends'], ['Global', 'All Reviews']]
             .map((t) => '<button data-654tab="' +
             t[0] +

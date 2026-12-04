@@ -106,10 +106,8 @@ export async function pp654Community() {
             personal.classList.toggle('pp654unreviewed', rating === null);
             personal.style.cssText = rating === null ? 'background:#9ca3af;color:#fff' : scoreStyle(rating);
             const label = personalCard?.querySelector('.pp654notReviewed');
-            if (rating === null && !label)
-                personalCard?.querySelector('.score-card-chevron')?.insertAdjacentHTML('beforebegin', '<small class="pp654notReviewed">Not Reviewed</small>');
-            if (rating !== null)
-                personalCard?.querySelector('.pp654notReviewed')?.remove();
+            if (label)
+                label.textContent = rating === null ? 'Not reviewed' : '\u00a0';
         }
         if (metadataGame && metadataGame.id !== game.id) {
             const details = document.querySelector('[data-game-details]');
@@ -127,8 +125,12 @@ export async function pp654Community() {
         if (historyButton)
             historyButton.disabled = false;
         if (scoreEl) {
-            scoreEl.textContent = average === undefined ? 'N/A' : fmt(average);
-            scoreEl.style.cssText = average === undefined ? '' : scoreStyle(average);
+            scoreEl.textContent = average === undefined ? '–' : fmt(average);
+            scoreEl.classList.toggle('pp654unreviewed', average === undefined);
+            scoreEl.style.cssText = average === undefined ? 'background:#9ca3af;color:#fff' : scoreStyle(average);
+            const support = document.getElementById('pp656communitySupport');
+            if (support)
+                support.textContent = average === undefined ? 'No reviews yet' : '\u00a0';
         }
         let rows = tab === 'Friends' ? all.filter(row => socialState.following.has(row.authorId)) : all;
         let shown = 20;
@@ -146,8 +148,14 @@ export async function pp654Community() {
     catch {
         if (!el.isConnected)
             return;
-        if (scoreEl)
-            scoreEl.textContent = 'Unavailable';
+        if (scoreEl) {
+            scoreEl.textContent = '–';
+            scoreEl.classList.add('pp654unreviewed');
+            scoreEl.style.cssText = 'background:#9ca3af;color:#fff';
+            const support = document.getElementById('pp656communitySupport');
+            if (support)
+                support.textContent = 'Unavailable';
+        }
         replaceLoadingContent(el, '<p class="muted" role="alert">Unable to connect to community reviews.</p><button type="button" data-game-retry>Try again</button>');
     }
 }

@@ -1,6 +1,12 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.38', 'Play Activity and Game Page Refinements', [
+    'Browse Play Activity games in compact status carousels that expand into cover grids, with personal status and history controls preserved.',
+    'Use matching Activity navigation in personal and public profiles, with public activity opening first.',
+    'Align game score cards and show a clear empty state when the community has no reviews.',
+    'Center the Friends and All Reviews tabs within Community Reviews.',
+  ]],
   ['6.11.37', 'Sharing and Public Profile Refinements', [
     'Use a consistent blue Share button across reviews, tier lists, and PlayPrint sharing controls.',
     'Keep Play Evolution centered with a sliding 1×, 2×, and 4× speed selector.',

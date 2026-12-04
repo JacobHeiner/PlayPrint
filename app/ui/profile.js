@@ -11,7 +11,7 @@ import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { navigation } from '../state/navigation.js';
-import { pp641image, pp64activity, pp64update, pp655Switch, profileStatus } from './activity.js';
+import { pp641image, pp64activity, pp64gameHistory, pp64toggleGameCategory, pp64update, pp655Switch, profileStatus } from './activity.js';
 import { pp63Page } from './artwork.js';
 import { pp651Logout } from './auth-screen.js';
 import { pp654BacklogPage } from './backlog.js';
@@ -505,11 +505,23 @@ function pp64click(e) {
     e.preventDefault();
     e.stopImmediatePropagation();
     let a = b.dataset['64'], id = b.dataset.id, t = +b.dataset.time;
+    if (a === 'game-category') {
+        const key = b.dataset.categoryKey;
+        const expanded = b.getAttribute('aria-expanded') === 'true';
+        pp64toggleGameCategory(key, expanded);
+        render();
+        return;
+    }
+    if (a === 'gamehistory') {
+        pp64gameHistory(id);
+        return;
+    }
     if (a === 'profile')
         pp64edit();
     if (a === 'qr')
         pp64shareProfile();
     if (a === 'event') {
+        document.querySelector('dialog.pp64gameHistoryDialog[open]')?.close();
         let x = pp64events().find((x) => x.gameId === id && x.time === t);
         if (x)
             pp64update(id, x);

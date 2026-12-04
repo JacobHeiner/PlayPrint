@@ -715,6 +715,47 @@ html:not([data-theme='light']) .pp64status strong {
   background: #10131bd9;
   box-shadow: 0 2px 7px #0006;
 }
+
+/* Shared compact library used by personal and public Play Activity. */
+.pp64gameLibrary { display: grid; gap: 7px; margin-top: 7px; }
+.pp64gameCategory { min-width: 0; }
+.pp64categoryHeading {
+  width: 100%; min-height: 34px; display: flex; align-items: center; gap: 7px;
+  padding: 3px 2px !important; border: 0 !important; border-radius: 8px !important;
+  background: transparent !important; color: inherit; text-align: left; box-shadow: none !important;
+}
+.pp64categoryHeading > .pp64mark { width: 18px; height: 18px; flex: none; }
+.pp64categoryHeading > span:nth-of-type(2) { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.pp64categoryHeading small { color: var(--pp631muted, #888); font-size: 11px; }
+.pp64categoryChevron { margin-left: auto; font-size: 19px; line-height: 1; transition: transform .22s ease; }
+.pp64categoryHeading[aria-expanded="true"] .pp64categoryChevron { transform: rotate(180deg); }
+.pp64categoryPanel { max-height: 120px; overflow: hidden; transition: max-height .28s ease, opacity .22s ease; opacity: 1; }
+.pp64categoryPanel.expanded { max-height: 10000px; }
+.pp64categoryTiles {
+  display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 28px) / 5);
+  gap: 7px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y;
+  padding: 2px 1px 5px; scrollbar-width: none;
+}
+.pp64categoryTiles::-webkit-scrollbar { display: none; }
+.pp64categoryPanel.expanded .pp64categoryTiles {
+  grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: visible; row-gap: 10px; padding-top: 4px;
+}
+.pp64gameTile { position: relative; min-width: 0; display: grid; grid-template-rows: auto auto; gap: 3px; }
+.pp64gameCover { width: 100%; min-width: 0; height: auto; aspect-ratio: 2 / 3; padding: 0 !important; border: 0 !important; border-radius: 7px !important; background: transparent !important; overflow: hidden; }
+.pp64gameCover > .v6cover { width: 100%; height: 100%; aspect-ratio: 2 / 3; border-radius: inherit; }
+.pp64gameCaption { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.pp64gameCaption > span { overflow: hidden; font-size: 9px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.pp64gameHistory { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0 !important; border: 0 !important; background: transparent !important; color: var(--pp631muted, #888); }
+.pp64gameHistory svg { width: 13px; height: 13px; }
+.pp64gameStatus { position: absolute; top: 4px; right: 4px; z-index: 1; display: grid; place-items: center; width: 21px; height: 21px; padding: 2px !important; border: 1px solid #fff8 !important; border-radius: 50% !important; background: var(--pp631bg, #fff) !important; box-shadow: 0 1px 4px #0004; }
+.pp64gameStatus .pp64mark { width: 14px; height: 14px; }
+.pp64gameEmpty { margin: 12px 0; text-align: center; font-size: 13px; }
+.pp64gameHistoryEntries { max-height: min(60vh, 500px); overflow-y: auto; }
+.pp64gameHistoryDialog { max-width: 460px; }
+.pp689PublicActivityTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pp654reviewTabs { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pp654reviewTabs button { text-align: center; }
 .pp689GameStatus .pp64mark {
   width: 18px;
   height: 18px;

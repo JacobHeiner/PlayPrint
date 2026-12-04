@@ -83,12 +83,16 @@
   padding: 8px 3px !important;
   font-size: 12px !important;
   margin: 0 !important;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 18px 46px 16px;
   align-items: center;
-  justify-content: space-between;
+  justify-items: center;
+  align-content: start;
   gap: 5px;
+  min-height: 112px;
 }
+.pp665scores .pp665scoreLabel { line-height: 18px; white-space: nowrap; }
+.pp665scores .pp665scoreSupport { min-height: 16px; font-size: 10px; line-height: 16px; opacity: .75; white-space: nowrap; }
 .pp665scores strong {
   width: 46px !important;
   height: 46px !important;
