@@ -6,6 +6,8 @@ import { favoritesKey } from './preferences.js';
 import { auth } from './auth.js';
 import { deletedKey, eventsKey, invalidateActivityReceipts, receiptKey, reviewsKey } from './activity-sync.js';
 import { pp652Schedule } from './community-feed.js';
+import { achievementPreferenceKeys, achievementSignalsForPreferenceChange } from '../domain/achievement-activity.js';
+import { initializeAchievementStore, recordAchievementActivity, runAchievementMigration } from './achievement-store.js';
 let pp680Keys;
 let pp680Base;
 let pp680Pending;
@@ -167,11 +169,14 @@ export async function pp680Prepare(u) {
         alert('Cloud storage unavailable. Local data is preserved. Reopen PlayPrint when connected.');
         return;
     }
+    initializeAchievementStore(pp680FS, pp680DB, u.uid);
+    void pp680RunAchievementMigration();
     visibilitySections.forEach(updateSharedSection);
     window.addEventListener('online', () => {
         visibilitySections.forEach(updateSharedSection);
         for (const key of pp680Pending.keys())
             void pp680Flush(key);
+        void pp680RunAchievementMigration();
     });
     pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
         const value = snap.data()?.value;
@@ -185,6 +190,21 @@ export async function pp680Prepare(u) {
         localStorage.setItem(key, merged);
         pp660Restore();
     }, error => console.warn('Catalog sync subscription', errorCode(error)));
+}
+let achievementMigrationPromise = null;
+function pp680RunAchievementMigration() {
+    if (achievementMigrationPromise)
+        return achievementMigrationPromise;
+    achievementMigrationPromise = (async () => {
+        return runAchievementMigration(() => {
+            const preferences = Object.fromEntries([...achievementPreferenceKeys].map(key => [key, localStorage.getItem(pp680Local(key))]));
+            return [...achievementPreferenceKeys].flatMap(key => achievementSignalsForPreferenceChange(key, null, preferences[key], preferences));
+        });
+    })().catch(error => {
+        console.warn('Achievement migration', errorCode(error) || 'unavailable');
+        return false;
+    }).finally(() => { achievementMigrationPromise = null; });
+    return achievementMigrationPromise;
 }
 function pp681Merge(a, b) {
     const parse = (v) => {
@@ -281,6 +301,14 @@ function clearActivityReceipts(key, before, after) {
 export function pp680Write(k, v, old) {
     if (!pp680Keys.has(k))
         return;
+    if (achievementPreferenceKeys.has(k)) {
+        const preferences = Object.fromEntries([...achievementPreferenceKeys].map(key => [
+            key,
+            key === k ? v : localStorage.getItem(pp680Local(key)),
+        ]));
+        for (const signal of achievementSignalsForPreferenceChange(k, old, v, preferences))
+            void recordAchievementActivity(signal);
+    }
     if (k === reviewsKey || k === eventsKey)
         clearActivityReceipts(k, old, v);
     pp680Pending.set(k, v);

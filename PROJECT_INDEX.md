@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.39 Game Page and Play Activity Polish
+## Current release: V6.11.40 Account Progress Sync
+
+- Personal account progress is stored under the signed-in user's private Firestore path and synchronized across devices. The achievement collection and celebration UI remain concealed until their later phases.
+- `ACHIEVEMENT_SPEC.md` is the approved achievement source of truth. Phase 1 adds the catalog, personal activity evaluator, transactionally deduplicated XP and ownership, centralized unlimited level calculations, collection bonuses, resumable retroactive migration, and persistent grouped celebration records.
+- No Firebase rules, billing settings, authentication configuration, or production data were changed. Client-calculated personal progress follows the approved Spark-first trust model. Community-wide awards and legacy ownership remain unavailable without trusted server processing; the evaluator rejects legacy claims, but current owner-writable private rules cannot prevent a determined owner from directly crafting their own summary document.
+- Several approved criteria remain dormant where required source data or an approved qualifier is unavailable. See the Phase 1 limitations in `ACHIEVEMENT_SPEC.md`; do not substitute new thresholds or expose incomplete progress in the UI.
+
+## Previous release: V6.11.39 Game Page and Play Activity Polish
 
 - Game information cards and actions use shared theme-aware backgrounds with clearer separation. Empty personal and community scores share the same placeholder styling.
 - Community Reviews switches between Friends and All Reviews without restarting the loader or requesting review data again. The Home feed keeps its existing per-tab cache and active-tab guard.

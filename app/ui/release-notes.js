@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.40', 'Account Progress Sync', [
+            'Keep personal account progress consistent when switching between devices.',
+        ]],
     ['6.11.39', 'Game Page and Play Activity Polish', [
             'Keep Play Activity status headings compact while preserving their expandable game grids.',
             'Give game details, score cards, and actions clearer theme-consistent contrast.',

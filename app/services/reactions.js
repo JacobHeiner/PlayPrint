@@ -9,6 +9,7 @@ import { pp656Posts, pp657Burst } from '../ui/activity.js';
 import { pp672PostKey, saveSocial, social } from '../ui/feed.js';
 import { esc, v61dialog } from '../ui/dom.js';
 import { ico } from '../ui/icons.js';
+import { recordAchievementActivity } from './achievement-store.js';
 const pp677Emoji = {
     like: '👍',
     applause: '👏',
@@ -340,6 +341,14 @@ export function initializeReactions() {
             v.liked = !!selected;
             v.likers = selected ? ['You'] : [];
             saveSocial({ id }, v);
+            if (selected)
+                void recordAchievementActivity({
+                    id: `reacted-post:${key}`,
+                    occurredAt: Date.now(),
+                    progress: { 'achievement-3': 1 },
+                    groupId: `reaction:${key}`,
+                    details: { postId: key },
+                });
             pp672Paint();
             if (selected) {
                 pp657Burst(b, true);

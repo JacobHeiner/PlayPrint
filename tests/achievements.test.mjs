@@ -1,0 +1,287 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  achievementCatalog,
+  collectionBonusMilestones,
+  nonlegacyAchievementCount,
+} from '../app/domain/achievement-catalog.js';
+import {
+  emptyAchievementState,
+  reduceAchievementActivity,
+} from '../app/domain/achievement-engine.js';
+import {
+  collectionBonusRewards,
+  playerLevelProgress,
+  totalXPForLevel,
+  xpForNextLevel,
+} from '../app/domain/achievement-progression.js';
+import {
+  initializeAchievementStore,
+  acknowledgeAchievementCelebration,
+  flushAchievementOutbox,
+  readAchievementState,
+  recordAchievementActivity,
+  runAchievementMigration,
+} from '../app/services/achievement-store.js';
+import { achievementSignalsForPreferenceChange } from '../app/domain/achievement-activity.js';
+
+Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+const localValues = new Map();
+Object.defineProperty(globalThis, 'localStorage', { value: {
+  getItem: key => localValues.get(key) ?? null,
+  setItem: (key, value) => localValues.set(key, String(value)),
+  removeItem: key => localValues.delete(key),
+}, configurable: true });
+
+const repo = resolve(import.meta.dirname, '..');
+
+test('achievement catalog exactly maps the approved numbered artwork index', () => {
+  const rows = readFileSync(resolve(repo, 'assets/achievements/index.csv'), 'utf8').trim().split('\n').slice(1);
+  const indexed = rows.map(line => {
+    const [number, name, filename] = line.split(',');
+    return { number: Number(number), name, filename };
+  });
+  assert.equal(indexed.length, 61);
+  assert.equal(achievementCatalog.length, 61);
+  assert.equal(nonlegacyAchievementCount, 59);
+  assert.deepEqual(indexed.map(row => row.number), achievementCatalog.map(item => item.number));
+  for (const row of indexed) {
+    const definition = achievementCatalog.find(item => item.number === row.number);
+    assert.equal(definition.name, row.name);
+    assert.equal(definition.artworkPath, `assets/achievements/${row.filename}`);
+    const bytes = readFileSync(resolve(repo, definition.artworkPath));
+    assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  }
+  const numbers = readdirSync(resolve(repo, 'assets/achievements'))
+    .filter(name => /^\d{3}\.png$/.test(name)).map(name => Number(name.slice(0, 3))).sort((a, b) => a - b);
+  assert.deepEqual(numbers, indexed.map(row => row.number));
+  for (const gap of [48, 58, 62]) assert.equal(numbers.includes(gap), false);
+  assert.equal(achievementCatalog.find(item => item.number === 64).name, 'The Founding Few');
+  assert.equal(achievementCatalog.find(item => item.number === 63).legacyEligibility, 'registeredBeforePublicLaunch');
+  assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'first50RegisteredUsers');
+  assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveEligible, true);
+});
+
+test('approved unlimited level formula preserves carryover and the first review remains below level 2', () => {
+  assert.equal(totalXPForLevel(1), 0);
+  assert.equal(totalXPForLevel(2), 150);
+  assert.equal(totalXPForLevel(3), 310);
+  assert.equal(xpForNextLevel(1), 150);
+  assert.equal(xpForNextLevel(2), 160);
+  assert.deepEqual(playerLevelProgress(125), {
+    level: 1,
+    lifetimeXP: 125,
+    xpTowardNextLevel: 125,
+    xpRequiredForNextLevel: 150,
+    remainingXP: 25,
+    progressPercent: 125 / 150 * 100,
+  });
+  assert.equal(playerLevelProgress(150).level, 2);
+  assert.equal(playerLevelProgress(150).xpTowardNextLevel, 0);
+  assert.equal(playerLevelProgress(totalXPForLevel(100)).level, 100);
+  assert.equal(playerLevelProgress(totalXPForLevel(101) - 1).level, 100);
+});
+
+test('one first review plus Critic tier awards 125 XP and tier jumps pay each reached milestone once', () => {
+  const first = reduceAchievementActivity(emptyAchievementState(), {
+    id: 'review:game-a',
+    occurredAt: 100,
+    progress: { 'achievement-1': 1 },
+    baseRewards: 50,
+  });
+  assert.equal(first.state.lifetimeXP, 125);
+  assert.deepEqual(first.state.earned['achievement-1'].tiers, [1]);
+  assert.equal(playerLevelProgress(first.state.lifetimeXP).level, 1);
+
+  const allTiers = reduceAchievementActivity(emptyAchievementState(), {
+    id: 'review-batch',
+    occurredAt: 100,
+    progress: { 'achievement-1': 1000 },
+  });
+  assert.equal(allTiers.rewards.reduce((sum, reward) => sum + reward.xp, 0), 5825);
+  assert.deepEqual(allTiers.state.earned['achievement-1'].tiers, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
+test('review edits can unlock new criteria without replaying review XP or unique-review progress', () => {
+  const before = [{ id: 'game-1', gameId: 'game-1', saved: 100, overall: 80, note: '' }];
+  const after = [{ ...before[0], saved: 200, overall: 100, note: 'Good game' }];
+  const signals = achievementSignalsForPreferenceChange(
+    'playprint.reviews.v1', JSON.stringify(before), JSON.stringify(after),
+    { 'playprint.igdbCatalog': JSON.stringify([{ id: 'game-1', meta: { genres: ['Action'], platforms: ['PC'], released: '2020-01-01' } }]) },
+  );
+  assert.equal(signals.some(signal => signal.baseRewards), false);
+  assert.equal(signals.some(signal => signal.progress?.['achievement-1']), false);
+  assert.ok(signals.some(signal => signal.progress?.['achievement-2'] === 1));
+  assert.ok(signals.some(signal => signal.unlock?.includes('achievement-21')));
+  assert.ok(signals.some(signal => signal.unlock?.includes('achievement-53')));
+});
+
+test('review metadata progress counts only new genres, platforms, decades, and older games', () => {
+  const before = [{ id: 'game-1', gameId: 'game-1', saved: Date.UTC(2020, 0, 1), overall: 80, note: 'Review' }];
+  const after = [...before, { id: 'game-2', gameId: 'game-2', saved: Date.UTC(2021, 0, 1), overall: 80, note: '' }];
+  const metadata = [
+    { id: 'game-1', meta: { genres: ['Action'], platforms: ['PC'], released: '2000-01-01' } },
+    { id: 'game-2', meta: { genres: ['action', 'Strategy'], platforms: ['PC', 'Switch'], released: '2001-01-01' } },
+  ];
+  const signals = achievementSignalsForPreferenceChange(
+    'playprint.reviews.v1', JSON.stringify(before), JSON.stringify(after),
+    { 'playprint.igdbCatalog': JSON.stringify(metadata) },
+  );
+  const review = signals.find(signal => signal.id === 'review:game-2');
+  assert.equal(signals.length, 1);
+  assert.equal(review.progress['achievement-9'], 1);
+  assert.equal(review.progress['achievement-10'], 1);
+  assert.equal(review.progress['achievement-11'], undefined);
+  assert.equal(review.progress['achievement-13'], 1);
+});
+
+test('completion replay and backlog signals keep unique activity rewards separate', () => {
+  const first = { id: 'status-1', gameId: 'game-1', name: 'Game', status: 'Completed', time: 100 };
+  const second = { id: 'status-2', gameId: 'game-1', name: 'Game', status: 'Completed', time: 200 };
+  const statusSignals = achievementSignalsForPreferenceChange(
+    'playprint.activity.v1', JSON.stringify([first]), JSON.stringify([first, second]), {},
+  );
+  const replay = statusSignals.find(signal => signal.id === 'repeat-completion:status-2');
+  assert.deepEqual(replay.unlock, ['achievement-50']);
+  assert.equal(replay.baseRewards, undefined);
+  assert.equal(statusSignals.filter(signal => signal.id === 'completed-game:game-1').length, 1);
+
+  const backlogSignals = achievementSignalsForPreferenceChange(
+    'playprint.backlog.v1', '[]', JSON.stringify(['game-1', 'game-1']),
+    { 'playprint.backlogDates': JSON.stringify({ 'game-1': 100 }) },
+  );
+  assert.equal(backlogSignals.filter(signal => signal.id === 'backlog-game:game-1').length, 1);
+  assert.equal(backlogSignals[0].progress['achievement-17'], 1);
+});
+
+test('collection bonuses count 59 families once and exclude legacy achievements', () => {
+  const progress = Object.fromEntries(Array.from({ length: 19 }, (_, index) => [
+    `achievement-${index + 1}`,
+    index === 14 ? 5 : index >= 8 && index <= 10 ? 2 : 1,
+  ]));
+  const legacyNumbers = new Set([63, 64]);
+  const singles = achievementCatalog.filter(item => !item.milestones && !legacyNumbers.has(item.number));
+  const award = reduceAchievementActivity(emptyAchievementState(), {
+    id: 'all-families',
+    occurredAt: 100,
+    progress,
+    unlock: singles.map(item => item.id),
+  });
+  assert.equal(Object.keys(award.state.earned).length, 59);
+  assert.equal(award.rewards.filter(reward => reward.source === 'collection').reduce((sum, reward) => sum + reward.xp, 0), 19250);
+  assert.deepEqual(Object.keys(award.state.collectionBonuses).sort(), ['10', '20', '30', '40', '50', '59']);
+  assert.equal(collectionBonusMilestones.reduce((sum, item) => sum + item.xp, 0), 19250);
+  assert.equal(collectionBonusRewards(59, new Set()).reduce((sum, item) => sum + item.xp, 0), 19250);
+
+  const tierAgain = reduceAchievementActivity(award.state, {
+    id: 'critic-tier-two', occurredAt: 200, progress: { 'achievement-1': 5 },
+  });
+  assert.equal(Object.keys(tierAgain.state.earned).length, 59);
+  assert.equal(tierAgain.rewards.filter(reward => reward.source === 'collection').length, 0);
+});
+
+test('client activity cannot award the super-secret legacy achievements', () => {
+  const award = reduceAchievementActivity(emptyAchievementState(), {
+    id: 'untrusted-legacy-claim',
+    occurredAt: 100,
+    unlock: ['achievement-63', 'achievement-64'],
+  });
+  assert.deepEqual(award.state.earned, {});
+  assert.equal(award.state.lifetimeXP, 0);
+  assert.deepEqual(award.unlocks, []);
+});
+
+function fakeFirestore() {
+  const docs = new Map();
+  let queue = Promise.resolve();
+  let failAfterTransactions = -1;
+  const ref = (parent, ...parts) => ({ path: [...(parent?.path ? parent.path.split('/') : []), ...parts].join('/') });
+  const snapshot = path => ({ exists: () => docs.has(path), data: () => docs.get(path) });
+  const api = {
+    doc: ref,
+    serverTimestamp: () => Date.now(),
+    getDocFromServer: async document => snapshot(document.path),
+    runTransaction(_db, callback) {
+      const task = queue.then(async () => {
+        const writes = [];
+        const transaction = {
+          get: async document => snapshot(document.path),
+          set: (document, value) => writes.push(['set', document.path, structuredClone(value)]),
+          update: (document, value) => writes.push(['update', document.path, structuredClone(value)]),
+        };
+        const result = await callback(transaction);
+        if (failAfterTransactions === 0) {
+          failAfterTransactions = -1;
+          throw new Error('simulated interrupted write');
+        }
+        if (failAfterTransactions > 0) failAfterTransactions -= 1;
+        for (const [kind, path, value] of writes) {
+          if (kind === 'set') docs.set(path, value);
+          else docs.set(path, { ...(docs.get(path) || {}), ...value });
+        }
+        return result;
+      });
+      queue = task.catch(() => {});
+      return task;
+    },
+  };
+  return { api, db: {}, docs, failAfter: count => { failAfterTransactions = count; } };
+}
+
+test('transactional event IDs prevent duplicate XP across retries and devices', async () => {
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'user-a');
+  const signal = { id: 'review:one-game', occurredAt: 100, progress: { 'achievement-1': 1 }, baseRewards: 50 };
+  await Promise.all([recordAchievementActivity(signal), recordAchievementActivity(signal)]);
+  initializeAchievementStore(cloud.api, cloud.db, 'user-a');
+  await recordAchievementActivity(signal);
+  const state = await readAchievementState();
+  assert.equal(state.lifetimeXP, 125);
+  assert.deepEqual(state.earned['achievement-1'].tiers, [1]);
+  const celebrationPath = [...cloud.docs.keys()].find(path => path.includes('/celebrations/'));
+  const celebrationId = cloud.docs.get(celebrationPath).id;
+  assert.equal(await acknowledgeAchievementCelebration(celebrationId), true);
+  initializeAchievementStore(cloud.api, cloud.db, 'user-a');
+  assert.equal(await acknowledgeAchievementCelebration(celebrationId), false);
+});
+
+test('offline activity remains queued and synchronizes when connectivity returns', async () => {
+  localValues.clear();
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'user-offline');
+  navigator.onLine = false;
+  const signal = { id: 'review:offline-game', occurredAt: 100, progress: { 'achievement-1': 1 }, baseRewards: 50 };
+  assert.equal(await recordAchievementActivity(signal), false);
+  assert.equal(localValues.size, 1);
+  navigator.onLine = true;
+  await flushAchievementOutbox();
+  const state = await readAchievementState();
+  assert.equal(state.lifetimeXP, 125);
+  assert.equal(localValues.size, 0);
+});
+
+test('retroactive migration resumes after an interrupted activity transaction', async () => {
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'user-migration');
+  const signals = [
+    { id: 'historical:game-a', occurredAt: 100, progress: { 'achievement-1': 1 }, baseRewards: 50 },
+    { id: 'historical:game-b', occurredAt: 200, unlock: ['achievement-21'] },
+  ];
+  cloud.failAfter(1);
+  assert.equal(await runAchievementMigration(() => signals), false);
+  assert.equal(await runAchievementMigration(() => signals), true);
+  const state = await readAchievementState();
+  assert.equal(state.migration.status, 'complete');
+  assert.equal(state.lifetimeXP, 250);
+  assert.deepEqual(state.earned['achievement-1'].tiers, [1]);
+  const celebrationPath = [...cloud.docs.keys()].find(path => path.includes('/celebrations/'));
+  assert.ok(celebrationPath);
+  assert.equal(cloud.docs.get(celebrationPath).retroactive, true);
+  assert.equal(cloud.docs.get(celebrationPath).unlocks.length, 2);
+  assert.equal(cloud.docs.get(celebrationPath).totalXP, 250);
+  let builds = 0;
+  assert.equal(await runAchievementMigration(() => { builds += 1; return signals; }), true);
+  assert.equal(builds, 0);
+});

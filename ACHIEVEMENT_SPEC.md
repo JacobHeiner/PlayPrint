@@ -1,0 +1,205 @@
+# PlayPrint Achievement System
+
+This document is the permanent source of truth for the approved achievement catalog, XP rules, progression, visibility, data handling, and release phases. The executable catalog in `src/domain/achievement-catalog.ts` must remain synchronized with this specification. Do not change requirements, thresholds, or rewards without an explicit approval.
+
+## Release plan
+
+1. Achievement foundation, persistence, XP, leveling, and retroactive migration.
+2. Achievement collection interface and profile integration.
+3. Metallic badges and interactive 3D viewing.
+4. Individual achievement celebrations.
+5. Grouped achievement celebrations.
+6. Final validation, refinement, and public release.
+
+Phase 1 must not expose an unfinished collection or celebration interface. Use incremental patch versions during development. The complete feature launches as PlayPrint V7.0.0. Do not use V7.0.0 before all six phases are approved and complete. V7.0.0's update popup introduces achievements, XP, levels, collectible metallic badges, and celebrations.
+
+## Storage and trust model
+
+- Achievement ownership, progress, XP, level, collection rewards, migration state, and celebration acknowledgements belong to the signed-in account and synchronize across devices.
+- Store a versioned account summary and immutable, deterministic activity/reward identifiers under that user's existing private `apps/playprint/users/{uid}` data path. Use Firestore transactions to check the activity/reward identifier and update progress atomically.
+- Keep artwork and catalog presentation separate from earned state. An artwork replacement must not affect ownership, XP, or progress.
+- Ordinary activity removal never decrements lifetime progress or XP. A repeated save, edit, retry, refresh, sign-in, or second device must not grant the same reward again.
+- Evaluate only the activity types affected by a change. Session startup must not repeatedly scan the full catalog or full history. A resumable migration may scan history once and record its completion.
+- Firebase Spark remains the priority. Owner-only account data may be calculated on the signed-in user's device; perfect protection from intentional manipulation of that user's own progress is not a launch requirement. Do not weaken the existing rules or expose another user's private data.
+- Clients must never write global rarity totals or decide another user's legacy eligibility. The current deployed rules are not to be changed without separate explicit authorization. Trusted Cloud Functions deployment requires Blaze, even if usage remains within a no-cost allowance. Until trusted processing is available, global rarity and exclusive legacy awards remain unavailable or require a separate approved manual process.
+- Structure activity identifiers and stored records so the evaluator can later move to a trusted server without changing achievement IDs or the player-facing data model.
+- Retroactive progress may use only reliable existing records. Do not invent timestamps, interactions, game metadata, or eligibility. Store migration status and cursor/checkpoint state so interrupted runs resume safely. Keep retroactive unlocks distinct from new unlocks for the future grouped celebration system.
+
+## XP and player levels
+
+Base activity XP is awarded once per qualifying item:
+
+| Activity | XP |
+| --- | ---: |
+| Review a unique game | 50 |
+| Complete a unique game | 25 |
+| Publish a qualifying journal entry | 10 |
+
+Achievement reward classes are 75, 125, 250, 500, 1,000, and 2,500 XP. Use the exact reward assigned to each achievement or tier below. Hidden achievements award at least 75 XP. Legacy achievements award no XP. XP never expires or decreases. Rarity never changes XP.
+
+All players start at Level 1 with 0 XP. For current level `L`:
+
+- XP required to reach the next level: `150 + 10 × (L − 1)`.
+- Total lifetime XP required to reach level `L`: `150 × (L − 1) + 5 × (L − 1) × (L − 2)`.
+- Levels are unlimited. Unspent XP carries forward.
+- All interfaces use the same centralized level calculation and expose lifetime XP, current level, XP toward the next level, XP required for that level, remaining XP, and percentage progress.
+- First unique review plus first Critic tier is 125 XP, below the 150 XP required for Level 2.
+
+Collection bonuses count unique **nonlegacy families**, not tiers:
+
+| Families earned | Bonus XP |
+| ---: | ---: |
+| 10 | 250 |
+| 20 | 500 |
+| 30 | 1,000 |
+| 40 | 2,500 |
+| 50 | 5,000 |
+| All 59 | 10,000 |
+
+Total possible collection bonus: 19,250 XP. Award every threshold once. Achievements 63 and 64 do not count.
+
+## Visibility and artwork
+
+- **Visible:** show name, requirement, and progress. Conceal unearned artwork behind a question mark.
+- **Mysterious:** show name and an approved cryptic hint. Conceal artwork and undisclosed requirements. No current achievement uses this classification.
+- **Hidden:** show a generic Hidden Achievement entry. Conceal name, artwork, and requirements until earned.
+- **Super Secret:** omit from the collection until earned.
+- Tiered achievements are Visible. Keep earned tier art while showing progress to the next tier.
+
+Use original numbered artwork in `assets/achievements`. Preserve files and illustrations. Numbers 48, 58, and 62 are unused. Number 64 is *The Founding Few*.
+
+| Artwork numbers | Shape | Metallic styling |
+| --- | --- | --- |
+| 1–19 | Rounded square | Progressive tier colors |
+| 20–36 | Circle | Gold border |
+| 37–51 | Circle | Blue border |
+| 52–61 | Elongated hexagonal gemstone | Rose copper border |
+| 63–64 | Shield | Platinum border |
+
+Metallic frames, 3D interaction, and the engraved PlayPrint reverse belong to Phase 3, not Phase 1.
+
+## Tiered achievements
+
+All are Visible. Milestone rewards are in the same order as milestone thresholds.
+
+| No. | Achievement | Requirement | Milestones | XP by milestone |
+| ---: | --- | --- | --- | --- |
+| 1 | The Critic | Review unique games. | 1, 5, 10, 25, 50, 100, 250, 500, 1,000 | 75, 125, 125, 250, 250, 500, 1,000, 1,000, 2,500 |
+| 2 | Words of Wisdom | Publish written reviews. | 1, 10, 25, 50, 100, 250 | 75, 125, 250, 250, 500, 1,000 |
+| 3 | Spread the Love | React to unique posts. | 1, 5, 10, 20, 50, 100, 500, 1,000, 5,000, 10,000 | 75, 75, 125, 125, 250, 250, 500, 1,000, 1,000, 2,500 |
+| 4 | Fan Favorite | Receive unique reactions. | 1, 10, 25, 50, 100, 500, 1,000, 5,000, 10,000 | 75, 125, 125, 250, 250, 500, 1,000, 1,000, 2,500 |
+| 5 | Conversation Starter | Publish qualifying comments. | 1, 5, 10, 25, 50, 100, 500, 1,000 | 75, 75, 125, 125, 250, 500, 1,000, 2,500 |
+| 6 | Worth Talking About | Receive qualifying comments. | 1, 10, 25, 50, 100, 500 | 75, 125, 125, 250, 500, 1,000 |
+| 7 | Build a Party | Add unique friends. | 1, 5, 10, 25, 50, 100, 500, 1,000 | 75, 125, 125, 250, 500, 1,000, 2,500, 2,500 |
+| 8 | Familiar Face | Receive unique followers. | 1, 10, 25, 50, 100, 500, 1,000 | 75, 125, 125, 250, 500, 1,000, 2,500 |
+| 9 | Genre Tourist | Review games across different genres. | 2, 5, 10, 15, 20 | 75, 125, 250, 500, 1,000 |
+| 10 | Platform Hopper | Review games across different gaming platforms. | 2, 5, 10, 15, 20 | 75, 125, 250, 500, 1,000 |
+| 11 | Time Traveler | Review games from different release decades. | 2, 3, 4, 5, 6 | 75, 125, 250, 500, 1,000 |
+| 12 | Indie Spirit | Review unique indie games. | 1, 10, 25, 50, 100 | 75, 125, 250, 500, 1,000 |
+| 13 | Old School | Review unique games released at least 20 years ago. | 1, 5, 10, 25, 50 | 75, 125, 250, 500, 1,000 |
+| 14 | Backlog Slayer | Complete unique games previously added to the backlog. | 1, 5, 10, 25, 50, 100, 500 | 75, 125, 250, 250, 500, 1,000, 2,500 |
+| 15 | The Collector | Add unique games to GameShelf. | 5, 10, 25, 50, 100, 500, 1,000 | 75, 125, 125, 250, 500, 1,000, 2,500 |
+| 16 | Game Over | Mark unique games as completed. | 1, 10, 25, 50, 100, 500 | 75, 125, 250, 500, 1,000, 2,500 |
+| 17 | Backlog Beast | Add unique games to the backlog. | 1, 5, 10, 25, 50, 100 | 75, 125, 125, 250, 500, 1,000 |
+| 18 | Dear Diary | Publish qualifying journal entries. | 1, 5, 10, 25, 50, 100, 500 | 75, 125, 125, 250, 500, 1,000, 2,500 |
+| 19 | Matter of Taste | Create and save unique custom tier lists. | 1, 5, 10, 25, 50 | 75, 125, 250, 500, 1,000 |
+
+## Hidden achievements
+
+All achievements below are Hidden. Do not disclose their names, requirements, or artwork before they are earned.
+
+| No. | Achievement | Requirement | XP |
+| ---: | --- | --- | ---: |
+| 20 | Early Worm Gets the Bird | Review a game within 24 hours of release. | 250 |
+| 21 | Flawless | Give a game a perfect overall score of 100. | 125 |
+| 22 | Not My Cup of Tea | Review a game graded D or F by PlayPrint's existing grading system. | 75 |
+| 23 | Against the Grain | Give a game an overall score at least 30 points from the community average. | 250 |
+| 24 | Hidden Gem | Give a game with fewer than 10 community reviews a score of at least 90. | 250 |
+| 25 | Change of Heart | Change an existing review score by at least 20 points. | 125 |
+| 26 | The Middle Ground | Give a game an overall score of exactly 50. | 125 |
+| 27 | Tough but Fair | Review 10 games with an average personal score below 60. | 250 |
+| 28 | Lightning Fast | Complete and review a game within 24 hours of marking it as playing. | 500 |
+| 29 | Emotional Rollercoaster | Give one review both the highest and lowest possible category scores. | 500 |
+| 30 | Great Minds Think Alike | Match a friend's exact overall score for the same game. Both qualifying friends receive it; no time limit between reviews. | 125 |
+| 31 | A Friendly Debate | Differ from a friend's overall score by at least 30 for the same game. Both qualifying friends receive it; no time limit between reviews. | 125 |
+| 32 | Standing Ovation | Receive 25 reactions on one review. | 500 |
+| 33 | You're on Fire | Publish reviews for five unique games in one day. | 250 |
+| 34 | Comedy Gold | Receive 10 laughing reactions on one post. | 250 |
+| 35 | Made Someone's Day | Receive 10 heart reactions on one post. | 250 |
+| 36 | Look Who's Talking | Receive comments from 10 unique commenters on one post. | 500 |
+| 37 | Before My Time | Review a game released before the user's optional birth year. Birth year must remain private. | 125 |
+| 38 | Fresh Out of the Oven | Review a game within seven days of release. | 125 |
+| 39 | A Long Way Around | Review games from five different decades. | 250 |
+| 40 | A Little Bit of Everything | Review games across 10 genres. | 250 |
+| 41 | Generational Divide | Review two games released at least 30 years apart. | 250 |
+| 42 | Family Reunion | Review five games from one franchise. | 250 |
+| 43 | Familiar Territory | Review 10 games from one developer. | 250 |
+| 44 | The Underdog | Give a game with a community score below 60 a personal score of at least 80. | 250 |
+| 45 | Deep Cut | Review a game with fewer than five other PlayPrint reviews, excluding the user's review. | 125 |
+| 46 | A Second Chance | Complete a game previously marked as stopped. | 250 |
+| 47 | Welcome Back | Resume a game after it was paused for at least 30 days. | 125 |
+| 49 | Better Late Than Never | Complete a game added to the backlog at least one year earlier. | 500 |
+| 50 | One More Round | Complete a game again after previously completing it. No extra base completion XP. | 125 |
+| 51 | My Faves | Fill every All Time Favorites slot. | 125 |
+| 52 | The Novelist | Publish a written review of at least 1,000 words. | 250 |
+| 53 | Short and Sweet | Publish a written review of one to five words. | 75 |
+| 54 | The Curator | Create a custom collection with at least 25 unique games. | 250 |
+| 55 | Making It Mine | Customize both profile picture and bio. | 125 |
+| 56 | Indecisive | Change one game's play status five times. | 125 |
+| 57 | Nice Try | Attempt to submit a review without required scoring categories. Preserve current validation. | 75 |
+| 59 | Just One More | Add 10 unique games to the backlog in one day. | 125 |
+| 60 | I'll Get to It | Leave a game in the backlog at least six months. | 125 |
+| 61 | The Backlog Strikes Back | Have at least 100 games in the backlog simultaneously. | 250 |
+
+## Super-secret legacy achievements
+
+Both achievements below stay completely absent until earned. They award no XP and do not count toward collection bonuses.
+
+| No. | Achievement | Eligibility |
+| ---: | --- | --- |
+| 63 | Before It Was Cool | Firebase account registered before the official public launch. The authoritative launch timestamp must be configured from verified project history. |
+| 64 | The Founding Few | First 50 registered PlayPrint users. At V7 launch, award qualifying existing registered accounts if fewer than 50 exist; reserve remaining places for future registrations. Deleting an account never reopens its place. Never trust a client claim for eligibility. |
+
+## Activity and metadata handling
+
+Use existing activity records and metadata where sufficient. Review edits do not count as new unique reviews; changing scores may unlock achievement 25 once. Replayed completions do not award base completion XP. Reaction identity is per actor and target post, so unreacting and reacting again does not increase lifetime unique progress. Friend score comparisons award both people independently and only after each account's eligibility is confirmed.
+
+The application currently stores play status history, review history, journal entries, backlog dates, favorites, collections, tier lists, profile settings, game genres/platforms/franchises/developers, and release dates in account data or catalog metadata. These records are client-synchronized and can be edited by their account owner. Missing records or metadata must not be fabricated.
+
+Known limitations to resolve without silently changing requirements:
+
+- Incoming reactions and comments belong to other users' documents. On Spark, this app cannot securely push awards into another user's private achievement record; the existing rules deny it. Reliable, efficient automatic handling needs a trusted event processor or a separately authorized safe design.
+- `assets/achievements` and the current Firestore rules provide no trusted registration-order roster. Achievement 64 needs verified Auth creation metadata and a non-client allocator. Achievement 63 additionally needs the exact official public launch timestamp.
+- IGDB metadata currently stores release dates as `YYYY-MM-DD`; it does not retain a verified release time. Achievement 20's 24-hour window cannot be evaluated exactly from date-only data. Do not infer a release time.
+- The game's metadata may omit genres, platforms, release dates, franchises, or developers. Do not treat missing values as a match.
+- PlayPrint community averages and reviewer counts require current, privacy-eligible community records. IGDB aggregate ratings/counts are not PlayPrint community scores.
+- Birth year has no existing dedicated private setting. Before using achievement 37, add an optional private-only field and ensure it is excluded from public profile and sharing data.
+- Day boundaries for achievements 33 and 59 must be consistent between live events and retroactive migration. Preserve source timestamps and do not invent a timezone.
+- Existing status history supports starts, pauses, stops, resumes, completion, and replay actions, but edited/deleted entries cannot prove activity that no longer exists.
+- The application can evaluate some personal conditions on-device under Spark, but public rarity totals and exact registration-wide legacy eligibility require trusted global data. Keep those paths disabled until a secure data source is approved.
+
+## Phase 1 implementation record
+
+The Phase 1 foundation is intentionally invisible in the production interface. It uses the signed-in user's existing private Firestore path, not the separate read-only `/apps/playprint/achievements/{uid}` path. Each accepted activity signal is applied in a Firestore transaction with an immutable per-user activity marker, reward ledger identifiers, account summary, and a persistent celebration group. Typical activity transactions read the marker and summary, then write those records; threshold events add reward and celebration writes. There are no achievement listeners or polling loops. Existing account preference synchronization supplies the personal activity changes.
+
+The one-time migration checks its persisted status before constructing historical signals. It uses deterministic event IDs, sorted checkpoints, and idempotent transactions so a retry can resume after interruption. All unlocks found by that migration share the `retroactive:migration:v1` celebration group. Playback and acknowledgement are separate from ownership and XP. This client-side path is appropriate only for personal progression under the approved Spark trust model; an account owner can still manipulate their own client-calculated state.
+
+The evaluator currently has reliable signals for unique reviews and written-review tiers, score conditions, review metadata dimensions when present, status/completion/backlog history, outgoing unique-post reactions, mutual friendships, GameShelf additions, saved custom tier lists, qualifying journal entries, favorites, and profile customization. Other catalog entries remain defined but must not be presented as measured until their requirements have a reliable approved signal. Specifically:
+
+- Incoming reactions and comments, community-score comparisons and reviewer counts, friend score comparisons, and received-follower totals require trusted cross-user event processing or authoritative aggregate data. Client writes to global rarity or another user's private awards remain prohibited.
+- Achievement 5/6's use of “qualifying comments” has no approved qualification rule. These awards remain dormant until that rule is specified. Nonempty comment text alone is not treated as an approved substitute.
+- Achievement 12 needs an authoritative indie classification; current IGDB metadata does not expose a dependable field for that classification.
+- Achievements 20 and 38 cannot be evaluated precisely from date-only release metadata because their windows are 24 hours and seven days. Achievement 37 needs an optional private birth-year field. Achievement 57 needs a review-validation-attempt signal without changing existing validation.
+- Achievements 33 and 59 need an approved day/time-zone boundary. Do not use a client-local or UTC day by assumption.
+- Achievement 28 needs evaluation across reliable play-start, completion, and review timestamps. Its signal is not yet wired.
+- Backlog dates currently retain one add timestamp per game, not a full add/remove history. Achievements 14 and 49 can only use that recorded timestamp; a later re-add can overwrite the earlier eligibility evidence. Missing or overwritten history must not be reconstructed.
+- Achievement 63 needs the verified public launch timestamp. Achievement 64 needs an authoritative, deletion-resistant first-50 registration allocator. The Phase 1 client reducer rejects both legacy IDs. The current owner-writable recursive private-user rule still cannot prevent a determined account owner from directly crafting their own summary document, so future interfaces must not treat client-stored legacy claims as official. Secure official ownership requires a server-owned award record or a separately authorized rule/path design; no such rule or billing change was made.
+- Existing outgoing reaction history is not stored as a reliable per-account lifetime ledger. New unique reactions are tracked from this phase forward; no historical reaction count is fabricated.
+
+The `assets/achievements/index.csv` catalog index and all 61 mapped PNG files are verified by the automated achievement test. Artwork numbers 48, 58, and 62 remain absent by design; 64 maps to *The Founding Few*. Source images and filenames remain untouched.
+
+## Future celebration behavior
+
+Ownership and XP are committed before any celebration. Persist an unlock-event record with unlock/tier identity, XP total, origin (`new` or `retroactive`), and acknowledgement state. Playback must never award XP. Acknowledged events never replay across refresh, sign-in, or device changes. Phase 4 handles one unlock; Phase 5 groups simultaneous unlocks and retroactive migrations in a single adaptive grid, caps duration and haptics, honors reduced motion, and preserves earned records when playback is interrupted.
+
+Phase 2 adds the profile collection, level display, rounded progress bars, milestone counts, All/Unlocked/Locked filters, a vertically scrolling list, concealed locked art, privacy-aware rarity, and existing PlayPrint theme styling. Phases 3–5 implement the approved badge and celebration behaviors above; do not ship them as placeholders in Phase 1.

@@ -13,8 +13,13 @@ import { pp64avatar, pp64profile } from '../ui/profile.js';
 import { pp651Open } from '../ui/public-profile.js';
 import { savedFavorites } from './preferences.js';
 import { visibilitySections, profileSections, sectionAudience } from './profile-sections.js';
+import { recordAchievementActivity } from './achievement-store.js';
 export const profileConnection = {};
 export let socialState;
+let knownMutualFriends = new Set();
+let followingGraphReady = false;
+let followerGraphReady = false;
+let mutualBaselineEstablished = false;
 export let fs;
 export let db;
 export let profiles;
@@ -266,11 +271,15 @@ export async function pp651Init() {
             pp651Schedule();
             fs.onSnapshot(fs.query(edges, fs.where('from', '==', scope)), (s) => {
                 socialState.following = new Set(s.docs.map((x) => x.data().to));
+                followingGraphReady = true;
+                trackMutualFriends();
                 pp651Refresh();
                 pp652FeedRender();
             }, () => pp651Status('Following unavailable. Check Firestore rules.'));
             fs.onSnapshot(fs.query(edges, fs.where('to', '==', scope)), (s) => {
                 socialState.followers = new Set(s.docs.map((x) => x.data().from));
+                followerGraphReady = true;
+                trackMutualFriends();
                 pp652FeedRender();
                 Promise.all(s.docs.map(async (x) => {
                     let v = x.data(), p = await loadPublicProfile(v.from);
@@ -321,7 +330,31 @@ export function pp652SearchSafe() {
 }
 export function initializeFollowGraph() {
     socialState = community.followGraph = { following: new Set(), followers: new Set() };
+    knownMutualFriends = new Set();
+    followingGraphReady = false;
+    followerGraphReady = false;
+    mutualBaselineEstablished = false;
     profileConnection.activeTab = 'Games';
+}
+function trackMutualFriends() {
+    if (!followingGraphReady || !followerGraphReady)
+        return;
+    const mutual = new Set([...socialState.following].filter(uid => socialState.followers.has(uid)));
+    const retroactive = !mutualBaselineEstablished;
+    for (const uid of mutual) {
+        if (knownMutualFriends.has(uid))
+            continue;
+        void recordAchievementActivity({
+            id: `friend:${uid}`,
+            occurredAt: Date.now(),
+            progress: { 'achievement-7': 1 },
+            groupId: retroactive ? 'retroactive:migration:v1' : `friend:${uid}`,
+            retroactive,
+            details: { friendId: uid },
+        });
+    }
+    knownMutualFriends = mutual;
+    mutualBaselineEstablished = true;
 }
 export function attachSocialSearchAndFollowing() {
     document.addEventListener('click', async (e) => {
@@ -377,6 +410,14 @@ export function attachSocialSearchAndFollowing() {
             else {
                 await fs.setDoc(ref, { from: scope, to: id, createdAt: fs.serverTimestamp() });
                 socialState.following.add(id);
+                if (socialState.followers.has(id))
+                    void recordAchievementActivity({
+                        id: `friend:${id}`,
+                        occurredAt: Date.now(),
+                        progress: { 'achievement-7': 1 },
+                        groupId: `friend:${id}`,
+                        details: { friendId: id },
+                    });
             }
             pp651Refresh();
             const dialog = b.closest('.pp651public');
