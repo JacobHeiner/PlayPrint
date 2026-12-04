@@ -162,6 +162,7 @@ export function attachAuthActions() {
             (b.dataset['654action'] === 'back' || b.dataset['654action'] === 'personal-score') ||
             b.hasAttribute('data-651open') ||
             b.matches('[data-popular-sort], [data-popular-choice], [data-654tab], [data-665history], [data-game-more], [data-platform-name]') ||
+            b.matches('[data-pp10open], [data-pp10front], [data-pp10back], [data-pp10exit]') ||
             b.hasAttribute('data-651tab') ||
             b.hasAttribute('data-651list') ||
             b.hasAttribute('data-651back') ||

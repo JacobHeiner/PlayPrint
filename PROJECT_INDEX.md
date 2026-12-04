@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.29 Interactive Game Box Viewer
+## Current release: V6.11.30 Game Box Viewer Controls
+
+- Allow guests to use the viewer's Front, Back, and Exit controls. The auth screen's guest click guard now exempts the read-only case viewer actions.
+
+## Previous release: V6.11.29 Interactive Game Box Viewer
 
 - Game page covers open a local CSS perspective viewer with a physically thick case, front cover art, neutral back, side faces, rotation-responsive reflection, pointer/touch rotation, Front/Back/Exit controls, native dialog dismissal, and reduced-motion handling. Rotation is temporary UI state only. A larger IGDB cover variant is requested only when the viewer opens, falling back to the already-loaded cover.
 - The current catalog integration stores one standard front-cover ID per game. It does not retain IGDB artwork records or image classifications. IGDB's official API documentation describes cover and artwork images but does not document a dependable edition-matched back-cover field, so the viewer does not make extra catalog or Firebase reads and shows “Back cover artwork unavailable” on the back. Existing IGDB attribution remains intact.

@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.30', 'Game Box Viewer Controls', [
+            'Use Front, Back, and Exit while browsing without signing in.',
+        ]],
     ['6.11.29', 'Interactive Game Box Viewer', [
             'Open a physical-style game case from the game cover and rotate it to explore the front, back, spine, and sides.',
             'View a neutral back panel when back cover artwork is unavailable, and return to the game page without losing your place.',
