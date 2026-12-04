@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.32', 'Branded Game Box Artwork', [
+    'See PlayPrint branding on the spine and back of game cases when authentic back cover art is unavailable.',
+  ]],
   ['6.11.31', 'Game Box Back View', [
     'Turn the case around to see the neutral back panel instead of a mirrored front cover.',
   ]],

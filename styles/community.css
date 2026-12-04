@@ -425,11 +425,67 @@
 .pp10back {
   display: grid;
   place-items: center;
-  padding: 22px;
+  padding: 0;
   transform: rotateY(180deg) translateZ(calc(var(--pp10depth) / 2));
-  background: linear-gradient(145deg, #555e68, #242a31 58%, #171b21);
+  background: #08090b;
 }
-.pp10backMessage { max-width: 170px; color: #eef1f4; font-size: 14px; line-height: 1.45; }
+.pp10backArtwork { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #08090b; }
+.pp10backBrand {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(10px, 3vw, 16px);
+  padding: 12px;
+  text-align: center;
+}
+.pp10backSymbol,
+.pp10spineSymbol {
+  display: block;
+  flex: none;
+  background: #00dcc3;
+  mask: url('../assets/playprint-symbol.png') center / contain no-repeat;
+  -webkit-mask: url('../assets/playprint-symbol.png') center / contain no-repeat;
+}
+.pp10backSymbol { width: min(29%, 82px); aspect-ratio: 621 / 800; }
+.pp10officialWordmark {
+  --pp10word-height: clamp(20px, 8vw, 32px);
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--pp10word-height);
+  gap: 1px;
+  white-space: nowrap;
+}
+.pp10officialWordmark img { display: block; width: auto; height: 100%; object-fit: contain; }
+.pp10wordPrint {
+  display: block;
+  flex: none;
+  width: calc(var(--pp10word-height) * 2.79);
+  height: var(--pp10word-height);
+  background: #00dcc3;
+  mask: url('../assets/playprint-word-print.png') center / contain no-repeat;
+  -webkit-mask: url('../assets/playprint-word-print.png') center / contain no-repeat;
+}
+.pp10backMessage { max-width: 190px; color: #a9afb6; font-size: clamp(10px, 2.6vw, 12px); line-height: 1.4; }
+.pp10spine { background: #08090b; border-color: #ffffff18; }
+.pp10spineWordmark {
+  --pp10word-height: var(--pp10depth);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.pp10spineWordmark .pp10wordPrint { background: #fff; }
+.pp10spineSymbol {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: calc(var(--pp10depth) * .78);
+  aspect-ratio: 621 / 800;
+  transform: translateX(-50%);
+}
 .pp10side { background: linear-gradient(90deg, #aeb5bc, #333a42 48%, #15191e); }
 .pp10spine, .pp10right { top: 0; width: var(--pp10depth); height: 100%; }
 .pp10spine { left: calc(var(--pp10depth) / -2); transform: rotateY(-90deg) translateZ(calc(var(--pp10depth) / 2)); }

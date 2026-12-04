@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.31 Game Box Back View
+## Current release: V6.11.32 Branded Game Box Artwork
+
+- Replace the neutral back-cover placeholder and plain spine with reusable PlayPrint-branded fallback surfaces built from the existing local fingerprint symbol and wordmark assets. Optional authentic back artwork takes precedence when supplied, and the existing front cover, case geometry, rotation, lighting, and controls remain unchanged.
+
+## Previous release: V6.11.31 Game Box Back View
 
 - Remove the parent filter that flattened the viewer's 3D transform stack. A regular box shadow retains depth without exposing the front cover as a mirrored back.
 

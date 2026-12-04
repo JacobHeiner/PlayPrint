@@ -4,7 +4,7 @@ function largerCover(url: string) {
   return url.replace(/\/t_[^/]+\//, '/t_cover_big_2x/');
 }
 
-export function openGameBoxViewer(name: string, coverUrl: string) {
+export function openGameBoxViewer(name: string, coverUrl: string, backArtworkUrl?: string) {
   const source = largerCover(coverUrl);
   const frontSource = source || coverUrl;
   const dialog = v61dialog(
@@ -12,8 +12,8 @@ export function openGameBoxViewer(name: string, coverUrl: string) {
       '<div class="pp10stage" aria-label="Hold and drag to rotate the case">' +
         '<div class="pp10case">' +
           '<div class="pp10face pp10front"><img alt="' + esc(name) + ' cover"' + (frontSource ? ' src="' + esc(frontSource) + '"' : ' hidden') + ' data-fallback="' + esc(coverUrl) + '"><span class="pp10gloss" aria-hidden="true"></span></div>' +
-          '<div class="pp10face pp10back"><span class="pp10backMessage">Back cover artwork unavailable</span><span class="pp10gloss" aria-hidden="true"></span></div>' +
-          '<div class="pp10side pp10spine" aria-hidden="true"></div><div class="pp10side pp10right" aria-hidden="true"></div>' +
+          '<div class="pp10face pp10back"><img class="pp10backArtwork" alt="' + esc(name) + ' back cover"' + (backArtworkUrl ? ' src="' + esc(backArtworkUrl) + '"' : ' hidden') + '><div class="pp10backBrand" role="img" aria-label="PlayPrint branded back cover"><span class="pp10backSymbol" aria-hidden="true"></span><span class="pp10officialWordmark pp10backWordmark" aria-hidden="true"><img src="./assets/playprint-word-play.png" alt=""><span class="pp10wordPrint"></span></span><span class="pp10backMessage">Back cover artwork coming in a future update.</span></div><span class="pp10gloss" aria-hidden="true"></span></div>' +
+          '<div class="pp10side pp10spine" aria-hidden="true"><span class="pp10officialWordmark pp10spineWordmark"><img src="./assets/playprint-word-play.png" alt=""><span class="pp10wordPrint"></span></span><span class="pp10spineSymbol"></span></div><div class="pp10side pp10right" aria-hidden="true"></div>' +
           '<div class="pp10side pp10top" aria-hidden="true"></div><div class="pp10side pp10bottom" aria-hidden="true"></div>' +
         '</div>' +
       '</div>' +
@@ -26,9 +26,19 @@ export function openGameBoxViewer(name: string, coverUrl: string) {
   const stage = dialog.querySelector<HTMLElement>('.pp10stage')!;
   const box = dialog.querySelector<HTMLElement>('.pp10case')!;
   const image = dialog.querySelector<HTMLImageElement>('.pp10front img')!;
+  const backImage = dialog.querySelector<HTMLImageElement>('.pp10backArtwork')!;
+  const backBrand = dialog.querySelector<HTMLElement>('.pp10backBrand')!;
   image.addEventListener('error', () => {
     if (image.dataset.fallback && image.src !== image.dataset.fallback) image.src = image.dataset.fallback;
     else image.hidden = true;
+  }, { once: true });
+  backImage.addEventListener('load', () => {
+    backImage.hidden = false;
+    backBrand.hidden = true;
+  }, { once: true });
+  backImage.addEventListener('error', () => {
+    backImage.hidden = true;
+    backBrand.hidden = false;
   }, { once: true });
 
   let yaw = 0;
