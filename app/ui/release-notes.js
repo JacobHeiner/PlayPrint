@@ -1,9 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
-    ['6.11.44', 'Achievement Gallery Refinements', [
+    ['6.11.45', 'Achievement Gallery Refinements', [
             'Group earned achievement tiers into expandable collections and inspect every collected tier.',
             'Browse earned badges in a five-column Medal Gallery with subtle entrance and metallic reflection effects.',
-            'See clearer player level placement and progression around personal and public profile pictures.',
+            'See clearer player level placement and progression around personal and public profile pictures, with a more spacious XP ring.',
         ]],
     ['6.11.43', 'Unified Metallic Achievement Badges', [
             'Give every achievement badge a consistent rounded-square shape with coordinated metallic artwork and a matching engraved reverse.',

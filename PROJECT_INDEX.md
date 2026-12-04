@@ -1,9 +1,9 @@
 # PlayPrint project index
 
-## Current release: V6.11.44 Achievement Gallery Refinements
+## Current release: V6.11.45 Achievement Gallery Refinements
 
 - Earned tiers are grouped into expandable achievement families, with every previously earned badge still individually inspectable. The Medal Gallery displays earned badges in a five-column grid with a capped staggered entrance and occasional metallic reflections.
-- Profile progression indicators use a thicker, more spaced XP ring, place the level bubble beneath the bio, and remain subject to existing public profile permissions.
+- Profile progression indicators use a thicker XP ring with a clear gap around the avatar, place the level bubble beneath the bio, and remain subject to existing public profile permissions.
 - `ACHIEVEMENT_SPEC.md` records the Phase 3.1 implementation and remaining trust, metadata, rarity, legacy, and celebration limitations.
 
 ## Previous release: V6.11.41 Player Progress and Achievements

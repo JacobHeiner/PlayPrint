@@ -44,9 +44,9 @@ export function avatarProgressMarkup(avatar: string, lifetimeXP: number | undefi
   if (!Number.isFinite(lifetimeXP)) return avatar;
   const geometry = avatarRingGeometry(playerLevelProgress(Math.max(0, lifetimeXP!)).progressPercent);
   const fill = geometry.fillLength > 0
-    ? `<circle class="ppAchievementRingFill" cx="42" cy="42" r="36" transform="rotate(${geometry.rotationDegrees} 42 42)" stroke-dasharray="${geometry.fillLength} ${geometry.remainingLength}"/>`
+    ? `<circle class="ppAchievementRingFill" cx="42" cy="42" r="38" transform="rotate(${geometry.rotationDegrees} 42 42)" stroke-dasharray="${geometry.fillLength} ${geometry.remainingLength}"/>`
     : '';
-  return `<span class="ppAchievementAvatar" aria-label="Level progress ${Math.round(geometry.percent)} percent">${avatar}<svg class="ppAchievementRing" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><circle class="ppAchievementRingTrack" cx="42" cy="42" r="36" transform="rotate(${geometry.rotationDegrees} 42 42)" stroke-dasharray="${geometry.visibleArc} ${geometry.circumference - geometry.visibleArc}"/>${fill}</svg></span>`;
+  return `<span class="ppAchievementAvatar" aria-label="Level progress ${Math.round(geometry.percent)} percent">${avatar}<svg class="ppAchievementRing" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><circle class="ppAchievementRingTrack" cx="42" cy="42" r="38" transform="rotate(${geometry.rotationDegrees} 42 42)" stroke-dasharray="${geometry.visibleArc} ${geometry.circumference - geometry.visibleArc}"/>${fill}</svg></span>`;
 }
 
 function progressBar(value: number, target: number, label: string) {

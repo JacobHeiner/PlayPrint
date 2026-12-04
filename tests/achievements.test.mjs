@@ -95,6 +95,7 @@ test('approved unlimited level formula preserves carryover and the first review 
 test('profile ring uses one continuous clockwise arc for zero through full progress', () => {
   const track = avatarRingGeometry(0);
   assert.equal(track.fillLength, 0);
+  assert.ok(Math.abs(track.circumference - 2 * Math.PI * 38) < 1e-12);
   assert.ok(Math.abs(track.visibleArc / track.circumference - 5 / 6) < 1e-12);
   assert.equal(track.rotationDegrees, 120);
   for (const percent of [25, 50, 75, 100]) {
