@@ -2,6 +2,8 @@ import { collectionSections, profileSections, readSharedSection, sharedGames, re
 import { groups, tier } from '../domain/scoring.js';
 import { scope } from '../services/auth.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
+import { pp63Stage } from './artwork.js';
+import { brand } from './brand.js';
 import { publicFeed } from '../services/community-feed.js';
 import { db, edges, fs, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
 import { community } from '../services/runtime.js';
@@ -13,12 +15,13 @@ import { ico } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
 import { navigateBrowserBack, render } from './shell.js';
-import { v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
+import { v6cover, v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
 let pp689State = null;
 let pp689Origin = null;
 let pp689Section = '';
+let pp689ActivityTab = 'Games';
 let pp689Sort = 'recent';
 let pp689Epoch = 0;
 function profileAudience(state, section) {
@@ -50,7 +53,8 @@ function pp689LoadPosts(state, type) {
     state.postLoading.add(type);
     state.postErrors.delete(type);
     if (pp689State === state && navigation.page === 'publicprofile' &&
-        (!pp689Section || pp689Section === (type === 'review' ? 'Reviews' : 'Play Activity') || pp689Section === 'Rankings' || pp689Section === 'Statistics'))
+        (!pp689Section || pp689Section === (type === 'review' ? 'Reviews' : 'Play Activity') ||
+            (type === 'status' && pp689Section === 'Backlog') || pp689Section === 'Rankings' || pp689Section === 'Statistics'))
         render();
     const section = type === 'review' ? 'reviews' : 'activity';
     const audience = profileAudience(state, section);
@@ -75,7 +79,8 @@ function pp689LoadPosts(state, type) {
         state.postLoading.delete(type);
         delete state.postRequests[type];
         if (pp689State === state && navigation.page === 'publicprofile' &&
-            (!pp689Section || pp689Section === (type === 'review' ? 'Reviews' : 'Play Activity') || pp689Section === 'Rankings' || pp689Section === 'Statistics'))
+            (!pp689Section || pp689Section === (type === 'review' ? 'Reviews' : 'Play Activity') ||
+                (type === 'status' && pp689Section === 'Backlog') || pp689Section === 'Rankings' || pp689Section === 'Statistics'))
             render();
     });
     state.postRequests[type] = request;
@@ -150,6 +155,25 @@ function pp689Retry(section) {
 }
 function pp689Loading(section) {
     return cartridgeLoading('Loading ' + section.toLowerCase());
+}
+function pp689Status(post) {
+    return post.status || ({ 'Started playing': 'Playing', 'Resumed playing': 'Playing', 'Started playing again': 'Playing', 'Started replaying': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || '');
+}
+function pp689LatestStatusByGame(posts) {
+    const latest = new Map();
+    posts.filter(post => post.gameId).slice().sort((a, b) => a.time - b.time)
+        .forEach(post => latest.set(post.gameId, post));
+    return latest;
+}
+function pp689GameGrid(ids, latest) {
+    return `<div class="pp689GameGrid">${[...new Set(ids)].map(id => {
+        const game = v6game(id), status = latest.get(id), label = status ? pp64word({ ...status, status: pp689Status(status) }, true) : '';
+        return `<button type="button" class="pp689GameTile" data-656game="${esc(id)}" data-name="${esc(game.name)}" aria-label="Open ${esc(game.name)}${label ? ', ' + esc(label) : ''}">${v6cover(id)}<span class="pp689GameTitle">${gameTitle(id, game.name)}</span>${status ? `<span class="pp689GameStatus" title="${esc(label)}" aria-hidden="true">${pp64mark(pp689Status(status))}</span>` : ''}</button>`;
+    }).join('')}</div>`;
+}
+function pp689ActivityTabs() {
+    const activeIndex = pp689ActivityTab === 'Games' ? 0 : 1;
+    return `<div class="privacy-segments pp689ActivitySegments privacy-ready" role="tablist" aria-label="Play Activity" style="--privacy-index:${activeIndex}">${['Games', 'Activity'].map(label => `<button type="button" role="tab" data-689activity-tab="${label}" aria-selected="${pp689ActivityTab === label}" aria-pressed="${pp689ActivityTab === label}">${label}</button>`).join('')}</div>`;
 }
 function pp689ReviewHistory(posts) {
     const rows = posts.filter(post => post.type === 'review').slice().sort((a, b) => {
@@ -232,12 +256,18 @@ function pp689Page() {
                 body = '<p class="muted">Nothing has been added yet.</p>';
             else {
                 const content = shared.content;
-                body =
-                    (sharedSection === 'backlog' ? gameLinks(sharedGames(content.games)) : sharedSection === 'gameShelf' ?
+                if (sharedSection === 'backlog') {
+                    const games = sharedGames(content.games);
+                    const latest = pp689CanViewState(s, 'activity') ? pp689LatestStatusByGame(s.postsByType?.status || []) : new Map();
+                    body = games.length ? `<div class="pp689SharedBacklog"><small class="pp689GameCount">${games.length} ${games.length === 1 ? 'game' : 'games'}</small>${pp689GameGrid(games, latest)}</div>` : '<p class="muted">Nothing has been added yet.</p>';
+                }
+                else {
+                    body = (sharedSection === 'gameShelf' ?
                         v6SharedCollections(readSharedLists(content.lists)) :
                         readSharedLists(content.lists).map(list => '<section><h3>' + esc(list.title) + '</h3>' +
                             list.groups.map(group => (group.label ? '<h4>' + esc(group.label) + '</h4>' : '') +
                                 gameLinks(group.games)).join('') + '</section>').join('')) || '<p class="muted">Nothing has been added yet.</p>';
+                }
             }
         }
         else if (pp689Section === 'Reviews') {
@@ -260,19 +290,27 @@ function pp689Page() {
                 s.postErrors?.has('review') || s.postErrors?.has('status') ? '<p class="muted">Unable to load statistics right now. ' + pp689Retry('Statistics') + '</p>' : pp689Statistics());
         }
         else if (pp689Section === 'Playprint') {
+            const reviewCount = Number(v.reviewCount) || 0;
             body = friendsOnlyMessage('reviews') || (typeof v.artwork === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.artwork)
-                ? '<img class="pp651art" src="' + esc(v.artwork) + '" alt="Public PlayPrint artwork">'
+                ? `<article class="pp689PlayPrintCard"><div class="pp689PlayPrintBrand">${brand}</div><div class="pp689PlayPrintFormation"><img class="pp651art" src="${esc(v.artwork)}" alt="${esc(v.displayName || 'Player')}'s complete PlayPrint formation"></div><div class="pp689PlayPrintMeta"><strong>${pp63Stage(reviewCount)}</strong><span>${reviewCount.toLocaleString()} ${reviewCount === 1 ? 'review' : 'reviews'}</span></div></article>`
                 : empty);
         }
         else if (pp689Section === 'Play Activity') {
             if (!pp689CanViewState(s, 'activity'))
                 body = friendsOnlyMessage('activity');
             else if (s.postLoading?.has('status'))
-                body = pp689Loading('play activity');
+                body = pp689ActivityTabs() + pp689Loading('play activity');
             else if (s.postErrors?.has('status'))
-                body = '<p class="muted">Unable to load play activity right now. ' + pp689Retry('Play Activity') + '</p>';
-            else
-                body = (s.postsByType?.status || []).map((x) => pp656Card(x)).join('') || '<p class="muted">No play activity yet.</p>';
+                body = pp689ActivityTabs() + '<p class="muted">Unable to load play activity right now. ' + pp689Retry('Play Activity') + '</p>';
+            else {
+                const posts = (s.postsByType?.status || []).slice().sort((a, b) => b.time - a.time);
+                const latest = pp689LatestStatusByGame(posts);
+                const activeGames = [...latest.entries()].filter(([, post]) => ['Playing', 'Paused', 'Dropped'].includes(pp689Status(post))).map(([gameId]) => gameId);
+                const content = pp689ActivityTab === 'Games'
+                    ? activeGames.length ? `<small class="pp689GameCount">${activeGames.length} ${activeGames.length === 1 ? 'game' : 'games'}</small>${pp689GameGrid(activeGames, latest)}` : '<p class="muted">No games in play activity yet.</p>'
+                    : posts.map(post => pp656Card(post)).join('') || '<p class="muted">No play activity yet.</p>';
+                body = `<div class="pp689ActivityView">${pp689ActivityTabs()}<div class="pp689ActivityContent">${content}</div></div>`;
+            }
         }
         else if (pp689Section === 'Achievements') {
             body = friendsOnlyMessage('achievements') || '<p class="muted">Achievements are not available yet.</p>';
@@ -280,7 +318,7 @@ function pp689Page() {
         return ('<div class="profileview"><div class="sectionhead">' +
             back +
             '<h2>' +
-            esc(pp689Section) +
+            esc(pp689Section === 'Playprint' ? `${v.displayName || 'Player'}'s PlayPrint` : pp689Section) +
             '</h2></div>' +
             body +
             '</div>');
@@ -327,6 +365,7 @@ export async function pp651Open(id, refresh = false) {
     const state = pp689State;
     if (!refresh) {
         pp689Section = '';
+        pp689ActivityTab = 'Games';
         pp689Sort = 'recent';
         resetSharedRank();
         resetSharedCollections();
@@ -445,6 +484,8 @@ function pp689LoadSection(state, section) {
     const sharedName = collectionSections.find(name => profileSections[name].label === section);
     if (sharedName && pp689CanViewState(state, sharedName))
         jobs.push(pp689LoadShared(state, sharedName));
+    if (section === 'Backlog' && pp689CanViewState(state, 'activity'))
+        jobs.push(pp689LoadPosts(state, 'status'));
     void Promise.allSettled(jobs).then(() => {
         if (pp689State === state && navigation.page === 'publicprofile' && pp689Section === section)
             render();
@@ -453,7 +494,7 @@ function pp689LoadSection(state, section) {
 export function attachPublicProfileActions() {
     community.publicProfile = pp689Page;
     document.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-689back],[data-689section],[data-689sort],[data-689photo],[data-689retry]');
+        const b = e.target.closest('[data-689back],[data-689section],[data-689sort],[data-689photo],[data-689retry],[data-689activity-tab]');
         if (!b || navigation.page !== 'publicprofile')
             return;
         e.preventDefault();
@@ -521,10 +562,17 @@ export function attachPublicProfileActions() {
             }
             return;
         }
+        if (b.hasAttribute('data-689activity-tab')) {
+            pp689ActivityTab = b.dataset['689activityTab'] === 'Activity' ? 'Activity' : 'Games';
+            render();
+            return;
+        }
         if (b.hasAttribute('data-689sort'))
             pp689Sort = b.dataset['689sort'];
         else {
             pp689Section = b.dataset['689section'];
+            if (pp689Section === 'Play Activity')
+                pp689ActivityTab = 'Games';
             navigation.routeKey = `user:${pp689State?.id || ''}/${pp689Section}`;
             if (pp689Section === 'Rankings')
                 resetSharedRank();

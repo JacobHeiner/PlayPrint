@@ -1,6 +1,20 @@
 # PlayPrint project index
 
-## Current release: V6.11.34 My PlayPrint Refinements
+## Current release: V6.11.37 Sharing and Public Profile Refinements
+
+- Content share actions use a consistent compact blue Share pill while preserving existing image export flows. My PlayPrint evolution controls stay centered, with a sliding 1×, 2×, and 4× speed selector.
+- Public Backlog and Play Activity use four-column game cover grids; Play Activity separates games from the chronological status feed. Public PlayPrint displays the official brand, full formation, stage, and review count.
+- Public profile sections continue to use their existing audience checks and shared section records. Status activities remain separate from private journal entries.
+
+## Previous release: V6.11.36 Profile Sharing Visual Polish
+
+- The profile header has compact settings and QR controls. The Share Profile popup previews a themed card with a scannable QR code and matching image export.
+
+## Previous release: V6.11.35 Shareable Profile Cards
+
+- Share a themed profile card with a permanent profile QR link, profile details, and sharing and download options.
+
+## Previous release: V6.11.34 My PlayPrint Refinements
 
 - My PlayPrint retains its existing generated artwork and share flow, with a contextual information popup, centered evolution playback controls, pause/resume and replay, and milestone progress organized into completed, next, and future formations.
 - Formation thresholds and progress are calculated from the owner's current review count. Completed formations open their historical artwork; future formations remain informational and locked.

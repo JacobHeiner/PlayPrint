@@ -111,10 +111,11 @@ function pp651Art() {
   if (!reviewLibrary.library.length) return '';
   const art = pp63Geometry({ dna: pp63DNA() }, pp63History()),
     c = document.createElement('canvas');
-  c.width = c.height = 360;
+  c.width = c.height = 420;
   const x = c.getContext('2d');
   x!.fillStyle = '#070d19';
-  x!.fillRect(0, 0, 360, 360);
+  x!.fillRect(0, 0, 420, 420);
+  x!.translate(30, 30);
   x!.lineCap = 'round';
   for (const l of art.lines) {
     x!.beginPath();

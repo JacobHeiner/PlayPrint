@@ -662,6 +662,138 @@ html:not([data-theme='light']) .pp64status strong {
   .pp64profileHeader { gap: 9px; }
   .ppProfileTools .gear { width: 34px; height: 34px; padding: 6px; }
 }
+
+.pp689GameCount {
+  display: block;
+  margin: 2px 0 8px;
+  color: var(--pp631muted, #888);
+  font-size: 12px;
+}
+.pp689GameGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 8px;
+  margin: 8px 0 14px;
+}
+.pp689GameTile {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit;
+  text-align: center;
+}
+.pp689GameTile > .v6cover {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+}
+.pp689GameTitle {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp689GameStatus {
+  position: absolute;
+  left: 5px;
+  bottom: 25px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1px solid #fff8;
+  border-radius: 8px;
+  background: #10131bd9;
+  box-shadow: 0 2px 7px #0006;
+}
+.pp689GameStatus .pp64mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.pp689GameStatus .pp64mark svg { width: 12px; height: 12px; }
+.pp689ActivityView { width: 100%; }
+.pp689ActivitySegments {
+  --privacy-option: calc((100% - 12px) / 2);
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 8px 0 14px;
+}
+.pp689ActivitySegments::before { width: var(--privacy-option); }
+.pp689ActivitySegments button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--privacy-icon, #8d9099);
+  font: inherit;
+  font-size: 13px;
+  transition: color 200ms ease;
+}
+.pp689ActivitySegments button[aria-selected='true'] { color: #fff; }
+.pp689ActivityContent { min-width: 0; }
+.pp689PlayPrintCard {
+  width: min(100%, 560px);
+  box-sizing: border-box;
+  margin: 2px auto 14px;
+  padding: 20px clamp(14px, 4vw, 28px) 18px;
+  border: 1px solid color-mix(in srgb, var(--themeAccent) 55%, transparent);
+  border-radius: 24px;
+  background: var(--pp631dialog, var(--card, #202329));
+  color: var(--pp631text, inherit);
+}
+.pp689PlayPrintBrand {
+  display: grid;
+  place-items: center;
+  height: 50px;
+  margin-bottom: 12px;
+}
+.pp689PlayPrintBrand .brand { transform: scale(1.4); }
+.pp689PlayPrintFormation {
+  display: grid;
+  place-items: center;
+  width: min(100%, 460px);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: clamp(12px, 3vw, 24px);
+  overflow: hidden;
+  border-radius: 20px;
+  background: #070d19;
+}
+.pp689PlayPrintFormation img.pp651art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.pp689PlayPrintMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-inline: 2px;
+}
+.pp689PlayPrintMeta strong { color: var(--themeAccent); }
+.pp689PlayPrintMeta span { color: var(--muted, #888); font-size: 13px; }
 .profileview > .pp64profileHeader > .ppProfileTools { justify-self: end; }
 .profileview > .row:has(.pp64avatarButton) > div {
   flex: 1;

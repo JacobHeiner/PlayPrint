@@ -48,7 +48,7 @@ export function pp63Page() {
   const completed = pp63Stages.filter(([n]) => n <= count);
   const next = pp63Stages.find(([n]) => n > count);
   const future = next ? pp63Stages.filter(([n]) => n > next[0]) : [];
-  return `<div class="pp63"><div class="pp63art"><canvas width="720" height="720" aria-label="Your mathematical gaming artwork"></canvas><div class="pp63caption"><strong data-pp63stage></strong><span data-pp63count></span></div></div><p data-pp63empty class="muted" hidden>Complete your first review to begin your PlayPrint.</p><div class="pp63actionrow"><span class="pp63actionSpacer" aria-hidden="true"></span><button class="pp63playButton" data-pp63="play" aria-label="Play evolution" ${count ? '' : 'disabled'}>${pp633Icon('play')}<span>Play evolution</span></button><button class="pp633share pp63shareButton" data-pp63="share" aria-label="Share your PlayPrint">${pp633Icon('share')}</button><label class="pp63speedControl" hidden aria-label="Playback speed"><span class="sr-only">Playback speed</span><select data-pp63speed aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><section class="pp63progress"><h3>Evolution milestones</h3>${completed.length ? `<div class="pp63completed"><button type="button" class="pp63completedToggle" data-pp63="completed" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg><span>${completed.length} completed ${completed.length === 1 ? 'milestone' : 'milestones'}</span></button><div class="pp63completedPanel"><div class="pp63completedInner">${completed.map(([n, name]) => `<button type="button" class="pp63milestoneDone" data-pp63jump="${n}" data-pp63milestone="${name}"><span>${name}</span><span class="pp63milestoneCount">${n.toLocaleString()} reviews</span><span class="pp63check" aria-label="Completed">✓</span></button>`).join('')}</div></div></div>` : ''}${next ? `<article class="pp63nextCard"><div class="pp63nextEyebrow">NEXT FORMATION</div><div class="pp63nextHeading"><strong>${next[1]}</strong><div class="pp63remaining"><b>${Math.max(0, next[0] - count).toLocaleString()}</b><span>reviews remaining</span></div></div><div class="pp63nextTrack" role="progressbar" aria-label="Progress toward ${next[1]}" aria-valuemin="0" aria-valuemax="${next[0]}" aria-valuenow="${count}"><span style="width:${Math.min(100, count / next[0] * 100)}%"></span></div><div class="pp63nextLabels"><span>${count.toLocaleString()}</span><span>${next[0].toLocaleString()}</span></div></article>` : `<article class="pp63nextCard pp63completeCard"><div class="pp63nextEyebrow">ALL FORMATIONS UNLOCKED</div><div class="pp63nextHeading"><strong>Legacy</strong><span class="pp63legacyText">Your PlayPrint continues to evolve with every review.</span></div></article>`}${future.length ? `<div class="pp63future">${future.map(([n, name]) => `<div class="pp63futureRow"><div class="pp63futureTitle"><span>${name}</span><span>${n.toLocaleString()} reviews</span>${pp633Icon('lock')}</div><div class="pp63futureTrack" role="progressbar" aria-label="Progress toward ${name}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${count}"><span style="width:${Math.min(100, count / n * 100)}%"></span></div></div>`).join('')}</div>` : ''}</section></div>`;
+  return `<div class="pp63"><div class="pp63art"><canvas width="720" height="720" aria-label="Your mathematical gaming artwork"></canvas><div class="pp63caption"><strong data-pp63stage></strong><span data-pp63count></span></div></div><p data-pp63empty class="muted" hidden>Complete your first review to begin your PlayPrint.</p><div class="pp63actionrow"><span class="pp63actionSpacer" aria-hidden="true"></span><div class="pp63evolutionControls"><button class="pp63playButton" data-pp63="play" aria-label="Play evolution" ${count ? '' : 'disabled'}>${pp633Icon('play')}<span>Play evolution</span></button><div class="pp63speedControl" id="pp63-speed" hidden><span>Playback Speed</span><div class="privacy-segments pp63speedSegments privacy-ready" role="group" aria-label="Playback speed" style="--privacy-index:0">${[1, 2, 4].map(speed => `<button type="button" data-pp63speed="${speed}" aria-pressed="${speed === 1}">${speed}×</button>`).join('')}</div></div></div><button class="pp631share pp63shareButton" data-pp63="share" aria-label="Share your PlayPrint" title="Share">Share</button></div><section class="pp63progress"><h3>Evolution milestones</h3>${completed.length ? `<div class="pp63completed"><button type="button" class="pp63completedToggle" data-pp63="completed" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg><span>${completed.length} completed ${completed.length === 1 ? 'milestone' : 'milestones'}</span></button><div class="pp63completedPanel"><div class="pp63completedInner">${completed.map(([n, name]) => `<button type="button" class="pp63milestoneDone" data-pp63jump="${n}" data-pp63milestone="${name}"><span>${name}</span><span class="pp63milestoneCount">${n.toLocaleString()} reviews</span><span class="pp63check" aria-label="Completed">✓</span></button>`).join('')}</div></div></div>` : ''}${next ? `<article class="pp63nextCard"><div class="pp63nextEyebrow">NEXT FORMATION</div><div class="pp63nextHeading"><strong>${next[1]}</strong><div class="pp63remaining"><b>${Math.max(0, next[0] - count).toLocaleString()}</b><span>reviews remaining</span></div></div><div class="pp63nextTrack" role="progressbar" aria-label="Progress toward ${next[1]}" aria-valuemin="0" aria-valuemax="${next[0]}" aria-valuenow="${count}"><span style="width:${Math.min(100, count / next[0] * 100)}%"></span></div><div class="pp63nextLabels"><span>${count.toLocaleString()}</span><span>${next[0].toLocaleString()}</span></div></article>` : `<article class="pp63nextCard pp63completeCard"><div class="pp63nextEyebrow">ALL FORMATIONS UNLOCKED</div><div class="pp63nextHeading"><strong>Legacy</strong><span class="pp63legacyText">Your PlayPrint continues to evolve with every review.</span></div></article>`}${future.length ? `<div class="pp63future">${future.map(([n, name]) => `<div class="pp63futureRow"><div class="pp63futureTitle"><span>${name}</span><span>${n.toLocaleString()} reviews</span>${pp633Icon('lock')}</div><div class="pp63futureTrack" role="progressbar" aria-label="Progress toward ${name}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${count}"><span style="width:${Math.min(100, count / n * 100)}%"></span></div></div>`).join('')}</div>` : ''}</section></div>`;
 }
 
 type ArtworkModel = ReturnType<typeof pp63Model>;
@@ -216,6 +216,7 @@ function pp63Mount() {
     drawStart = performance.now(),
     playing = false,
     paused = false,
+    speedValue = 1,
     started = 0,
     from = 0;
   let session = { el };
@@ -237,9 +238,7 @@ function pp63Mount() {
     play!.innerHTML = pp633Icon(v ? 'pause' : 'play') + `<span>${v ? 'Pause' : 'Play'} evolution</span>`;
     play!.setAttribute('aria-label', v ? 'Pause evolution' : 'Play evolution');
     const speedControl = el!.querySelector<HTMLElement>('.pp63speedControl')!;
-    const shareButton = el!.querySelector<HTMLButtonElement>('[data-pp63="share"]')!;
     speedControl.hidden = !v;
-    shareButton.hidden = v;
     speedControl.classList.toggle('is-visible', v);
     if (v) {
       from = position;
@@ -249,9 +248,8 @@ function pp63Mount() {
   function frame(t: number) {
     if (!el!.isConnected || pp63Session !== session) return;
     if (playing) {
-      let speed = +el!.querySelector<HTMLSelectElement>('[data-pp63speed]')!.value,
-        duration = Math.max(5000, Math.min(45000, rows.length * 220));
-      let target = Math.min(rows.length, from + ((t - started) / duration) * rows.length * speed);
+      let duration = Math.max(5000, Math.min(45000, rows.length * 220));
+      let target = Math.min(rows.length, from + ((t - started) / duration) * rows.length * speedValue);
       if (Math.floor(target) !== n) update(Math.floor(target));
       position = target;
       if (target >= rows.length) {
@@ -325,15 +323,22 @@ function pp63Mount() {
     ctx!.globalAlpha = 1;
     requestAnimationFrame(frame);
   }
-  el.querySelector<HTMLElement>('[data-pp63speed]')!.onchange = () => {
-    if (playing) {
-      from = position;
-      started = performance.now();
-    }
-  };
   el.onclick = (e) => {
     let b = (e.target as HTMLElement).closest('button');
     if (!b) return;
+    if (b.dataset.pp63speed) {
+      speedValue = Number(b.dataset.pp63speed);
+      el!.querySelectorAll<HTMLButtonElement>('[data-pp63speed]').forEach(option => {
+        const selected = Number(option.dataset.pp63speed) === speedValue;
+        option.setAttribute('aria-pressed', String(selected));
+      });
+      el!.querySelector<HTMLElement>('.pp63speedSegments')?.style.setProperty('--privacy-index', String([1, 2, 4].indexOf(speedValue)));
+      if (playing) {
+        from = position;
+        started = performance.now();
+      }
+      return;
+    }
     if (b.dataset.pp63 === 'completed') {
       const expanded = b.getAttribute('aria-expanded') !== 'true';
       b.setAttribute('aria-expanded', String(expanded));

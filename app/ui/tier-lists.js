@@ -941,10 +941,10 @@ export function v6Rank() {
         const selected = v6saved.find(list => list.id === v6libraryViewId);
         if (v6libraryViewId === 'auto') {
             v6shareItems.set('auto', v6automaticList(v6rankData()));
-            return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-v6="share-auto">${v623svg('share')}Share</button></div><h2>My Reviewed Games Tier List</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(v6rankData())}</div>`;
+            return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-v6="share-auto">Share</button></div><h2>My Reviewed Games Tier List</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(v6rankData())}</div>`;
         }
         if (selected)
-            return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><h2>${esc(selected.name)}</h2><button class="pp631share" data-v6="share-list:${esc(selected.id)}">${v623svg('share')}Share</button></div><small>${[...new Set(Object.values(selected.tiers || {}).flat())].length} ${Object.values(selected.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, selected)}<button class="v624maker v6libraryBackAction" data-v6="backlibrary">Back to Tier Lists</button></div>`;
+            return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="backlibrary">‹ Tier Lists</button><div class="v6automaticDetailHead"><h2>${esc(selected.name)}</h2><button class="pp631share" data-v6="share-list:${esc(selected.id)}">Share</button></div><small>${[...new Set(Object.values(selected.tiers || {}).flat())].length} ${Object.values(selected.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, selected)}<button class="v624maker v6libraryBackAction" data-v6="backlibrary">Back to Tier Lists</button></div>`;
         const savedLists = v6saved.map(list => v61listCard(list)).join('');
         const allLists = v6libraryLayout === 'grid'
             ? `<div class="v61listGrid">${v61autoCard()}${savedLists}</div>`
@@ -971,7 +971,7 @@ export function v6Rank() {
     if (autoDetail)
         v6shareItems.set('auto', v6automaticList(a));
     if (saved)
-        return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="library">‹ Tier Lists</button><div class="v61automaticDetailHead"><h2>${esc(saved.name)}</h2><button class="pp631share" data-v6="share-list:${esc(saved.id)}">${v623svg('share')}Share</button></div><small>${Object.values(saved.tiers || {}).flat().length} ${Object.values(saved.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, saved)}</div>`;
+        return `<div class="v6 v6customLibrary"><button class="v6libraryBack" data-v6="library">‹ Tier Lists</button><div class="v61automaticDetailHead"><h2>${esc(saved.name)}</h2><button class="pp631share" data-v6="share-list:${esc(saved.id)}">Share</button></div><small>${Object.values(saved.tiers || {}).flat().length} ${Object.values(saved.tiers || {}).flat().length === 1 ? 'game' : 'games'}</small>${v6tiers([], false, saved)}</div>`;
     return `<div class="v6 v6customLibrary">${v6scope ? `<button class="v6libraryBack" data-v6="shelfback">‹ GameShelf</button><span class="v61automaticLabel">Automatic Tier List</span><h2 class="v6automaticTitle">${esc(v624title)}</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(a)}` : `<div class="v6librarySectionHead"><h3 class="v6sectionTitle">Automatic Tier List</h3></div>${v6tiers(a)}`}</div>`;
 }
 function v6tabAuto() { return tierLists.v6tab === 'auto'; }
@@ -1127,9 +1127,9 @@ export function v6SharedRank(posts, lists, tierMessage = '', rankingMessage = ''
             return `<div class="v6 v6customLibrary">${categoryButton}<div class="v6librarySectionHead"><h3 class="v6sectionTitle">Tier Lists</h3><div class="v6libraryViews" role="group" aria-label="Tier list display"><button data-689libraryview="grid" aria-label="Grid view" aria-pressed="${v6libraryLayout === 'grid'}">${v623svg('grid')}</button><button data-689libraryview="list" aria-label="List view" aria-pressed="${v6libraryLayout === 'list'}">${v623svg('list')}</button></div></div>${listMarkup}${tierNotice}${rankingMessage && !tierMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : ''}${empty}</div>`;
         }
         const selected = sharedTierList === 'auto' || !lists.length ? undefined : lists[Number(sharedTierList)];
-        const title = selected ? `<h2>${esc(selected.name)}</h2>` : tierMessage || rankingMessage ? `<h2>${esc(sharedAuto.name)}</h2>` : `<div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-689sharelist="public:auto">${v623svg('share')}Share</button></div><h2>${esc(sharedAuto.name)}</h2><small>Games are automatically ranked by review scores.</small>`;
+        const title = selected ? `<h2>${esc(selected.name)}</h2>` : tierMessage || rankingMessage ? `<h2>${esc(sharedAuto.name)}</h2>` : `<div class="v6automaticDetailHead"><span class="v61automaticLabel">Automatic Tier List</span><button class="pp631share" data-689sharelist="public:auto">Share</button></div><h2>${esc(sharedAuto.name)}</h2><small>Games are automatically ranked by review scores.</small>`;
         const back = `<button class="v6libraryBack" data-689rankmode="tier" data-689tierlist="library">‹ Tier Lists</button>`;
-        const share = selected ? `<button class="pp631share" data-689sharelist="public:${lists.indexOf(selected)}">${v623svg('share')}Share</button>` : '';
+        const share = selected ? `<button class="pp631share" data-689sharelist="public:${lists.indexOf(selected)}">Share</button>` : '';
         const detail = selected ? v6tiers(rows, false, selected, latestReviews) : tierMessage ? `<p class="muted ppPrivacyMessage">${esc(tierMessage)}</p>` : rankingMessage ? `<p class="muted ppPrivacyMessage">${esc(rankingMessage)}</p>` : v6tiers(rows, false, sharedAuto, latestReviews);
         return `<div class="v6 v6customLibrary">${back}${title}${share}${detail}</div>`;
     }
@@ -2149,7 +2149,7 @@ export function attachFloatingTierActions() {
                 bar = document.createElement('div');
                 bar.className = 'pp631float';
                 bar.innerHTML =
-                    '<button type="button" class="pp631share" aria-label="Share tier list" title="Share tier list"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/></svg></button><button type="button" class="v624return"></button>';
+                    '<button type="button" class="pp631share" aria-label="Share tier list" title="Share tier list">Share</button><button type="button" class="v624return"></button>';
                 document.body.append(bar);
                 bar.querySelector('.pp631share').onclick = () => {
                     if (shareKey)

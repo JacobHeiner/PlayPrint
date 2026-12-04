@@ -380,7 +380,7 @@ export function pp656Expanded() {
     '">' +
     pp654Cover(x.gameId || x.name!, x.name) +
     '</button></div>' +
-    (shareOnly ? `<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share-review="${esc(id)}">${pp633Icon('share')}Share</button></div>` : '') +
+    (shareOnly ? `<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share-review="${esc(id)}">Share</button></div>` : '') +
     (note
       ? '<div class="written pp682written">' + note + '</div>'
       : '<p class="muted">No written review.</p>') +

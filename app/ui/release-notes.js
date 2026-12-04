@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.37', 'Sharing and Public Profile Refinements', [
+            'Use a consistent blue Share button across reviews, tier lists, and PlayPrint sharing controls.',
+            'Keep Play Evolution centered with a sliding 1×, 2×, and 4× speed selector.',
+            'Browse another player’s backlog and Play Activity through cover grids, and view their complete branded PlayPrint.',
+        ]],
     ['6.11.36', 'Profile Sharing Visual Polish', [
             'Refine the profile header controls and create a themed, circular QR profile card with official PlayPrint branding.',
             'Keep the card preview, shared image, and downloaded PNG visually consistent.',
