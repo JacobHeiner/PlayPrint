@@ -53,6 +53,7 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(indexed.length, 61);
   assert.equal(achievementCatalog.length, 61);
   assert.equal(nonlegacyAchievementCount, 59);
+  assert.ok(achievementCatalog.every(item => item.badgeShape === 'roundedSquare'));
   assert.deepEqual(indexed.map(row => row.number), achievementCatalog.map(item => item.number));
   for (const row of indexed) {
     const definition = achievementCatalog.find(item => item.number === row.number);

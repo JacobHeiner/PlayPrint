@@ -1,14 +1,10 @@
 const difficulty = (xp) => `${xp}XP`;
 function badge(number) {
-    if (number <= 19)
-        return { badgeShape: 'roundedSquare', badgeMetal: 'tiered' };
-    if (number <= 36)
-        return { badgeShape: 'circle', badgeMetal: 'gold' };
-    if (number <= 51)
-        return { badgeShape: 'circle', badgeMetal: 'blue' };
-    if (number <= 61)
-        return { badgeShape: 'elongatedHexagon', badgeMetal: 'roseCopper' };
-    return { badgeShape: 'shield', badgeMetal: 'platinum' };
+    const badgeMetal = number <= 19 ? 'tiered'
+        : number <= 36 ? 'gold'
+            : number <= 51 ? 'blue'
+                : number <= 61 ? 'roseCopper' : 'platinum';
+    return { badgeShape: 'roundedSquare', badgeMetal };
 }
 function tiered([number, name, requirement, counts, rewards]) {
     return {

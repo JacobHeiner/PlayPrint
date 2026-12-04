@@ -1,5 +1,5 @@
 export type AchievementVisibility = 'visible' | 'mysterious' | 'hidden' | 'superSecret';
-export type BadgeShape = 'roundedSquare' | 'circle' | 'elongatedHexagon' | 'shield';
+export type BadgeShape = 'roundedSquare';
 export type BadgeMetal = 'tiered' | 'gold' | 'blue' | 'roseCopper' | 'platinum';
 
 export interface AchievementMilestone {
@@ -31,11 +31,11 @@ export interface AchievementDefinition {
 const difficulty = (xp: number): AchievementMilestone['difficulty'] => `${xp}XP` as AchievementMilestone['difficulty'];
 
 function badge(number: number): Pick<AchievementDefinition, 'badgeShape' | 'badgeMetal'> {
-  if (number <= 19) return { badgeShape: 'roundedSquare', badgeMetal: 'tiered' };
-  if (number <= 36) return { badgeShape: 'circle', badgeMetal: 'gold' };
-  if (number <= 51) return { badgeShape: 'circle', badgeMetal: 'blue' };
-  if (number <= 61) return { badgeShape: 'elongatedHexagon', badgeMetal: 'roseCopper' };
-  return { badgeShape: 'shield', badgeMetal: 'platinum' };
+  const badgeMetal: BadgeMetal = number <= 19 ? 'tiered'
+    : number <= 36 ? 'gold'
+      : number <= 51 ? 'blue'
+        : number <= 61 ? 'roseCopper' : 'platinum';
+  return { badgeShape: 'roundedSquare', badgeMetal };
 }
 
 type TierInput = [number, string, string, readonly number[], readonly number[]];

@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.43', 'Unified Metallic Achievement Badges', [
+    'Give every achievement badge a consistent rounded-square shape with coordinated metallic artwork and a matching engraved reverse.',
+  ]],
   ['6.11.42', 'Collectible Achievement Badges', [
     'Inspect earned achievement badges with metallic finishes and interactive front and back views.',
   ]],
