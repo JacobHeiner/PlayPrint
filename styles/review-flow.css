@@ -1,7 +1,7 @@
 .pp631float {
   position: fixed;
-  right: 16px;
-  bottom: 82px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(82px + env(safe-area-inset-bottom));
   z-index: 110;
   display: grid;
   justify-items: end;
@@ -37,6 +37,21 @@
 .pp631share {
   background: #3478c8;
 }
+.pp631float .pp631share {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  padding: 0;
+  border-radius: 50%;
+}
+.pp631float .pp631share svg { flex: none; }
+.pp631float .pp631share:focus-visible { outline: 3px solid #91c5ff; outline-offset: 3px; }
+.v6.pp631shareContext { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+.v6.pp631shareContext [data-v6="share-auto"],
+.v6.pp631shareContext [data-v6^="share-list:"],
+.v6.pp631shareContext [data-689sharelist] { display: none !important; }
 .v6:has(.v624maker) {
   padding-bottom: 150px;
 }

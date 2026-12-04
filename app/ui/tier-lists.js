@@ -7,7 +7,7 @@ import { categoryIcons } from '../domain/popular-sort.js';
 import { catalog } from '../services/catalog.js';
 import { gameTitle, pp666Image, pp666Info } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
-import { pp680Subscribe, pp680SyncStatus } from '../services/account-sync.js';
+import { pp680FlushNow, pp680Subscribe, pp680SyncStatus } from '../services/account-sync.js';
 import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { combined } from '../state/review-library.js';
@@ -580,7 +580,7 @@ function v61menu(id) {
             v624transition();
         }
         if (a === 'Share')
-            v61export(id, true);
+            shareTierList(id);
         if (a === 'Download')
             v61export(id);
         if (a === 'Delete') {
@@ -975,10 +975,56 @@ export function v6Rank() {
     return `<div class="v6 v6customLibrary">${v6scope ? `<button class="v6libraryBack" data-v6="shelfback">‹ GameShelf</button><span class="v61automaticLabel">Automatic Tier List</span><h2 class="v6automaticTitle">${esc(v624title)}</h2><small>Games are automatically ranked by review scores.</small>${v6tiers(a)}` : `<div class="v6librarySectionHead"><h3 class="v6sectionTitle">Automatic Tier List</h3></div>${v6tiers(a)}`}</div>`;
 }
 function v6tabAuto() { return tierLists.v6tab === 'auto'; }
+function v61shareSaveFailure(key) {
+    const dialog = v61dialog('<h3>Unable to confirm save</h3><p>Your tier list remains open. Try saving again before sharing its image.</p><div class="v626buttons"><button data-cancel>Keep Editing</button><button data-retry>Retry Save</button></div>');
+    const cancel = dialog.querySelector('[data-cancel]');
+    const retry = dialog.querySelector('[data-retry]');
+    cancel.onclick = () => dialog.close();
+    retry.onclick = async () => {
+        retry.disabled = true;
+        retry.textContent = 'Saving…';
+        dialog.close();
+        await shareTierList(key);
+    };
+}
+async function v61shareOwned(key) {
+    if (key === 'auto') {
+        const automatic = v6shareItems.get('auto');
+        if (automatic)
+            await v61export(automatic, true);
+        return;
+    }
+    let list = tierLists.v6draft?.id === key ? tierLists.v6draft : v6saved.find(item => item.id === key);
+    if (!list)
+        return;
+    if (tierLists.v6draft?.id === key && !v625storeActive()) {
+        v61shareSaveFailure(key);
+        return;
+    }
+    list = v6saved.find(item => item.id === key) || list;
+    const saving = v61dialog('<h3>Saving tier list…</h3><p>Your editing session will stay open.</p><button data-cancel>Cancel</button>');
+    saving.querySelector('[data-cancel]').onclick = () => saving.close();
+    const saved = await pp680FlushNow('playprint.tierlists.v6');
+    if (!saving.open)
+        return;
+    saving.close();
+    if (!saved) {
+        v61shareSaveFailure(key);
+        return;
+    }
+    const latest = v6saved.find(item => item.id === key) || list;
+    await v61export(latest, true);
+}
 export function shareTierList(key) {
-    const list = v6shareItems.get(key) || v6saved.find(item => item.id === key);
-    if (list)
+    const list = v6shareItems.get(key) || v6saved.find(item => item.id === key) ||
+        (tierLists.v6draft?.id === key ? tierLists.v6draft : undefined);
+    if (!list)
+        return;
+    if (key.startsWith('public:')) {
         void v61export(list, true);
+        return;
+    }
+    void v61shareOwned(key);
 }
 export function resetRankingsView() {
     v6mode = 'tier';
@@ -1297,7 +1343,7 @@ function v625storeActive() {
     else if (pp680SyncStatus('playprint.tierlists.v6') === 'saved')
         v625lastSync = 'saved';
     v625renderSaveStatus();
-    return v625lastSync !== 'error';
+    return savedStored;
 }
 export function v625stash() {
     v625storeActive();
@@ -2069,11 +2115,32 @@ export function loadTierDraftsAndAttachHandlers() {
 }
 export function attachFloatingTierActions() {
     (function () {
+        let shareKey = '';
         function syncFloat() {
             let bar = document.querySelector('.pp631float');
             const inTierListArea = navigation.page === 'section' && navigation.section === 'Rankings' && v6mode === 'tier' && (tierLists.v6tab === 'auto' || tierLists.v6tab === 'saved');
-            const showShare = navigation.page === 'section' && navigation.section === 'Rankings' && v6mode === 'tier' && tierLists.v6tab === 'auto' && !tierLists.v6pick;
+            const ownTierDetail = navigation.page === 'section' && navigation.section === 'Rankings' && v6mode === 'tier' && !tierLists.v6pick;
+            const ownTierEditor = navigation.page === 'section' && ['Rankings', 'Game Shelf'].includes(navigation.section) && v6mode === 'tier' && tierLists.v6tab === 'custom' && !!tierLists.v6draft && !tierLists.v6pick && !!root.querySelector('.v6tierEditor');
+            shareKey = '';
+            if (ownTierEditor) {
+                shareKey = tierLists.v6draft?.id || '';
+            }
+            else if (ownTierDetail && tierLists.v6tab === 'saved' && v6libraryViewId === 'auto') {
+                shareKey = 'auto';
+            }
+            else if (ownTierDetail && tierLists.v6tab === 'saved' && v6libraryViewId && v6saved.some(x => x.id === v6libraryViewId)) {
+                shareKey = v6libraryViewId;
+            }
+            else if (ownTierDetail && tierLists.v6tab === 'auto' && (v6scope || v624selected)) {
+                shareKey = 'auto';
+            }
+            const sharedButton = root.querySelector('[data-689sharelist]');
+            if (!shareKey && sharedButton && !sharedButton.hidden)
+                shareKey = sharedButton.dataset['689sharelist'] || '';
+            const showShare = !!shareKey;
             const showReturn = !!v6activeSessionId && inTierListArea && !tierLists.v6pick && v6saved.some(x => x.id === v6activeSessionId);
+            const view = root.querySelector('.v6');
+            view?.classList.toggle('pp631shareContext', showShare);
             if (!showShare && !showReturn) {
                 bar?.remove();
                 return;
@@ -2082,20 +2149,11 @@ export function attachFloatingTierActions() {
                 bar = document.createElement('div');
                 bar.className = 'pp631float';
                 bar.innerHTML =
-                    '<button class="pp631share"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/></svg>Share</button><button class="v624return"></button>';
+                    '<button type="button" class="pp631share" aria-label="Share tier list" title="Share tier list"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/></svg></button><button type="button" class="v624return"></button>';
                 document.body.append(bar);
                 bar.querySelector('.pp631share').onclick = () => {
-                    let saved = v6saved.find((x) => x.id === v624selected);
-                    let x = saved || {
-                        name: v624title || 'My Reviewed Games Tier List',
-                        tiers: Object.fromEntries(Object.keys(v6colors).map((t) => [
-                            t,
-                            v6rankData()
-                                .filter((x) => tier(x.score) === t)
-                                .map((x) => x.id),
-                        ])),
-                    };
-                    v61export(x, true);
+                    if (shareKey)
+                        void shareTierList(shareKey);
                 };
                 bar.querySelector('.v624return').onclick = () => {
                     if (!v625resume(v6activeSessionId)) {

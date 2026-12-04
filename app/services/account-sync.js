@@ -300,6 +300,42 @@ export function pp680Write(k, v, old) {
         void pp680Flush(k);
     }
 }
+export async function pp680FlushNow(k) {
+    if (!pp680Pending?.has(k) && !pp680Busy?.has(k))
+        return true;
+    if (!navigator.onLine || !pp680FS || !pp680DB || auth.currentUser?.uid !== pp680Uid)
+        return false;
+    const scheduled = pp680Timers.get(k);
+    if (scheduled) {
+        clearTimeout(scheduled);
+        pp680Timers.delete(k);
+    }
+    failed.delete(k);
+    denied.delete(k);
+    transient.delete(k);
+    return new Promise(resolve => {
+        let complete = false;
+        let unsubscribe = () => { };
+        const timeout = window.setTimeout(() => finish(false), 30000);
+        const finish = (saved) => {
+            if (complete)
+                return;
+            complete = true;
+            window.clearTimeout(timeout);
+            unsubscribe();
+            resolve(saved);
+        };
+        unsubscribe = pp680Subscribe(k, state => {
+            if (state === 'saved')
+                finish(true);
+            else if (state === 'offline' || state === 'error')
+                finish(false);
+        });
+        if (complete)
+            unsubscribe();
+        void pp680Flush(k);
+    });
+}
 function updateSharedSection(name) {
     if (sharingDenied.has(name) || !navigator.onLine || auth.currentUser?.uid !== pp680Uid)
         return;

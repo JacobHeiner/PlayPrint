@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.32 Branded Game Box Artwork
+## Current release: V6.11.33 Tier List Sharing Refinements
+
+- Use one floating circular blue Share button while viewing, creating, and editing authorized tier lists. Save pending list changes before exporting, keep existing edits and scroll position after sharing, and preserve sharing for visible lists on other profiles.
+- Permanent design standard: keep the accessible blue circular Share button anchored at the lower right of tier list detail and editor screens, above device safe areas. Do not show it on the library overview or unrelated screens. Continue to use the complete tier-list image export and existing device share/download options.
+
+## Previous release: V6.11.32 Branded Game Box Artwork
 
 - Replace the neutral back-cover placeholder and plain spine with reusable PlayPrint-branded fallback surfaces built from the existing local fingerprint symbol and wordmark assets. Optional authentic back artwork takes precedence when supplied, and the existing front cover, case geometry, rotation, lighting, and controls remain unchanged.
 

@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.33', 'Tier List Sharing Refinements', [
+            'Share tier lists from a floating blue button while viewing, creating, or editing a list.',
+            'Save pending changes before preparing a share image, while keeping your editing session open.',
+        ]],
     ['6.11.32', 'Branded Game Box Artwork', [
             'See PlayPrint branding on the spine and back of game cases when authentic back cover art is unavailable.',
         ]],
