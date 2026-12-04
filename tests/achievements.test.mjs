@@ -72,6 +72,20 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveEligible, true);
 });
 
+test('tiered badge artwork blends original light line art into its metallic face without inversion', () => {
+  const styles = readFileSync(resolve(repo, 'styles/achievements.css'), 'utf8');
+  const tierArtwork = styles.match(/\.ppAchievementBadge\[data-metal='tiered'\] \.ppBadgeArtwork,[\s\S]*?\{([^}]+)\}/);
+  assert.ok(tierArtwork, 'tiered badges have a dedicated artwork treatment');
+  assert.match(tierArtwork[1], /mix-blend-mode:\s*multiply/);
+  assert.doesNotMatch(tierArtwork[1], /invert\(/);
+  assert.match(styles, /\.ppBadge3d\[data-metal='tiered'\] \.ppBadgeFace::before/);
+  assert.match(styles, /repeating-linear-gradient\(112deg/);
+  assert.match(styles, /--ppBadgeLightX/);
+  for (const asset of ['assets/playprint-symbol.png', 'assets/playprint-word-play.png', 'assets/playprint-word-print.png']) {
+    assert.ok(readFileSync(resolve(repo, asset)).byteLength > 0, `${asset} remains available for the engraved reverse`);
+  }
+});
+
 test('approved unlimited level formula preserves carryover and the first review remains below level 2', () => {
   assert.equal(totalXPForLevel(1), 0);
   assert.equal(totalXPForLevel(2), 150);

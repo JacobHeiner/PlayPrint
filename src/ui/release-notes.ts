@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.46', 'Metallic Achievement Artwork Refinement', [
+    'Blend tier artwork into brushed metal badge faces while preserving the original illustrations and dark details.',
+    'Give the engraved PlayPrint reverse a coordinated metallic surface with rotation-responsive reflections.',
+  ]],
   ['6.11.45', 'Achievement Gallery Refinements', [
     'Group earned achievement tiers into expandable collections and inspect every collected tier.',
     'Browse earned badges in a five-column Medal Gallery with subtle entrance and metallic reflection effects.',

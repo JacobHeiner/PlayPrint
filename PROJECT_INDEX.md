@@ -1,10 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.45 Achievement Gallery Refinements
+## Current release: V6.11.46 Metallic Achievement Artwork Refinement
 
 - Earned tiers are grouped into expandable achievement families, with every previously earned badge still individually inspectable. The Medal Gallery displays earned badges in a five-column grid with a capped staggered entrance and occasional metallic reflections.
 - Profile progression indicators use a thicker XP ring with a clear gap around the avatar, place the level bubble beneath the bio, and remain subject to existing public profile permissions.
-- `ACHIEVEMENT_SPEC.md` records the Phase 3.1 implementation and remaining trust, metadata, rarity, legacy, and celebration limitations.
+- Tier illustrations blend into brushed metal surfaces without changing source artwork; the engraved PlayPrint reverse carries the same responsive metallic reflections.
+- `ACHIEVEMENT_SPEC.md` records the Phase 3.1 and 3.2 implementation and remaining trust, metadata, rarity, legacy, and celebration limitations.
 
 ## Previous release: V6.11.41 Player Progress and Achievements
 

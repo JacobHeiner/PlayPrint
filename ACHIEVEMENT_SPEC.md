@@ -242,3 +242,11 @@ The Medal Gallery reuses the shared badge renderer and is available from persona
 - The public Achievements section continues to use existing profile sharing permissions. Collection rendering and badge inspection reuse the already loaded shared snapshot and do not add Firebase reads, listeners, or writes. Public tier actions refresh the active public profile.
 - Medal Gallery presents every earned standalone achievement and earned tier in a five-column grid. Tiles use the shared rounded-square metallic badge renderer, preserve original images, and support the same interactive front and reverse inspection. Entrance staggering is capped at 480ms; some badges receive one brief randomized reflection. Both effects honor reduced-motion preferences.
 - Community rarity remains hidden unless trustworthy cached data becomes available. Official legacy verification and the first-50 allocator remain blocked on trusted server processing. Celebration playback remains a Phase 4/5 task.
+
+
+## Phase 3.2 metallic badge polish
+
+- Tier artwork retains the original light image field and dark illustration details. CSS no longer inverts or screen-blends the illustrations. The light field multiplies into the brushed metal face beneath it, removing the visible rectangular image panel while keeping the original PNG files replaceable.
+- The full tier badge face uses matching material gradients, fine brushed-metal texture, a restrained metallic glaze, and inset shading. The shared angle-responsive highlight passes over the artwork and frame together. Standalone and legacy illustrations retain their original full-color treatment.
+- The interactive reverse continues to use the actual PlayPrint symbol and Play/Print wordmark masks. Its category-matched brushed surface, engraved metallic branding, consistent thickness, and dynamic face-wide reflection are rendered by the same shared badge component used in cards, tier history, completed entries, and Medal Gallery.
+- No ownership, progress, XP, privacy, Firebase, or source-art data changes are made by rendering or inspecting badges. CSS effects remain local and lightweight; no continuous rendering loop or additional data request is introduced.
