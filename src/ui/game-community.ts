@@ -3,6 +3,7 @@ import { scoreHistory } from '../domain/game-reviews.js';
 import { gameReviewsFor, personalGameScore, reviewsForGame } from '../services/game-reviews.js';
 import { loadFriendGameActivity, type FriendGameActivity } from '../services/friend-game-activity.js';
 import { score } from '../domain/scoring.js';
+import type { ActivityPost } from '../domain/models.js';
 import { gate, scope } from '../services/auth.js';
 import { gameFor, pp660Register } from '../services/catalog.js';
 import { pp652Add, publicFeed } from '../services/community-feed.js';
@@ -28,6 +29,42 @@ let pp654Epoch = 0;
 
 let history: ReturnType<typeof scoreHistory> = [];
 let gameIds: string[] | undefined;
+let visibleReviews: { key: string; posts: ActivityPost[]; shown: Record<'Friends' | 'Global', number> } | null = null;
+
+function communityViewKey(gameId: string) {
+  return `${scope || 'guest'}:${gameId}`;
+}
+
+function paintCommunityReviews(posts: ActivityPost[], key: string) {
+  const el = document.querySelector<HTMLElement>('#pp654community');
+  const view = visibleReviews;
+  if (!el || !view || view.key !== key || communityViewKey(navigation.pp654Game?.id || '') !== key) return;
+  const tab = navigation.pp654Tab === 'Friends' ? 'Friends' : 'Global';
+  const rows = tab === 'Friends' ? posts.filter(row => !!row.authorId && socialState.following.has(row.authorId)) : posts;
+  const shown = view.shown[tab];
+  const html = (rows.slice(0, shown).map(row => pp656Card(row)).join('') || '<p class="muted">No reviews here yet.</p>') +
+    (shown < rows.length ? '<button type="button" data-game-more>Load more reviews</button>' : '') +
+    '<p class="muted">' + posts.length + (posts.length === 1 ? ' community review' : ' community reviews') + '</p>';
+  replaceLoadingContent(el, html);
+  el.querySelector<HTMLButtonElement>('[data-game-more]')?.addEventListener('click', () => {
+    if (visibleReviews !== view || !el.isConnected || navigation.pp654Tab !== tab) return;
+    view.shown[tab] += 20;
+    paintCommunityReviews(posts, key);
+  });
+}
+
+export function selectCommunityTab(tab: 'Friends' | 'Global') {
+  if (navigation.pp654Tab === tab) return false;
+  navigation.pp654Tab = tab;
+  document.querySelectorAll<HTMLButtonElement>('[data-654tab]').forEach(button => {
+    const chosen = button.dataset['654tab'] === tab;
+    button.classList.toggle('chosen', chosen);
+    button.setAttribute('aria-selected', String(chosen));
+  });
+  const key = navigation.pp654Game ? communityViewKey(navigation.pp654Game.id) : '';
+  if (visibleReviews?.key === key) paintCommunityReviews(visibleReviews.posts, key);
+  return true;
+}
 
 function friendStatusName(status: FriendGameActivity['status']) {
   return ({ Playing: 'Currently Playing', Paused: 'Paused', Completed: 'Recently Completed', Stopped: 'Stopped' })[status];
@@ -75,13 +112,22 @@ export async function pp654Community() {
   const game = navigation.pp654Game;
   if (!el || !game || !publicFeed) return;
   el.dataset.loaded = '1';
+  const key = communityViewKey(game.id);
   const epoch = ++pp654Epoch;
-  const tab = navigation.pp654Tab;
+  visibleReviews = null;
   history = [];
   gameIds = undefined;
   const scoreEl = document.querySelector<HTMLElement>('#pp656communityscore');
   const historyButton = document.querySelector<HTMLButtonElement>('[data-665history]');
   if (historyButton) historyButton.disabled = true;
+  if (scoreEl) {
+    scoreEl.textContent = '…';
+    scoreEl.classList.remove('pp654unreviewed');
+    scoreEl.style.cssText = '';
+  }
+  const support = document.getElementById('pp656communitySupport');
+  if (support) support.textContent = '\u00a0';
+  replaceLoadingContent(el, cartridgeLoading('Loading community reviews'));
   try {
     const { ids, metadataGame, posts: all, statusPosts } = await reviewsForGame(game);
     if (epoch !== pp654Epoch || !el.isConnected) return;
@@ -101,7 +147,7 @@ export async function pp654Community() {
     if (personal) {
       personal.textContent = rating === null ? '–' : fmt(rating);
       personal.classList.toggle('pp654unreviewed', rating === null);
-      personal.style.cssText = rating === null ? 'background:#9ca3af;color:#fff' : scoreStyle(rating);
+      personal.style.cssText = rating === null ? '' : scoreStyle(rating);
       const label = personalCard?.querySelector<HTMLElement>('.pp654notReviewed');
       if (label) label.textContent = rating === null ? 'Not reviewed' : '\u00a0';
     }
@@ -125,25 +171,14 @@ export async function pp654Community() {
       const support = document.getElementById('pp656communitySupport');
       if (support) support.textContent = average === undefined ? 'No reviews yet' : '\u00a0';
     }
-    let rows = tab === 'Friends' ? all.filter(row => socialState.following.has(row.authorId!)) : all;
-    let shown = 20;
-    const paint = () => {
-      replaceLoadingContent(el,
-        (rows.slice(0, shown).map(row => pp656Card(row)).join('') || '<p class="muted">No reviews here yet.</p>') +
-        (shown < rows.length ? '<button type="button" data-game-more>Load more reviews</button>' : '') +
-        '<p class="muted">' + all.length + (all.length === 1 ? ' community review' : ' community reviews') + '</p>');
-      el.querySelector<HTMLButtonElement>('[data-game-more]')?.addEventListener('click', () => {
-        shown += 20;
-        paint();
-      });
-    };
-    paint();
+    visibleReviews = { key, posts: all, shown: { Friends: 20, Global: 20 } };
+    paintCommunityReviews(all, key);
   } catch {
     if (!el.isConnected) return;
     if (scoreEl) {
       scoreEl.textContent = '–';
       scoreEl.classList.add('pp654unreviewed');
-      scoreEl.style.cssText = 'background:#9ca3af;color:#fff';
+      scoreEl.style.cssText = '';
       const support = document.getElementById('pp656communitySupport');
       if (support) support.textContent = 'Unavailable';
     }
@@ -305,8 +340,8 @@ export function attachGameCommunityActions() {
         return;
       }
       if (b.dataset['654tab']) {
-        navigation.pp654Tab = b.dataset['654tab'];
-        render();
+        const tab = b.dataset['654tab'] === 'Friends' ? 'Friends' : 'Global';
+        selectCommunityTab(tab);
         return;
       }
       const action = b.dataset['654action'],

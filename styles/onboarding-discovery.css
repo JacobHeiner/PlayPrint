@@ -92,7 +92,29 @@
   min-height: 112px;
 }
 .pp665scores .pp665scoreLabel { line-height: 18px; white-space: nowrap; }
-.pp665scores .pp665scoreSupport { min-height: 16px; font-size: 10px; line-height: 16px; opacity: .75; white-space: nowrap; }
+.pp665scores .pp665scoreSupport { min-height: 16px; margin: 0 !important; font-size: 10px; line-height: 16px; opacity: .75; white-space: nowrap; }
+.pp654page .pp665meta {
+  background: var(--pp631dialog);
+  border-color: #8884;
+}
+.pp654page .pp665scores > button {
+  background: var(--pp631dialog) !important;
+  border-color: #8884 !important;
+  opacity: 1;
+}
+.pp654page .pp665scores > button:disabled { opacity: 1; }
+.pp665scores strong.pp654unreviewed {
+  background: #9ca3af !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+.pp654page .pp654actions button,
+.pp654page > .pp662mine {
+  background: var(--pp631dialog);
+  border: 1px solid #8884;
+  border-radius: 12px;
+  color: inherit;
+}
 .pp665scores strong {
   width: 46px !important;
   height: 46px !important;

@@ -1,6 +1,19 @@
 # PlayPrint project index
 
-## Current release: V6.11.37 Sharing and Public Profile Refinements
+## Current release: V6.11.39 Game Page and Play Activity Polish
+
+- Game information cards and actions use shared theme-aware backgrounds with clearer separation. Empty personal and community scores share the same placeholder styling.
+- Community Reviews switches between Friends and All Reviews without restarting the loader or requesting review data again. The Home feed keeps its existing per-tab cache and active-tab guard.
+- Personal and public Play Activity status headings stay compact without expansion arrows; heading taps still expand and collapse game grids.
+
+## Previous release: V6.11.38 Play Activity Redesign and Game Page Refinements
+
+- Browse Play Activity games in compact status carousels that expand into cover grids, with personal status and history controls preserved.
+- Use matching Activity navigation in personal and public profiles, with public activity opening first.
+- Align game score cards and show a clear empty state when the community has no reviews.
+- Center the Friends and All Reviews tabs within Community Reviews.
+
+## Previous release: V6.11.37 Sharing and Public Profile Refinements
 
 - Content share actions use a consistent compact blue Share pill while preserving existing image export flows. My PlayPrint evolution controls stay centered, with a sliding 1×, 2×, and 4× speed selector.
 - Public Backlog and Play Activity use four-column game cover grids; Play Activity separates games from the chronological status feed. Public PlayPrint displays the official brand, full formation, stage, and review count.

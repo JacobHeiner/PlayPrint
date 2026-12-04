@@ -268,7 +268,7 @@ export function pp654GamePage() {
     '</div></div></div><div class="pp656scores pp665scores">' +
     '<button type="button" data-654action="personal-score"' + (mine.length ? '' : ' disabled') +
     '><span class="pp665scoreLabel">Personal score</span><strong id="pp656personalscore" class="' + (personal === null ? 'pp654unreviewed' : '') + '" style="' +
-    (personal === null ? 'background:#9ca3af;color:#fff' : scoreStyle(personal)) + '">' +
+    (personal === null ? '' : scoreStyle(personal)) + '">' +
     (personal === null ? '–' : fmt(personal)) +
     '</strong><small class="pp665scoreSupport pp654notReviewed">' + (personal === null ? 'Not reviewed' : '&nbsp;') + '</small>' +
     '<span class="score-card-chevron" aria-hidden="true">›</span></button>' +
@@ -294,11 +294,11 @@ export function pp654GamePage() {
     '</div><button class="plain pp662mine" data-654action="mine">View my reviews (' +
     mine.length +
     ')</button>' +
-    '<div id="pp654friendActivity"></div><h3>Community Reviews</h3><div class="pp64tabs pp654reviewTabs">' +
+    '<div id="pp654friendActivity"></div><h3>Community Reviews</h3><div class="pp64tabs pp654reviewTabs" role="tablist" aria-label="Community reviews">' +
     [['Friends', 'Friends'], ['Global', 'All Reviews']]
       .map(
         (t) =>
-          '<button data-654tab="' +
+          '<button type="button" role="tab" aria-selected="' + (t[0] === navigation.pp654Tab) + '" data-654tab="' +
           t[0] +
           '" class="' +
           (t[0] === navigation.pp654Tab ? 'chosen' : '') +

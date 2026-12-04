@@ -1,6 +1,12 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.39', 'Game Page and Play Activity Polish', [
+    'Keep Play Activity status headings compact while preserving their expandable game grids.',
+    'Give game details, score cards, and actions clearer theme-consistent contrast.',
+    'Keep empty personal and community scores visually consistent.',
+    'Switch Community Reviews without restarting their loading state or reloading reviews.',
+  ]],
   ['6.11.38', 'Play Activity and Game Page Refinements', [
     'Browse Play Activity games in compact status carousels that expand into cover grids, with personal status and history controls preserved.',
     'Use matching Activity navigation in personal and public profiles, with public activity opening first.',

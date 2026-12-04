@@ -727,8 +727,6 @@ html:not([data-theme='light']) .pp64status strong {
 .pp64categoryHeading > .pp64mark { width: 18px; height: 18px; flex: none; }
 .pp64categoryHeading > span:nth-of-type(2) { font-size: 13px; font-weight: 700; white-space: nowrap; }
 .pp64categoryHeading small { color: var(--pp631muted, #888); font-size: 11px; }
-.pp64categoryChevron { margin-left: auto; font-size: 19px; line-height: 1; transition: transform .22s ease; }
-.pp64categoryHeading[aria-expanded="true"] .pp64categoryChevron { transform: rotate(180deg); }
 .pp64categoryPanel { max-height: 120px; overflow: hidden; transition: max-height .28s ease, opacity .22s ease; opacity: 1; }
 .pp64categoryPanel.expanded { max-height: 10000px; }
 .pp64categoryTiles {
