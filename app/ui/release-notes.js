@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.31', 'Game Box Back View', [
+            'Turn the case around to see the neutral back panel instead of a mirrored front cover.',
+        ]],
     ['6.11.30', 'Game Box Viewer Controls', [
             'Use Front, Back, and Exit while browsing without signing in.',
         ]],

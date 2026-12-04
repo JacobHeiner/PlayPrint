@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.30 Game Box Viewer Controls
+## Current release: V6.11.31 Game Box Back View
+
+- Remove the parent filter that flattened the viewer's 3D transform stack. A regular box shadow retains depth without exposing the front cover as a mirrored back.
+
+## Previous release: V6.11.30 Game Box Viewer Controls
 
 - Allow guests to use the viewer's Front, Back, and Exit controls. The auth screen's guest click guard now exempts the read-only case viewer actions.
 
