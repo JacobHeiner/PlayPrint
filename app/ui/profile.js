@@ -26,6 +26,8 @@ import { favoriteView } from './favorites.js';
 import { appearance, preferencesPanel, themeAccent } from './settings.js';
 import { profileCounters, render, sectionPage } from './shell.js';
 import { v624tipSetting, v625weightSetting, v6Rank, v6Shelf } from './tier-lists.js';
+import { achievementPageMarkup, attachAchievementActions, avatarProgressMarkup, ensureOwnAchievementState, levelIndicatorMarkup } from './achievements.js';
+import { getCachedAchievementState } from '../services/achievement-store.js';
 export function pp64profile() {
     return readPref('playprint.profile64', {
         name: readPref('playprint.profileName', session.defaultName || 'Your profile'),
@@ -559,6 +561,8 @@ function pp64click(e) {
 export function profilePage() {
     if (navigation.page === 'publicprofile')
         return community.publicProfile?.() || '';
+    if (navigation.page === 'profile' || (navigation.page === 'section' && navigation.section === 'Achievements'))
+        ensureOwnAchievementState();
     if (navigation.page === 'section')
         return sectionPage(navigation.section, navigation.section === 'Settings'
             ? appearance() +
@@ -581,7 +585,9 @@ export function profilePage() {
                                 ? pp64activity()
                                 : navigation.section === 'Backlog'
                                     ? pp654BacklogPage()
-                                    : '<p class="muted">Reserved for the next integration phase.</p>');
+                                    : navigation.section === 'Achievements'
+                                        ? achievementPageMarkup(getCachedAchievementState())
+                                        : '<p class="muted">Reserved for the next integration phase.</p>');
     if (navigation.page === 'home')
         return pp64home();
     if (navigation.page === 'browse')
@@ -592,7 +598,9 @@ export function profilePage() {
         return pp656Expanded();
     if (navigation.page !== 'profile')
         return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
-    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton" data-64="profile" aria-label="Edit profile">${pp64avatar(pp64profile())}</button><div class="pp64profileIdentity"><h2>${esc(pp64profile().name)}</h2><div class="pp643bio">${esc(pp64profile().bio || '')}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', 'Achievements'].map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div>${favoriteView()}</div>`;
+    const progression = getCachedAchievementState();
+    const xp = session.uid ? progression?.lifetimeXP : undefined;
+    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2>${levelIndicatorMarkup(xp)}</div><div class="pp643bio">${esc(pp64profile().bio || '')}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', 'Achievements'].map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div>${favoriteView()}</div>`;
 }
 export function observeProfileStatus() {
     pp688Animations = new Map();
@@ -608,6 +616,7 @@ export function observeProfileStatus() {
 }
 export function attachProfileHandlers() {
     document.addEventListener('click', pp64click, true);
+    attachAchievementActions(render);
     document.addEventListener('click', event => {
         if (!event.target.closest('[data-privacy-info]'))
             return;

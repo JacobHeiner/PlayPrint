@@ -5,6 +5,8 @@ export interface EarnedAchievement {
   earnedAt: number;
   tiers: number[];
   legacy: boolean;
+  /** Present only on records approved by a future trusted legacy-award path. */
+  verifiedAt?: number;
 }
 
 export interface AchievementMigrationState {

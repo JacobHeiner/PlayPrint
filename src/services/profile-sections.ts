@@ -1,5 +1,7 @@
 import type { Firestore, FirestoreApi } from './firebase-types.js';
 import { errorCode } from './firebase-types.js';
+import { emptyAchievementState, type AchievementAccountState } from '../domain/achievement-engine.js';
+import { buildPublicAchievementSnapshot } from '../domain/achievement-presentation.js';
 
 export const backlogKey = 'playprint.backlog.v1';
 export const profileSections = {
@@ -75,7 +77,7 @@ export async function sectionAudience(fs: FirestoreApi, db: Firestore, uid: stri
 export async function readSharedSection(fs: FirestoreApi, db: Firestore, uid: string, name: ProfileSection) {
   try {
     const snapshot = await fs.getDocFromServer(section(fs, db, uid, name));
-    return snapshot.exists() ? { status: 'available' as const, content: snapshot.data().content as { games?: unknown; lists?: unknown } } : null;
+    return snapshot.exists() ? { status: 'available' as const, content: snapshot.data().content as { games?: unknown; lists?: unknown; progression?: unknown } } : null;
   } catch (error) {
     if (errorCode(error) === 'permission-denied') return { status: 'restricted' as const };
     throw error;
@@ -94,7 +96,11 @@ export async function syncProfileSection(fs: FirestoreApi, db: Firestore, uid: s
       }
       return;
     }
-    const content = name === 'statistics' || name === 'achievements' ? {} : await (async () => {
+    const content = name === 'statistics' ? {} : name === 'achievements' ? await (async () => {
+      const source = await transaction.get(fs.doc(db, 'apps', 'playprint', 'users', uid, 'achievementState', 'summary'));
+      const state = source.exists() ? source.data() as unknown as AchievementAccountState : emptyAchievementState();
+      return { progression: buildPublicAchievementSnapshot(state) };
+    })() : await (async () => {
       const source = await transaction.get(fs.doc(db, 'apps', 'playprint', 'users', uid, 'preferences', profileSections[name].key));
       const value: unknown = JSON.parse(source.data()?.value ?? '[]');
       return name === 'backlog' ? { games: gameIds(value) } : { lists: sharedLists(name, value) };

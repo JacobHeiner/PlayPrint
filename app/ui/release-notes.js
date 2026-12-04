@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.41', 'Player Progress and Achievements', [
+            'View player levels and collected achievements from profiles, with progress toward the next milestone.',
+        ]],
     ['6.11.40', 'Account Progress Sync', [
             'Keep personal account progress consistent when switching between devices.',
         ]],

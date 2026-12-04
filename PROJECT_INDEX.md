@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.11.40 Account Progress Sync
+## Current release: V6.11.41 Player Progress and Achievements
+
+- Profile avatars show an XP progress arc and level label. The Achievements page presents level progress, collection counts, filters, earned tiers, hidden placeholders, and milestone progress for visible achievements.
+- Public profile progression and collections use the existing Achievements visibility setting and a filtered shared snapshot. Unavailable rarity data remains hidden. Achievement UI uses approved source artwork and does not add metallic effects or celebration playback.
+- `ACHIEVEMENT_SPEC.md` records the approved Phase 2 presentation and privacy decisions. Community rarity and verified legacy ownership remain unavailable without trusted data; Phase 1 metadata and qualification limitations remain.
+
+## Previous release: V6.11.40 Account Progress Sync
 
 - Personal account progress is stored under the signed-in user's private Firestore path and synchronized across devices. The achievement collection and celebration UI remain concealed until their later phases.
 - `ACHIEVEMENT_SPEC.md` is the approved achievement source of truth. Phase 1 adds the catalog, personal activity evaluator, transactionally deduplicated XP and ownership, centralized unlimited level calculations, collection bonuses, resumable retroactive migration, and persistent grouped celebration records.

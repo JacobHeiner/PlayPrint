@@ -19,6 +19,7 @@ import { navigateBrowserBack, render } from './shell.js';
 import { v6cover, v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
+import { avatarProgressMarkup, getAchievementProgression, publicAchievementCollectionMarkup, levelIndicatorMarkup } from './achievements.js';
 
 let pp689State: {
   id: string;
@@ -125,7 +126,7 @@ function pp689LoadShared(state: NonNullable<typeof pp689State>, name: ProfileSec
   state.sharedLoading.add(name);
   state.sharedErrors.delete(name);
   if (pp689State === state && navigation.page === 'publicprofile' &&
-      pp689Section === (name === 'tierLists' ? 'Rankings' : profileSections[name].label)) render();
+      (pp689Section === (name === 'tierLists' ? 'Rankings' : profileSections[name].label) || (!pp689Section && name === 'achievements'))) render();
   const request = readSharedSection(fs, db, state.id, name).then(value => {
     state.sharedBySection![name] = value;
     state.shared = value;
@@ -138,7 +139,7 @@ function pp689LoadShared(state: NonNullable<typeof pp689State>, name: ProfileSec
     state.sharedLoading!.delete(name);
     delete state.sharedRequests![name];
     if (pp689State === state && navigation.page === 'publicprofile' &&
-        pp689Section === (name === 'tierLists' ? 'Rankings' : profileSections[name].label)) render();
+        (pp689Section === (name === 'tierLists' ? 'Rankings' : profileSections[name].label) || (!pp689Section && name === 'achievements'))) render();
   });
   state.sharedRequests[name] = request;
   return request;
@@ -329,7 +330,13 @@ function pp689Page() {
         body = `<div class="pp689ActivityView">${pp689ActivityTabs()}<div class="pp689ActivityContent">${content}</div></div>`;
       }
     } else if (pp689Section === 'Achievements') {
-      body = friendsOnlyMessage('achievements') || '<p class="muted">Achievements are not available yet.</p>';
+      const shared = s.sharedBySection?.achievements;
+      body = friendsOnlyMessage('achievements') || (s.sharedLoading?.has('achievements')
+        ? pp689Loading('achievements')
+        : s.sharedErrors?.has('achievements')
+          ? '<p class="muted">Unable to load achievements right now. ' + pp689Retry('Achievements') + '</p>'
+          : publicAchievementCollectionMarkup(id, shared?.status === 'available'
+            ? getAchievementProgression(shared.content.progression) : null));
     }
     return (
       '<div class="profileview"><div class="sectionhead">' +
@@ -353,8 +360,12 @@ function pp689Page() {
   const statusCard = currentStatus ? `<button class="pp64status" data-656game="${esc(currentStatus.gameId)}" data-name="${esc(currentStatus.name)}">${pp64mark(currentStatus.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(currentStatus, true) || 'Currently playing')}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(currentStatus.gameId, currentStatus.name)}</strong></span></span></button>` : '';
   const statusLoading = s.statusPreviewLoading ? '<p class="muted">Loading Currently Playing…</p>' : '';
   const statusFailure = s.statusPreviewError ? `<p class="muted">Currently Playing is unavailable. ${pp689Retry('Current Play')}</p>` : '';
+  const achievementShared = s.sharedBySection?.achievements;
+  const achievementProgression = pp689CanViewState(s, 'achievements') && achievementShared?.status === 'available'
+    ? getAchievementProgression(achievementShared.content.progression) : null;
+  const lifetimeXP = achievementProgression?.lifetimeXP;
   return '<div class="profileview pp689public">' + back +
-    '<div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton" data-689photo aria-label="View profile picture">' + pp651Avatar(v) + '</button><div style="flex:1;min-width:0"><h2 style="font-size:22px">' + esc(v.displayName || 'Player') + '</h2><div class="pp643bio">' + esc(v.bio || '') + '</div></div>' + follow + '</div>' +
+    '<div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton ppAchievementAvatarButton" data-689photo aria-label="View profile picture">' + avatarProgressMarkup(pp651Avatar(v), lifetimeXP) + '</button><div class="pp64profileIdentity" style="flex:1;min-width:0"><div class="ppAchievementProfileName"><h2 style="font-size:22px">' + esc(v.displayName || 'Player') + '</h2>' + levelIndicatorMarkup(lifetimeXP) + '</div><div class="pp643bio">' + esc(v.bio || '') + '</div></div>' + follow + '</div>' +
     statusCard + statusLoading + statusFailure +
     '<div class="profileCounters"><div class="profileCounter" role="button" tabindex="0" data-689section="Reviews"><strong>' +
     esc(v.reviewCount || 0) + '</strong><span>Reviews</span></div>' +
@@ -416,6 +427,7 @@ export async function pp651Open(id: string, refresh = false) {
     ];
     state.error = undefined;
     if (pp689CanViewState(state, 'activity')) void pp689LoadStatusPreview(state).catch(() => {});
+    if (pp689CanViewState(state, 'achievements')) void pp689LoadShared(state, 'achievements').catch(() => {});
     if (navigation.page === 'publicprofile') render();
   } catch {
     if (seq === pp689Epoch && pp689State === state) {
@@ -469,6 +481,7 @@ function pp689LoadSection(state: NonNullable<typeof pp689State>, section: string
     if (pp689CanViewState(state, 'reviews')) jobs.push(pp689LoadPosts(state, 'review'));
   }
   if (section === 'Play Activity' && pp689CanViewState(state, 'activity')) jobs.push(pp689LoadPosts(state, 'status'));
+  if (section === 'Achievements' && pp689CanViewState(state, 'achievements')) jobs.push(pp689LoadShared(state, 'achievements'));
   if (section === 'Statistics') {
     if (pp689CanViewState(state, 'reviews')) jobs.push(pp689LoadPosts(state, 'review'));
     if (pp689CanViewState(state, 'activity')) jobs.push(pp689LoadPosts(state, 'status'));

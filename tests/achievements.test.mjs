@@ -18,6 +18,12 @@ import {
   xpForNextLevel,
 } from '../app/domain/achievement-progression.js';
 import {
+  avatarRingGeometry,
+  buildAchievementCards,
+  buildPublicAchievementSnapshot,
+  earnedNonlegacyFamilyCount,
+} from '../app/domain/achievement-presentation.js';
+import {
   initializeAchievementStore,
   acknowledgeAchievementCelebration,
   flushAchievementOutbox,
@@ -26,6 +32,7 @@ import {
   runAchievementMigration,
 } from '../app/services/achievement-store.js';
 import { achievementSignalsForPreferenceChange } from '../app/domain/achievement-activity.js';
+import { syncProfileSection } from '../app/services/profile-sections.js';
 
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 const localValues = new Map();
@@ -82,6 +89,96 @@ test('approved unlimited level formula preserves carryover and the first review 
   assert.equal(playerLevelProgress(150).xpTowardNextLevel, 0);
   assert.equal(playerLevelProgress(totalXPForLevel(100)).level, 100);
   assert.equal(playerLevelProgress(totalXPForLevel(101) - 1).level, 100);
+});
+
+test('profile ring uses one continuous clockwise arc for zero through full progress', () => {
+  const track = avatarRingGeometry(0);
+  assert.equal(track.fillLength, 0);
+  assert.ok(Math.abs(track.visibleArc / track.circumference - 5 / 6) < 1e-12);
+  assert.equal(track.rotationDegrees, 120);
+  for (const percent of [25, 50, 75, 100]) {
+    const ring = avatarRingGeometry(percent);
+    assert.ok(Math.abs(ring.fillLength / ring.visibleArc - percent / 100) < 1e-12);
+    assert.ok(Math.abs(ring.remainingLength + ring.fillLength - ring.circumference) < 1e-12);
+  }
+  assert.equal(avatarRingGeometry(-50).fillLength, 0);
+  assert.equal(avatarRingGeometry(150).fillLength, track.visibleArc);
+});
+
+test('collection filters preserve every earned tier and hide undiscovered hidden and super secret details', () => {
+  let state = emptyAchievementState();
+  state = reduceAchievementActivity(state, {
+    id: 'review-progress', occurredAt: 100,
+    progress: { 'achievement-1': 18 }, baseRewards: 50,
+  }).state;
+  state = reduceAchievementActivity(state, {
+    id: 'perfect-review', occurredAt: 200, unlock: ['achievement-21'],
+  }).state;
+  const inProgress = buildAchievementCards(state, 'inProgress');
+  const critic = inProgress.find(card => card.achievementId === 'achievement-1');
+  assert.equal(critic.requirement, 'Review 25 unique games');
+  assert.equal(critic.progress, 18);
+  assert.equal(critic.target, 25);
+  assert.equal(critic.remaining, 7);
+  assert.equal(critic.xp, 250);
+  assert.equal(critic.artworkPath, 'assets/achievements/001.png');
+
+  const completed = buildAchievementCards(state, 'completed');
+  assert.deepEqual(completed.filter(card => card.achievementId === 'achievement-1').map(card => card.tier), [1, 2, 3]);
+  const flawless = completed.find(card => card.achievementId === 'achievement-21');
+  assert.equal(flawless.name, 'Flawless');
+  assert.equal(flawless.xp, undefined);
+  const all = buildAchievementCards(state, 'all');
+  assert.ok(all.some(card => card.kind === 'hiddenPlaceholder'));
+  assert.equal(all.some(card => card.achievementId === 'achievement-20'), false);
+  assert.equal(all.some(card => card.achievementId === 'achievement-63'), false);
+  assert.equal(earnedNonlegacyFamilyCount(state), 2);
+});
+
+test('public progression snapshots omit hidden progress and unverified legacy claims', () => {
+  const state = emptyAchievementState();
+  state.lifetimeXP = 500;
+  state.progress['achievement-1'] = 4;
+  state.progress['achievement-21'] = 1;
+  state.earned['achievement-21'] = { earnedAt: 20, tiers: [], legacy: false };
+  state.earned['achievement-64'] = { earnedAt: 10, tiers: [], legacy: true };
+  const snapshot = buildPublicAchievementSnapshot(state);
+  assert.equal(snapshot.lifetimeXP, 500);
+  assert.equal(snapshot.progress['achievement-1'], 4);
+  assert.equal(snapshot.progress['achievement-21'], undefined);
+  assert.ok(snapshot.earned['achievement-21']);
+  assert.equal(snapshot.earned['achievement-64'], undefined);
+  assert.equal(Object.hasOwn(snapshot, 'rarity'), false);
+
+  state.earned['achievement-64'].verifiedAt = 30;
+  assert.equal(buildPublicAchievementSnapshot(state).earned['achievement-64'].legacy, true);
+});
+
+test('public achievement sharing follows existing section visibility and projects only approved fields', async () => {
+  const values = new Map();
+  const stateRef = 'apps/playprint/users/player-1/achievementState/summary';
+  values.set(stateRef, {
+    ...emptyAchievementState(),
+    lifetimeXP: 900,
+    progress: { 'achievement-1': 4, 'achievement-21': 1 },
+  });
+  const fs = {
+    doc: (_db, ...parts) => ({ path: parts.join('/') }),
+    runTransaction: async (_db, body) => body({
+      get: async ref => ({ exists: () => values.has(ref.path), data: () => values.get(ref.path) }),
+      set: (ref, value) => values.set(ref.path, value),
+    }),
+  };
+  await syncProfileSection(fs, {}, 'player-1', 'achievements', 'public');
+  const shared = values.get('apps/playprint/profileSections/player-1/sections/achievements');
+  assert.equal(shared.audience, 'public');
+  assert.equal(shared.content.progression.lifetimeXP, 900);
+  assert.equal(shared.content.progression.progress['achievement-1'], 4);
+  assert.equal(shared.content.progression.progress['achievement-21'], undefined);
+  assert.equal(shared.content.progression.rarity, undefined);
+
+  await syncProfileSection(fs, {}, 'player-1', 'achievements', 'private');
+  assert.equal(values.get('apps/playprint/profileSections/player-1/sections/achievements').audience, 'private');
 });
 
 test('one first review plus Critic tier awards 125 XP and tier jumps pay each reached milestone once', () => {

@@ -1,9 +1,14 @@
 import { errorCode } from './firebase-types.js';
 import { emptyAchievementState, reduceAchievementActivity, } from '../domain/achievement-engine.js';
+import { buildPublicAchievementSnapshot } from '../domain/achievement-presentation.js';
 const root = ['apps', 'playprint', 'users'];
 let context = null;
 let flushPromise = null;
 let onlineListenerAdded = false;
+let cachedState = null;
+let cachedAt = 0;
+let readPromise = null;
+const stateListeners = new Set();
 function accountKey(uid) {
     return `playprint.account.playprint-4fae8.${uid}.achievementOutbox.v1`;
 }
@@ -13,6 +18,16 @@ function safeDocumentId(value) {
 }
 function stateRef(ctx) {
     return ctx.fs.doc(ctx.db, ...root, ctx.uid, 'achievementState', 'summary');
+}
+function sharedSectionRef(ctx) {
+    return ctx.fs.doc(ctx.db, 'apps', 'playprint', 'profileSections', ctx.uid, 'sections', 'achievements');
+}
+function cacheState(ctx, state) {
+    if (context?.uid !== ctx.uid)
+        return;
+    cachedState = state;
+    cachedAt = Date.now();
+    stateListeners.forEach(listener => listener(state));
 }
 function eventRef(ctx, id) {
     return ctx.fs.doc(ctx.db, ...root, ctx.uid, 'achievementState', 'summary', 'activityEvents', safeDocumentId(id));
@@ -53,6 +68,11 @@ function isSignal(value) {
         (signal.groupId === undefined || typeof signal.groupId === 'string');
 }
 export function initializeAchievementStore(fs, db, uid) {
+    if (context?.uid !== uid) {
+        cachedState = null;
+        cachedAt = 0;
+        readPromise = null;
+    }
     context = { fs, db, uid };
     if (!onlineListenerAdded && typeof window !== 'undefined') {
         onlineListenerAdded = true;
@@ -89,12 +109,17 @@ async function commitSignal(ctx, signal) {
     const celebrationKey = signal.groupId || `${signal.id}:unlock-group`;
     const celebrationId = safeDocumentId(celebrationKey);
     const celebrationRef = ctx.fs.doc(summary, 'celebrations', celebrationId);
+    const sharedSection = sharedSectionRef(ctx);
+    let committedState = null;
     await ctx.fs.runTransaction(ctx.db, async (transaction) => {
-        const [processed, saved] = await Promise.all([transaction.get(marker), transaction.get(summary)]);
+        const [processed, saved, shared] = await Promise.all([
+            transaction.get(marker), transaction.get(summary), transaction.get(sharedSection),
+        ]);
         if (processed.exists())
             return;
         const current = saved.exists() ? saved.data() : emptyAchievementState();
         const reduction = reduceAchievementActivity(current, signal);
+        committedState = reduction.state;
         const collectionRewards = reduction.rewards.filter(reward => reward.source === 'collection');
         const needsCelebration = reduction.unlocks.length > 0 || collectionRewards.length > 0;
         const savedCelebration = needsCelebration ? await transaction.get(celebrationRef) : null;
@@ -133,7 +158,17 @@ async function commitSignal(ctx, signal) {
                 createdAt: oldCelebration.createdAt || ctx.fs.serverTimestamp(),
             });
         }
+        const sharedData = shared.exists() ? shared.data() : {};
+        if (sharedData.audience && sharedData.audience !== 'private') {
+            const content = sharedData.content && typeof sharedData.content === 'object' ? sharedData.content : {};
+            const progression = buildPublicAchievementSnapshot(reduction.state);
+            if (JSON.stringify(content.progression) !== JSON.stringify(progression)) {
+                transaction.set(sharedSection, { ...sharedData, content: { ...content, progression } });
+            }
+        }
     });
+    if (committedState)
+        cacheState(ctx, committedState);
 }
 export function flushAchievementOutbox() {
     if (flushPromise)
@@ -157,12 +192,30 @@ export function flushAchievementOutbox() {
     })().finally(() => { flushPromise = null; });
     return flushPromise;
 }
-export async function readAchievementState() {
+export function getCachedAchievementState() {
+    return cachedState;
+}
+export function isAchievementStateCacheFresh(maxAgeMs = 30000) {
+    return !!cachedState && Date.now() - cachedAt < Math.max(0, maxAgeMs);
+}
+export function subscribeAchievementState(listener) {
+    stateListeners.add(listener);
+    return () => stateListeners.delete(listener);
+}
+export async function readAchievementState(maxAgeMs = 30000) {
     const ctx = context;
     if (!ctx)
         return null;
-    const snapshot = await ctx.fs.getDocFromServer(stateRef(ctx));
-    return snapshot.exists() ? snapshot.data() : null;
+    if (cachedState && Date.now() - cachedAt < Math.max(0, maxAgeMs))
+        return cachedState;
+    if (readPromise)
+        return readPromise;
+    readPromise = ctx.fs.getDocFromServer(stateRef(ctx)).then(snapshot => {
+        const state = snapshot.exists() ? snapshot.data() : emptyAchievementState();
+        cacheState(ctx, state);
+        return state;
+    }).finally(() => { readPromise = null; });
+    return readPromise;
 }
 export async function readUnacknowledgedAchievementCelebrations(limit = 100) {
     const ctx = context;
@@ -191,11 +244,23 @@ export async function updateAchievementMigration(migration) {
     if (!ctx)
         return false;
     const summary = stateRef(ctx);
+    let updatedState = emptyAchievementState();
+    const sharedSection = sharedSectionRef(ctx);
     await ctx.fs.runTransaction(ctx.db, async (transaction) => {
-        const snapshot = await transaction.get(summary);
+        const [snapshot, shared] = await Promise.all([transaction.get(summary), transaction.get(sharedSection)]);
         const state = snapshot.exists() ? snapshot.data() : emptyAchievementState();
-        transaction.set(summary, { ...state, migration: { ...migration } });
+        updatedState = { ...state, migration: { ...migration } };
+        transaction.set(summary, updatedState);
+        const sharedData = shared.exists() ? shared.data() : {};
+        if (sharedData.audience && sharedData.audience !== 'private') {
+            const content = sharedData.content && typeof sharedData.content === 'object' ? sharedData.content : {};
+            const progression = buildPublicAchievementSnapshot(updatedState);
+            if (JSON.stringify(content.progression) !== JSON.stringify(progression)) {
+                transaction.set(sharedSection, { ...sharedData, content: { ...content, progression } });
+            }
+        }
     });
+    cacheState(ctx, updatedState);
     return true;
 }
 export async function runAchievementMigration(buildSignals) {

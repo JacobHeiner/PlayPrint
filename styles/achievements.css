@@ -1,0 +1,235 @@
+.ppAchievementAvatarButton {
+  display: inline-grid;
+  place-items: center;
+  width: 76px !important;
+  height: 76px;
+  flex: none;
+}
+.ppAchievementAvatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  flex: none;
+}
+.ppAchievementAvatar > .pp64avatar {
+  width: 64px;
+  height: 64px;
+}
+.ppAchievementRing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ppAchievementRing circle {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ppAchievementRingTrack { stroke: #8888; }
+.ppAchievementRingFill { stroke: var(--themeAccent); }
+.ppAchievementProfileName {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.ppAchievementProfileName h2 { margin: 0 !important; }
+.ppAchievementLevel {
+  display: inline-flex;
+  align-items: center;
+  min-height: 21px;
+  padding: 2px 8px;
+  border: 1px solid #8885;
+  border-radius: 999px;
+  background: #8882;
+  color: currentColor;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: .82;
+}
+
+.ppAchievementLevelCard {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin: 2px 0 18px;
+  padding: 17px;
+  border: 1px solid color-mix(in srgb, var(--themeAccent) 34%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--themeAccent) 10%, #242424);
+}
+.ppAchievementLevelIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--themeAccent) 18%, transparent);
+  color: var(--themeAccent);
+}
+.ppAchievementLevelIcon svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ppAchievementLevelInfo { flex: 1; min-width: 0; }
+.ppAchievementLevelTitle,
+.ppAchievementLevelMeta,
+.ppAchievementCardMeta,
+.ppAchievementCompletedHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ppAchievementLevelTitle { margin-bottom: 11px; }
+.ppAchievementLevelTitle h3 { margin: 2px 0 0; font-size: 21px; }
+.ppAchievementLevelTitle > strong { color: var(--themeAccent); font-size: 14px; white-space: nowrap; }
+.ppAchievementEyebrow {
+  color: currentColor;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  opacity: .62;
+}
+.ppAchievementProgress {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #8884;
+}
+.ppAchievementProgress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--themeAccent);
+  transition: width 240ms ease;
+}
+.ppAchievementLevelMeta,
+.ppAchievementCardMeta {
+  margin-top: 7px;
+  color: currentColor;
+  font-size: 11px;
+  opacity: .7;
+}
+.ppAchievementSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 2px 13px;
+  font-size: 13px;
+}
+.ppAchievementSummary span { opacity: .7; }
+.ppAchievementSummary strong { font-size: 12px; }
+.ppAchievementFilters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border: 1px solid #8883;
+  border-radius: 14px;
+  background: #8881;
+}
+.ppAchievementFilters button {
+  min-height: 37px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: .72;
+}
+.ppAchievementFilters button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--themeAccent) 18%, transparent);
+  color: var(--themeAccent);
+  opacity: 1;
+}
+.ppAchievementList { display: grid; gap: 10px; }
+.ppAchievementCard {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #8883;
+  border-radius: 16px;
+  background: #8881;
+}
+.ppAchievementArtwork {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid #8884;
+  border-radius: 14px;
+  background: #8882;
+  color: currentColor;
+  font-size: 30px;
+  font-weight: 300;
+  opacity: .96;
+}
+.ppAchievementArtwork img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ppAchievementArtwork[data-earned='false'] { color: currentColor; opacity: .66; }
+.ppAchievementCardBody { flex: 1; min-width: 0; }
+.ppAchievementCard h3 { margin: 0 0 4px; font-size: 14px; line-height: 1.25; }
+.ppAchievementCard p { margin: 0 0 8px; font-size: 12px; line-height: 1.4; opacity: .72; }
+.ppAchievementReward { display: inline-block; margin: 0 0 8px; color: var(--themeAccent); font-size: 12px; }
+.ppAchievementCardMeta { margin-top: 5px; }
+.ppAchievementCompletedHead { justify-content: flex-start; }
+.ppAchievementCheck {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--themeAccent) 18%, transparent);
+  color: var(--themeAccent);
+  font-size: 12px;
+  font-weight: 800;
+}
+.ppAchievementTier,
+.ppAchievementRarity { display: inline-block; margin-top: 2px; font-size: 10px; opacity: .68; }
+.ppAchievementTier { margin-right: 9px; }
+.ppAchievementEmpty { margin: 12px 4px; text-align: center; font-size: 13px; opacity: .68; }
+
+html[data-theme='light'] .ppAchievementLevelCard {
+  background: color-mix(in srgb, var(--themeAccent) 8%, #fff);
+}
+html[data-theme='light'] .ppAchievementCard,
+html[data-theme='light'] .ppAchievementFilters { background: #7771; }
+html[data-theme='light'] .ppAchievementArtwork { background: #fff; }
+html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
+
+@media (max-width: 420px) {
+  .ppAchievementLevelCard { gap: 11px; padding: 13px; }
+  .ppAchievementLevelIcon { width: 46px; height: 46px; border-radius: 13px; }
+  .ppAchievementLevelTitle h3 { font-size: 19px; }
+  .ppAchievementLevelTitle > strong { font-size: 12px; }
+  .ppAchievementCard { gap: 10px; padding: 10px; }
+  .ppAchievementArtwork { width: 58px; height: 58px; }
+  .ppAchievementCardMeta { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ppAchievementProgress > span { transition: none; }
+}
