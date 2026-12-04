@@ -26,7 +26,7 @@ import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
 import { appearance, preferencesPanel, themeAccent } from './settings.js';
-import { ppDrawBrand, profileCounters, render, sectionPage } from './shell.js';
+import { profileCounters, render, sectionPage } from './shell.js';
 import { v624tipSetting, v625weightSetting, v6Rank, v6Shelf } from './tier-lists.js';
 
 export function pp64profile(): PlayerProfile {
@@ -147,6 +147,46 @@ function ppProfileImage(src: string) {
   });
 }
 
+function ppProfileAsset(path: string) {
+  return new Promise<HTMLImageElement | null>(resolve => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = new URL(path, document.baseURI).href;
+    setTimeout(() => resolve(null), 2500);
+  });
+}
+
+function ppProfileLogoPart(image: HTMLImageElement, color: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth || image.width;
+  canvas.height = image.naturalHeight || image.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function ppQrInk(hex: string) {
+  const rgb = hex.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i);
+  if (!rgb) return '#101010';
+  const original = rgb.slice(1).map(value => parseInt(value, 16));
+  const luminance = (values: number[]) => values.map(value => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  let amount = 0;
+  let color = original;
+  while ((1.05 / (luminance(color) + 0.05)) < 7 && amount < 1) {
+    amount += 0.05;
+    color = original.map(channel => Math.round(channel * (1 - amount)));
+  }
+  return '#' + color.map(channel => channel.toString(16).padStart(2, '0')).join('');
+}
+
 async function ppProfileCard(uid: string) {
   const profile = pp64profile();
   let statsPublic = false, achievementsPublic = false;
@@ -182,19 +222,47 @@ async function ppProfileCard(uid: string) {
   ctx.beginPath();
   ctx.roundRect(24, 24, 1152, 1152, 42);
   ctx.fill();
-  await ppDrawBrand(ctx, 1200, 55, 1.05, ppProfileImage);
+  ctx.strokeStyle = accent;
+  ctx.globalAlpha = 0.58;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(25, 25, 1150, 1150, 41);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 
-  const qrBlob = new Blob([profileQrSvg(ppProfileLink(uid))], { type: 'image/svg+xml' });
+  const [symbol, play, print] = await Promise.all([
+    ppProfileAsset('./assets/playprint-symbol.png'),
+    ppProfileAsset('./assets/playprint-word-play.png'),
+    ppProfileAsset('./assets/playprint-word-print.png'),
+  ]);
+  if (symbol && play && print) {
+    const logo = [
+      { image: ppProfileLogoPart(symbol, accent), width: 30, height: 39 },
+      { image: ppProfileLogoPart(play, ink), width: 78, height: 37 },
+      { image: ppProfileLogoPart(print, accent), width: 94, height: 34 },
+    ];
+    let x = (1200 - (logo.reduce((sum, part) => sum + part.width, 0) + 12)) / 2;
+    for (const part of logo) {
+      ctx.drawImage(part.image, x, 48 + (39 - part.height) / 2, part.width, part.height);
+      x += part.width + 6;
+    }
+  }
+
+  const qrBlob = new Blob([profileQrSvg(ppProfileLink(uid), ppQrInk(accent))], { type: 'image/svg+xml' });
   const qrUrl = URL.createObjectURL(qrBlob);
   try {
     const qrImage = new Image();
     qrImage.src = qrUrl;
     await qrImage.decode();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(600, 465, 348, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.roundRect(325, 142, 550, 550, 34);
+    ctx.arc(600, 465, 341, 0, Math.PI * 2);
     ctx.fill();
-    ctx.drawImage(qrImage, 350, 167, 500, 500);
+    ctx.drawImage(qrImage, 365, 230, 470, 470);
   } finally {
     URL.revokeObjectURL(qrUrl);
   }
@@ -202,22 +270,22 @@ async function ppProfileCard(uid: string) {
   const avatar = await ppProfileImage(profile.image || '');
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(600, 417, 80, 0, Math.PI * 2);
+  ctx.arc(600, 465, 75, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.beginPath();
-  ctx.arc(600, 417, 68, 0, Math.PI * 2);
+  ctx.arc(600, 465, 63, 0, Math.PI * 2);
   ctx.clip();
-  if (avatar) ctx.drawImage(avatar, 532, 349, 136, 136);
+  if (avatar) ctx.drawImage(avatar, 537, 402, 126, 126);
   else {
     const avatarColor = /^#[0-9a-f]{6}$/i.test(profile.color) ? profile.color : accent;
     ctx.fillStyle = avatarColor;
-    ctx.fillRect(532, 349, 136, 136);
+    ctx.fillRect(537, 402, 126, 126);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 72px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText((profile.name || 'P').trim().charAt(0).toUpperCase(), 600, 417);
+    ctx.fillText((profile.name || 'P').trim().charAt(0).toUpperCase(), 600, 465);
   }
   ctx.restore();
   ctx.textAlign = 'center';
@@ -230,25 +298,25 @@ async function ppProfileCard(uid: string) {
     nameSize -= 2;
     ctx.font = `700 ${nameSize}px system-ui, sans-serif`;
   }
-  ctx.fillText(name, 600, 782, 1020);
+  ctx.fillText(name, 600, 850, 1020);
   const username = '@' + name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 32);
   ctx.fillStyle = muted;
   ctx.font = '500 32px system-ui, sans-serif';
-  ctx.fillText(username, 600, 832, 1000);
+  ctx.fillText(username, 600, 892, 1000);
   ctx.strokeStyle = light ? '#00000018' : '#ffffff20';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(88, 875);
-  ctx.lineTo(1112, 875);
+  ctx.moveTo(88, 928);
+  ctx.lineTo(1112, 928);
   ctx.stroke();
   stats.forEach((stat, index) => {
     const x = 210 + index * 390;
     ctx.fillStyle = accent;
     ctx.font = stat.value.length > 8 ? '700 36px system-ui, sans-serif' : '700 48px system-ui, sans-serif';
-    ctx.fillText(stat.value, x, 958, 330);
+    ctx.fillText(stat.value, x, 1000, 330);
     ctx.fillStyle = muted;
     ctx.font = '500 25px system-ui, sans-serif';
-    ctx.fillText(stat.label, x, 1008, 340);
+    ctx.fillText(stat.label, x, 1042, 340);
   });
   return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not create the profile card image.')), 'image/png'));
 }

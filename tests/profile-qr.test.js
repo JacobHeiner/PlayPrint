@@ -19,7 +19,7 @@ test('profile QR SVG preserves the full high-correction matrix and four-module q
   const qr = qrcode(0, 'H');
   qr.addData(url, 'Byte');
   qr.make();
-  const svg = profileQrSvg(url);
+  const svg = profileQrSvg(url, '#245c45');
   const size = qr.getModuleCount() + 8;
   assert.match(svg, new RegExp(`viewBox="0 0 ${size} ${size}"`));
   assert.match(svg, /fill="#fff"/);
@@ -42,7 +42,9 @@ test('profile QR SVG preserves the full high-correction matrix and four-module q
         if ((dx - cx) ** 2 + (dy - cy) ** 2 > radius ** 2) continue;
       }
       const pixel = ((top + y) * size * scale + left + x) * 4;
-      pixels[pixel] = pixels[pixel + 1] = pixels[pixel + 2] = 16;
+      pixels[pixel] = 36;
+      pixels[pixel + 1] = 92;
+      pixels[pixel + 2] = 69;
     }
   }
   const logoRadius = Math.round(size * 0.16 * scale), center = Math.floor(size * scale / 2);
@@ -53,4 +55,17 @@ test('profile QR SVG preserves the full high-correction matrix and four-module q
   }
   assert.equal(jsQR(pixels, size * scale, size * scale)?.data, url,
     'the rounded high-correction QR remains decodable with the profile image center');
+});
+
+test('profile QR supports a theme-derived dark ink without changing its encoded matrix', () => {
+  const url = profileLink('stable_UID-123');
+  const svg = profileQrSvg(url, '#245c45');
+  const qr = qrcode(0, 'H');
+  qr.addData(url, 'Byte');
+  qr.make();
+  assert.match(svg, /<g fill="#245c45">/);
+  assert.equal((svg.match(/<rect x=/g) || []).length,
+    Array.from({ length: qr.getModuleCount() }, (_, row) =>
+      Array.from({ length: qr.getModuleCount() }, (_, col) => qr.isDark(row, col)).filter(Boolean).length,
+    ).reduce((sum, count) => sum + count, 0));
 });

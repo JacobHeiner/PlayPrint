@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.36', 'Profile Sharing Visual Polish', [
+            'Refine the profile header controls and create a themed, circular QR profile card with official PlayPrint branding.',
+            'Keep the card preview, shared image, and downloaded PNG visually consistent.',
+        ]],
     ['6.11.35', 'Shareable Profile Cards', [
             'Create a themed profile card with a scannable QR code, profile details, and sharing and download options.',
             'Open a shared profile link directly in PlayPrint, with existing profile visibility settings still in effect.',

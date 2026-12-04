@@ -530,7 +530,10 @@ html:not([data-theme='light']) .pp64status strong {
   max-width: 100%;
 }
 .pp64profileHeader {
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  width: 100%;
+  justify-content: initial;
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
@@ -565,10 +568,10 @@ html:not([data-theme='light']) .pp64status strong {
   margin-left: auto;
 }
 .ppProfileTools .gear {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   margin: 0;
-  padding: 8px;
+  padding: 7px;
   justify-content: center;
   border-radius: 10px;
   transition: transform 160ms ease, background-color 160ms ease;
@@ -629,11 +632,11 @@ html:not([data-theme='light']) .pp64status strong {
   object-fit: contain;
 }
 .ppCardActions {
-  width: min(100%, 240px);
+  width: min(100%, 210px);
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 10px;
 }
 .ppCardActions button {
   aspect-ratio: 1;
@@ -641,7 +644,7 @@ html:not([data-theme='light']) .pp64status strong {
   place-items: center;
   padding: 0;
   border: 1px solid #8885;
-  border-radius: 14px;
+  border-radius: 12px;
   background: transparent;
   transition: transform 160ms ease, background-color 160ms ease;
 }
@@ -657,8 +660,9 @@ html:not([data-theme='light']) .pp64status strong {
 }
 @media (max-width: 360px) {
   .pp64profileHeader { gap: 9px; }
-  .ppProfileTools .gear { width: 36px; height: 36px; padding: 7px; }
+  .ppProfileTools .gear { width: 34px; height: 34px; padding: 6px; }
 }
+.profileview > .pp64profileHeader > .ppProfileTools { justify-self: end; }
 .profileview > .row:has(.pp64avatarButton) > div {
   flex: 1;
   min-width: 0;
