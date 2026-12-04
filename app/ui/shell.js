@@ -435,7 +435,7 @@ export function profileCounters() {
         .join('')}</div>`;
 }
 export function sectionPage(n, content) {
-    return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-profileback aria-label="Back to profile">${ico('Back')}</button><h2>${esc(n === 'Playprint' ? 'My PlayPrint' : n)}</h2></div>${content}</div>`;
+    return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-profileback aria-label="Back to profile">${ico('Back')}</button><h2>${esc(n === 'Playprint' ? 'My PlayPrint' : n)}</h2>${n === 'Playprint' ? '<button type="button" class="pp63infoButton" data-pp63info aria-label="What is my PlayPrint?">i</button>' : ''}</div>${content}</div>`;
 }
 export function ppMissing(save) {
     let keys = ppMissingKeys();

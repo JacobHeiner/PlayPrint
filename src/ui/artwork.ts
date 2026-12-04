@@ -44,7 +44,11 @@ export function pp63Stage(n: number) {
 }
 
 export function pp63Page() {
-  return `<div class="pp63"><div class="pp63art"><canvas width="720" height="720" aria-label="Your mathematical gaming artwork"></canvas><div class="pp63caption"><strong data-pp63stage></strong><span data-pp63count></span></div></div><p data-pp63empty class="muted" hidden>Complete your first review to begin your PlayPrint.</p><button class="pp631share pp633share" data-pp63="share">${pp633Icon('share')}Share</button><div class="pp63controls"><h3>PlayPrint Evolution</h3><div class="pp63row"><button data-pp63="play" aria-label="Play evolution">${pp633Icon('play')}</button><input data-pp63range type="range" min="0" max="${reviewLibrary.library.length}" value="${reviewLibrary.library.length}" aria-label="Review history timeline"></div><div class="pp63row"><small>First review</small><small>Present day</small></div><div class="pp63row"><button data-pp63="restart">${pp633Icon('restart')} Restart</button><label>Speed <select data-pp63speed><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><div class="pp63milestones">${pp63Stages.map(([n, name]) => `<button data-pp63jump="${n}" ${n > reviewLibrary.library.length ? 'disabled' : ''}>${n.toLocaleString()}<small>${name}</small></button>`).join('')}</div><p class="muted" data-pp63next></p></div></div>`;
+  const count = reviewLibrary.library.length;
+  const completed = pp63Stages.filter(([n]) => n <= count);
+  const next = pp63Stages.find(([n]) => n > count);
+  const future = next ? pp63Stages.filter(([n]) => n > next[0]) : [];
+  return `<div class="pp63"><div class="pp63art"><canvas width="720" height="720" aria-label="Your mathematical gaming artwork"></canvas><div class="pp63caption"><strong data-pp63stage></strong><span data-pp63count></span></div></div><p data-pp63empty class="muted" hidden>Complete your first review to begin your PlayPrint.</p><div class="pp63actionrow"><span class="pp63actionSpacer" aria-hidden="true"></span><button class="pp63playButton" data-pp63="play" aria-label="Play evolution" ${count ? '' : 'disabled'}>${pp633Icon('play')}<span>Play evolution</span></button><button class="pp633share pp63shareButton" data-pp63="share" aria-label="Share your PlayPrint">${pp633Icon('share')}</button><label class="pp63speedControl" hidden aria-label="Playback speed"><span class="sr-only">Playback speed</span><select data-pp63speed aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><section class="pp63progress"><h3>Evolution milestones</h3>${completed.length ? `<div class="pp63completed"><button type="button" class="pp63completedToggle" data-pp63="completed" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg><span>${completed.length} completed ${completed.length === 1 ? 'milestone' : 'milestones'}</span></button><div class="pp63completedPanel"><div class="pp63completedInner">${completed.map(([n, name]) => `<button type="button" class="pp63milestoneDone" data-pp63jump="${n}" data-pp63milestone="${name}"><span>${name}</span><span class="pp63milestoneCount">${n.toLocaleString()} reviews</span><span class="pp63check" aria-label="Completed">✓</span></button>`).join('')}</div></div></div>` : ''}${next ? `<article class="pp63nextCard"><div class="pp63nextEyebrow">NEXT FORMATION</div><div class="pp63nextHeading"><strong>${next[1]}</strong><div class="pp63remaining"><b>${Math.max(0, next[0] - count).toLocaleString()}</b><span>reviews remaining</span></div></div><div class="pp63nextTrack" role="progressbar" aria-label="Progress toward ${next[1]}" aria-valuemin="0" aria-valuemax="${next[0]}" aria-valuenow="${count}"><span style="width:${Math.min(100, count / next[0] * 100)}%"></span></div><div class="pp63nextLabels"><span>${count.toLocaleString()}</span><span>${next[0].toLocaleString()}</span></div></article>` : `<article class="pp63nextCard pp63completeCard"><div class="pp63nextEyebrow">ALL FORMATIONS UNLOCKED</div><div class="pp63nextHeading"><strong>Legacy</strong><span class="pp63legacyText">Your PlayPrint continues to evolve with every review.</span></div></article>`}${future.length ? `<div class="pp63future">${future.map(([n, name]) => `<div class="pp63futureRow"><div class="pp63futureTitle"><span>${name}</span><span>${n.toLocaleString()} reviews</span>${pp633Icon('lock')}</div><div class="pp63futureTrack" role="progressbar" aria-label="Progress toward ${name}" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${count}"><span style="width:${Math.min(100, count / n * 100)}%"></span></div></div>`).join('')}</div>` : ''}</section></div>`;
 }
 
 type ArtworkModel = ReturnType<typeof pp63Model>;
@@ -204,7 +208,6 @@ function pp63Mount() {
     dna = pp63DNA(),
     canvas = el.querySelector('canvas'),
     ctx = canvas!.getContext('2d'),
-    range = el.querySelector<HTMLInputElement>('[data-pp63range]'),
     play = el.querySelector<HTMLElement>('[data-pp63=play]'),
     motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let n = rows.length,
@@ -212,46 +215,49 @@ function pp63Mount() {
     position = n,
     drawStart = performance.now(),
     playing = false,
+    paused = false,
     started = 0,
-    from = 0,
-    holdUntil = 0,
-    last = 0;
+    from = 0;
   let session = { el };
   pp63Session = session;
   function update(v: number, draw = false) {
     n = Math.max(0, Math.min(rows.length, Math.round(v)));
     position = n;
-    range!.value = String(n);
     el!.querySelector<HTMLElement>('[data-pp63stage]')!.textContent = pp63Stage(n);
     el!.querySelector<HTMLElement>('[data-pp63count]')!.textContent =
       n.toLocaleString() + ' ' + (n === 1 ? 'review' : 'reviews');
     el!.querySelector<HTMLElement>('[data-pp63empty]')!.hidden = !!rows.length;
-    let next = pp63Stages.find((x) => x[0] > n);
-    el!.querySelector<HTMLElement>('[data-pp63next]')!.textContent = next
-      ? `${next[0] - n} reviews until ${next[1]}`
-      : 'Your PlayPrint continues to evolve.';
+    el!.querySelectorAll<HTMLElement>('[data-pp63milestone]').forEach((button) => {
+      button.classList.toggle('is-selected', button.dataset.pp63milestone === pp63Stage(n));
+    });
     drawStart = draw ? performance.now() : -10000;
   }
   function toggle(v: boolean) {
     playing = v;
-    play!.innerHTML = pp633Icon(v ? 'pause' : 'play');
+    play!.innerHTML = pp633Icon(v ? 'pause' : 'play') + `<span>${v ? 'Pause' : 'Play'} evolution</span>`;
     play!.setAttribute('aria-label', v ? 'Pause evolution' : 'Play evolution');
+    const speedControl = el!.querySelector<HTMLElement>('.pp63speedControl')!;
+    const shareButton = el!.querySelector<HTMLButtonElement>('[data-pp63="share"]')!;
+    speedControl.hidden = !v;
+    shareButton.hidden = v;
+    speedControl.classList.toggle('is-visible', v);
     if (v) {
-      if (n === rows.length) update(0);
       from = position;
       started = performance.now();
-      holdUntil = 0;
     }
   }
   function frame(t: number) {
     if (!el!.isConnected || pp63Session !== session) return;
     if (playing) {
-      let speed = +el!.querySelector<HTMLInputElement>('[data-pp63speed]')!.value,
-        duration = Math.max(5000, Math.min(45000, rows.length * 220)) / speed;
-      let target = Math.min(rows.length, from + ((t - started) / duration) * rows.length);
+      let speed = +el!.querySelector<HTMLSelectElement>('[data-pp63speed]')!.value,
+        duration = Math.max(5000, Math.min(45000, rows.length * 220));
+      let target = Math.min(rows.length, from + ((t - started) / duration) * rows.length * speed);
       if (Math.floor(target) !== n) update(Math.floor(target));
       position = target;
-      if (target >= rows.length) toggle(false);
+      if (target >= rows.length) {
+        paused = false;
+        toggle(false);
+      }
     }
     ctx!.setTransform(2, 0, 0, 2, 0, 0);
     ctx!.fillStyle = '#070d19';
@@ -319,36 +325,40 @@ function pp63Mount() {
     ctx!.globalAlpha = 1;
     requestAnimationFrame(frame);
   }
-  range!.oninput = () => {
-    toggle(false);
-    update(+range!.value);
-  };
   el.querySelector<HTMLElement>('[data-pp63speed]')!.onchange = () => {
     if (playing) {
       from = position;
       started = performance.now();
-      holdUntil = 0;
     }
   };
   el.onclick = (e) => {
     let b = (e.target as HTMLElement).closest('button');
     if (!b) return;
+    if (b.dataset.pp63 === 'completed') {
+      const expanded = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(expanded));
+      b.closest('.pp63completed')?.classList.toggle('is-expanded', expanded);
+    }
     if (b.dataset.pp63jump) {
+      paused = false;
       toggle(false);
       update(+b.dataset.pp63jump, true);
     }
     switch (b.dataset.pp63) {
       case 'share':
+        paused = false;
         toggle(false);
         pp632Share(canvas!, n);
         break;
       case 'play':
-        if (rows.length) toggle(!playing);
-        break;
-      case 'restart':
-        toggle(false);
-        update(0);
-        if (rows.length) toggle(true);
+        if (playing) {
+          paused = true;
+          toggle(false);
+        } else if (rows.length) {
+          if (!paused) update(0);
+          paused = false;
+          toggle(true);
+        }
         break;
     }
   };
@@ -358,5 +368,18 @@ function pp63Mount() {
 
 export function observeArtworkScreen() {
   new MutationObserver(pp63Mount).observe(root, { childList: true });
+  root.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-pp63info]');
+    if (!button) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'v61dialog pp63infoDialog';
+    dialog.innerHTML = '<h3>What is my PlayPrint?</h3><p>Your PlayPrint is a unique visual representation of how you experience and review games.</p><p>Your individual review scores are used as data points that influence the shape, patterns and formation of your PlayPrint. As you reach new review milestones, your PlayPrint grows and develops new petals and formations.</p><p>Every review helps shape your PlayPrint. Have fun making it your own!</p><form method="dialog"><button type="submit">Close</button></form>';
+    document.body.append(dialog);
+    dialog.addEventListener('click', (click) => {
+      if (click.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.showModal();
+  });
   pp63Mount();
 }

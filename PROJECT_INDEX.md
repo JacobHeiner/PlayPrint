@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.33 Tier List Sharing Refinements
+## Current release: V6.11.34 My PlayPrint Refinements
+
+- My PlayPrint retains its existing generated artwork and share flow, with a contextual information popup, centered evolution playback controls, pause/resume and replay, and milestone progress organized into completed, next, and future formations.
+- Formation thresholds and progress are calculated from the owner's current review count. Completed formations open their historical artwork; future formations remain informational and locked.
+
+## Previous release: V6.11.33 Tier List Sharing Refinements
 
 - Use one floating circular blue Share button while viewing, creating, and editing authorized tier lists. Save pending list changes before exporting, keep existing edits and scroll position after sharing, and preserve sharing for visible lists on other profiles.
 - Permanent design standard: keep the accessible blue circular Share button anchored at the lower right of tier list detail and editor screens, above device safe areas. Do not show it on the library overview or unrelated screens. Continue to use the complete tier-list image export and existing device share/download options.

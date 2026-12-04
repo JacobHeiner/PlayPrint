@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.34', 'My PlayPrint Refinements', [
+    'Explore a more personal My PlayPrint page with a clear guide to how your reviews shape your artwork.',
+    'Play, pause, replay, and adjust evolution speed from compact controls beneath your PlayPrint.',
+    'Track completed, upcoming, and future formations in a clearer milestone progression.',
+  ]],
   ['6.11.33', 'Tier List Sharing Refinements', [
     'Share tier lists from a floating blue button while viewing, creating, or editing a list.',
     'Save pending changes before preparing a share image, while keeping your editing session open.',
