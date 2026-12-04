@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.42', 'Collectible Achievement Badges', [
+            'Inspect earned achievement badges with metallic finishes and interactive front and back views.',
+        ]],
     ['6.11.41', 'Player Progress and Achievements', [
             'View player levels and collected achievements from profiles, with progress toward the next milestone.',
         ]],

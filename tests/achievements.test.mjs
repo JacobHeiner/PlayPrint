@@ -122,13 +122,18 @@ test('collection filters preserve every earned tier and hide undiscovered hidden
   assert.equal(critic.remaining, 7);
   assert.equal(critic.xp, 250);
   assert.equal(critic.artworkPath, 'assets/achievements/001.png');
+  const all = buildAchievementCards(state, 'all');
+  const criticProgress = all.find(card => card.key === 'achievement-1:progress');
+  assert.equal(criticProgress.earnedTier, 3);
+  const firstCompleted = all.findIndex(card => card.kind === 'completed');
+  const lastUnfinished = all.findLastIndex(card => card.kind !== 'completed');
+  assert.ok(firstCompleted > lastUnfinished, 'All places unfinished entries before completed entries');
 
   const completed = buildAchievementCards(state, 'completed');
   assert.deepEqual(completed.filter(card => card.achievementId === 'achievement-1').map(card => card.tier), [1, 2, 3]);
   const flawless = completed.find(card => card.achievementId === 'achievement-21');
   assert.equal(flawless.name, 'Flawless');
   assert.equal(flawless.xp, undefined);
-  const all = buildAchievementCards(state, 'all');
   assert.ok(all.some(card => card.kind === 'hiddenPlaceholder'));
   assert.equal(all.some(card => card.achievementId === 'achievement-20'), false);
   assert.equal(all.some(card => card.achievementId === 'achievement-63'), false);

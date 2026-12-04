@@ -1,10 +1,12 @@
 import { emptyAchievementState } from '../domain/achievement-engine.js';
+import { achievementsById } from '../domain/achievement-catalog.js';
 import { avatarRingGeometry, buildAchievementCards, earnedNonlegacyFamilyCount } from '../domain/achievement-presentation.js';
 import { playerLevelProgress } from '../domain/achievement-progression.js';
 import { getCachedAchievementState, isAchievementStateCacheFresh, readAchievementState, subscribeAchievementState } from '../services/achievement-store.js';
 import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { esc } from './dom.js';
+import { achievementBadgeMarkup, openAchievementBadgeViewer } from './achievement-badge.js';
 const filters = [
     { id: 'all', label: 'All' },
     { id: 'inProgress', label: 'In Progress' },
@@ -45,11 +47,19 @@ function progressBar(value, target, label) {
     const percent = target > 0 ? Math.min(100, Math.max(0, value / target * 100)) : 0;
     return `<div class="ppAchievementProgress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(value, target)}"><span style="width:${percent}%"></span></div>`;
 }
-function artwork(path, shape, earned, alt) {
-    const body = earned && path
-        ? `<img src="./${esc(path)}" alt="${esc(alt)}" loading="lazy" decoding="async">`
-        : '<span aria-hidden="true">?</span>';
-    return `<span class="ppAchievementArtwork" data-badge-shape="${esc(shape || 'roundedSquare')}" data-earned="${earned}">${body}</span>`;
+function artwork(card, interactive = false) {
+    const definition = card.achievementId ? achievementsById.get(card.achievementId) : undefined;
+    if (!definition)
+        return '<span class="ppAchievementArtwork" data-badge-shape="roundedSquare" data-earned="false"><span aria-hidden="true">?</span></span>';
+    const owned = card.kind === 'completed' || (card.kind === 'progress' && !!card.earnedTier);
+    return achievementBadgeMarkup(definition, {
+        earned: owned,
+        tier: card.tier || card.earnedTier,
+        interactive,
+        label: card.tier ? `${card.name}, tier ${card.tier}` : card.name,
+        requirement: card.requirement,
+        rarity: card.rarity,
+    });
 }
 function levelCard(state) {
     const level = playerLevelProgress(state.lifetimeXP);
@@ -64,17 +74,17 @@ function rarityText(value) {
 }
 function cardMarkup(card) {
     if (card.kind === 'hiddenPlaceholder') {
-        return `<article class="ppAchievementCard ppAchievementMystery">${artwork(undefined, 'roundedSquare', false, '')}<div><h3>Hidden Achievement</h3><p>Keep exploring PlayPrint to discover an achievement.</p></div></article>`;
+        return `<article class="ppAchievementCard ppAchievementMystery">${artwork(card)}<div><h3>Hidden Achievement</h3><p>Keep exploring PlayPrint to discover an achievement.</p></div></article>`;
     }
     if (card.kind === 'mysterious') {
-        return `<article class="ppAchievementCard ppAchievementMystery">${artwork(undefined, card.badgeShape, false, '')}<div><h3>${esc(card.name)}</h3><p>${esc(card.requirement)}</p></div></article>`;
+        return `<article class="ppAchievementCard ppAchievementMystery">${artwork(card)}<div><h3>${esc(card.name)}</h3><p>${esc(card.requirement)}</p></div></article>`;
     }
     if (card.kind === 'progress') {
         const progress = card.progress || 0, target = card.target || 1;
-        return `<article class="ppAchievementCard ppAchievementInProgress">${artwork(card.artworkPath, card.badgeShape, !!card.artworkPath, card.name)}<div class="ppAchievementCardBody"><h3>${esc(card.name)}</h3><p>${esc(card.requirement)}</p><strong class="ppAchievementReward">+${(card.xp || 0).toLocaleString()} XP</strong>${progressBar(progress, target, `${card.name} progress`)}<div class="ppAchievementCardMeta"><span>${progress.toLocaleString()} / ${target.toLocaleString()}</span><span>${(card.remaining || 0).toLocaleString()} remaining</span></div></div></article>`;
+        return `<article class="ppAchievementCard ppAchievementInProgress">${artwork(card)}<div class="ppAchievementCardBody"><h3>${esc(card.name)}</h3><p>${esc(card.requirement)}</p><strong class="ppAchievementReward">+${(card.xp || 0).toLocaleString()} XP</strong>${progressBar(progress, target, `${card.name} progress`)}<div class="ppAchievementCardMeta"><span>${progress.toLocaleString()} / ${target.toLocaleString()}</span><span>${(card.remaining || 0).toLocaleString()} remaining</span></div></div></article>`;
     }
     const completedLabel = card.tier ? `Tier ${card.tier} earned` : 'Completed';
-    return `<article class="ppAchievementCard ppAchievementCompleted">${artwork(card.artworkPath, card.badgeShape, true, card.name)}<div class="ppAchievementCardBody"><div class="ppAchievementCompletedHead"><h3>${esc(card.name)}</h3><span aria-label="${completedLabel}" class="ppAchievementCheck">✓</span></div><p>${esc(card.requirement)}</p>${card.tier ? `<small class="ppAchievementTier">${completedLabel}</small>` : ''}${rarityText(card.rarity)}</div></article>`;
+    return `<article class="ppAchievementCard ppAchievementCompleted">${artwork(card, true)}<div class="ppAchievementCardBody"><div class="ppAchievementCompletedHead"><h3>${esc(card.name)}</h3><span aria-label="${completedLabel}" class="ppAchievementCheck">✓</span></div><p>${esc(card.requirement)}</p>${card.tier ? `<small class="ppAchievementTier">${completedLabel}</small>` : ''}${rarityText(card.rarity)}</div></article>`;
 }
 export function achievementCollectionMarkup(state, filter = 'all', options = {}) {
     const count = earnedNonlegacyFamilyCount(state);
@@ -127,6 +137,17 @@ export function attachAchievementActions(refresh) {
             refreshProfile?.();
     });
     document.addEventListener('click', event => {
+        const badgeButton = event.target.closest('.ppAchievementBadgeButton');
+        if (badgeButton) {
+            const definition = achievementsById.get(badgeButton.dataset.achievementId || '');
+            if (!definition)
+                return;
+            const tier = Number(badgeButton.dataset.achievementTier) || undefined;
+            const requirement = badgeButton.dataset.achievementRequirement || definition.requirement;
+            const rarity = Number(badgeButton.dataset.achievementRarity);
+            openAchievementBadgeViewer(definition, tier, requirement, Number.isFinite(rarity) && rarity > 0 ? rarity : undefined);
+            return;
+        }
         const button = event.target.closest('[data-achievement-filter]');
         if (!button)
             return;

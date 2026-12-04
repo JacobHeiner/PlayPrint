@@ -8,6 +8,7 @@ export interface AchievementCardModel {
   kind: 'progress' | 'completed' | 'hiddenPlaceholder' | 'mysterious';
   achievementId?: string;
   tier?: number;
+  earnedTier?: number;
   name: string;
   artworkPath?: string;
   badgeShape?: string;
@@ -141,7 +142,7 @@ export function buildAchievementCards(
       cards.push({
         key: `${definition.id}:progress`, kind: 'progress', achievementId: definition.id,
         name: definition.name,
-        ...(tiers.length ? { artworkPath: definition.artworkPath } : {}),
+        ...(tiers.length ? { artworkPath: definition.artworkPath, earnedTier: tiers[tiers.length - 1] } : {}),
         badgeShape: definition.badgeShape,
         requirement: countRequirement(definition.id, definition.name, milestone.count),
         xp: milestone.xp, progress: Math.min(count, milestone.count), target: milestone.count,
@@ -163,6 +164,11 @@ export function buildAchievementCards(
     for (let index = 0; index < hiddenUnowned.length; index += 1) {
       cards.push({ key: `hidden-placeholder:${index}`, kind: 'hiddenPlaceholder', name: 'Hidden Achievement', requirement: '' });
     }
+  }
+  if (filter === 'all') {
+    const unfinished = cards.filter(card => card.kind !== 'completed');
+    const completed = cards.filter(card => card.kind === 'completed');
+    return [...unfinished, ...completed];
   }
   return cards;
 }

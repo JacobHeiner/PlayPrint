@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.41 Player Progress and Achievements
+## Current release: V6.11.42 Collectible Achievement Badges
+
+- Achievement collections show unfinished items first and completed items afterward, with subtle completion marks. Earned achievements open reusable metallic badges with interactive front, back, and tilt inspection; original art files remain unchanged.
+- `ACHIEVEMENT_SPEC.md` records the Phase 3 badge materials, tier color progression, collection sorting, and viewer behavior. Community rarity and verified legacy ownership remain unavailable without trusted data; Phase 1 activity metadata limitations remain.
+
+## Previous release: V6.11.41 Player Progress and Achievements
 
 - Profile avatars show an XP progress arc and level label. The Achievements page presents level progress, collection counts, filters, earned tiers, hidden placeholders, and milestone progress for visible achievements.
 - Public profile progression and collections use the existing Achievements visibility setting and a filtered shared snapshot. Unavailable rarity data remains hidden. Achievement UI uses approved source artwork and does not add metallic effects or celebration playback.
