@@ -19,7 +19,7 @@ import { navigateBrowserBack, render } from './shell.js';
 import { v6cover, v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
-import { avatarProgressMarkup, getAchievementProgression, publicAchievementCollectionMarkup, levelIndicatorMarkup } from './achievements.js';
+import { attachAchievementActions, avatarProgressMarkup, getAchievementProgression, publicAchievementCollectionMarkup, levelIndicatorMarkup } from './achievements.js';
 
 let pp689State: {
   id: string;
@@ -365,7 +365,7 @@ function pp689Page() {
     ? getAchievementProgression(achievementShared.content.progression) : null;
   const lifetimeXP = achievementProgression?.lifetimeXP;
   return '<div class="profileview pp689public">' + back +
-    '<div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton ppAchievementAvatarButton" data-689photo aria-label="View profile picture">' + avatarProgressMarkup(pp651Avatar(v), lifetimeXP) + '</button><div class="pp64profileIdentity" style="flex:1;min-width:0"><div class="ppAchievementProfileName"><h2 style="font-size:22px">' + esc(v.displayName || 'Player') + '</h2>' + levelIndicatorMarkup(lifetimeXP) + '</div><div class="pp643bio">' + esc(v.bio || '') + '</div></div>' + follow + '</div>' +
+    '<div class="row" style="justify-content:flex-start;gap:14px"><button class="pp64avatarButton ppAchievementAvatarButton" data-689photo aria-label="View profile picture">' + avatarProgressMarkup(pp651Avatar(v), lifetimeXP) + '</button><div class="pp64profileIdentity" style="flex:1;min-width:0"><div class="ppAchievementProfileName"><h2 style="font-size:22px">' + esc(v.displayName || 'Player') + '</h2></div><div class="pp643bio">' + esc(v.bio || '') + '</div><div class="ppAchievementProfileLevel">' + levelIndicatorMarkup(lifetimeXP) + '</div></div>' + follow + '</div>' +
     statusCard + statusLoading + statusFailure +
     '<div class="profileCounters"><div class="profileCounter" role="button" tabindex="0" data-689section="Reviews"><strong>' +
     esc(v.reviewCount || 0) + '</strong><span>Reviews</span></div>' +
@@ -496,6 +496,7 @@ function pp689LoadSection(state: NonNullable<typeof pp689State>, section: string
 
 export function attachPublicProfileActions() {
   community.publicProfile = pp689Page;
+  attachAchievementActions(render, 'public');
   document.addEventListener(
     'click',
     (e) => {

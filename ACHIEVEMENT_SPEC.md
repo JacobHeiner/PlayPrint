@@ -232,4 +232,13 @@ Tiered illustrations remain source-file safe and monochromatic, with a light met
 
 The viewer reverse uses the same rounded corners, beveled metallic frame, material colors, texture, gradients, and rotation-responsive highlights as the front. It uses the existing PlayPrint symbol and PlayPrint and Print wordmark assets as an engraved or embossed mark. Front and reverse retain consistent simulated thickness. No XP, ownership, or progression data changes when viewing badges.
 
-There is no separate Medal Gallery screen in the current Phase 3 implementation. The catalog and shared badge renderer enforce the unified silhouette so future gallery work inherits the amended visual requirement without maintaining a second badge system.
+The Medal Gallery reuses the shared badge renderer and is available from personal and permitted public achievement collections. It displays earned tiers only in a five-column grid, with a capped staggered entrance and occasional randomized metallic reflections. Reduced motion disables these effects.
+
+
+## Phase 3.1 completion record
+
+- Earned tiers are grouped inside collapsible achievement-family cards. Each family summary prominently identifies its highest earned tier, and each previously earned tier remains individually accessible in the expanded list and Medal Gallery. Families with unfinished milestones remain in the unfinished portion of All; fully completed families stay in the completed portion.
+- Profile XP rings now use a thicker stroke and more space around the existing avatar. Their continuous five-sixths arc still begins at seven o'clock and ends at five o'clock, using current-level progress. The level bubble appears beneath the bio. Personal and public indicators use synchronized progression subject to the existing Achievements visibility setting.
+- The public Achievements section continues to use existing profile sharing permissions. Collection rendering and badge inspection reuse the already loaded shared snapshot and do not add Firebase reads, listeners, or writes. Public tier actions refresh the active public profile.
+- Medal Gallery presents every earned standalone achievement and earned tier in a five-column grid. Tiles use the shared rounded-square metallic badge renderer, preserve original images, and support the same interactive front and reverse inspection. Entrance staggering is capped at 480ms; some badges receive one brief randomized reflection. Both effects honor reduced-motion preferences.
+- Community rarity remains hidden unless trustworthy cached data becomes available. Official legacy verification and the first-50 allocator remain blocked on trusted server processing. Celebration playback remains a Phase 4/5 task.

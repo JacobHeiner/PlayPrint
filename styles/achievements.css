@@ -1,16 +1,16 @@
 .ppAchievementAvatarButton {
   display: inline-grid;
   place-items: center;
-  width: 76px !important;
-  height: 76px;
+  width: 84px !important;
+  height: 84px;
   flex: none;
 }
 .ppAchievementAvatar {
   position: relative;
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 76px;
+  width: 84px;
+  height: 84px;
   flex: none;
 }
 .ppAchievementAvatar > .pp64avatar {
@@ -27,7 +27,7 @@
 }
 .ppAchievementRing circle {
   fill: none;
-  stroke-width: 3;
+  stroke-width: 4;
   stroke-linecap: round;
 }
 .ppAchievementRingTrack { stroke: #8888; }
@@ -40,6 +40,7 @@
   min-width: 0;
 }
 .ppAchievementProfileName h2 { margin: 0 !important; }
+.ppAchievementProfileLevel { min-height: 21px; margin-top: 4px; }
 .ppAchievementLevel {
   display: inline-flex;
   align-items: center;
@@ -211,6 +212,26 @@
 .ppAchievementRarity { display: inline-block; margin-top: 2px; font-size: 10px; opacity: .68; }
 .ppAchievementTier { margin-right: 9px; }
 .ppAchievementEmpty { margin: 12px 4px; text-align: center; font-size: 13px; opacity: .68; }
+.ppAchievementTierCurrent { display: inline-flex; margin: 0 0 5px; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--themeAccent) 35%, transparent); border-radius: 999px; color: var(--themeAccent); font-size: 11px; font-weight: 700; opacity: 1; }
+.ppAchievementGalleryToggle { display: flex; justify-content: flex-end; margin: -5px 1px 12px; }
+.ppAchievementGalleryToggle button { min-height: 34px; padding: 6px 12px; border: 1px solid #8884; border-radius: 999px; background: #8881; color: inherit; font-size: 11px; font-weight: 650; }
+.ppAchievementTierFamily { overflow: hidden; border: 1px solid #8883; border-radius: 16px; background: #8881; }
+.ppAchievementTierFamily > summary { display: flex; align-items: center; gap: 12px; padding: 12px; list-style: none; cursor: pointer; }
+.ppAchievementTierFamily > summary::-webkit-details-marker { display: none; }
+.ppAchievementTierFamilyInfo { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.ppAchievementTierFamilyInfo > strong { font-size: 14px; }
+.ppAchievementTierFamilyInfo > small:last-child { font-size: 11px; opacity: .65; }
+.ppAchievementTierProminent { margin: 0; color: var(--themeAccent); font-weight: 750; opacity: 1; }
+.ppAchievementTierEntries { display: grid; gap: 8px; padding: 0 9px 9px; }
+.ppAchievementTierEntries .ppAchievementCard { padding: 9px; background: #8881; }
+.ppAchievementTierEntries .ppAchievementBadge { width: 54px; height: 54px; }
+.ppAchievementMedalGallery { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(7px, 2.2vw, 14px); align-items: start; }
+.ppAchievementGalleryTile { display: grid; justify-items: center; gap: 5px; min-width: 0; text-align: center; animation: ppAchievementGalleryEnter 420ms cubic-bezier(.2,.72,.24,1) both; animation-delay: var(--ppGalleryEnterDelay, 0ms); }
+.ppAchievementGalleryTile .ppAchievementBadge { width: 100%; height: auto; aspect-ratio: 1; }
+.ppAchievementGalleryTile > span { width: 100%; overflow: hidden; color: currentColor; font-size: 10px; line-height: 1.25; text-overflow: ellipsis; }
+.ppAchievementGalleryTile[data-random-reflection='true'] .ppBadgeShine { animation: ppAchievementMetalReflection 1.25s ease-in-out 1; animation-delay: calc(var(--ppGalleryEnterDelay, 0ms) + 700ms); }
+@keyframes ppAchievementGalleryEnter { from { opacity: 0; transform: translateY(-12px) scale(.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes ppAchievementMetalReflection { 0%, 100% { opacity: .28; } 45% { opacity: .82; } }
 
 html[data-theme='light'] .ppAchievementLevelCard {
   background: color-mix(in srgb, var(--themeAccent) 8%, #fff);
@@ -352,6 +373,7 @@ html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
 .ppBadgeControls [data-badge-front] { background: var(--themeAccent) !important; color: #102522 !important; border-color: transparent !important; }
 
 @media (max-width: 420px) {
+  .ppAchievementAvatarButton, .ppAchievementAvatar { width: 82px !important; height: 82px; }
   .ppAchievementBadge { width: 58px; height: 58px; }
   .ppBadgeDialog { padding: 14px; }
   .ppBadgeStage { min-height: 190px; }
@@ -359,6 +381,8 @@ html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ppBadge3d.ppBadgeSettling { transition-duration: 1ms; }
+  .ppAchievementGalleryTile { animation: none; }
+  .ppAchievementGalleryTile[data-random-reflection='true'] .ppBadgeShine { animation: none; }
 }
 
 @media (max-width: 420px) {

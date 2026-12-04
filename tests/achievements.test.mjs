@@ -103,7 +103,7 @@ test('profile ring uses one continuous clockwise arc for zero through full progr
     assert.ok(Math.abs(ring.remainingLength + ring.fillLength - ring.circumference) < 1e-12);
   }
   assert.equal(avatarRingGeometry(-50).fillLength, 0);
-  assert.equal(avatarRingGeometry(150).fillLength, track.visibleArc);
+  assert.ok(Math.abs(avatarRingGeometry(150).fillLength - track.visibleArc) < 1e-12);
 });
 
 test('collection filters preserve every earned tier and hide undiscovered hidden and super secret details', () => {

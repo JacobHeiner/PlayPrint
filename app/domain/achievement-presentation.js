@@ -1,6 +1,6 @@
 import { achievementCatalog, achievementsById } from './achievement-catalog.js';
 export function avatarRingGeometry(progressPercent) {
-    const radius = 35;
+    const radius = 36;
     const circumference = 2 * Math.PI * radius;
     const arc = circumference * (5 / 6);
     const percent = Math.max(0, Math.min(100, Number.isFinite(progressPercent) ? progressPercent : 0));
