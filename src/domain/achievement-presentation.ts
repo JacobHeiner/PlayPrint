@@ -21,6 +21,12 @@ export interface AchievementCardModel {
   rarity?: number;
 }
 
+/** Completion is measured against the next milestone displayed on the card. */
+export function achievementCardProgressPercent(card: AchievementCardModel): number {
+  if (card.kind !== 'progress' || !Number.isFinite(card.target) || (card.target || 0) <= 0) return 0;
+  return Math.max(0, Math.min(100, (card.progress || 0) / card.target! * 100));
+}
+
 export interface PublicAchievementSnapshot {
   schemaVersion: 1;
   lifetimeXP: number;
@@ -166,15 +172,50 @@ export function buildAchievementCards(
     }
   }
   if (filter === 'all') {
-    const unfinished = cards.filter(card => card.kind !== 'completed');
-    const completed = cards.filter(card => card.kind === 'completed');
-    return [...unfinished, ...completed];
+    const bucket = (card: AchievementCardModel) => card.kind === 'completed' ? 3
+      : card.kind === 'hiddenPlaceholder' ? 2
+        : card.kind === 'progress' && (card.progress || 0) > 0 ? 0 : 1;
+    return cards.map((card, index) => ({ card, index, bucket: bucket(card) }))
+      .sort((left, right) => left.bucket - right.bucket ||
+        (left.bucket === 0 ? achievementCardProgressPercent(right.card) - achievementCardProgressPercent(left.card) : 0) ||
+        left.index - right.index)
+      .map(item => item.card);
+  }
+  if (filter === 'inProgress') {
+    return cards.map((card, index) => ({ card, index }))
+      .sort((left, right) => {
+        const leftActive = left.card.kind === 'progress' && (left.card.progress || 0) > 0;
+        const rightActive = right.card.kind === 'progress' && (right.card.progress || 0) > 0;
+        if (leftActive !== rightActive) return leftActive ? -1 : 1;
+        return leftActive ? achievementCardProgressPercent(right.card) - achievementCardProgressPercent(left.card) || left.index - right.index : left.index - right.index;
+      }).map(item => item.card);
   }
   return cards;
 }
 
 export function earnedNonlegacyFamilyCount(state: AchievementAccountState) {
   return achievementCatalog.filter(definition => !definition.legacy && earnedTiers(state, definition.id).length > 0).length;
+}
+
+/** Gallery projection only: account ownership keeps every earned tier unchanged. */
+export function highestEarnedGalleryCards(cards: AchievementCardModel[]): AchievementCardModel[] {
+  const positions = new Map<string, number>();
+  const highest = new Map<string, AchievementCardModel>();
+  const result: (AchievementCardModel | null)[] = [];
+  for (const card of cards) {
+    const definition = card.achievementId ? achievementsById.get(card.achievementId) : undefined;
+    if (!definition?.milestones || !card.achievementId) {
+      result.push(card);
+      continue;
+    }
+    if (!positions.has(card.achievementId)) {
+      positions.set(card.achievementId, result.length);
+      result.push(null);
+    }
+    highest.set(card.achievementId, card);
+  }
+  for (const [id, position] of positions) result[position] = highest.get(id)!;
+  return result.filter((card): card is AchievementCardModel => card !== null);
 }
 
 /** Public snapshots contain only data allowed by the Achievement profile section. */

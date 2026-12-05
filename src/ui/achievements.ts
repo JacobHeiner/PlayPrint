@@ -1,6 +1,6 @@
 import { emptyAchievementState, type AchievementAccountState } from '../domain/achievement-engine.js';
 import { achievementsById } from '../domain/achievement-catalog.js';
-import { avatarRingGeometry, buildAchievementCards, earnedNonlegacyFamilyCount, type AchievementFilter, type PublicAchievementSnapshot } from '../domain/achievement-presentation.js';
+import { avatarRingGeometry, buildAchievementCards, earnedNonlegacyFamilyCount, highestEarnedGalleryCards, type AchievementFilter, type PublicAchievementSnapshot } from '../domain/achievement-presentation.js';
 import { playerLevelProgress } from '../domain/achievement-progression.js';
 import { getCachedAchievementState, isAchievementStateCacheFresh, readAchievementState, subscribeAchievementState } from '../services/achievement-store.js';
 import { session } from '../services/runtime.js';
@@ -18,6 +18,10 @@ let ownFilter: AchievementFilter = 'all';
 const publicFilters = new Map<string, AchievementFilter>();
 let ownGallery = false;
 const publicGalleries = new Map<string, boolean>();
+const publicCollectionStates = new Map<string, AchievementAccountState>();
+const filterTransitionCleanup = new WeakMap<HTMLElement, number>();
+const filterTransitionAnimations = new WeakMap<HTMLElement, Animation[]>();
+let ownCollectionState: AchievementAccountState | null = null;
 let pendingState: Promise<AchievementAccountState | null> | null = null;
 let refreshOwnProfile: (() => void) | null = null;
 let refreshPublicProfile: (() => void) | null = null;
@@ -54,7 +58,7 @@ function progressBar(value: number, target: number, label: string) {
   return `<div class="ppAchievementProgress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(value, target)}"><span style="width:${percent}%"></span></div>`;
 }
 
-function artwork(card: ReturnType<typeof buildAchievementCards>[number], interactive = false) {
+function artwork(card: ReturnType<typeof buildAchievementCards>[number], interactive = false, earnedTiers?: { tier: number; requirement: string; rarity?: number }[]) {
   const definition = card.achievementId ? achievementsById.get(card.achievementId) : undefined;
   if (!definition) return '<span class="ppAchievementArtwork" data-badge-shape="roundedSquare" data-earned="false"><span aria-hidden="true">?</span></span>';
   const owned = card.kind === 'completed' || (card.kind === 'progress' && !!card.earnedTier);
@@ -65,6 +69,7 @@ function artwork(card: ReturnType<typeof buildAchievementCards>[number], interac
     label: card.tier ? `${card.name}, tier ${card.tier}` : card.name,
     requirement: card.requirement,
     rarity: card.rarity,
+    earnedTiers,
   });
 }
 
@@ -119,23 +124,32 @@ export function achievementCollectionMarkup(
   filter: AchievementFilter = 'all',
   options: { publicId?: string; rarity?: PublicAchievementSnapshot['rarity']; gallery?: boolean } = {},
 ) {
+  if (options.publicId) {
+    publicCollectionStates.clear();
+    publicCollectionStates.set(options.publicId, state);
+  } else ownCollectionState = state;
   const count = earnedNonlegacyFamilyCount(state);
   const filterButtons = filters.map(item => `<button type="button" data-achievement-filter="${item.id}" data-achievement-filter-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" aria-pressed="${filter === item.id}">${item.label}</button>`).join('');
   const cards = buildAchievementCards(state, filter, options.rarity);
   const galleryButton = `<div class="ppAchievementGalleryToggle"><button type="button" data-achievement-gallery="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" aria-pressed="${!!options.gallery}">${options.gallery ? 'Back to Collection' : 'Medal Gallery'}</button></div>`;
   if (options.gallery) {
     const earned = buildAchievementCards(state, 'completed', options.rarity);
-    const tiles = earned.map((card, index) => {
+    const galleryCards = highestEarnedGalleryCards(earned);
+    const tiles = galleryCards.map((card, index) => {
       const delay = Math.min(index * 24, 480);
       const reflection = Math.random() < 0.2;
-      return `<div class="ppAchievementGalleryTile" style="--ppGalleryEnterDelay:${delay}ms"${reflection ? ' data-random-reflection="true"' : ''}>${artwork(card, true)}<span>${esc(card.name)}${card.tier ? ` · Tier ${card.tier}` : ''}</span></div>`;
+      const familyTiers = card.achievementId && achievementsById.get(card.achievementId)?.milestones
+        ? earned.filter(candidate => candidate.achievementId === card.achievementId && candidate.tier)
+          .map(candidate => ({ tier: candidate.tier!, requirement: candidate.requirement, ...(candidate.rarity === undefined ? {} : { rarity: candidate.rarity }) }))
+        : undefined;
+      return `<div class="ppAchievementGalleryTile" style="--ppGalleryEnterDelay:${delay}ms"${reflection ? ' data-random-reflection="true"' : ''}>${artwork(card, true, familyTiers)}</div>`;
     }).join('');
-    return `${levelCard(state)}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 families</strong></div>${galleryButton}<div class="ppAchievementMedalGallery" aria-label="Earned Medal Gallery">${tiles || '<p class="ppAchievementEmpty">Earn achievements to fill your Medal Gallery.</p>'}</div>`;
+    return `<section class="ppAchievementCollection" data-achievement-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" data-current-filter="${filter}">${levelCard(state)}${galleryButton}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 achievements</strong></div><div class="ppAchievementMedalGallery" aria-label="Earned Medal Gallery">${tiles || '<p class="ppAchievementEmpty">Earn achievements to fill your Medal Gallery.</p>'}</div></section>`;
   }
   const empty = filter === 'inProgress'
     ? 'No visible achievements are in progress right now.'
     : filter === 'completed' ? 'Achievements you earn will be collected here.' : 'Achievements will appear here as you play.';
-  return `${levelCard(state)}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 families</strong></div><div class="ppAchievementFilters" role="group" aria-label="Achievement filter">${filterButtons}</div>${galleryButton}<div class="ppAchievementList">${renderCards(cards) || `<p class="ppAchievementEmpty">${empty}</p>`}</div>`;
+  return `<section class="ppAchievementCollection" data-achievement-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" data-current-filter="${filter}">${levelCard(state)}${galleryButton}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 achievements</strong></div><div class="ppAchievementFilters" role="group" aria-label="Achievement filter">${filterButtons}</div><div class="ppAchievementListViewport"><div class="ppAchievementList">${renderCards(cards) || `<p class="ppAchievementEmpty">${empty}</p>`}</div></div></section>`;
 }
 
 export function achievementPageMarkup(state?: AchievementAccountState | null) {
@@ -187,7 +201,12 @@ export function attachAchievementActions(refresh: () => void, target: 'own' | 'p
       const tier = Number(badgeButton.dataset.achievementTier) || undefined;
       const requirement = badgeButton.dataset.achievementRequirement || definition.requirement;
       const rarity = Number(badgeButton.dataset.achievementRarity);
-      openAchievementBadgeViewer(definition, tier, requirement, Number.isFinite(rarity) && rarity > 0 ? rarity : undefined);
+      let earnedTiers: { tier: number; requirement: string; rarity?: number }[] | undefined;
+      try {
+        const parsed = JSON.parse(badgeButton.dataset.achievementEarnedTiers || 'null');
+        if (Array.isArray(parsed)) earnedTiers = parsed.filter(item => Number.isInteger(item?.tier) && item.tier > 0 && item.tier <= (definition.milestones?.length || 0) && typeof item.requirement === 'string');
+      } catch { earnedTiers = undefined; }
+      openAchievementBadgeViewer(definition, tier, requirement, Number.isFinite(rarity) && rarity > 0 ? rarity : undefined, undefined, earnedTiers);
       return;
     }
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-achievement-filter]');
@@ -195,9 +214,50 @@ export function attachAchievementActions(refresh: () => void, target: 'own' | 'p
       const value = button.dataset.achievementFilter as AchievementFilter;
       const owner = button.dataset.achievementFilterOwner || 'self';
       if (!filters.some(filter => filter.id === value)) return;
+      const panel = button.closest<HTMLElement>('.ppAchievementCollection');
+      const previous = (panel?.dataset.currentFilter || 'all') as AchievementFilter;
+      if (previous === value) return;
+      const state = owner === 'self' ? ownCollectionState || getCachedAchievementState() : publicCollectionStates.get(owner.slice('public:'.length));
       if (owner === 'self') ownFilter = value;
       else publicFilters.set(owner.slice('public:'.length), value);
-      (owner === 'self' ? refreshOwnProfile : refreshPublicProfile)?.();
+      if (panel) panel.dataset.currentFilter = value;
+      panel?.querySelectorAll<HTMLButtonElement>('[data-achievement-filter]').forEach(filterButton => filterButton.setAttribute('aria-pressed', String(filterButton.dataset.achievementFilter === value)));
+      const viewport = panel?.querySelector<HTMLElement>('.ppAchievementListViewport');
+      const list = viewport?.querySelector<HTMLElement>('.ppAchievementList');
+      if (!state || !viewport || !list) {
+        (owner === 'self' ? refreshOwnProfile : refreshPublicProfile)?.();
+        return;
+      }
+      const previousTimer = filterTransitionCleanup.get(viewport);
+      if (previousTimer) window.clearTimeout(previousTimer);
+      filterTransitionAnimations.get(viewport)?.forEach(animation => animation.cancel());
+      viewport.querySelector('.ppAchievementListOutgoing')?.remove();
+      viewport.style.minHeight = '';
+      const indexOf = (filterId: AchievementFilter) => filters.findIndex(item => item.id === filterId);
+      const direction = indexOf(value) > indexOf(previous) ? 1 : -1;
+      const outgoing = list.cloneNode(true) as HTMLElement;
+      outgoing.classList.add('ppAchievementListOutgoing');
+      outgoing.setAttribute('aria-hidden', 'true');
+      outgoing.inert = true;
+      viewport.append(outgoing);
+      const cardsForFilter = buildAchievementCards(state, value);
+      const empty = value === 'inProgress' ? 'No visible achievements are in progress right now.'
+        : value === 'completed' ? 'Achievements you earn will be collected here.' : 'Achievements will appear here as you play.';
+      list.innerHTML = renderCards(cardsForFilter) || `<p class="ppAchievementEmpty">${empty}</p>`;
+      viewport.style.minHeight = `${Math.max(list.offsetHeight, outgoing.offsetHeight)}px`;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        outgoing.remove();
+        viewport.style.minHeight = '';
+        return;
+      }
+      const animations = [
+        outgoing.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-direction * 18}px)`, opacity: 0 }], { duration: 190, easing: 'ease-out' }),
+        list.animate([{ transform: `translateX(${direction * 18}px)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 220, easing: 'ease-out' }),
+      ];
+      filterTransitionAnimations.set(viewport, animations);
+      animations[0].onfinish = () => outgoing.remove();
+      const timer = window.setTimeout(() => { viewport.querySelector('.ppAchievementListOutgoing')?.remove(); viewport.style.minHeight = ''; }, 240);
+      filterTransitionCleanup.set(viewport, timer);
       return;
     }
     const galleryButton = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-achievement-gallery]');

@@ -300,6 +300,15 @@ The Medal Gallery reuses the shared badge renderer and is available from persona
 - The account summary stores lifetime XP rather than a cached level. All profile rings, personal/public level indicators, and the achievement progression card derive their values from the centralized calculation. Applying the new formula therefore changes displayed levels without rewriting lifetime XP, achievement records, reward ledger entries, collection bonuses, activity history, or pending celebrations. No stored derived level needed reconciliation.
 - The source audit found no duplicate reward path requiring a correction. Production account totals were not read or changed, so this audit does not determine whether any particular user's earned lifetime XP is accurate. Existing device synchronization and Spark architecture are unchanged.
 
+## Phase 5.4 achievement interface refinement
+
+- The achievement page orders its upper sections as player level, Medal Gallery control, collection summary, filters, and achievement list. The collection summary says “achievements” for players; internal counting still treats each nonlegacy achievement family as one unit out of 59.
+- Filter changes update only the achievement list and filter selection, without reloading account data or moving the page header, level card, gallery control, summary, or filters. List content slides in the direction of the selected filter. Reduced-motion settings skip the transition, and rapid changes cancel the preceding motion.
+- All and In Progress prioritize active goals by the displayed fraction toward the next unearned milestone, then known zero-progress goals. All follows with generic hidden entries and puts completed entries last. Ties retain catalog order; hidden details and super-secret visibility rules are unchanged.
+- Medal Gallery renders one unlabeled medal control for each earned tiered achievement, using its highest owned tier, plus each earned standalone and verified legacy achievement. Controls retain descriptive accessible names. This is a presentation projection only: the completion list and account records continue to preserve every earned tier.
+- Gallery medals carry only their earned tier list into the existing interactive viewer. Directional controls browse those earned tiers, update the material, artwork, tier label, requirement, and available rarity, and stop at either end. The popup and controls remain stationary, reduced motion is respected, and the existing drag-to-rotate interaction stays separate from tier navigation.
+- The refinement uses loaded account and shared-profile snapshots only. It does not add Firebase reads, writes, listeners, migrations, rewards, or ownership changes. Celebration and progression systems are unchanged.
+
 ## Phase 3.1 completion record
 
 - Earned tiers are grouped inside collapsible achievement-family cards. Each family summary prominently identifies its highest earned tier, and each previously earned tier remains individually accessible in the expanded list and Medal Gallery. Families with unfinished milestones remain in the unfinished portion of All; fully completed families stay in the completed portion.

@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.53 More Meaningful Player Levels
+## Current release: V6.11.54 Achievement Collection Refinements
+
+- Achievement filters slide in the selected direction while the surrounding page stays in place. Active goals sort by the displayed progress percentage toward their next milestone, with known zero-progress, hidden, and completed entries following in that order.
+- The collection summary uses “achievements” for players while counting each of 59 eligible nonlegacy achievement families once. The unlabeled Medal Gallery shows only the highest earned tier per tiered achievement, while all owned tiers remain in account data and the Completed history.
+- Open a gallery medal at its highest earned tier and use directional controls to inspect only previously earned tiers. Artwork, metallic finish, requirement, tier, and available rarity follow the selection; drag rotation remains independent.
+- Reduced motion skips filter and tier transitions. The interface uses already loaded progression data and adds no Firebase activity. XP, level progression, ownership, and celebration behavior are unchanged.
+
+## Previous release: V6.11.53 More Meaningful Player Levels
 
 - Player levels now require `500 + 100 × (current level − 1)` XP to advance. Lifetime thresholds use `500 × (L − 1) + 50 × (L − 1) × (L − 2)`. Progress is unlimited and carried XP is preserved.
 - Profile labels and rings, public profile indicators, and the achievement progression card all derive from the centralized progression calculation. Account data stores lifetime XP, so existing levels recalculate without a migration or account write.

@@ -163,6 +163,8 @@
   opacity: 1;
 }
 .ppAchievementList { display: grid; gap: 10px; }
+.ppAchievementListViewport { position: relative; overflow: hidden; }
+.ppAchievementListOutgoing { position: absolute; inset: 0 auto auto 0; width: 100%; pointer-events: none; }
 .ppAchievementCard {
   display: flex;
   align-items: center;
@@ -228,7 +230,6 @@
 .ppAchievementMedalGallery { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(7px, 2.2vw, 14px); align-items: start; }
 .ppAchievementGalleryTile { display: grid; justify-items: center; gap: 5px; min-width: 0; text-align: center; animation: ppAchievementGalleryEnter 420ms cubic-bezier(.2,.72,.24,1) both; animation-delay: var(--ppGalleryEnterDelay, 0ms); }
 .ppAchievementGalleryTile .ppAchievementBadge { width: 100%; height: auto; aspect-ratio: 1; }
-.ppAchievementGalleryTile > span { width: 100%; overflow: hidden; color: currentColor; font-size: 10px; line-height: 1.25; text-overflow: ellipsis; }
 .ppAchievementGalleryTile[data-random-reflection='true'] .ppBadgeShine { animation: ppAchievementMetalReflection 1.25s ease-in-out 1; animation-delay: calc(var(--ppGalleryEnterDelay, 0ms) + 700ms); }
 @keyframes ppAchievementGalleryEnter { from { opacity: 0; transform: translateY(-12px) scale(.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes ppAchievementMetalReflection { 0%, 100% { opacity: .28; } 45% { opacity: .82; } }
@@ -351,12 +352,19 @@ html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
 .ppBadgeFaceBack[data-metal='iridescent']::before { background: repeating-linear-gradient(118deg,#ffffff18 0 1px,transparent 1px 5px),radial-gradient(ellipse at var(--ppBadgeLightX, 30%) var(--ppBadgeLightY, 20%),#ffffff98 0,transparent 48%),linear-gradient(var(--ppBadgeIrisAngle, 25deg),#79ddd4,#8fa8e9 22%,#ab80cc 43%,#dda0b8 63%,#f1d5a2 82%,#67c7b9); }
 .ppBadgeDialog { width: min(520px, 92vw); max-width: 92vw; max-height: min(90dvh, 780px); padding: 18px; overflow: auto; text-align: center; }
 .ppBadgeViewer { position: relative; }
+.ppBadgeTierViewport { position: relative; min-width: 0; }
+.ppBadgeTierViewport.ppBadgeTierNavigable { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: center; gap: 3px; }
+.ppBadgeTierViewport.ppBadgeTierNavigable > .ppBadgeStage { min-width: 0; }
+.ppBadgeTierArrow { z-index: 3; display: grid; place-items: center; width: 36px; height: 42px; padding: 0; border: 1px solid #8884; border-radius: 999px; background: #8881; color: inherit; font-size: 29px; line-height: 1; }
+.ppBadgeTierArrow:disabled { opacity: .3; cursor: default; }
+.ppBadgeTierOutgoing { position: absolute !important; inset: 0; width: 100%; pointer-events: none; }
 .ppBadgeViewerClose { position: absolute; z-index: 5; top: -9px; right: -7px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50% !important; font-size: 23px !important; }
 .ppBadgeStage { position: relative; isolation: isolate; display: grid; place-items: center; height: min(48dvh, 390px); min-height: 220px; margin: 6px 0 2px; perspective: 950px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .ppBadgeStage::after { content: ''; position: absolute; z-index: -1; left: 50%; bottom: 13%; width: 48%; height: 8%; border-radius: 50%; background: #0008; box-shadow: 0 7px 18px 8px #0005; transform: translateX(-50%); pointer-events: none; }
 .ppBadgeStage:active { cursor: grabbing; }
 .ppBadgeStage:focus, .ppBadgeStage:focus-visible, .ppBadge3d:focus { outline: none; }
 .ppBadge3d { position: relative; z-index: 1; width: min(60vw, 260px); height: min(60vw, 260px); max-width: 260px; max-height: 260px; transform-style: preserve-3d; --ppBadgeClip: inset(0 round 18%); --ppBadgeInnerClip: inset(0 round 16%); --ppBadgeLightX: 30%; --ppBadgeLightY: 20%; transform: rotateX(0) rotateY(0); will-change: transform; }
+.ppBadgeTierViewport.ppBadgeTierNavigable .ppBadge3d { width: min(100%, min(60vw, 260px)); height: auto; aspect-ratio: 1; }
 .ppBadge3d::before { content: ''; position: absolute; inset: 0; border-radius: 18%; overflow: hidden; background: linear-gradient(100deg,var(--ppMetalDark),var(--ppMetalMid),var(--ppMetalDark)); clip-path: var(--ppBadgeClip); -webkit-clip-path: var(--ppBadgeClip); transform: translateZ(-5px); }
 .ppBadge3d .ppBadgeFace { padding: 12px; }
 .ppBadge3d .ppBadgeFace::before { inset: 11px; }
@@ -438,6 +446,8 @@ html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
   .ppAchievementGroupedDialog { width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px); padding: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .ppAchievementListOutgoing { display: none; }
+  .ppAchievementList, .ppAchievementListOutgoing { animation: none !important; }
   .ppAchievementCelebrationDialog, .ppAchievementCelebrationDialog::backdrop,
   .ppCelebrationDestinationBounce, .ppCelebrationConfetti i { animation-duration: 1ms !important; }
   .ppAchievementCelebrationDialog { scroll-behavior: auto; }

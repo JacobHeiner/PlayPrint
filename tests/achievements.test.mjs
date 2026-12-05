@@ -35,6 +35,7 @@ import {
   buildAchievementCards,
   buildPublicAchievementSnapshot,
   earnedNonlegacyFamilyCount,
+  highestEarnedGalleryCards,
 } from '../app/domain/achievement-presentation.js';
 import {
   initializeAchievementStore,
@@ -372,6 +373,58 @@ test('collection filters preserve every earned tier and hide undiscovered hidden
   assert.equal(all.some(card => card.achievementId === 'achievement-20'), false);
   assert.equal(all.some(card => card.achievementId === 'achievement-63'), false);
   assert.equal(earnedNonlegacyFamilyCount(state), 2);
+});
+
+test('unfinished achievement sorting uses next-milestone percentages and keeps hidden entries after known goals', () => {
+  const state = emptyAchievementState();
+  state.progress['achievement-1'] = 22;
+  state.earned['achievement-1'] = { earnedAt: 1, tiers: [1, 2, 3], legacy: false };
+  state.progress['achievement-2'] = 9;
+  state.earned['achievement-2'] = { earnedAt: 2, tiers: [1], legacy: false };
+  const all = buildAchievementCards(state, 'all');
+  const activeNames = all.filter(card => card.kind === 'progress' && (card.progress || 0) > 0).map(card => card.name);
+  assert.deepEqual(activeNames.slice(0, 2), ['Words of Wisdom', 'The Critic'], '90% progress sorts above 88% even with a smaller raw count');
+  const inProgress = buildAchievementCards(state, 'inProgress');
+  assert.deepEqual(inProgress.slice(0, 2).map(card => card.name), ['Words of Wisdom', 'The Critic']);
+  const hiddenIndex = all.findIndex(card => card.kind === 'hiddenPlaceholder');
+  const knownZeroIndex = all.findIndex(card => card.kind === 'progress' && !(card.progress || 0));
+  assert.ok(hiddenIndex > knownZeroIndex, 'generic hidden entries follow known zero-progress goals');
+  assert.ok(all.findIndex(card => card.kind === 'completed') > hiddenIndex, 'earned entries remain at the bottom of All');
+});
+
+test('Medal Gallery projection shows only the highest earned tier without changing owned tiers', () => {
+  const state = emptyAchievementState();
+  state.earned['achievement-1'] = { earnedAt: 1, tiers: [1, 2, 3], legacy: false };
+  state.earned['achievement-2'] = { earnedAt: 2, tiers: [1, 2], legacy: false };
+  state.earned['achievement-21'] = { earnedAt: 3, tiers: [], legacy: false };
+  state.earned['achievement-64'] = { earnedAt: 4, tiers: [], legacy: true, verifiedAt: 4 };
+  const completed = buildAchievementCards(state, 'completed');
+  const gallery = highestEarnedGalleryCards(completed);
+  assert.deepEqual(gallery.map(card => [card.achievementId, card.tier]), [
+    ['achievement-1', 3], ['achievement-2', 2], ['achievement-21', undefined], ['achievement-64', undefined],
+  ]);
+  assert.deepEqual(state.earned['achievement-1'].tiers, [1, 2, 3], 'gallery projection leaves every owned tier intact');
+  assert.equal(completed.filter(card => card.achievementId === 'achievement-1').length, 3, 'tier history remains fully available');
+});
+
+test('achievement interface keeps stationary controls and limits viewer navigation to earned gallery tiers', () => {
+  const collectionSource = readFileSync(resolve('src/ui/achievements.ts'), 'utf8');
+  const badgeSource = readFileSync(resolve('src/ui/achievement-badge.ts'), 'utf8');
+  const styles = readFileSync(resolve('styles/achievements.css'), 'utf8');
+  assert.match(collectionSource, /\$\{levelCard\(state\)\}\$\{galleryButton\}<div class="ppAchievementSummary"/);
+  assert.match(collectionSource, /count\} \/ 59 achievements/);
+  assert.match(collectionSource, /achievementCardProgressPercent|buildAchievementCards\(state, value\)/);
+  assert.match(collectionSource, /prefers-reduced-motion: reduce/);
+  assert.match(collectionSource, /familyTiers[\s\S]*earned\.filter/);
+  assert.doesNotMatch(collectionSource, /\$\{artwork\(card, true, familyTiers\)\}<span>/, 'gallery controls stay free of visible name and tier labels');
+  assert.match(collectionSource, /outgoing\.animate\([\s\S]*direction \* 18/);
+  assert.match(collectionSource, /list\.animate\([\s\S]*direction \* 18/);
+  assert.match(badgeSource, /hasTierNavigation = !!definition\.milestones && !!earnedTiers && earnedTiers\.length > 1/);
+  assert.match(badgeSource, /Previous earned tier/);
+  assert.match(badgeSource, /Next earned tier/);
+  assert.match(badgeSource, /selectedMedal\.requirement/);
+  assert.match(badgeSource, /currentStage\.outerHTML = stageMarkup/);
+  assert.match(styles, /ppBadgeTierNavigable \.ppBadge3d/);
 });
 
 test('public progression snapshots omit hidden progress and unverified legacy claims', () => {

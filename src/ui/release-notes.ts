@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.54', 'Achievement Collection Refinements', [
+    'Find active achievement goals more easily with progress-based ordering and directional filter transitions.',
+    'Browse a more compact Medal Gallery and move between every tier you have earned.',
+  ]],
   ['6.11.53', 'More Meaningful Player Levels', [
     'Player levels now take longer to advance, with steady progress continuing at every level while all earned XP and achievements are retained.',
   ]],
