@@ -13,6 +13,8 @@ import { commentIcon } from '../ui/icons.js';
 import { pp64avatar, pp64profile } from '../ui/profile.js';
 import { pp651Open } from '../ui/public-profile.js';
 import { render } from '../ui/shell.js';
+import { incomingCommentSignals, outgoingCommentSignal } from '../domain/social-achievements.js';
+import { recordAchievementActivity } from './achievement-store.js';
 
 interface Comment {
   id: string;
@@ -123,6 +125,34 @@ function count(key: string, refresh = false) {
 function keyFor(id: string | undefined) {
   const post = id && pp656Posts.get(id);
   return post ? pp672PostKey(post) : null;
+}
+
+const evaluatedOwnedComments = new Map<string, number>();
+
+async function evaluateOwnedPostComments(key: string) {
+  if (!scope) return;
+  const post = [...pp656Posts.values()].find(item => pp672PostKey(item) === key);
+  if (post?.authorId !== scope) return;
+  const cached = evaluatedOwnedComments.get(key);
+  if (cached && Date.now() - cached < 30_000) return;
+  evaluatedOwnedComments.set(key, Date.now());
+  try {
+    const [comments, replies] = await Promise.all([
+      fs.getDocs(collection(key, 'comments')),
+      fs.getDocs(collection(key, 'commentReplies')),
+    ]);
+    if (scope !== post.authorId) return;
+    const evidence = [...comments.docs, ...replies.docs].map(doc => ({
+      id: `${doc.ref.parent.id}:${doc.id}`,
+      authorId: String(doc.data().authorId || ''),
+      text: String(doc.data().text || ''),
+      deleted: doc.data().deleted === true,
+    }));
+    for (const signal of incomingCommentSignals(scope, key, evidence, Date.now(), true)) void recordAchievementActivity(signal);
+  } catch (error) {
+    evaluatedOwnedComments.delete(key);
+    console.warn('Achievement comment evaluation', errorCode(error) || 'unavailable');
+  }
 }
 
 export function pp6710Watch(keys: Set<string>) {
@@ -242,6 +272,7 @@ function remoteSource(key: string, uid: string): CommentSource {
       const ordered = fs.query(parentId ? replyQuery(parentId) : tops, fs.orderBy('createdAt', parentId ? 'asc' : 'desc'));
       const after = cursor && typeof cursor !== 'string' ? [fs.startAfter(cursor)] : [];
       const snap = await fs.getDocs(fs.query(ordered, ...after, fs.limit(pageSize)));
+      void evaluateOwnedPostComments(key);
       return { rows: snap.docs.map(row), more: snap.size === pageSize, cursor: snap.docs.at(-1) };
     },
     async add(text, target) {
@@ -618,6 +649,11 @@ function showComments(key: string, uid: string, source: CommentSource, local = f
       } else {
         const target = draft.reply;
         const comment = await source.add(text, target);
+        if (!local && scope) {
+          const post = [...pp656Posts.values()].find(item => pp672PostKey(item) === key);
+          const signal = outgoingCommentSignal(scope, key, post?.authorId, comment, comment.localTime || Date.now());
+          if (signal) void recordAchievementActivity(signal);
+        }
         newRow = comment.id;
         loadAuthors([comment]);
         if (target) {

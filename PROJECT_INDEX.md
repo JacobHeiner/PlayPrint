@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.56 Personal Activity Achievements
+## Current release: V6.11.57 Social and Community Achievement Progress
+
+- Added transaction-ready social activity signals for unique reactions, qualifying comments and replies, mutual friendships, followers, per-post reaction/commenter thresholds, friend review comparisons, and community review eligibility.
+- Reuse existing visible post interactions, follower edges, published PlayPrint reviews, and the account-owned achievement ledger. Current Firestore permissions still prevent one player from writing another player's private achievement state. Incoming retained interactions are evaluated when the owner loads the relevant post; current follower edges and existing mutual friendships are recovered during account sync.
+- Community achievement calculations use published PlayPrint reviews only and preserve the existing Game Page average across every published review. Review-count thresholds count each player once, and Deep Cut excludes the current player. Unavailable statistics are distinct from a successfully loaded zero-review set; a player's review enters the average only when it is in the published set.
+- Retroactive metadata now reflects the available social records. Outgoing reaction and comment histories are unsupported retroactively; incoming post activity, retained relationships, and review evidence are partial. Missing deleted reactions/comments and relationships removed before the recipient observed them cannot be reconstructed. No Firebase rules, billing, production data, rewards, artwork, interfaces, or celebration behavior changed.
+
+## Previous release: V6.11.56 Personal Activity Achievements
 
 - Added durable account-synced backlog membership periods and play-status history for lifetime personal achievement evaluation. Repeated status saves and backlog remove/re-add cycles do not inflate unique progress; historical periods stay separate.
 - Completed personal evaluators for backlog duration and completion, replay and status transitions, unique reviews and score edits, local-day reviews/backlog additions, journal entries, GameShelf and custom tier lists, optional private birth year, profile customization, and invalid review attempts. Base XP remains one-time and tied to unique review, completion, and qualifying journal records.

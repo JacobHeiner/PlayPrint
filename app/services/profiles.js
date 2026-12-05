@@ -2,7 +2,7 @@ import { activityVisibilityAvailable, readActivityAudience } from './activity-vi
 import { errorCode } from './firebase-types.js';
 import { auth, gate, scope } from './auth.js';
 import { cancelGameSearch } from '../ui/game-search.js';
-import { pp652FeedRender, pp652GameSearch, pp652Init } from './community-feed.js';
+import { pp652EvaluateFriendReviewComparisons, pp652FeedRender, pp652GameSearch, pp652Init } from './community-feed.js';
 import { readPref, writePref } from './preferences.js';
 import { community, session } from './runtime.js';
 import { combined, reviewLibrary } from '../state/review-library.js';
@@ -14,12 +14,15 @@ import { pp651Open } from '../ui/public-profile.js';
 import { savedFavorites } from './preferences.js';
 import { visibilitySections, profileSections, sectionAudience } from './profile-sections.js';
 import { recordAchievementActivity } from './achievement-store.js';
+import { followerSignal, friendshipSignal } from '../domain/social-achievements.js';
 export const profileConnection = {};
 export let socialState;
 let knownMutualFriends = new Set();
 let followingGraphReady = false;
 let followerGraphReady = false;
 let mutualBaselineEstablished = false;
+let followerBaselineEstablished = false;
+let knownFollowers = new Set();
 export let fs;
 export let db;
 export let profiles;
@@ -254,7 +257,8 @@ export async function pp651Init() {
         edges = fs.collection(db, 'apps', 'playprint', 'follows');
         pp652Init();
         if (scope) {
-            const ref = fs.doc(profiles, scope), remote = await fs.getDoc(ref);
+            const graphUid = scope;
+            const ref = fs.doc(profiles, graphUid), remote = await fs.getDoc(ref);
             if (remote.exists() && !readPref('playprint.profile64', null)) {
                 const p = remote.data();
                 writePref('playprint.profile64', {
@@ -269,15 +273,29 @@ export async function pp651Init() {
                 lastPublic = '';
             }
             pp651Schedule();
-            fs.onSnapshot(fs.query(edges, fs.where('from', '==', scope)), (s) => {
+            fs.onSnapshot(fs.query(edges, fs.where('from', '==', graphUid)), (s) => {
+                if (scope !== graphUid)
+                    return;
                 socialState.following = new Set(s.docs.map((x) => x.data().to));
                 followingGraphReady = true;
                 trackMutualFriends();
                 pp651Refresh();
                 pp652FeedRender();
             }, () => pp651Status('Following unavailable. Check Firestore rules.'));
-            fs.onSnapshot(fs.query(edges, fs.where('to', '==', scope)), (s) => {
+            fs.onSnapshot(fs.query(edges, fs.where('to', '==', graphUid)), (s) => {
+                if (scope !== graphUid)
+                    return;
                 socialState.followers = new Set(s.docs.map((x) => x.data().from));
+                const retroactive = !followerBaselineEstablished;
+                for (const followerId of socialState.followers) {
+                    if (knownFollowers.has(followerId))
+                        continue;
+                    const signal = followerSignal(graphUid, followerId, Date.now(), retroactive);
+                    if (signal)
+                        void recordAchievementActivity(signal);
+                }
+                knownFollowers = new Set(socialState.followers);
+                followerBaselineEstablished = true;
                 followerGraphReady = true;
                 trackMutualFriends();
                 pp652FeedRender();
@@ -334,6 +352,8 @@ export function initializeFollowGraph() {
     followingGraphReady = false;
     followerGraphReady = false;
     mutualBaselineEstablished = false;
+    followerBaselineEstablished = false;
+    knownFollowers = new Set();
     profileConnection.activeTab = 'Games';
 }
 function trackMutualFriends() {
@@ -344,14 +364,10 @@ function trackMutualFriends() {
     for (const uid of mutual) {
         if (knownMutualFriends.has(uid))
             continue;
-        void recordAchievementActivity({
-            id: `friend:${uid}`,
-            occurredAt: Date.now(),
-            progress: { 'achievement-7': 1 },
-            groupId: retroactive ? 'retroactive:migration:v1' : `friend:${uid}`,
-            retroactive,
-            details: { friendId: uid },
-        });
+        const signal = friendshipSignal(scope || '', uid, Date.now(), retroactive);
+        if (signal)
+            void recordAchievementActivity(signal);
+        void pp652EvaluateFriendReviewComparisons(uid, retroactive);
     }
     knownMutualFriends = mutual;
     mutualBaselineEstablished = true;
@@ -397,27 +413,29 @@ export function attachSocialSearchAndFollowing() {
         }
         if (!db)
             return;
+        const actorUid = scope;
         const id = b.dataset['651follow'];
-        if (id === scope)
+        if (id === actorUid)
             return;
         b.disabled = true;
         try {
-            const ref = fs.doc(edges, scope + '_' + id);
+            const ref = fs.doc(edges, actorUid + '_' + id);
             if (socialState.following.has(id)) {
                 await fs.deleteDoc(ref);
+                if (scope !== actorUid)
+                    return;
                 socialState.following.delete(id);
             }
             else {
-                await fs.setDoc(ref, { from: scope, to: id, createdAt: fs.serverTimestamp() });
+                await fs.setDoc(ref, { from: actorUid, to: id, createdAt: fs.serverTimestamp() });
+                if (scope !== actorUid)
+                    return;
                 socialState.following.add(id);
-                if (socialState.followers.has(id))
-                    void recordAchievementActivity({
-                        id: `friend:${id}`,
-                        occurredAt: Date.now(),
-                        progress: { 'achievement-7': 1 },
-                        groupId: `friend:${id}`,
-                        details: { friendId: id },
-                    });
+                if (socialState.followers.has(id)) {
+                    const signal = friendshipSignal(actorUid, id, Date.now());
+                    if (signal)
+                        void recordAchievementActivity(signal);
+                }
             }
             pp651Refresh();
             const dialog = b.closest('.pp651public');

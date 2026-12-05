@@ -10,6 +10,7 @@ import { pp672PostKey, saveSocial, social } from '../ui/feed.js';
 import { esc, v61dialog } from '../ui/dom.js';
 import { ico } from '../ui/icons.js';
 import { recordAchievementActivity } from './achievement-store.js';
+import { incomingReactionSignals, outgoingReactionSignal } from '../domain/social-achievements.js';
 const pp677Emoji = {
     like: '👍',
     applause: '👏',
@@ -21,6 +22,7 @@ const pp677Emoji = {
 let pp672Subscriptions;
 let pp672States;
 let pp672Busy;
+const evaluatedReactionSnapshots = new Set();
 function pp672Paint() {
     for (const b of document.querySelectorAll('[data-656like]')) {
         const x = pp656Posts.get(b.dataset['656like']), key = x && pp672PostKey(x), v = pp672States.get(key);
@@ -128,6 +130,17 @@ function updateSubscriptions() {
                 rows.push({ uid: d.id, reaction });
             }
             pp672States.set(key, { count: snap.size, mine: mine?.data().reaction || null, counts, rows });
+            if (scope) {
+                const ownedPost = [...pp656Posts.values()].find(post => pp672PostKey(post) === key);
+                if (ownedPost?.authorId === scope) {
+                    const snapshotKey = `${scope}:${key}`;
+                    const retroactive = !evaluatedReactionSnapshots.has(snapshotKey);
+                    evaluatedReactionSnapshots.add(snapshotKey);
+                    const signals = incomingReactionSignals(scope, key, ownedPost.type, rows.map(row => ({ actorId: row.uid, reaction: row.reaction })), Date.now(), retroactive);
+                    for (const signal of signals)
+                        void recordAchievementActivity(signal);
+                }
+            }
             if (pp672States.size > 200) {
                 const oldest = [...pp672States.keys()].find(id => !pp672Subscriptions.has(id));
                 if (oldest)
@@ -301,6 +314,7 @@ export function pp677PickerInit() {
     }, true);
 }
 export function initializeReactions() {
+    evaluatedReactionSnapshots.clear();
     pp672Subscriptions = new Map();
     pp672States = new Map();
     pp672Busy = new Set();
@@ -310,13 +324,14 @@ export function initializeReactions() {
             alert('This post is not yet synced. Please try again.');
             return;
         }
+        const actorUid = scope;
         if (pp672Busy.has(key))
             return;
         pp672Busy.add(key);
         b.disabled = true;
         try {
             const postRef = fs.doc(publicFeed, key);
-            const ref = fs.doc(fs.collection(postRef, 'reactions'), scope);
+            const ref = fs.doc(fs.collection(postRef, 'reactions'), actorUid);
             const selected = await fs.runTransaction(db, async (t) => {
                 const [post, snap] = await Promise.all([t.get(postRef), t.get(ref)]);
                 const row = pp656Posts.get(id);
@@ -337,18 +352,18 @@ export function initializeReactions() {
                 t.set(ref, { reaction, createdAt: fs.serverTimestamp() });
                 return reaction;
             });
+            if (scope !== actorUid)
+                return;
             const v = social({ id });
             v.liked = !!selected;
             v.likers = selected ? ['You'] : [];
             saveSocial({ id }, v);
-            if (selected)
-                void recordAchievementActivity({
-                    id: `reacted-post:${key}`,
-                    occurredAt: Date.now(),
-                    progress: { 'achievement-3': 1 },
-                    groupId: `reaction:${key}`,
-                    details: { postId: key },
-                });
+            const activity = pp656Posts.get(id);
+            if (selected && scope === actorUid && activity?.authorId !== actorUid) {
+                const signal = outgoingReactionSignal(actorUid, key, activity?.authorId, Date.now());
+                if (signal)
+                    void recordAchievementActivity(signal);
+            }
             pp672Paint();
             if (selected) {
                 pp657Burst(b, true);

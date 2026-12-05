@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.57', 'Social Achievement Progress', [
+    'Keep social interactions and community review information more consistent as PlayPrint syncs between accounts.',
+    'Preserve review scoring and the existing progression rewards.',
+  ]],
   ['6.11.56', 'Personal Achievement Progress', [
     'Track durable personal milestones across your reviews, journal, backlog, play history, collections, and profile customization.',
     'Keep local-day activity and private birth-year eligibility consistent as your account syncs between devices.',

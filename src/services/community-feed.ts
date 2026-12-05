@@ -1,4 +1,4 @@
-import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal } from './activity-visibility.js';
+import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal, readActivityAudience, readProtectedActivity } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
@@ -8,7 +8,7 @@ import { activityPost, popularActivitySampleSize, ReviewPager } from './review-f
 import type { FeedTab } from './review-feeds.js';
 import { clearViewedFeedHighlights, isUnseenReview, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
-import type { ActivityPost, SavedReview } from '../domain/models.js';
+import type { ActivityPost, Game, SavedReview } from '../domain/models.js';
 import { calculatedScore, personalAdjustment, score } from '../domain/scoring.js';
 import { auth, gate, scope } from './auth.js';
 import { canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.js';
@@ -33,6 +33,9 @@ import { activityView, pp655Tab } from '../ui/activity.js';
 import { recommendationRail } from '../ui/discovery.js';
 import { cartridgeLoading, replaceLoadingContent } from '../ui/cartridge-loading.js';
 import { personalizedRecommendations } from './recommendation-catalog.js';
+import { communityReviewAchievementSignal, friendReviewComparisonSignal } from '../domain/social-achievements.js';
+import { recordAchievementActivity } from './achievement-store.js';
+import { reviewGameIds } from '../domain/game-reviews.js';
 import { categoryOrder, popularSorts, qualifiesForPopularUpdate, reactionOrder } from '../domain/popular-sort.js';
 import { rankableReactions } from './review-popularity.js';
 import { pp633Icon } from '../ui/icons.js';
@@ -51,6 +54,77 @@ export let publicFeed: CollectionReference;
 
 
 let feedRows: ActivityPost[] = [];
+const friendReviewEvidenceCache = new Map<string, { expires: number; request: Promise<ActivityPost[]> }>();
+
+/** Read only mutual friends' reviews that their current audience permits. */
+export function pp652PermittedFriendReviewsForGame(game: Game, ids = reviewGameIds(game, catalog, canonical)) {
+  const uid = scope;
+  if (!uid || !db || !fs || !ids.length) return Promise.resolve([] as ActivityPost[]);
+  const friends = [...socialState.following].filter(friend => friend !== uid && socialState.followers.has(friend)).sort();
+  if (!friends.length) return Promise.resolve([] as ActivityPost[]);
+  const cacheKey = `${uid}:${game.id}:${ids.slice().sort().join(',')}:${friends.join(',')}`;
+  const cached = friendReviewEvidenceCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) return cached.request;
+  const request = (async () => {
+    const rows: ActivityPost[] = [];
+    for (const friend of friends) {
+      if (scope !== uid) return [];
+      try {
+        const visibility = await readActivityAudience(fs, db, friend, 'reviews');
+        if (visibility.moving || visibility.audience !== 'friends') continue;
+        const archive = fs.collection(activitySectionRef(fs, db, friend, 'reviews'), 'posts');
+        for (let index = 0; index < ids.length; index += 30) {
+          const snap = await fs.getDocs(fs.query(archive, fs.where('gameId', 'in', ids.slice(index, index + 30))));
+          rows.push(...snap.docs.map(document => ({ ...activityPost(document), postId: document.id }))
+            .filter(post => post.type === 'review' && post.authorId === friend && Number.isFinite(post.score)));
+        }
+      } catch (error) {
+        // Firestore rules remain the final authority. A private or unreadable section is skipped.
+        if (errorCode(error) !== 'permission-denied') console.warn('Friend review evidence', errorCode(error) || 'unavailable');
+      }
+    }
+    return scope === uid ? rows : [];
+  })();
+  const entry = { request, expires: Date.now() + 30_000 };
+  friendReviewEvidenceCache.set(cacheKey, entry);
+  if (friendReviewEvidenceCache.size > 100) friendReviewEvidenceCache.delete(friendReviewEvidenceCache.keys().next().value!);
+  void request.then(() => {
+    if (scope !== uid && friendReviewEvidenceCache.get(cacheKey) === entry) friendReviewEvidenceCache.delete(cacheKey);
+  }, () => { if (friendReviewEvidenceCache.get(cacheKey) === entry) friendReviewEvidenceCache.delete(cacheKey); });
+  return request;
+}
+
+/** Compare a newly established mutual friend against already retained, permitted review records. */
+export async function pp652EvaluateFriendReviewComparisons(friendId: string, retroactive = false) {
+  const uid = scope;
+  if (!uid || uid === friendId || !db || !fs || !publicFeed ||
+      !socialState.following.has(friendId) || !socialState.followers.has(friendId) || !reviewLibrary.library.length) return;
+  try {
+    const visibility = await readActivityAudience(fs, db, friendId, 'reviews');
+    if (visibility.moving || visibility.audience === 'private') return;
+    const remote = visibility.audience === 'public'
+      ? (await fs.getDocs(fs.query(publicFeed, fs.where('authorId', '==', friendId)))).docs.map(activityPost)
+      : await readProtectedActivity(fs, db, friendId, 'reviews');
+    if (scope !== uid) return;
+    const friendReviews = remote.filter(post => post.type === 'review' && post.authorId === friendId && Number.isFinite(post.score));
+    for (const review of reviewLibrary.library) {
+      if (scope !== uid) return;
+      const ownScore = score(review);
+      if (ownScore === null) continue;
+      const gameId = gameKey(review);
+      const game = gameFor(gameId) || { id: gameId, name: review.name };
+      const aliases = new Set(reviewGameIds(game, catalog, canonical));
+      for (const friendReview of friendReviews) {
+        if (!aliases.has(friendReview.gameId)) continue;
+        const signal = friendReviewComparisonSignal(uid, friendId, gameId, review.id, ownScore,
+          friendReview.score!, true, Math.max(review.saved, friendReview.time), retroactive);
+        if (signal && scope === uid) await recordAchievementActivity(signal);
+      }
+    }
+  } catch (error) {
+    console.warn('Friend review achievement evaluation', errorCode(error) || 'unavailable');
+  }
+}
 
 
 
@@ -575,6 +649,31 @@ async function pp652Publish() {
     }
     if (auth.currentUser?.uid === uid && confirmed.size) {
       invalidateGameReviews();
+      for (const [activityId, item] of confirmed) {
+        if (item.source !== reviewsKey) continue;
+        const review = reviewLibrary.library.find(row => row.id === activityId.slice('review:'.length));
+        if (!review) continue;
+        const personalScore = score(review);
+        if (personalScore === null) continue;
+        const identity = gameKey(review);
+        const game = gameFor(review.gameId || review.name) || { id: identity, name: review.name };
+        void import('./game-reviews.js').then(async ({ reviewsForGame }) => {
+          if (auth.currentUser?.uid !== uid) return;
+          const { posts } = await reviewsForGame(game);
+          if (auth.currentUser?.uid !== uid || scope !== uid) return;
+          const communitySignal = communityReviewAchievementSignal(uid, review.id, identity, personalScore, posts, review.saved);
+          if (communitySignal) void recordAchievementActivity(communitySignal);
+          const friends = new Set([...socialState.following].filter(friend => friend !== uid && socialState.followers.has(friend)));
+          const aliases = new Set(reviewGameIds(game, catalog, canonical));
+          const permittedFriendPosts = await pp652PermittedFriendReviewsForGame(game, [...aliases]);
+          for (const post of [...posts, ...permittedFriendPosts]) {
+            if (!post.authorId || !friends.has(post.authorId) || !aliases.has(post.gameId) || !Number.isFinite(post.score)) continue;
+            const comparison = friendReviewComparisonSignal(uid, post.authorId, identity, review.id,
+              personalScore, post.score!, true, Math.max(review.saved, post.time));
+            if (comparison) void recordAchievementActivity(comparison);
+          }
+        }).catch(error => console.warn('Review achievement evaluation', errorCode(error) || 'unavailable'));
+      }
       if (navigation.page === 'gameprofile') void pp654Community();
       const latest = new Map(Object.entries(readPref<Record<string, string>>(receiptKey, {})));
       for (const [id, { source, signature }] of confirmed) {

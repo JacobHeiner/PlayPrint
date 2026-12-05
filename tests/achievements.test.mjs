@@ -89,9 +89,9 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'foundingFewConfig');
   assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveSupport, 'pending');
   assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'full').length, 13);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 28);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 16);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 4);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 40);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 6);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 2);
   for (const number of [14, 15, 16, 17, 18, 19, 25, 27, 28, 33, 37, 46, 47, 49, 50, 55, 56, 59, 60, 61]) {
     assert.notEqual(achievementCatalog.find(item => item.number === number).retroactiveSupport, 'pending');
   }

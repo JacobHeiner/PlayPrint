@@ -24,6 +24,9 @@ import { navigateBrowserBack, pushNextBrowserRoute, render } from './shell.js';
 import { v623svg, v6col, v6collections, v6game, v6id, v6save } from './tier-lists.js';
 import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js';
 import { pp651Open } from './public-profile.js';
+import { communityReviewAchievementSignal, friendReviewComparisonSignal } from '../domain/social-achievements.js';
+import { recordAchievementActivity } from '../services/achievement-store.js';
+import { pp652PermittedFriendReviewsForGame } from '../services/community-feed.js';
 
 let pp654Epoch = 0;
 
@@ -138,6 +141,35 @@ export async function pp654Community() {
       if (section) section.innerHTML = friendActivitySection(rows);
     }).catch(error => console.warn('Friend game activity unavailable', error));
     const mine = gameReviewsFor(game, reviewLibrary.library, ids);
+    if (scope) {
+      const achievementUid = scope;
+      const mutualFriends = new Set([...socialState.following].filter(uid => uid !== scope && socialState.followers.has(uid)));
+      for (const review of mine) {
+        const personalScore = score(review);
+        if (personalScore === null) continue;
+        const communitySignal = communityReviewAchievementSignal(scope, review.id, game.id, personalScore, all, review.saved, true);
+        if (communitySignal) void recordAchievementActivity(communitySignal);
+        for (const friendReview of all) {
+          if (!friendReview.authorId || !mutualFriends.has(friendReview.authorId) || !Number.isFinite(friendReview.score)) continue;
+          const comparison = friendReviewComparisonSignal(
+            scope, friendReview.authorId, game.id, review.id, personalScore, friendReview.score!, true,
+            Math.max(review.saved, friendReview.time), true,
+          );
+          if (comparison) void recordAchievementActivity(comparison);
+        }
+        void pp652PermittedFriendReviewsForGame(game, ids).then(friendReviews => {
+          if (scope !== achievementUid || navigation.pp654Game?.id !== game.id) return;
+          for (const friendReview of friendReviews) {
+            if (!friendReview.authorId || !mutualFriends.has(friendReview.authorId) || !Number.isFinite(friendReview.score)) continue;
+            const comparison = friendReviewComparisonSignal(
+              scope, friendReview.authorId, game.id, review.id, personalScore, friendReview.score!, true,
+              Math.max(review.saved, friendReview.time), true,
+            );
+            if (comparison) void recordAchievementActivity(comparison);
+          }
+        }).catch(() => {});
+      }
+    }
     const rating = personalGameScore(mine);
     const personal = document.getElementById('pp656personalscore');
     const personalCard = document.querySelector<HTMLButtonElement>('[data-654action="personal-score"]');
