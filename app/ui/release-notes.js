@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.50', 'Achievement Celebration Visual Corrections', [
+            'Keep earned medals still after their entrance and preserve their rounded metal edges when first opened.',
+            'Fit grouped medals to the space available in the celebration, with every medal easy to inspect.',
+        ]],
     ['6.11.49', 'Achievement Medal Polish', [
             'Settle individual achievement medals into place with a centered, smoothly decelerating turn.',
             'Fit grouped celebration medals to the screen and inspect each one in its own viewer.',

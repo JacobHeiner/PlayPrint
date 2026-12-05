@@ -13,37 +13,35 @@ export function achievementCelebrationGridLayout(count) {
         return 'six';
     return 'many';
 }
-/** Sizes up to 30 medals to fit the popup; only exceptional retroactive groups scroll. */
-export function achievementCelebrationGridSpec(count, viewportWidth, viewportHeight) {
+/** Fits medal bounds into the measured grid box, not an estimate of the viewport. */
+export function achievementCelebrationGridSpec(count, availableWidth, availableHeight, requestedGap = 8) {
     const safeCount = Math.max(1, Math.floor(count));
-    const width = Math.max(280, viewportWidth);
-    const height = Math.max(480, viewportHeight);
-    const gap = Math.min(12, Math.max(6, width * .022));
-    const gridWidth = Math.max(200, width - 52);
+    const width = Math.max(1, availableWidth);
+    const height = Math.max(1, availableHeight);
+    const gap = Math.max(0, requestedGap);
     const scroll = safeCount > 30;
-    let fixedColumns = safeCount <= 3 ? safeCount
-        : safeCount === 4 ? 2
-            : safeCount <= 6 ? 3 : null;
-    let best = { columns: fixedColumns || 1, medalSize: 30 };
-    const preferred = safeCount <= 2 ? 148 : safeCount === 3 ? 118 : safeCount <= 4 ? 118 : safeCount <= 6 ? 100 : safeCount <= 10 ? 86 : 76;
-    const gridHeight = scroll ? Math.min(360, height * .40) : Math.min(470, height * .48);
-    const maxColumns = fixedColumns || Math.max(2, Math.min(8, Math.floor(gridWidth / (scroll ? 72 : 40))));
-    const minColumns = fixedColumns || 2;
-    let bestSize = -1;
+    const preferredColumns = safeCount <= 1 ? 1 : safeCount === 2 ? 2 : safeCount === 3 ? 3
+        : safeCount === 4 ? 2 : safeCount <= 6 ? 3 : null;
+    const preferredSize = safeCount === 1 ? 180 : safeCount === 2 ? 150 : safeCount === 3 ? 126
+        : safeCount <= 6 ? 112 : safeCount <= 10 ? 96 : 84;
+    const maxColumns = preferredColumns || Math.min(safeCount, Math.max(1, Math.floor((width + gap) / (24 + gap))));
+    const minColumns = preferredColumns || 2;
+    const visibleRows = scroll ? Math.min(Math.ceil(safeCount / minColumns), 4) : 0;
+    let best = { columns: minColumns, medalSize: 1 };
+    let bestSize = 0;
     for (let columns = minColumns; columns <= maxColumns; columns += 1) {
         const rows = Math.ceil(safeCount / columns);
-        const tileWidth = (gridWidth - gap * (columns - 1)) / columns;
-        const tileHeight = (gridHeight - gap * (rows - 1)) / rows;
-        const labelSpace = safeCount <= 6 ? 22 : 18;
-        const size = Math.floor(Math.min(preferred, tileWidth - 8, tileHeight - labelSpace));
-        if (size > bestSize) {
+        const sizingRows = scroll ? Math.min(rows, visibleRows) : rows;
+        const tileWidth = (width - gap * (columns - 1)) / columns;
+        const tileHeight = (height - gap * Math.max(0, sizingRows - 1)) / Math.max(1, sizingRows);
+        const size = Math.max(1, Math.floor(Math.min(preferredSize, tileWidth, tileHeight)));
+        if (size > bestSize || (size === bestSize && preferredColumns === null && columns < best.columns)) {
             bestSize = size;
-            best = { columns, medalSize: Math.max(scroll ? 36 : 28, size) };
+            best = { columns, medalSize: size };
         }
     }
     const rows = Math.ceil(safeCount / best.columns);
-    const tilePercent = Math.max(8, (100 - (gap * (best.columns - 1) / gridWidth * 100)) / best.columns);
-    return { ...best, rows, tilePercent, scroll };
+    return { ...best, rows, tilePercent: best.medalSize / width * 100, scroll, gap };
 }
 /** A concave exponential curve gently shortens intervals, with a 4.8 second cap. */
 export function achievementCelebrationArrivalDelay(index, count) {

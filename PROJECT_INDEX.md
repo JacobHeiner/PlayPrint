@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.49 Achievement Medal Polish
+## Current release: V6.11.50 Achievement Celebration Visual Corrections
+
+- Individual entrance rotation now animates on a separate 3D-preserving wrapper. Its final 1800-degree turn is retained as a static transform before the badge hands off to drag controls, avoiding a reset on the interactive medal.
+- Interactive medal faces and the independent depth slab have explicit rounded corners as well as their existing clip paths. Initial identity transforms retain the rounded badge geometry; visual confirmation on the signed-in tester remains pending.
+- Group celebration medals use bare, individually labeled badge buttons without achievement labels or card tiles. Layout is recomputed from the open grid's measured width and height, including resize and mobile visual viewport changes. Up to 30 medals have no inner scrolling; above 30, all medals remain available in a contained scroll grid.
+- The group heading, medal count, combined XP, and disabled-until-arrival Continue control reserve space throughout the animation. Collection data, rewards, progression, ownership, privacy, Firebase activity, gallery layout, and the Phase 5.3 leveling deferral are unchanged.
+
+## Previous release: V6.11.49 Achievement Medal Polish
 
 - Individual celebration medals grow in place while turning continuously around the Y axis, then hand control to the shared drag interaction at the forward-facing resting angle. Grouped medal arrivals use a smooth batch-sized acceleration curve.
 - Grouped celebrations fit up to 30 medals into a centered responsive grid while keeping the count, combined XP, and Continue control available. Only exceptional groups above 30 use a contained medal-grid scroll area. Medal inspection opens a separate modal and returns to the unchanged group.

@@ -79,21 +79,29 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveEligible, true);
 });
 
-test('group celebration grid adapts to viewport dimensions and preserves a readable exceptional fallback', () => {
+test('group celebration bounds fit the measured available grid area at every requested batch size', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 10, 30].map(achievementCelebrationGridLayout), [
     'one', 'two', 'three', 'four', 'five', 'six', 'many', 'many', 'many',
   ]);
-  for (const count of [1, 2, 3, 4, 5, 6, 10, 15, 20, 25, 30]) {
-    for (const [width, height] of [[375, 812], [430, 932], [1440, 900]]) {
-      const grid = achievementCelebrationGridSpec(count, width, height);
-      assert.ok(grid.columns >= 1 && grid.columns <= 8);
+  for (const count of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30]) {
+    for (const [width, height] of [[360, 390], [296, 320], [296, 185], [680, 475], [260, 220]]) {
+      const grid = achievementCelebrationGridSpec(count, width, height, 6);
+      assert.ok(grid.columns >= 1 && grid.columns <= count);
       assert.equal(grid.rows, Math.ceil(count / grid.columns));
-      assert.ok(grid.medalSize >= 28);
+      assert.ok(grid.medalSize >= 1);
       assert.equal(grid.scroll, false, `${count} medals fit ${width}x${height} without an inner scroll`);
+      assert.ok(grid.columns * grid.medalSize + (grid.columns - 1) * grid.gap <= width, `${count} medal row fits measured width ${width}`);
+      assert.ok(grid.rows * grid.medalSize + (grid.rows - 1) * grid.gap <= height, `${count} medal rows fit measured height ${height}`);
     }
   }
-  assert.equal(achievementCelebrationGridSpec(31, 375, 812).scroll, true);
-  assert.equal(achievementCelebrationGridSpec(31, 375, 812).medalSize >= 36, true);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(count => achievementCelebrationGridSpec(count, 680, 475, 6).columns), [1, 2, 3, 2, 3, 3]);
+  for (const [width, height] of [[296, 320], [296, 185], [680, 475]]) {
+    const exceptional = achievementCelebrationGridSpec(31, width, height, 6);
+    assert.equal(exceptional.scroll, true);
+    assert.ok(exceptional.columns * exceptional.medalSize + (exceptional.columns - 1) * exceptional.gap <= width);
+    const visibleRows = Math.min(exceptional.rows, 4);
+    assert.ok(visibleRows * exceptional.medalSize + (visibleRows - 1) * exceptional.gap <= height);
+  }
 });
 
 test('group medal arrivals accelerate smoothly and adapt to batch size', () => {
@@ -122,9 +130,10 @@ test('tiered medals use the approved adaptive ten-metal sequences', () => {
   for (const [count, sequence] of Object.entries(expected)) assert.deepEqual(tierMetalSequence(Number(count)), sequence);
 });
 
-test('two-sided medal entrance keeps continuous Y rotation and releases into drag interaction', () => {
+test('two-sided medal entrance finishes on a separate static turn layer before drag interaction', () => {
   const badgeStyles = readFileSync(resolve('styles/achievements.css'), 'utf8');
   const badgeSource = readFileSync(resolve('src/ui/achievement-badge.ts'), 'utf8');
+  const celebrationSource = readFileSync(resolve('src/ui/achievement-celebration.ts'), 'utf8');
   const badge3dRule = badgeStyles.match(/\.ppBadge3d\s*\{([^}]+)\}/)?.[1] || '';
   assert.match(badge3dRule, /transform-style:\s*preserve-3d/);
   assert.doesNotMatch(badge3dRule, /filter\s*:/, 'filter flattening must stay outside the 3D element');
@@ -132,14 +141,42 @@ test('two-sided medal entrance keeps continuous Y rotation and releases into dra
   const entranceKeyframes = badgeStyles.match(/@keyframes ppMedalTurnIn[^{]*\{([\s\S]*?)\n\}/)?.[1] || '';
   assert.match(entranceKeyframes, /rotateY\(1440deg\)[\s\S]*rotateY\(1728deg\)[\s\S]*rotateY\(1800deg\)/);
   assert.match(badgeStyles, /@keyframes ppMedalScaleIn/);
-  assert.match(badgeStyles, /\.ppAchievementCelebrationDialog\.ppCelebrationEntranceActive \.ppCelebrationMedalWrap \.ppBadge3d/);
+  assert.match(badgeStyles, /\.ppAchievementCelebrationDialog\.ppCelebrationEntranceActive \.ppCelebrationMedalWrap \.ppBadgeEntranceTurn/);
+  assert.doesNotMatch(badgeStyles, /ppCelebrationMedalWrap \.ppBadge3d\s*\{\s*animation:\s*ppMedalTurnIn/);
+  assert.match(celebrationSource, /turn\.style\.transform\s*=\s*'rotateY\(1800deg\)'/);
+  assert.match(celebrationSource, /querySelector<HTMLElement>\('\.ppBadgeEntranceTurn'\)/);
   assert.match(badgeStyles, /\.ppBadgeStage:focus[^}]*outline: none/);
   assert.match(badgeStyles, /\.ppGroupMedalButton:focus-visible[^}]*outline: 2px solid/);
-  assert.match(badgeStyles, /data-scroll='true'/, 'only exceptional batches use a contained scroll fallback');
+  assert.match(badgeStyles, /\.ppAchievementGroupedDialog \.ppGroupMedalButton[^}]*margin:\s*0[^}]*padding:\s*0[^}]*border:\s*0/);
   assert.match(badgeStyles, /data-metal='iridescent'/);
   assert.match(badgeSource, /side === 'back'[\s\S]*ppBadgeReverseRelief/);
   assert.doesNotMatch(badgeSource, /ppBadgeEngravedLogo/);
   assert.match(badgeSource, /stage\?\.focus/);
+});
+
+test('rounded 3D face and depth layers clip the initial identity transform consistently', () => {
+  const badgeStyles = readFileSync(resolve('styles/achievements.css'), 'utf8');
+  const faceRule = badgeStyles.match(/\.ppBadgeFace\s*\{([^}]+)\}/)?.[1] || '';
+  const faceInsetRule = badgeStyles.match(/\.ppBadgeFace::before\s*\{([^}]+)\}/)?.[1] || '';
+  const depthRule = badgeStyles.match(/\.ppBadge3d::before\s*\{([^}]+)\}/)?.[1] || '';
+  assert.match(faceRule, /border-radius:\s*18%/);
+  assert.match(faceRule, /overflow:\s*hidden/);
+  assert.match(faceInsetRule, /border-radius:\s*16%/);
+  assert.match(depthRule, /border-radius:\s*18%/);
+  assert.match(depthRule, /overflow:\s*hidden/);
+  assert.match(depthRule, /clip-path:\s*var\(--ppBadgeClip\)/);
+  assert.match(badgeStyles, /\.ppBadge3d\s*\{[^}]*transform-style:\s*preserve-3d/);
+});
+
+test('grouped celebrations size from the opened grid box and preserve inspectable controls without labels', () => {
+  const source = readFileSync(resolve('src/ui/achievement-celebration.ts'), 'utf8');
+  assert.match(source, /const bounds = grid\.getBoundingClientRect\(\)/);
+  assert.match(source, /achievementCelebrationGridSpec\(buttons\.length, bounds\.width, bounds\.height, gap\)/);
+  assert.match(source, /new ResizeObserver\(layout\)/);
+  assert.match(source, /aria-label="Inspect \$\{esc\(label\)\}"/);
+  assert.doesNotMatch(source, /ppGroupMedalLabel|ppGroupMedalTile/);
+  assert.match(source, /data-celebration-continue disabled/);
+  assert.match(source, /if \(continueButton\) continueButton\.disabled = false/);
 });
 
 test('tiered badge artwork and reverse surfaces use the selected matching metal without modifying source art', () => {

@@ -64,7 +64,7 @@ function createCelebrationMarkup(definition, tier, xp, preview = false) {
     return `<section class="ppAchievementCelebration" aria-labelledby="ppCelebrationTitle">
     <div class="ppCelebrationConfetti" aria-hidden="true"></div>
     <p class="ppCelebrationEyebrow">${preview ? 'Development Preview' : 'Achievement Unlocked'}</p>
-    <div class="ppCelebrationMedalWrap"><div class="ppCelebrationEntranceScale">${achievementBadgeViewerMarkup(definition, tier)}</div></div>
+    <div class="ppCelebrationMedalWrap"><div class="ppCelebrationEntranceScale"><div class="ppBadgeEntranceTurn">${achievementBadgeViewerMarkup(definition, tier)}</div></div></div>
     <div class="ppCelebrationDetails">
       <h2 id="ppCelebrationTitle">${esc(definition.name)}</h2>
       ${tier ? `<strong class="ppCelebrationTier">${label}</strong>` : ''}
@@ -79,14 +79,13 @@ function createCelebrationMarkup(definition, tier, xp, preview = false) {
 }
 function createGroupedCelebrationMarkup(record, preview = false) {
     const count = record.unlocks.length;
-    const grid = achievementCelebrationGridSpec(count, window.visualViewport?.width || window.innerWidth, window.visualViewport?.height || window.innerHeight);
     const xp = rewardXP(record);
     const medals = record.unlocks.map((unlock, index) => {
         const definition = achievementsById.get(unlock.achievementId);
         if (!definition)
             return '';
         const label = unlock.tier ? `${definition.name}, Tier ${unlock.tier}` : definition.name;
-        return `<button type="button" class="ppGroupMedalButton" data-group-inspect="${index}" aria-label="Inspect ${esc(label)}"><span class="ppGroupMedalTile">${achievementBadgeMarkup(definition, { tier: unlock.tier, earned: true })}<span class="ppGroupMedalLabel">${esc(definition.name)}${unlock.tier ? ` · Tier ${unlock.tier}` : ''}</span></span></button>`;
+        return `<button type="button" class="ppGroupMedalButton" data-group-inspect="${index}" aria-label="Inspect ${esc(label)}">${achievementBadgeMarkup(definition, { tier: unlock.tier, earned: true })}</button>`;
     }).join('');
     const retroactive = record.retroactive === true;
     return `<section class="ppAchievementCelebration ppAchievementGroupedCelebration" aria-labelledby="ppCelebrationTitle">
@@ -95,14 +94,55 @@ function createGroupedCelebrationMarkup(record, preview = false) {
       <p class="ppCelebrationEyebrow">${preview ? 'Development Preview' : retroactive ? 'Welcome Back' : 'Achievement Collection'}</p>
       <h2 id="ppCelebrationTitle">Achievements Unlocked</h2>
       <p class="ppGroupCount">${count} ${count === 1 ? 'achievement' : 'achievements'} earned</p>
-      <div class="ppAchievementCelebrationGrid" data-count="${count}" data-layout="${achievementCelebrationGridLayout(count)}" data-scroll="${grid.scroll}" style="--grid-columns:${grid.columns};--tile-basis:${grid.tilePercent}%;--medal-size:${grid.medalSize}px" role="list" aria-label="${count} earned achievements">${medals}</div>
-      <div class="ppCelebrationGroupReward" data-celebration-reveal hidden>
+      <div class="ppAchievementCelebrationGrid" data-count="${count}" data-layout="${achievementCelebrationGridLayout(count)}" data-scroll="${count > 30}" style="--grid-columns:1;--medal-size:1px" aria-label="${count} earned achievements">${medals}</div>
+      <div class="ppCelebrationGroupReward">
         <p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>
-        <button type="button" class="primary ppCelebrationContinue" data-celebration-continue>Continue</button>
+        <button type="button" class="primary ppCelebrationContinue" data-celebration-continue disabled>Continue</button>
         <p class="ppCelebrationError" role="status" aria-live="polite"></p>
       </div>
     </div>
   </section>`;
+}
+function layoutGroupedMedals(dialog) {
+    const grid = dialog.querySelector('.ppAchievementCelebrationGrid');
+    if (!grid)
+        return () => { };
+    const buttons = [...grid.querySelectorAll('.ppGroupMedalButton')];
+    let previousColumns = 0;
+    const layout = () => {
+        if (!dialog.open)
+            return;
+        const bounds = grid.getBoundingClientRect();
+        const style = getComputedStyle(grid);
+        const gap = Number.parseFloat(style.rowGap) || 0;
+        const spec = achievementCelebrationGridSpec(buttons.length, bounds.width, bounds.height, gap);
+        grid.dataset.scroll = String(spec.scroll);
+        grid.style.setProperty('--grid-columns', String(spec.columns));
+        grid.style.setProperty('--grid-gap', `${spec.gap}px`);
+        grid.style.setProperty('--medal-size', `${spec.medalSize}px`);
+        if (previousColumns !== spec.columns) {
+            const fragment = document.createDocumentFragment();
+            for (let offset = 0; offset < buttons.length; offset += spec.columns) {
+                const row = document.createElement('div');
+                row.className = 'ppGroupMedalRow';
+                row.setAttribute('role', 'presentation');
+                buttons.slice(offset, offset + spec.columns).forEach(button => row.append(button));
+                fragment.append(row);
+            }
+            grid.replaceChildren(fragment);
+            previousColumns = spec.columns;
+        }
+    };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(layout) : null;
+    observer?.observe(grid);
+    window.addEventListener('resize', layout);
+    window.visualViewport?.addEventListener('resize', layout);
+    layout();
+    return () => {
+        observer?.disconnect();
+        window.removeEventListener('resize', layout);
+        window.visualViewport?.removeEventListener('resize', layout);
+    };
 }
 function inspectGroupedMedal(dialog, record, index, trigger) {
     const unlock = record.unlocks[index];
@@ -236,6 +276,7 @@ async function showRecord(record, preview = false) {
     });
     activeDialog = dialog;
     activeRecord = preview ? null : record;
+    const cleanupGridLayout = grouped ? layoutGroupedMedals(dialog) : () => { };
     if (!grouped)
         attachAchievementBadgeInteraction(dialog);
     dialog.querySelector('[data-celebration-continue]')?.addEventListener('click', () => void continueCelebration(dialog, record, preview));
@@ -254,8 +295,14 @@ async function showRecord(record, preview = false) {
     else {
         confettiTimer = window.setTimeout(() => { clearConfetti = confetti(dialog); }, reduced ? 80 : 1480);
         if (!reduced) {
-            const finishEntrance = () => dialog.classList.remove('ppCelebrationEntranceActive');
-            dialog.querySelector('.ppBadge3d')?.addEventListener('animationend', event => {
+            const finishEntrance = () => {
+                const turn = dialog.querySelector('.ppBadgeEntranceTurn');
+                if (!turn || !dialog.classList.contains('ppCelebrationEntranceActive'))
+                    return;
+                turn.style.transform = 'rotateY(1800deg)';
+                dialog.classList.remove('ppCelebrationEntranceActive');
+            };
+            dialog.querySelector('.ppBadgeEntranceTurn')?.addEventListener('animationend', event => {
                 if (event.animationName === 'ppMedalTurnIn')
                     finishEntrance();
             }, { once: true });
@@ -266,6 +313,7 @@ async function showRecord(record, preview = false) {
         window.clearTimeout(confettiTimer);
         window.clearTimeout(entranceTimer);
         clearConfetti();
+        cleanupGridLayout();
         window.clearInterval(renewTimer);
         animations.forEach(animation => animation.cancel());
         if (activeDialog === dialog) {
@@ -320,8 +368,10 @@ async function animateGroupedMedals(dialog, activeAnimations, playFinalConfetti)
     playFinalConfetti();
     const reward = dialog.querySelector('[data-celebration-reveal]');
     if (reward) {
-        reward.hidden = false;
         reward.classList.add('ppGroupRewardRevealed');
+        const continueButton = reward.querySelector('[data-celebration-continue]');
+        if (continueButton)
+            continueButton.disabled = false;
         reward.querySelector('[data-celebration-continue]')?.focus({ preventScroll: true });
     }
 }
