@@ -394,14 +394,14 @@ function recoverLegacyGameMetadata(id: string, fallback: string, refreshFailedAr
   if (!refreshFailedArtwork && !needsGameMetadata(current)) return Promise.resolve(current);
   const existing = recoveryJobs.get(id);
   if (existing) return existing;
+  const mappedId = legacyIgdbIds.get(id);
   const cooldowns = readPref<Record<string, number>>(cooldownKey, {});
   const key = canonical(fallback);
-  const retryId = refreshFailedArtwork ? 'artwork:' + id : id;
+  const retryId = refreshFailedArtwork ? 'artwork:' + id : mappedId !== undefined ? 'identity:' + id : id;
   if (Date.now() < Math.max(retryAfter.get(retryId) || 0, cooldowns[retryId] || 0)) return Promise.resolve(current);
   const job = (async () => {
     try {
       let match: Game | undefined;
-      const mappedId = legacyIgdbIds.get(id);
       if (mappedId !== undefined) {
         const direct = await lookupExact(mappedId);
         if (direct && canonical(direct.name) === key && eligibleRelease(direct.meta?.label || '', direct.name))

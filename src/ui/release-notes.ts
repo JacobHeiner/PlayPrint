@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.3', 'Game Artwork Recovery Fix', [
+    'Recover missing covers for older saved games even when an earlier search attempt had failed.',
+  ]],
   ['6.12.2', 'Game Artwork Reliability', [
     'Find game covers more reliably, including for Lethal Company and Boomerang Fu.',
     'Keep refreshed covers consistent across saved game details and the places they appear.',

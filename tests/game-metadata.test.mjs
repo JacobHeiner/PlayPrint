@@ -192,9 +192,13 @@ test('recovery uses exact identity, deduplicates views, preserves reviews, and s
   assert.deepEqual(requests.sort((a, b) => a - b), [1020, 1021, 1022, 1024, 1025, 1026, 1026, 1027]);
 });
 
-test('known legacy games use their exact IGDB identity without changing PlayPrint IDs or syncing legacy records', async t => {
+test('known legacy games bypass old search cooldowns and use exact IGDB IDs without syncing legacy records', async t => {
   const prefs = new Map();
   session.storage = { read: key => prefs.get(key) ?? null, write: (key, value) => prefs.set(key, value) };
+  prefs.set('playprint.igdbRecovery.v1', JSON.stringify({
+    'game-14': Date.now() + 24 * 60 * 60 * 1000,
+    'game-15': Date.now() + 24 * 60 * 60 * 1000,
+  }));
   loadGameCatalog();
   const requests = [];
   t.mock.method(globalThis, 'fetch', async value => {
@@ -218,6 +222,8 @@ test('known legacy games use their exact IGDB identity without changing PlayPrin
     assert.equal(externalId, requests.at(-1));
   }
   assert.deepEqual(requests, [212089, 111529]);
+  assert.ok(JSON.parse(prefs.get('playprint.igdbRecovery.v1'))['game-15'] > Date.now());
+  assert.ok(JSON.parse(prefs.get('playprint.igdbRecovery.v1'))['game-14'] > Date.now());
   assert.equal(prefs.has(catalogKey), false, 'legacy enrichment remains in-memory and is not saved to account preferences');
 });
 

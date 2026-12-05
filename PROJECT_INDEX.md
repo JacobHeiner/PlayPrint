@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.2 Game Artwork Reliability
+## Current release: V6.12.3 Game Artwork Recovery Fix
+
+- Known legacy game recovery uses a separate cooldown key from older title-search failures, so a past failed lookup does not block the direct game identity lookup. Cover recovery remains bounded and retains existing PlayPrint game IDs. Details and validation limits are in `docs/GAME_ARTWORK_RECOVERY_V6.12.3.md`.
+
+## Previous release: V6.12.2 Game Artwork Reliability
 
 - Known legacy games Lethal Company (`game-15`) and Boomerang Fu (`game-14`) recover metadata through their verified IGDB IDs while preserving their PlayPrint IDs and saved activity. Failed artwork refresh uses its own bounded retry cooldown. Freshly recovered cover URLs take precedence over older cached URLs during local and cross-device catalog merges. Details and validation limits are in `docs/GAME_ARTWORK_RELIABILITY_V6.12.2.md`.
 
