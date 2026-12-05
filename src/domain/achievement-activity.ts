@@ -73,13 +73,6 @@ function releaseDay(value?: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date : undefined;
 }
 
-function yearsApartAtLeast(values: number[], years: number) {
-  const dates = values.map(value => new Date(value)).filter(date => Number.isFinite(date.getTime())).sort((a, b) => a.getTime() - b.getTime());
-  if (dates.length < 2) return false;
-  const cutoff = shiftCalendarDate(dates.at(-1)!.getTime(), 'years', -years);
-  return dates[0].getTime() <= cutoff.getTime();
-}
-
 function shiftCalendarDate(start: number, unit: 'months' | 'years', amount: number) {
   const shifted = new Date(start);
   const day = shifted.getUTCDate();
@@ -106,6 +99,10 @@ function stableHash(value: string) {
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(36);
+}
+
+function canonicalDimension(value: unknown) {
+  return typeof value === 'string' ? value.trim().normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g, ' ') : '';
 }
 
 function reviewScore(review: SavedReview) {
@@ -137,20 +134,6 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
   const old = new Map(before.map(review => [review.gameId || review.id, review]));
   const metas = metaById(prefs);
   const signals: AchievementActivitySignal[] = [];
-  const seenGenres = new Set<string>();
-  const seenPlatforms = new Set<string>();
-  const seenDecades = new Set<number>();
-  const markReviewMetadata = (review: SavedReview) => {
-    const id = review.gameId || review.id;
-    const meta = metas.get(id) || {};
-    for (const value of meta.genres || []) if (value.trim()) seenGenres.add(value.trim().toLowerCase());
-    for (const value of meta.platformDetails?.map(row => row.name) || meta.platforms || [])
-      if (value.trim()) seenPlatforms.add(value.trim().toLowerCase());
-    const year = dateYear(meta.released);
-    if (year) seenDecades.add(Math.floor(year / 10));
-  };
-  for (const review of [...before].sort((left, right) => left.saved - right.saved)) markReviewMetadata(review);
-
   const additions = after.filter(review => !old.has(review.gameId || review.id))
     .sort((left, right) => left.saved - right.saved || String(left.gameId || left.id).localeCompare(String(right.gameId || right.id)));
   for (const review of additions) {
@@ -160,27 +143,16 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
     const year = dateYear(meta.released);
     const written = textOfReview(review);
     const progress: Record<string, number> = { 'achievement-1': 1 };
-    const genres = [...new Set((meta.genres || []).filter(value => typeof value === 'string' && value.trim()))];
-    const platforms = [...new Set((meta.platformDetails?.map(row => row.name) || meta.platforms || []).filter(value => typeof value === 'string' && value.trim()))];
-    const newGenres = genres.filter(value => !seenGenres.has(value.trim().toLowerCase()));
-    const newPlatforms = platforms.filter(value => !seenPlatforms.has(value.trim().toLowerCase()));
-    if (newGenres.length) progress['achievement-9'] = newGenres.length;
-    if (newPlatforms.length) progress['achievement-10'] = newPlatforms.length;
+    const genres = [...new Set((meta.genres || []).map(canonicalDimension).filter(Boolean))];
+    const platforms = [...new Set((meta.platformDetails?.map(row => row.id != null ? String(row.id) : row.name) || meta.platforms || []).map(canonicalDimension).filter(Boolean))];
     const decade = year ? Math.floor(year / 10) : undefined;
-    if (decade !== undefined && !seenDecades.has(decade)) progress['achievement-11'] = 1;
+    const releaseYear = year;
     if (written) progress['achievement-2'] = 1;
     const reviewTime = Number.isFinite(review.saved) ? review.saved : undefined;
     const release = releaseDay(meta.released);
     if (reviewTime !== undefined && release && elapsedCalendarTimeAtLeast(reviewTime, release.getTime(), 'years', 20))
       progress['achievement-13'] = 1;
     const unlock = reviewConditionUnlocks(review);
-    if (year) {
-      const years = after.flatMap(item => {
-        const date = releaseDay(metas.get(item.gameId || item.id)?.released);
-        return date ? [date.getTime()] : [];
-      });
-      if (yearsApartAtLeast(years, 30)) unlock.push('achievement-41');
-    }
     const franchises = new Map<string, number>();
     const developers = new Map<string, number>();
     for (const item of after) {
@@ -192,13 +164,6 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
     }
     if ([...franchises.values()].some(count => count >= 5)) unlock.push('achievement-42');
     if ([...developers.values()].some(count => count >= 10)) unlock.push('achievement-43');
-    const decadeCount = new Set(after.flatMap(item => {
-      const y = dateYear(metas.get(item.gameId || item.id)?.released);
-      return y ? [Math.floor(y / 10)] : [];
-    })).size;
-    const genreCount = new Set(after.flatMap(item => (metas.get(item.gameId || item.id)?.genres || []).map(value => value.trim().toLowerCase()))).size;
-    if (decadeCount >= 5) unlock.push('achievement-39');
-    if (genreCount >= 10) unlock.push('achievement-40');
     const scores = after.flatMap(item => {
       const value = typeof item.finalScore === 'number' ? item.finalScore :
         typeof item.calculatedScore === 'number' ? item.calculatedScore :
@@ -210,11 +175,11 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
     addSignal(signals, eventId('review', id), review.saved || Date.now(), {
       progress,
       unlock: [...new Set(unlock)],
+      uniqueDimensions: { genres, platforms, decades: decade === undefined ? [] : [decade], releaseYears: releaseYear === undefined ? [] : [releaseYear] },
       baseRewards: 50,
       groupId: eventId('review-activity', id),
       details: { gameId: id },
     });
-    markReviewMetadata(review);
   }
   for (const updated of after) {
     const id = updated.gameId || updated.id;
@@ -232,6 +197,27 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
       addSignal(signals, eventId('written-review', id), updated.saved || Date.now(), { progress: { 'achievement-2': 1 }, groupId: editGroup });
   }
   return signals;
+}
+
+function buildReviewMetadataSignals(prefs: AchievementPreferences) {
+  const reviews = latestUniqueReviews(values<SavedReview>(prefs['playprint.reviews.v1']));
+  const metas = metaById(prefs);
+  return reviews.flatMap(review => {
+    const gameId = review.gameId || review.id;
+    if (!gameId) return [];
+    const meta = metas.get(gameId) || {};
+    const genres = [...new Set((meta.genres || []).map(canonicalDimension).filter(Boolean))].sort();
+    const platforms = [...new Set((meta.platformDetails?.map(row => row.id != null ? String(row.id) : row.name) || meta.platforms || []).map(canonicalDimension).filter(Boolean))].sort();
+    const year = dateYear(meta.released);
+    const uniqueDimensions = { genres, platforms, decades: year ? [Math.floor(year / 10)] : [], releaseYears: year ? [year] : [] };
+    if (!genres.length && !platforms.length && !year) return [];
+    return [{
+      id: `review-metadata:${gameId}:${stableHash(JSON.stringify(uniqueDimensions))}`,
+      occurredAt: Number.isFinite(review.saved) ? review.saved : Date.now(),
+      uniqueDimensions,
+      details: { gameId, source: 'metadata-refresh' },
+    } satisfies AchievementActivitySignal];
+  });
 }
 
 function buildStatusSignals(beforeRaw: string | null | undefined, afterRaw: string | null | undefined, prefs: AchievementPreferences) {
@@ -379,6 +365,7 @@ export function achievementSignalsForPreferenceChange(
     case 'playprint.tierlists.v6': return buildTierListSignals(beforeRaw, afterRaw);
     case 'playprint.favorites': return buildFavoriteSignals(afterRaw);
     case 'playprint.profile64': return buildProfileSignals(beforeRaw, afterRaw);
+    case 'playprint.igdbCatalog': return buildReviewMetadataSignals(preferences);
     default: return [];
   }
 }

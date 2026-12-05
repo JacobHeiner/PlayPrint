@@ -5,6 +5,7 @@ import { audiences, profileSections, sectionAudience, syncProfileSection, type A
 import { db, fs, pp651Schedule } from '../services/profiles.js';
 import { v61dialog } from './dom.js';
 import { pp633Icon } from './icons.js';
+import { isAchievementExperienceEnabled } from '../domain/achievement-release.js';
 
 const visibilityLabels: Record<Audience, string> = { private: 'Private', friends: 'Friends', public: 'Public' };
 const visibilityDescriptions: Record<Audience, string> = { private: 'Only you', friends: 'Friends only', public: 'Everyone' };
@@ -16,12 +17,12 @@ type VisibilitySection = ProfileSection | ActivitySection;
 export async function openPrivacy() {
   const uid = scope;
   if (!uid) return;
-  const labels: Record<VisibilitySection, string> = {
+  const labels: Record<string, string> = {
     backlog: profileSections.backlog.label,
     tierLists: profileSections.tierLists.label,
     gameShelf: profileSections.gameShelf.label,
     statistics: profileSections.statistics.label,
-    achievements: profileSections.achievements.label,
+    ...(isAchievementExperienceEnabled() ? { achievements: profileSections.achievements.label } : {}),
     ...activityLabels,
   };
   const sections = Object.keys(labels) as VisibilitySection[];

@@ -8,6 +8,7 @@ import { deletedKey, eventsKey, invalidateActivityReceipts, receiptKey, reviewsK
 import { pp652Schedule } from './community-feed.js';
 import { achievementPreferenceKeys, achievementSignalsForPreferenceChange } from '../domain/achievement-activity.js';
 import { initializeAchievementStore, recordAchievementActivity, runAchievementMigration } from './achievement-store.js';
+import { isAchievementMigrationDataRestored } from '../domain/achievement-migration.js';
 import type { Account, Firestore, FirestoreApi } from './firebase-types.js';
 
 let pp680Keys: Set<string>;
@@ -25,6 +26,10 @@ let pp680FS: FirestoreApi;
 let pp680DB: Firestore;
 
 let pp680Uid: string;
+let pp680RestoredUid = '';
+let pp680OnlineListenerAdded = false;
+let pp680CatalogUnsubscribe: (() => void) | null = null;
+const pp680RestorationBase = new Map<string, string | null>();
 const activityKeys = new Set([deletedKey, reviewsKey, eventsKey]);
 const sharingDenied = new Set<ProfileSection>();
 const denied = new Map<string, string>();
@@ -104,6 +109,12 @@ function pp680MergeTierLists(baseRaw: string | null, localRaw: string | null, re
 
 export async function pp680Prepare(u: Account | null) {
   if (!u) return;
+  if (pp680Uid !== u.uid) {
+    pp680RestoredUid = '';
+    pp680Base?.clear();
+    pp680Pending?.clear();
+    pp680RestorationBase.clear();
+  }
   pp680Uid = u.uid;
   try {
     pp680FS = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
@@ -111,6 +122,9 @@ export async function pp680Prepare(u: Account | null) {
     const snap = await pp680FS.getDocsFromServer(
       pp680FS.collection(pp680DB, 'apps', 'playprint', 'users', u.uid, 'preferences'),
     );
+    if (auth.currentUser?.uid !== u.uid || pp680Uid !== u.uid) return;
+    pp680RestorationBase.clear();
+    for (const k of pp680Keys) pp680RestorationBase.set(k, localStorage.getItem(pp680Local(k) + '.syncBase'));
     const remote = new Map(snap.docs.map((d) => [d.id, d.data().value]));
     for (const k of pp680Keys) {
       const local = localStorage.getItem(pp680Local(k)),
@@ -154,6 +168,7 @@ export async function pp680Prepare(u: Account | null) {
       }
     }
     for (const k of pp680Pending.keys()) pp680Flush(k);
+    pp680RestoredUid = u.uid;
   } catch (error) {
     console.warn('Account sync startup', errorCode(error));
     // The last confirmed value still guards every pending write after reconnect.
@@ -169,14 +184,28 @@ export async function pp680Prepare(u: Account | null) {
     return;
   }
   initializeAchievementStore(pp680FS, pp680DB, u.uid);
-  void pp680RunAchievementMigration();
-  visibilitySections.forEach(updateSharedSection);
-  window.addEventListener('online', () => {
-    visibilitySections.forEach(updateSharedSection);
-    for (const key of pp680Pending.keys()) void pp680Flush(key);
+  if (pp680RestoredUid === u.uid) {
     void pp680RunAchievementMigration();
-  });
-  pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
+  }
+  visibilitySections.forEach(updateSharedSection);
+  if (!pp680OnlineListenerAdded) {
+    pp680OnlineListenerAdded = true;
+    const retryOrResume = () => {
+      if (!navigator.onLine) return;
+      if (auth.currentUser?.uid && pp680RestoredUid !== auth.currentUser.uid) {
+        void pp680Prepare(auth.currentUser as Account);
+        return;
+      }
+      visibilitySections.forEach(updateSharedSection);
+      for (const key of pp680Pending.keys()) void pp680Flush(key);
+      void pp680RunAchievementMigration();
+    };
+    window.addEventListener('online', retryOrResume);
+    window.addEventListener('focus', retryOrResume);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) retryOrResume(); });
+  }
+  pp680CatalogUnsubscribe?.();
+  pp680CatalogUnsubscribe = pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
     const value = snap.data()?.value;
     if (typeof value !== 'string') return;
     const key = pp680Local(IGDB_CATALOG_KEY);
@@ -185,25 +214,48 @@ export async function pp680Prepare(u: Account | null) {
     if (merged === local) return;
     localStorage.setItem(key, merged);
     pp660Restore();
+    if (pp680RestoredUid === pp680Uid && auth.currentUser?.uid === pp680Uid) {
+      const preferences = Object.fromEntries([...achievementPreferenceKeys].map(preferenceKey => [preferenceKey, localStorage.getItem(pp680Local(preferenceKey))]));
+      for (const signal of achievementSignalsForPreferenceChange(IGDB_CATALOG_KEY, local, merged, preferences))
+        void recordAchievementActivity(signal);
+    }
   }, error => console.warn('Catalog sync subscription', errorCode(error)));
 
 }
 
-let achievementMigrationPromise: Promise<boolean> | null = null;
+const achievementMigrationPromises = new Map<string, Promise<boolean>>();
 function pp680RunAchievementMigration() {
-  if (achievementMigrationPromise) return achievementMigrationPromise;
-  achievementMigrationPromise = (async () => {
-    return runAchievementMigration(() => {
+  if (!isAchievementMigrationDataRestored(pp680RestoredUid, pp680Uid) || auth.currentUser?.uid !== pp680Uid) return Promise.resolve(false);
+  const uid = pp680Uid;
+  if ([...achievementPreferenceKeys].some(key => pp680Pending.has(key) || pp680Busy.has(key))) return Promise.resolve(false);
+  const existing = achievementMigrationPromises.get(uid);
+  if (existing) return existing;
+  const promise = (async () => {
+    const migrated = await runAchievementMigration(() => {
+      if (pp680Uid !== uid || pp680RestoredUid !== uid || auth.currentUser?.uid !== uid) throw new Error('Achievement migration account changed');
       const preferences = Object.fromEntries([...achievementPreferenceKeys].map(key => [key, localStorage.getItem(pp680Local(key))]));
       return [...achievementPreferenceKeys].flatMap(key =>
         achievementSignalsForPreferenceChange(key, null, preferences[key], preferences),
       );
     });
+    if (!migrated || pp680Uid !== uid || pp680RestoredUid !== uid || auth.currentUser?.uid !== uid) return false;
+    const preferences = Object.fromEntries([...achievementPreferenceKeys].map(key => [key, localStorage.getItem(pp680Local(key))]));
+    for (const key of achievementPreferenceKeys) {
+      if (pp680Uid !== uid || auth.currentUser?.uid !== uid) return false;
+      const before = pp680RestorationBase.get(key);
+      const after = preferences[key];
+      if (before === after) continue;
+      for (const signal of achievementSignalsForPreferenceChange(key, before, after, preferences))
+        await recordAchievementActivity(signal);
+    }
+    pp680RestorationBase.clear();
+    return true;
   })().catch(error => {
     console.warn('Achievement migration', errorCode(error) || 'unavailable');
     return false;
-  }).finally(() => { achievementMigrationPromise = null; });
-  return achievementMigrationPromise;
+  }).finally(() => { achievementMigrationPromises.delete(uid); });
+  achievementMigrationPromises.set(uid, promise);
+  return promise;
 }
 
 function pp681Merge(a: string | null, b: string | null) {
@@ -279,6 +331,8 @@ async function pp680Flush(k: string) {
   const section = collectionSections.find(name => profileSections[name].key === k);
   if (section) updateSharedSection(section);
   if (activityKeys.has(k)) pp652Schedule();
+  if (achievementPreferenceKeys.has(k) && isAchievementMigrationDataRestored(pp680RestoredUid, pp680Uid))
+    void pp680RunAchievementMigration();
   if (pp680Pending.has(k)) pp680Flush(k);
 }
 

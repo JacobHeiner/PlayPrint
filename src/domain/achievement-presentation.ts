@@ -30,7 +30,8 @@ export function achievementCardProgressPercent(card: AchievementCardModel): numb
 export interface PublicAchievementSnapshot {
   schemaVersion: 1;
   lifetimeXP: number;
-  progress: Record<string, number>;
+  /** Kept optional only for reading legacy public snapshots. New snapshots never publish progress. */
+  progress?: Record<string, number>;
   earned: Record<string, EarnedAchievement>;
   rarity?: Record<string, { percent: number; sampleSize: number; calculatedAt: number }>;
 }
@@ -220,12 +221,6 @@ export function highestEarnedGalleryCards(cards: AchievementCardModel[]): Achiev
 
 /** Public snapshots contain only data allowed by the Achievement profile section. */
 export function buildPublicAchievementSnapshot(state: AchievementAccountState): PublicAchievementSnapshot {
-  const progress = Object.fromEntries(achievementCatalog
-    .filter(definition => definition.visibility === 'visible' && definition.milestones)
-    .flatMap(definition => {
-      const count = Math.max(0, Math.floor(state.progress[definition.progressKey] || 0));
-      return count ? [[definition.progressKey, count]] : [];
-    }));
   const earned: Record<string, EarnedAchievement> = {};
   for (const definition of achievementCatalog) {
     const value = state.earned[definition.id];
@@ -238,5 +233,5 @@ export function buildPublicAchievementSnapshot(state: AchievementAccountState): 
         ? { verifiedAt: (value as EarnedAchievement & { verifiedAt?: number }).verifiedAt } : {}),
     };
   }
-  return { schemaVersion: 1, lifetimeXP: Math.max(0, Math.floor(state.lifetimeXP || 0)), progress, earned };
+  return { schemaVersion: 1, lifetimeXP: Math.max(0, Math.floor(state.lifetimeXP || 0)), earned };
 }

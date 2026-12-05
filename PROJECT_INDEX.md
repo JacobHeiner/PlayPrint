@@ -1,6 +1,15 @@
 # PlayPrint project index
 
-## Current release: V6.11.54 Achievement Collection Refinements
+## Current release: V6.11.55 Achievement Data Integrity Foundation
+
+- A centralized release switch keeps ordinary users' achievement controls, profile progression, collections, galleries, and genuine celebrations concealed until official activation. The existing localhost and `?devPreview=achievement-celebration` preview remains isolated from reward and ownership writes; the production query preview is automatically disabled after the official switch is activated. The explicit switch stays on across later app versions.
+- Retroactive migration now waits for successful remote preference restoration, uses a source fingerprint with a resumable cursor, and advances completed v1 records to an idempotent v2 metadata pass. Changed synchronized activity can recover missing outbox signals when the previous sync base still shows the change.
+- Genres, platforms, decades, and release years are normalized and merged into account-owned dimension sets inside the same Firestore transaction as reward evaluation. Concurrent devices cannot count the same dimension twice on current clients. A Long Way Around, A Little Bit of Everything, and Generational Divide evaluate from the merged sets.
+- Newly generated public achievement snapshots contain earned records and lifetime XP only. Public collection rendering is completed-only, with no in-progress, hidden, or super-secret entries. Existing privacy controls remain the gate.
+- Catalog retroactive support now distinguishes full, partial, unsupported, and pending evaluation. Retroactive migration skips unsupported and pending unlock signals. Rarity remains hidden. Legacy eligibility is documented as creator-controlled client configuration with accepted account-owner manipulation risk, not an authoritative first-50 allocator.
+- Phase 6.2.1 documents the approved comment, journal, local-calendar-day, simplified legacy, release-gating, and rarity decisions in `ACHIEVEMENT_SPEC.md`. No production account repair, Firebase rule change, billing change, or permission change was performed.
+
+## Previous release: V6.11.54 Achievement Collection Refinements
 
 - Achievement filters slide in the selected direction while the surrounding page stays in place. Active goals sort by the displayed progress percentage toward their next milestone, with known zero-progress, hidden, and completed entries following in that order.
 - The collection summary uses “achievements” for players while counting each of 59 eligible nonlegacy achievement families once. The unlabeled Medal Gallery shows only the highest earned tier per tiered achievement, while all owned tiers remain in account data and the Completed history.
@@ -462,6 +471,10 @@ PlayPrint/
 | `src/main.ts` | Entry point. Mounts auth, wires the pre-session handlers, and connects Firebase Auth. |
 | `src/application.ts` | Starts the app after an account or guest storage adapter is ready. Loads saved data and registers delegated handlers in their required order. |
 | `src/domain/models.ts` | Shared application and persistence types for reviews, games, profiles, journals, activity, and tier lists. |
+| `src/domain/achievement-release.ts` | Central explicit achievement launch switch and the existing development preview check. |
+| `src/domain/achievement-migration.ts` | Account identity check required before historical achievement migration may run. |
+| `src/domain/achievement-engine.ts` | Transaction reducer for earned achievement tiers, unique game metadata dimensions, XP, and collection bonuses. |
+| `src/services/achievement-store.ts` | Account-scoped reward ledger, achievement summary, migration checkpoints, and celebration records. |
 | `src/domain/scoring.ts` | Pure scoring, exclusions, estimation, bonus rules, category display totals, and tier thresholds. |
 | `src/domain/color.ts` | Color conversion and contrast calculations. |
 | `src/state/navigation.ts` | Active route, profile section, selected review, and game-page return state. |

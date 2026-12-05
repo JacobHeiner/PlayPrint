@@ -189,12 +189,6 @@ export function highestEarnedGalleryCards(cards) {
 }
 /** Public snapshots contain only data allowed by the Achievement profile section. */
 export function buildPublicAchievementSnapshot(state) {
-    const progress = Object.fromEntries(achievementCatalog
-        .filter(definition => definition.visibility === 'visible' && definition.milestones)
-        .flatMap(definition => {
-        const count = Math.max(0, Math.floor(state.progress[definition.progressKey] || 0));
-        return count ? [[definition.progressKey, count]] : [];
-    }));
     const earned = {};
     for (const definition of achievementCatalog) {
         const value = state.earned[definition.id];
@@ -208,5 +202,5 @@ export function buildPublicAchievementSnapshot(state) {
                 ? { verifiedAt: value.verifiedAt } : {}),
         };
     }
-    return { schemaVersion: 1, lifetimeXP: Math.max(0, Math.floor(state.lifetimeXP || 0)), progress, earned };
+    return { schemaVersion: 1, lifetimeXP: Math.max(0, Math.floor(state.lifetimeXP || 0)), earned };
 }

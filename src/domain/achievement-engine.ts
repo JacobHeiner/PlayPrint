@@ -14,6 +14,7 @@ export interface AchievementMigrationState {
   status: 'notStarted' | 'running' | 'complete';
   source?: string;
   cursor?: string;
+  sourceHash?: string;
   completedAt?: number;
 }
 
@@ -25,6 +26,7 @@ export interface AchievementAccountState {
   earned: Record<string, EarnedAchievement>;
   collectionBonuses: Record<string, boolean>;
   migration: AchievementMigrationState;
+  dimensions?: { genres: string[]; platforms: string[]; decades: number[]; releaseYears: number[] };
 }
 
 export interface AchievementActivitySignal {
@@ -36,6 +38,7 @@ export interface AchievementActivitySignal {
   retroactive?: boolean;
   groupId?: string;
   details?: Record<string, unknown>;
+  uniqueDimensions?: { genres?: string[]; platforms?: string[]; decades?: number[]; releaseYears?: number[] };
 }
 
 export interface AchievementUnlockEvent {
@@ -61,6 +64,7 @@ export function emptyAchievementState(): AchievementAccountState {
     earned: {},
     collectionBonuses: {},
     migration: { version: 1, status: 'notStarted' },
+    dimensions: { genres: [], platforms: [], decades: [], releaseYears: [] },
   };
 }
 
@@ -78,10 +82,60 @@ export function reduceAchievementActivity(
     progress: { ...current.progress },
     earned: Object.fromEntries(Object.entries(current.earned).map(([id, value]) => [id, { ...value, tiers: [...value.tiers] }])),
     collectionBonuses: { ...current.collectionBonuses },
+    dimensions: {
+      genres: [...(current.dimensions?.genres || [])],
+      platforms: [...(current.dimensions?.platforms || [])],
+      decades: [...(current.dimensions?.decades || [])],
+      releaseYears: [...(current.dimensions?.releaseYears || [])],
+    },
   };
   const rewards: XPReward[] = [];
   const unlocks: AchievementUnlockEvent[] = [];
   const time = validTime(signal.occurredAt);
+
+  const dimensionProgress: Array<[string, string[], string[]]> = [
+    ['achievement-9', state.dimensions!.genres, signal.uniqueDimensions?.genres || []],
+    ['achievement-10', state.dimensions!.platforms, signal.uniqueDimensions?.platforms || []],
+    ['achievement-11', state.dimensions!.decades.map(String), (signal.uniqueDimensions?.decades || []).map(String)],
+  ];
+  for (const [progressKey, prior, incoming] of dimensionProgress) {
+    const normalized = new Set(prior);
+    for (const value of incoming) {
+      const key = String(value).trim().normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g, ' ');
+      if (key) normalized.add(key);
+    }
+    const definition = achievementsByProgressKey.get(progressKey)!;
+    if (progressKey === 'achievement-9') state.dimensions!.genres = [...normalized].sort();
+    else if (progressKey === 'achievement-10') state.dimensions!.platforms = [...normalized].sort();
+    else state.dimensions!.decades = [...normalized].map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+    const before = Math.max(0, Math.floor(state.progress[progressKey] || 0));
+    const count = normalized.size;
+    if (count > before) state.progress[progressKey] = count;
+    for (let index = 0; index < (definition.milestones || []).length; index += 1) {
+      const milestone = definition.milestones![index];
+      const tier = index + 1;
+      if (count < milestone.count || state.earned[definition.id]?.tiers.includes(tier)) continue;
+      const earned = state.earned[definition.id] || { earnedAt: time, tiers: [], legacy: false };
+      earned.tiers.push(tier);
+      earned.tiers.sort((a, b) => a - b);
+      state.earned[definition.id] = earned;
+      const rewardId = `achievement:${definition.id}:tier:${tier}`;
+      rewards.push({ rewardId, xp: milestone.xp, source: 'achievement', achievementId: definition.id, tier });
+      unlocks.push({ id: rewardId, achievementId: definition.id, tier, xp: milestone.xp, retroactive: signal.retroactive === true });
+    }
+  }
+
+  const years = new Set(state.dimensions!.releaseYears);
+  for (const raw of signal.uniqueDimensions?.releaseYears || []) {
+    const year = Math.floor(raw);
+    if (year >= 1 && year <= 9999) years.add(year);
+  }
+  state.dimensions!.releaseYears = [...years].sort((a, b) => a - b);
+  const dimensionUnlocks: string[] = [];
+  if (state.dimensions!.decades.length >= 5) dimensionUnlocks.push('achievement-39');
+  if (state.dimensions!.genres.length >= 10) dimensionUnlocks.push('achievement-40');
+  if (state.dimensions!.releaseYears.length >= 2 && state.dimensions!.releaseYears.at(-1)! - state.dimensions!.releaseYears[0] >= 30)
+    dimensionUnlocks.push('achievement-41');
 
   for (const [key, rawIncrement] of Object.entries(signal.progress || {})) {
     const increment = Math.max(0, Math.floor(rawIncrement));
@@ -106,7 +160,7 @@ export function reduceAchievementActivity(
     });
   }
 
-  for (const id of new Set(signal.unlock || [])) {
+  for (const id of new Set([...(signal.unlock || []), ...dimensionUnlocks])) {
     const definition = achievementsById.get(id);
     if (!definition || definition.legacy || state.earned[id]) continue;
     state.earned[id] = { earnedAt: time, tiers: [], legacy: definition.legacy };

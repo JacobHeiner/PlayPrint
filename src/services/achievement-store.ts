@@ -8,6 +8,7 @@ import {
   type AchievementMigrationState,
 } from '../domain/achievement-engine.js';
 import { buildPublicAchievementSnapshot } from '../domain/achievement-presentation.js';
+import { achievementsById, achievementsByProgressKey } from '../domain/achievement-catalog.js';
 
 interface AchievementContext {
   fs: FirestoreApi;
@@ -17,7 +18,7 @@ interface AchievementContext {
 
 const root = ['apps', 'playprint', 'users'] as const;
 let context: AchievementContext | null = null;
-let flushPromise: Promise<void> | null = null;
+const flushPromises = new Map<string, Promise<void>>();
 let onlineListenerAdded = false;
 let cachedState: AchievementAccountState | null = null;
 let cachedAt = 0;
@@ -80,20 +81,20 @@ function eventRef(ctx: AchievementContext, id: string) {
   return ctx.fs.doc(ctx.db, ...root, ctx.uid, 'achievementState', 'summary', 'activityEvents', safeDocumentId(id));
 }
 
-function outbox(): AchievementActivitySignal[] {
-  if (!context) return [];
+function outbox(uid = context?.uid): AchievementActivitySignal[] {
+  if (!uid) return [];
   try {
-    const parsed = JSON.parse(localStorage.getItem(accountKey(context.uid)) || '[]') as unknown;
+    const parsed = JSON.parse(localStorage.getItem(accountKey(uid)) || '[]') as unknown;
     return Array.isArray(parsed) ? parsed.filter(isSignal) : [];
   } catch {
     return [];
   }
 }
 
-function storeOutbox(items: AchievementActivitySignal[]) {
-  if (!context) return;
+function storeOutbox(items: AchievementActivitySignal[], uid = context?.uid) {
+  if (!uid) return;
   try {
-    const key = accountKey(context.uid);
+    const key = accountKey(uid);
     if (items.length) localStorage.setItem(key, JSON.stringify(items));
     else localStorage.removeItem(key);
   } catch {
@@ -131,15 +132,15 @@ export async function recordAchievementActivity(signal: AchievementActivitySigna
   if (!isSignal(signal)) return false;
   const ctx = context;
   if (!ctx) return false;
-  const pending = outbox();
+  const pending = outbox(ctx.uid);
   if (!pending.some(item => item.id === signal.id)) {
     pending.push(signal);
-    storeOutbox(pending);
+    storeOutbox(pending, ctx.uid);
   }
   if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
   try {
     await commitSignal(ctx, signal);
-    storeOutbox(outbox().filter(item => item.id !== signal.id));
+    storeOutbox(outbox(ctx.uid).filter(item => item.id !== signal.id), ctx.uid);
     return true;
   } catch (error) {
     console.warn('Achievement sync', errorCode(error) || 'unavailable');
@@ -214,22 +215,24 @@ async function commitSignal(ctx: AchievementContext, signal: AchievementActivity
 }
 
 export function flushAchievementOutbox() {
-  if (flushPromise) return flushPromise;
-  flushPromise = (async () => {
-    const ctx = context;
-    if (!ctx || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
-    const initial = outbox();
+  const ctx = context;
+  if (!ctx || (typeof navigator !== 'undefined' && !navigator.onLine)) return Promise.resolve();
+  const existing = flushPromises.get(ctx.uid);
+  if (existing) return existing;
+  const promise = (async () => {
+    const initial = outbox(ctx.uid);
     for (const signal of initial) {
       if (context?.uid !== ctx.uid) return;
       try {
         await commitSignal(ctx, signal);
-        storeOutbox(outbox().filter(item => item.id !== signal.id));
+        storeOutbox(outbox(ctx.uid).filter(item => item.id !== signal.id), ctx.uid);
       } catch {
         return;
       }
     }
-  })().finally(() => { flushPromise = null; });
-  return flushPromise;
+  })().finally(() => { flushPromises.delete(ctx.uid); });
+  flushPromises.set(ctx.uid, promise);
+  return promise;
 }
 
 export function getCachedAchievementState() {
@@ -313,9 +316,9 @@ export async function claimAchievementCelebration(id: string, claimant: string, 
   });
 }
 
-export async function updateAchievementMigration(migration: AchievementMigrationState) {
+export async function updateAchievementMigration(migration: AchievementMigrationState, expectedUid?: string) {
   const ctx = context;
-  if (!ctx) return false;
+  if (!ctx || (expectedUid && ctx.uid !== expectedUid)) return false;
   const summary = stateRef(ctx);
   let updatedState = emptyAchievementState();
   const sharedSection = sharedSectionRef(ctx);
@@ -341,29 +344,72 @@ export async function runAchievementMigration(buildSignals: () => AchievementAct
   const ctx = context;
   if (!ctx || (typeof navigator !== 'undefined' && !navigator.onLine)) return false;
   const current = await readAchievementState();
-  if (current?.migration?.version === 1 && current.migration.status === 'complete') return true;
+  if (context?.uid !== ctx.uid) return false;
+  if (current?.migration?.version === 2 && current.migration.status === 'complete') return true;
 
-  let cursor = current?.migration?.cursor || '';
-  await updateAchievementMigration({ version: 1, status: 'running', source: 'account-activity', cursor });
-  const ordered = buildSignals()
-    .map(signal => ({ ...signal, retroactive: true, groupId: 'retroactive:migration:v1' }))
+  const eligibleSignals = buildSignals().map(signal => ({
+    ...signal,
+    progress: Object.fromEntries(Object.entries(signal.progress || {}).filter(([key]) => {
+      const definition = achievementsByProgressKey.get(key);
+      return definition && definition.retroactiveSupport !== 'unsupported' && definition.retroactiveSupport !== 'pending';
+    })),
+    unlock: (signal.unlock || []).filter(id => {
+      const definition = achievementsById.get(id);
+      return definition && definition.retroactiveSupport !== 'unsupported' && definition.retroactiveSupport !== 'pending';
+    }),
+  })).filter(signal => Object.keys(signal.progress || {}).length || signal.unlock?.length || signal.baseRewards || signal.uniqueDimensions);
+  const dimensions = {
+    genres: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.genres || []))].sort(),
+    platforms: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.platforms || []))].sort(),
+    decades: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.decades || []))].sort((a, b) => a - b),
+    releaseYears: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.releaseYears || []))].sort((a, b) => a - b),
+  };
+  const dimensionsSignal: AchievementActivitySignal = {
+    id: 'metadata-dimensions:retroactive:v2',
+    occurredAt: eligibleSignals.reduce((time, signal) => Math.min(time, signal.occurredAt), Date.now()),
+    retroactive: true,
+    groupId: 'retroactive:migration:v2',
+    uniqueDimensions: dimensions,
+  };
+  const ordered = [...eligibleSignals, dimensionsSignal]
+    .map(signal => ({ ...signal, retroactive: true, groupId: 'retroactive:migration:v2' }))
     .sort((left, right) => left.occurredAt - right.occurredAt ||
       (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
-  const pending = ordered;
+  const sourceHash = await migrationSourceHash(ordered);
+  let cursor = current?.migration?.version === 2 && current.migration.sourceHash === sourceHash
+    ? current.migration.cursor || '' : '';
+  if (!await updateAchievementMigration({ version: 2, status: 'running', source: 'account-activity', sourceHash, cursor }, ctx.uid)) return false;
+  const cursorIndex = cursor ? ordered.findIndex(signal => signal.id === cursor) : -1;
+  const pending = cursorIndex >= 0 ? ordered.slice(cursorIndex + 1) : ordered;
   for (let index = 0; index < pending.length; index += 1) {
+    if (context?.uid !== ctx.uid) return false;
     const signal = pending[index];
     if (!await recordAchievementActivity(signal)) return false;
     cursor = signal.id;
     if ((index + 1) % 20 === 0) {
-      await updateAchievementMigration({ version: 1, status: 'running', source: 'account-activity', cursor });
+      if (!await updateAchievementMigration({ version: 2, status: 'running', source: 'account-activity', sourceHash, cursor }, ctx.uid)) return false;
     }
   }
-  await updateAchievementMigration({
-    version: 1,
+  if (!await updateAchievementMigration({
+    version: 2,
     status: 'complete',
     source: 'account-activity',
+    sourceHash,
     cursor: pending.at(-1)?.id || cursor,
     completedAt: Date.now(),
-  });
+  }, ctx.uid)) return false;
   return true;
+}
+
+async function migrationSourceHash(signals: AchievementActivitySignal[]) {
+  const source = JSON.stringify(signals.map(signal => ({
+    id: signal.id,
+    progress: signal.progress || {},
+    unlock: signal.unlock || [],
+    baseRewards: signal.baseRewards || 0,
+    uniqueDimensions: signal.uniqueDimensions || {},
+    details: signal.details || {},
+  })));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
 }

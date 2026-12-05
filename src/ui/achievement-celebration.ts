@@ -18,6 +18,7 @@ import {
   type AchievementCelebrationRecord,
 } from '../services/achievement-store.js';
 import { achievementBadgeMarkup, achievementBadgeViewerMarkup, attachAchievementBadgeInteraction, openAchievementBadgeViewer } from './achievement-badge.js';
+import { isAchievementDevelopmentPreview, achievementReleaseConfiguration } from '../domain/achievement-release.js';
 import { esc, v61dialog } from './dom.js';
 import { navigation } from '../state/navigation.js';
 import { pp635log } from './release-notes.js';
@@ -561,13 +562,8 @@ function updateRecords(records: AchievementCelebrationRecord[]) {
   void tryPlayNext();
 }
 
-function isDevelopmentPreview() {
-  const params = new URLSearchParams(location.search);
-  return location.hostname === 'localhost' || location.hostname === '127.0.0.1' || params.get('devPreview') === 'achievement-celebration';
-}
-
 export function achievementCelebrationTesterMarkup() {
-  if (!isDevelopmentPreview()) return '';
+  if (!isAchievementDevelopmentPreview()) return '';
   const choices = previewChoices();
   return `<section class="panel ppAchievementTester"><h2>Development Preview: Achievement Celebrations</h2><p class="muted">Previews use catalog medals and the real celebration renderer. They never write achievements, XP, or celebration records.</p><label for="ppAchievementPreviewMedal">Starting medal material and tier</label><select id="ppAchievementPreviewMedal">${choices.map((choice, index) => `<option value="${index}">${esc(choice.definition.name)}${choice.tier ? ` · Tier ${choice.tier}` : ''}</option>`).join('')}</select><label for="ppAchievementPreviewCount">Simulated achievement count: <strong data-preview-count>1</strong></label><input id="ppAchievementPreviewCount" type="range" min="1" max="30" step="1" value="1"><p class="muted" data-preview-count-note>One achievement previews the individual celebration.</p><button type="button" class="primary" data-preview-achievement>Preview Celebration</button></section>`;
 }
@@ -585,7 +581,7 @@ function previewChoices(): { definition: AchievementDefinition; tier?: number; x
 function startPreview() {
   const select = document.querySelector<HTMLSelectElement>('#ppAchievementPreviewMedal');
   const slider = document.querySelector<HTMLInputElement>('#ppAchievementPreviewCount');
-  if (!select || !isDevelopmentPreview()) return;
+  if (!select || !isAchievementDevelopmentPreview()) return;
   const choices = previewChoices();
   const selected = choices[Number(select.value)] || choices[0];
   const count = Math.max(1, Math.min(30, Math.floor(Number(slider?.value || 1))));
@@ -620,7 +616,9 @@ function startPreview() {
 
 export function attachAchievementCelebrations() {
   unsubscribe?.();
-  unsubscribe = subscribeAchievementCelebrations(updateRecords);
+  unsubscribe = achievementReleaseConfiguration.officialReleaseEnabled
+    ? subscribeAchievementCelebrations(updateRecords)
+    : null;
   document.addEventListener('close', () => void tryPlayNext(), true);
   const observer = new MutationObserver(() => void tryPlayNext());
   observer.observe(document.body, { childList: true, subtree: true });

@@ -48,6 +48,9 @@ import {
 } from '../app/services/achievement-store.js';
 import { achievementSignalsForPreferenceChange } from '../app/domain/achievement-activity.js';
 import { syncProfileSection } from '../app/services/profile-sections.js';
+import { isAchievementExperienceEnabled } from '../app/domain/achievement-release.js';
+import { isAchievementMigrationDataRestored } from '../app/domain/achievement-migration.js';
+import { achievementReleaseConfiguration, isAchievementDevelopmentPreview } from '../app/domain/achievement-release.js';
 
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 const localValues = new Map();
@@ -82,9 +85,42 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.deepEqual(numbers, indexed.map(row => row.number));
   for (const gap of [48, 58, 62]) assert.equal(numbers.includes(gap), false);
   assert.equal(achievementCatalog.find(item => item.number === 64).name, 'The Founding Few');
-  assert.equal(achievementCatalog.find(item => item.number === 63).legacyEligibility, 'registeredBeforePublicLaunch');
-  assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'first50RegisteredUsers');
-  assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveEligible, true);
+  assert.equal(achievementCatalog.find(item => item.number === 63).legacyEligibility, 'beforePublicLaunchConfig');
+  assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'foundingFewConfig');
+  assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveSupport, 'pending');
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'full').length, 12);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 25);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 15);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 9);
+});
+
+test('achievement release gate hides ordinary users while retaining the explicit preview and persistent official switch', () => {
+  assert.equal(isAchievementExperienceEnabled({ hostname: 'jacobheiner.github.io', search: '' }), false);
+  assert.equal(isAchievementExperienceEnabled({ hostname: 'localhost', search: '' }), true);
+  assert.equal(isAchievementExperienceEnabled({ hostname: 'jacobheiner.github.io', search: '?devPreview=achievement-celebration' }), true);
+  assert.equal(isAchievementExperienceEnabled({ hostname: 'jacobheiner.github.io', search: '' }, true), true);
+  const previous = achievementReleaseConfiguration.officialReleaseEnabled;
+  achievementReleaseConfiguration.officialReleaseEnabled = true;
+  assert.equal(isAchievementDevelopmentPreview({ hostname: 'jacobheiner.github.io', search: '?devPreview=achievement-celebration' }), false);
+  assert.equal(isAchievementDevelopmentPreview({ hostname: 'localhost', search: '' }), true);
+  achievementReleaseConfiguration.officialReleaseEnabled = previous;
+  const profile = readFileSync(resolve(repo, 'src/ui/profile.ts'), 'utf8');
+  const publicProfile = readFileSync(resolve(repo, 'src/ui/public-profile.ts'), 'utf8');
+  const celebration = readFileSync(resolve(repo, 'src/ui/achievement-celebration.ts'), 'utf8');
+  assert.match(profile, /isAchievementExperienceEnabled\(\).*Achievements/s);
+  assert.match(publicProfile, /isAchievementExperienceEnabled\(\).*pp689LoadShared/s);
+  assert.match(celebration, /achievementReleaseConfiguration\.officialReleaseEnabled\s*\?\s*subscribeAchievementCelebrations/);
+  assert.match(celebration, /showRecord\(simulated, true\)/);
+});
+
+test('migration cannot run until the active account remote preferences have been restored', () => {
+  assert.equal(isAchievementMigrationDataRestored('', 'account-a'), false);
+  assert.equal(isAchievementMigrationDataRestored('account-a', 'account-b'), false);
+  assert.equal(isAchievementMigrationDataRestored('account-a', 'account-a'), true);
+  const source = readFileSync(resolve(repo, 'src/services/account-sync.ts'), 'utf8');
+  assert.match(source, /pp680RestoredUid = u\.uid/);
+  assert.match(source, /if \(!isAchievementMigrationDataRestored\(pp680RestoredUid, pp680Uid\)/);
+  assert.match(source, /pp680RestoredUid !== auth\.currentUser\.uid[\s\S]*pp680Prepare\(auth\.currentUser as Account\)/);
 });
 
 test('group celebration bounds fit the measured available grid area at every requested batch size', () => {
@@ -436,8 +472,7 @@ test('public progression snapshots omit hidden progress and unverified legacy cl
   state.earned['achievement-64'] = { earnedAt: 10, tiers: [], legacy: true };
   const snapshot = buildPublicAchievementSnapshot(state);
   assert.equal(snapshot.lifetimeXP, 500);
-  assert.equal(snapshot.progress['achievement-1'], 4);
-  assert.equal(snapshot.progress['achievement-21'], undefined);
+  assert.equal(Object.hasOwn(snapshot, 'progress'), false);
   assert.ok(snapshot.earned['achievement-21']);
   assert.equal(snapshot.earned['achievement-64'], undefined);
   assert.equal(Object.hasOwn(snapshot, 'rarity'), false);
@@ -465,12 +500,22 @@ test('public achievement sharing follows existing section visibility and project
   const shared = values.get('apps/playprint/profileSections/player-1/sections/achievements');
   assert.equal(shared.audience, 'public');
   assert.equal(shared.content.progression.lifetimeXP, 900);
-  assert.equal(shared.content.progression.progress['achievement-1'], 4);
-  assert.equal(shared.content.progression.progress['achievement-21'], undefined);
+  assert.equal(Object.hasOwn(shared.content.progression, 'progress'), false);
   assert.equal(shared.content.progression.rarity, undefined);
 
   await syncProfileSection(fs, {}, 'player-1', 'achievements', 'private');
   assert.equal(values.get('apps/playprint/profileSections/player-1/sections/achievements').audience, 'private');
+});
+
+test('public collections render earned achievements only and do not expose legacy snapshot progress', () => {
+  const source = readFileSync(resolve(repo, 'src/ui/achievements.ts'), 'utf8');
+  const stateProjection = source.match(/export function sharedAchievementState\([\s\S]*?\n\}/)?.[0] || '';
+  const renderer = source.match(/export function achievementCollectionMarkup\([\s\S]*?\n\}/)?.[0] || '';
+  assert.match(stateProjection, /progress:\s*\{\}/);
+  assert.match(renderer, /const publicOnly = !!options\.publicId/);
+  assert.match(renderer, /filter = publicOnly \? 'completed' : filter/);
+  assert.match(renderer, /publicOnly \? '' : `<div class="ppAchievementFilters"/);
+  assert.match(renderer, /if \(options\.gallery\)/);
 });
 
 test('one first review plus Critic tier awards 125 XP and tier jumps pay each reached milestone once', () => {
@@ -493,6 +538,43 @@ test('one first review plus Critic tier awards 125 XP and tier jumps pay each re
   assert.deepEqual(allTiers.state.earned['achievement-1'].tiers, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
+test('canonical account dimensions deduplicate simultaneous genres, platforms, decades, and release years', () => {
+  let state = emptyAchievementState();
+  const sameGenreA = reduceAchievementActivity(state, {
+    id: 'dimension-device-a', occurredAt: 100,
+    uniqueDimensions: { genres: [' Action  Adventure '], platforms: ['48'], decades: [1990], releaseYears: [1998] },
+  });
+  const sameGenreB = reduceAchievementActivity(sameGenreA.state, {
+    id: 'dimension-device-b', occurredAt: 101,
+    uniqueDimensions: { genres: ['action adventure'], platforms: ['48'], decades: [1990], releaseYears: [1998] },
+  });
+  assert.equal(sameGenreB.state.progress['achievement-9'], 1);
+  assert.equal(sameGenreB.state.progress['achievement-10'], 1);
+  assert.equal(sameGenreB.state.progress['achievement-11'], 1);
+  assert.equal(sameGenreB.state.earned['achievement-9'], undefined);
+  assert.equal(sameGenreB.state.earned['achievement-10'], undefined);
+  assert.equal(sameGenreB.state.earned['achievement-11'], undefined);
+
+  const next = reduceAchievementActivity(sameGenreB.state, {
+    id: 'dimension-device-c', occurredAt: 102,
+    uniqueDimensions: { genres: ['puzzle'], platforms: ['130'], decades: [1980], releaseYears: [1968] },
+  });
+  assert.equal(next.state.progress['achievement-9'], 2);
+  assert.equal(next.state.progress['achievement-10'], 2);
+  assert.equal(next.state.progress['achievement-11'], 2);
+  assert.deepEqual(next.state.earned['achievement-9'].tiers, [1]);
+  assert.deepEqual(next.state.earned['achievement-10'].tiers, [1]);
+  assert.deepEqual(next.state.earned['achievement-11'].tiers, [1]);
+  assert.ok(next.state.earned['achievement-41'], 'release year range is evaluated from transactionally merged dimensions');
+  assert.equal(next.state.lifetimeXP, 475);
+  state = reduceAchievementActivity(next.state, {
+    id: 'dimension-device-c-retry', occurredAt: 103,
+    uniqueDimensions: { genres: ['puzzle'], platforms: ['130'], decades: [1980], releaseYears: [1968] },
+  }).state;
+  assert.equal(state.progress['achievement-9'], 2);
+  assert.equal(state.lifetimeXP, 475);
+});
+
 test('review edits can unlock new criteria without replaying review XP or unique-review progress', () => {
   const before = [{ id: 'game-1', gameId: 'game-1', saved: 100, overall: 80, note: '' }];
   const after = [{ ...before[0], saved: 200, overall: 100, note: 'Good game' }];
@@ -507,7 +589,7 @@ test('review edits can unlock new criteria without replaying review XP or unique
   assert.ok(signals.some(signal => signal.unlock?.includes('achievement-53')));
 });
 
-test('review metadata progress counts only new genres, platforms, decades, and older games', () => {
+test('review metadata signals carry canonical dimensions for transactional account deduplication', () => {
   const before = [{ id: 'game-1', gameId: 'game-1', saved: Date.UTC(2020, 0, 1), overall: 80, note: 'Review' }];
   const after = [...before, { id: 'game-2', gameId: 'game-2', saved: Date.UTC(2021, 0, 1), overall: 80, note: '' }];
   const metadata = [
@@ -521,8 +603,10 @@ test('review metadata progress counts only new genres, platforms, decades, and o
   const review = signals.find(signal => signal.id === 'review:game-2');
   assert.equal(signals.length, 1);
   assert.equal(review.baseRewards, 50);
-  assert.equal(review.progress['achievement-9'], 1);
-  assert.equal(review.progress['achievement-10'], 1);
+  assert.deepEqual(review.uniqueDimensions.genres, ['action', 'strategy']);
+  assert.deepEqual(review.uniqueDimensions.platforms, ['pc', 'switch']);
+  assert.deepEqual(review.uniqueDimensions.decades, [200]);
+  assert.deepEqual(review.uniqueDimensions.releaseYears, [2001]);
   assert.equal(review.progress['achievement-11'], undefined);
   assert.equal(review.progress['achievement-13'], 1);
 });
@@ -653,6 +737,31 @@ test('transactional event IDs prevent duplicate XP across retries and devices', 
   assert.equal((await readAchievementState()).lifetimeXP, 125, 'celebration acknowledgement and activity replay do not award XP twice');
 });
 
+test('concurrent metadata events from separate devices count shared dimensions once transactionally', async () => {
+  localValues.clear();
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'metadata-user');
+  await Promise.all([
+    recordAchievementActivity({ id: 'metadata-a', occurredAt: 100, uniqueDimensions: { genres: ['action'], platforms: ['48'], decades: [1990] } }),
+    recordAchievementActivity({ id: 'metadata-b', occurredAt: 101, uniqueDimensions: { genres: [' Action '], platforms: ['48'], decades: [1990] } }),
+  ]);
+  let state = await readAchievementState();
+  assert.equal(state.progress['achievement-9'], 1);
+  assert.equal(state.progress['achievement-10'], 1);
+  assert.equal(state.progress['achievement-11'], 1);
+  await Promise.all([
+    recordAchievementActivity({ id: 'metadata-c', occurredAt: 102, uniqueDimensions: { genres: ['puzzle'], platforms: ['130'], decades: [1980] } }),
+    recordAchievementActivity({ id: 'metadata-d', occurredAt: 103, uniqueDimensions: { genres: ['strategy'], platforms: ['130'], decades: [1980] } }),
+  ]);
+  state = await readAchievementState();
+  assert.equal(state.progress['achievement-9'], 3);
+  assert.equal(state.progress['achievement-10'], 2);
+  assert.equal(state.progress['achievement-11'], 2);
+  assert.deepEqual(state.earned['achievement-9'].tiers, [1]);
+  assert.deepEqual(state.earned['achievement-10'].tiers, [1]);
+  assert.deepEqual(state.earned['achievement-11'].tiers, [1]);
+});
+
 test('celebration claims serialize playback across devices and acknowledgement is idempotent', async () => {
   const cloud = fakeFirestore();
   initializeAchievementStore(cloud.api, cloud.db, 'user-claims');
@@ -695,6 +804,8 @@ test('retroactive migration resumes after an interrupted activity transaction', 
   assert.equal(await runAchievementMigration(() => signals), true);
   const state = await readAchievementState();
   assert.equal(state.migration.status, 'complete');
+  assert.equal(state.migration.version, 2);
+  assert.ok(state.migration.sourceHash);
   assert.equal(state.lifetimeXP, 250);
   assert.deepEqual(state.earned['achievement-1'].tiers, [1]);
   const celebrationPath = [...cloud.docs.keys()].find(path => path.includes('/celebrations/'));
@@ -705,4 +816,39 @@ test('retroactive migration resumes after an interrupted activity transaction', 
   let builds = 0;
   assert.equal(await runAchievementMigration(() => { builds += 1; return signals; }), true);
   assert.equal(builds, 0);
+});
+
+test('migration upgrades completed v1 records without repeating their existing rewards', async () => {
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'user-v1-upgrade');
+  const summary = 'apps/playprint/users/user-v1-upgrade/achievementState/summary';
+  cloud.docs.set(summary, {
+    ...emptyAchievementState(),
+    lifetimeXP: 125,
+    progress: { 'achievement-1': 1 },
+    earned: { 'achievement-1': { earnedAt: 100, tiers: [1], legacy: false } },
+    migration: { version: 1, status: 'complete', source: 'account-activity', completedAt: 200 },
+  });
+  cloud.docs.set(`${summary}/activityEvents/old%3Areview`, { id: 'old:review' });
+  assert.equal(await runAchievementMigration(() => [{
+    id: 'old:review', occurredAt: 100, progress: { 'achievement-1': 1 }, baseRewards: 50,
+  }]), true);
+  const state = await readAchievementState();
+  assert.equal(state.lifetimeXP, 125);
+  assert.deepEqual(state.earned['achievement-1'].tiers, [1]);
+  assert.equal(state.migration.version, 2);
+  assert.equal(state.migration.status, 'complete');
+});
+
+test('retroactive migration ignores unsupported and pending catalog definitions', async () => {
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'user-retro-metadata');
+  assert.equal(await runAchievementMigration(() => [
+    { id: 'unsupported:early-release', occurredAt: 100, unlock: ['achievement-20'] },
+    { id: 'pending:legacy', occurredAt: 101, unlock: ['achievement-64'] },
+    { id: 'supported:perfect-score', occurredAt: 102, unlock: ['achievement-21'] },
+  ]), true);
+  const state = await readAchievementState();
+  assert.deepEqual(Object.keys(state.earned), ['achievement-21']);
+  assert.equal(state.lifetimeXP, 125);
 });

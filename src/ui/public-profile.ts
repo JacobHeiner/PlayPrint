@@ -20,6 +20,7 @@ import { v6cover, v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
 import { attachAchievementActions, avatarProgressMarkup, getAchievementProgression, publicAchievementCollectionMarkup, levelIndicatorMarkup } from './achievements.js';
+import { isAchievementExperienceEnabled } from '../domain/achievement-release.js';
 
 let pp689State: {
   id: string;
@@ -255,6 +256,7 @@ function pp689Page() {
     return '<div class="profileview">' + back + (s?.error
       ? '<p class="muted" role="alert">Unable to load this profile right now.</p>' + pp689Retry('Profile')
       : cartridgeLoading('Loading profile')) + '</div>';
+  if (!isAchievementExperienceEnabled() && pp689Section === 'Achievements') pp689Section = '';
   const v = s.v,
     id = s.id,
     posts = s.posts || [],
@@ -427,7 +429,7 @@ export async function pp651Open(id: string, refresh = false) {
     ];
     state.error = undefined;
     if (pp689CanViewState(state, 'activity')) void pp689LoadStatusPreview(state).catch(() => {});
-    if (pp689CanViewState(state, 'achievements')) void pp689LoadShared(state, 'achievements').catch(() => {});
+    if (isAchievementExperienceEnabled() && pp689CanViewState(state, 'achievements')) void pp689LoadShared(state, 'achievements').catch(() => {});
     if (navigation.page === 'publicprofile') render();
   } catch {
     if (seq === pp689Epoch && pp689State === state) {
@@ -481,7 +483,7 @@ function pp689LoadSection(state: NonNullable<typeof pp689State>, section: string
     if (pp689CanViewState(state, 'reviews')) jobs.push(pp689LoadPosts(state, 'review'));
   }
   if (section === 'Play Activity' && pp689CanViewState(state, 'activity')) jobs.push(pp689LoadPosts(state, 'status'));
-  if (section === 'Achievements' && pp689CanViewState(state, 'achievements')) jobs.push(pp689LoadShared(state, 'achievements'));
+  if (isAchievementExperienceEnabled() && section === 'Achievements' && pp689CanViewState(state, 'achievements')) jobs.push(pp689LoadShared(state, 'achievements'));
   if (section === 'Statistics') {
     if (pp689CanViewState(state, 'reviews')) jobs.push(pp689LoadPosts(state, 'review'));
     if (pp689CanViewState(state, 'activity')) jobs.push(pp689LoadPosts(state, 'status'));

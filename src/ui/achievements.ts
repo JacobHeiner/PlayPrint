@@ -7,6 +7,7 @@ import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { esc } from './dom.js';
 import { achievementBadgeMarkup, openAchievementBadgeViewer } from './achievement-badge.js';
+import { isAchievementExperienceEnabled } from '../domain/achievement-release.js';
 
 const filters: { id: AchievementFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -30,7 +31,7 @@ let subscribed = false;
 function validProgression(value: unknown): PublicAchievementSnapshot | null {
   if (!value || typeof value !== 'object') return null;
   const snapshot = value as Partial<PublicAchievementSnapshot>;
-  if (snapshot.schemaVersion !== 1 || !Number.isFinite(snapshot.lifetimeXP) || !snapshot.progress || !snapshot.earned) return null;
+  if (snapshot.schemaVersion !== 1 || !Number.isFinite(snapshot.lifetimeXP) || !snapshot.earned) return null;
   return snapshot as PublicAchievementSnapshot;
 }
 
@@ -39,13 +40,13 @@ export function getAchievementProgression(value: unknown): PublicAchievementSnap
 }
 
 export function levelIndicatorMarkup(lifetimeXP: number | undefined) {
-  if (!Number.isFinite(lifetimeXP)) return '';
+  if (!isAchievementExperienceEnabled() || !Number.isFinite(lifetimeXP)) return '';
   const level = playerLevelProgress(Math.max(0, lifetimeXP!)).level;
   return `<span class="ppAchievementLevel" aria-label="Level ${level}">Level ${level}</span>`;
 }
 
 export function avatarProgressMarkup(avatar: string, lifetimeXP: number | undefined) {
-  if (!Number.isFinite(lifetimeXP)) return avatar;
+  if (!isAchievementExperienceEnabled() || !Number.isFinite(lifetimeXP)) return avatar;
   const geometry = avatarRingGeometry(playerLevelProgress(Math.max(0, lifetimeXP!)).progressPercent);
   const fill = geometry.fillLength > 0
     ? `<circle class="ppAchievementRingFill" cx="42" cy="42" r="38" transform="rotate(${geometry.rotationDegrees} 42 42)" stroke-dasharray="${geometry.fillLength} ${geometry.remainingLength}"/>`
@@ -124,12 +125,15 @@ export function achievementCollectionMarkup(
   filter: AchievementFilter = 'all',
   options: { publicId?: string; rarity?: PublicAchievementSnapshot['rarity']; gallery?: boolean } = {},
 ) {
+  if (!isAchievementExperienceEnabled()) return '';
   if (options.publicId) {
     publicCollectionStates.clear();
     publicCollectionStates.set(options.publicId, state);
   } else ownCollectionState = state;
   const count = earnedNonlegacyFamilyCount(state);
-  const filterButtons = filters.map(item => `<button type="button" data-achievement-filter="${item.id}" data-achievement-filter-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" aria-pressed="${filter === item.id}">${item.label}</button>`).join('');
+  const publicOnly = !!options.publicId;
+  filter = publicOnly ? 'completed' : filter;
+  const filterButtons = publicOnly ? '' : filters.map(item => `<button type="button" data-achievement-filter="${item.id}" data-achievement-filter-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" aria-pressed="${filter === item.id}">${item.label}</button>`).join('');
   const cards = buildAchievementCards(state, filter, options.rarity);
   const galleryButton = `<div class="ppAchievementGalleryToggle"><button type="button" data-achievement-gallery="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" aria-pressed="${!!options.gallery}">${options.gallery ? 'Back to Collection' : 'Medal Gallery'}</button></div>`;
   if (options.gallery) {
@@ -149,10 +153,11 @@ export function achievementCollectionMarkup(
   const empty = filter === 'inProgress'
     ? 'No visible achievements are in progress right now.'
     : filter === 'completed' ? 'Achievements you earn will be collected here.' : 'Achievements will appear here as you play.';
-  return `<section class="ppAchievementCollection" data-achievement-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" data-current-filter="${filter}">${levelCard(state)}${galleryButton}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 achievements</strong></div><div class="ppAchievementFilters" role="group" aria-label="Achievement filter">${filterButtons}</div><div class="ppAchievementListViewport"><div class="ppAchievementList">${renderCards(cards) || `<p class="ppAchievementEmpty">${empty}</p>`}</div></div></section>`;
+  return `<section class="ppAchievementCollection" data-achievement-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" data-current-filter="${filter}">${levelCard(state)}${galleryButton}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 achievements</strong></div>${publicOnly ? '' : `<div class="ppAchievementFilters" role="group" aria-label="Achievement filter">${filterButtons}</div>`}<div class="ppAchievementListViewport"><div class="ppAchievementList">${renderCards(cards) || `<p class="ppAchievementEmpty">${publicOnly ? 'No earned achievements to display.' : empty}</p>`}</div></div></section>`;
 }
 
 export function achievementPageMarkup(state?: AchievementAccountState | null) {
+  if (!isAchievementExperienceEnabled()) return '';
   return achievementCollectionMarkup(state || getCachedAchievementState() || emptyAchievementState(), ownFilter, { gallery: ownGallery });
 }
 
@@ -162,7 +167,7 @@ export function sharedAchievementState(snapshot: PublicAchievementSnapshot | nul
     schemaVersion: 1,
     revision: 0,
     lifetimeXP: Math.max(0, Math.floor(snapshot.lifetimeXP)),
-    progress: snapshot.progress,
+    progress: {},
     earned: snapshot.earned,
     collectionBonuses: {},
     migration: { version: 1, status: 'complete' },
@@ -170,6 +175,7 @@ export function sharedAchievementState(snapshot: PublicAchievementSnapshot | nul
 }
 
 export function publicAchievementCollectionMarkup(uid: string, snapshot: PublicAchievementSnapshot | null) {
+  if (!isAchievementExperienceEnabled()) return '';
   if (!snapshot) return '<p class="muted">Achievements are not available yet.</p>';
   const filter = publicFilters.get(uid) || 'all';
   const state = sharedAchievementState(snapshot);

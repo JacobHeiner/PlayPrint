@@ -1,6 +1,7 @@
 export type AchievementVisibility = 'visible' | 'mysterious' | 'hidden' | 'superSecret';
 export type BadgeShape = 'roundedSquare';
 export type BadgeMetal = 'tiered' | 'gold' | 'blue' | 'roseCopper' | 'platinum' | 'bronze' | 'silver' | 'roseGold' | 'titaniumBlue' | 'emerald' | 'amethyst' | 'obsidian' | 'iridescent';
+export type RetroactiveSupport = 'full' | 'partial' | 'unsupported' | 'pending';
 
 export interface AchievementMilestone {
   count: number;
@@ -20,9 +21,9 @@ export interface AchievementDefinition {
   difficulty: AchievementMilestone['difficulty'] | 'legacy';
   xp: number;
   milestones?: readonly AchievementMilestone[];
-  retroactiveEligible: boolean;
+  retroactiveSupport: RetroactiveSupport;
   rarityEligible: boolean;
-  legacyEligibility?: 'registeredBeforePublicLaunch' | 'first50RegisteredUsers';
+  legacyEligibility?: 'beforePublicLaunchConfig' | 'foundingFewConfig';
   badgeShape: BadgeShape;
   badgeMetal: BadgeMetal;
   legacy: boolean;
@@ -53,11 +54,21 @@ function tiered([number, name, requirement, counts, rewards]: TierInput): Achiev
     difficulty: difficulty(rewards[0]),
     xp: 0,
     milestones: counts.map((count, index) => ({ count, xp: rewards[index], difficulty: difficulty(rewards[index]) })),
-    retroactiveEligible: true,
+    retroactiveSupport: retroactiveStatus(number),
     rarityEligible: true,
     ...badge(number),
     legacy: false,
   };
+}
+
+const retroactiveFull = new Set([1, 2, 16, 18, 21, 22, 26, 29, 51, 52, 53, 54]);
+const retroactivePartial = new Set([3, 7, 9, 10, 11, 13, 14, 15, 17, 19, 25, 27, 39, 40, 41, 42, 43, 46, 47, 49, 50, 55, 56, 60, 61]);
+const retroactiveUnsupported = new Set([4, 8, 12, 20, 23, 24, 30, 31, 32, 34, 35, 36, 38, 44, 45]);
+function retroactiveStatus(number: number): RetroactiveSupport {
+  if (retroactiveFull.has(number)) return 'full';
+  if (retroactivePartial.has(number)) return 'partial';
+  if (retroactiveUnsupported.has(number)) return 'unsupported';
+  return 'pending';
 }
 
 function single([number, name, requirement, xp, visibility = 'hidden']: SingleInput): AchievementDefinition {
@@ -72,10 +83,10 @@ function single([number, name, requirement, xp, visibility = 'hidden']: SingleIn
     visibility: legacy ? 'superSecret' : visibility,
     difficulty: legacy ? 'legacy' : difficulty(xp),
     xp: legacy ? 0 : xp,
-    retroactiveEligible: true,
+    retroactiveSupport: retroactiveStatus(number),
     rarityEligible: !legacy,
-    ...(number === 63 ? { legacyEligibility: 'registeredBeforePublicLaunch' as const } : {}),
-    ...(number === 64 ? { legacyEligibility: 'first50RegisteredUsers' as const } : {}),
+    ...(number === 63 ? { legacyEligibility: 'beforePublicLaunchConfig' as const } : {}),
+    ...(number === 64 ? { legacyEligibility: 'foundingFewConfig' as const } : {}),
     ...badge(number),
     legacy,
   };
@@ -142,8 +153,8 @@ export const achievementCatalog: readonly AchievementDefinition[] = [
   single([59, 'Just One More', 'Add 10 unique games to the backlog in one day.', 125]),
   single([60, "I'll Get to It", 'Leave a game in the backlog for at least six months.', 125]),
   single([61, 'The Backlog Strikes Back', 'Have at least 100 games in the backlog simultaneously.', 250]),
-  single([63, 'Before It Was Cool', 'Have a registered PlayPrint account before the official public launch.', 0, 'superSecret']),
-  single([64, 'The Founding Few', 'Be among the first 50 registered PlayPrint users. Existing users are evaluated at V7 launch; remaining places are reserved for future registrations. Deleted accounts do not reopen a place.', 0, 'superSecret']),
+  single([63, 'Before It Was Cool', 'Available to existing and newly registered users while its award configuration is enabled. The creator will disable new awards when PlayPrint officially launches publicly.', 0, 'superSecret']),
+  single([64, 'The Founding Few', 'Available to existing and newly registered users while its award configuration is enabled. Approximately 50 recipients is the intended target; the creator will manually disable new awards when reached.', 0, 'superSecret']),
 ];
 
 export const achievementsById = new Map(achievementCatalog.map(item => [item.id, item]));
