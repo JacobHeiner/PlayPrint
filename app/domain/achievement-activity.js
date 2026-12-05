@@ -3,13 +3,16 @@ import { tier } from './scoring.js';
 export const achievementPreferenceKeys = new Set([
     'playprint.reviews.v1',
     'playprint.activity.v1',
+    'playprint.achievementStatusHistory.v1',
     'playprint.journal.v1',
     'playprint.backlog.v1',
     'playprint.backlogDates',
+    'playprint.backlogHistory.v1',
     'playprint.collections.v6',
     'playprint.tierlists.v6',
     'playprint.favorites',
     'playprint.profile64',
+    'playprint.birthYear',
     'playprint.igdbCatalog',
 ]);
 function parse(raw, fallback) {
@@ -85,6 +88,27 @@ function shiftCalendarDate(start, unit, amount) {
 function elapsedCalendarTimeAtLeast(time, start, unit, amount) {
     return Number.isFinite(time) && Number.isFinite(start) && time >= shiftCalendarDate(start, unit, amount).getTime();
 }
+export function localCalendarStamp(time, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC') {
+    try {
+        const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(time);
+        const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+        if (!values.year || !values.month || !values.day)
+            return undefined;
+        return { date: `${values.year}-${values.month}-${values.day}`, timeZone };
+    }
+    catch {
+        return undefined;
+    }
+}
+export function invalidReviewAttemptSignal(draftId, gameId, name, occurredAt = Date.now()) {
+    const identity = draftId || gameId || canonicalDimension(name) || 'draft';
+    return {
+        id: `invalid-review-attempt:${identity}`,
+        occurredAt,
+        unlock: ['achievement-57'],
+        groupId: `invalid-review-attempt:${identity}`,
+    };
+}
 function eventId(prefix, id) {
     return `${prefix}:${id}`;
 }
@@ -103,6 +127,98 @@ function reviewScore(review) {
     return typeof review.finalScore === 'number' ? review.finalScore :
         typeof review.calculatedScore === 'number' ? review.calculatedScore : review.overall;
 }
+function reviewScores(reviews) {
+    return latestUniqueReviews(reviews).flatMap(review => {
+        const value = reviewScore(review);
+        return typeof value === 'number' && Number.isFinite(value) ? [value] : [];
+    });
+}
+function normalizedStatus(value) {
+    return { 'Currently Playing': 'Playing', 'Recently Completed': 'Completed', Stopped: 'Dropped' }[value] || value;
+}
+function actualStatusTimeline(events, gameId) {
+    const unique = new Map();
+    for (const event of events) {
+        if (event.gameId !== gameId || !Number.isFinite(event.time))
+            continue;
+        const id = event.id || `${event.gameId}:${event.time}`;
+        if (!unique.has(id))
+            unique.set(id, event);
+    }
+    return [...unique.values()].sort((left, right) => left.time - right.time || String(left.id).localeCompare(String(right.id)))
+        .filter((event, index, timeline) => index === 0 || normalizedStatus(event.status) !== normalizedStatus(timeline[index - 1].status));
+}
+function lightningFastSessions(events, reviews) {
+    const reviewTimes = new Map(latestUniqueReviews(reviews).map(review => [review.gameId || review.id, review.saved]));
+    const signals = [];
+    const byGame = new Map();
+    events.forEach(event => { if (event.gameId)
+        byGame.set(event.gameId, [...(byGame.get(event.gameId) || []), event]); });
+    for (const [gameId, rows] of byGame) {
+        const timeline = actualStatusTimeline(rows, gameId);
+        const completions = timeline.filter(item => normalizedStatus(item.status) === 'Completed');
+        const playing = timeline.filter(item => normalizedStatus(item.status) === 'Playing');
+        const reviewTime = reviewTimes.get(gameId);
+        if (!Number.isFinite(reviewTime))
+            continue;
+        for (const start of playing) {
+            const completed = completions.find(item => item.time > start.time && item.time - start.time <= 24 * 60 * 60 * 1000);
+            if (!completed || reviewTime <= start.time || reviewTime - start.time > 24 * 60 * 60 * 1000)
+                continue;
+            signals.push({
+                id: eventId('lightning-fast', String(start.id || `${gameId}:${start.time}`)),
+                occurredAt: Math.max(completed.time, reviewTime),
+                unlock: ['achievement-28'],
+                groupId: `lightning-fast:${gameId}`,
+                details: { gameId, playingAt: start.time, completedAt: completed.time, reviewedAt: reviewTime },
+            });
+        }
+    }
+    return signals;
+}
+function statusMilestoneSignals(events, now = Date.now()) {
+    const ids = new Set();
+    for (const event of events)
+        if (event.gameId)
+            ids.add(event.gameId);
+    const signals = [];
+    for (const gameId of ids) {
+        const timeline = actualStatusTimeline(events, gameId);
+        const changes = timeline.slice(1);
+        if (changes.length >= 5) {
+            const at = changes[4];
+            signals.push({ id: `status-changes:${gameId}`, occurredAt: at.time, unlock: ['achievement-56'], groupId: `status-activity:${gameId}` });
+        }
+        for (let index = 0; index < timeline.length; index += 1) {
+            const current = timeline[index];
+            if (normalizedStatus(current.status) !== 'Playing' || index === 0)
+                continue;
+            const previous = timeline[index - 1];
+            if (normalizedStatus(previous.status) === 'Paused' && current.time - previous.time >= 30 * 24 * 60 * 60 * 1000) {
+                signals.push({ id: `resume-after-pause:${current.id || `${gameId}:${current.time}`}`, occurredAt: current.time, unlock: ['achievement-47'], groupId: `status-activity:${gameId}` });
+            }
+        }
+        for (let index = 0; index < timeline.length; index += 1) {
+            const completion = timeline[index];
+            if (normalizedStatus(completion.status) !== 'Completed')
+                continue;
+            const prior = timeline.slice(0, index);
+            const lastStopped = prior.map((item, priorIndex) => ({ item, priorIndex }))
+                .filter(({ item }) => normalizedStatus(item.status) === 'Dropped').at(-1);
+            if (lastStopped && prior.slice(lastStopped.priorIndex + 1).some(item => normalizedStatus(item.status) === 'Playing')) {
+                signals.push({ id: `second-chance:${completion.id || `${gameId}:${completion.time}`}`, occurredAt: completion.time, unlock: ['achievement-46'], groupId: `completion-activity:${gameId}` });
+            }
+        }
+        const completions = timeline.filter(item => normalizedStatus(item.status) === 'Completed');
+        for (let index = 1; index < completions.length; index += 1) {
+            const previous = completions[index - 1], current = completions[index];
+            if (timeline.slice(timeline.indexOf(previous) + 1, timeline.indexOf(current)).some(item => normalizedStatus(item.status) === 'Playing')) {
+                signals.push({ id: `repeat-completion:${current.id || `${gameId}:${current.time}`}`, occurredAt: current.time, unlock: ['achievement-50'], groupId: `repeat-activity:${gameId}` });
+            }
+        }
+    }
+    return signals.filter(signal => signal.occurredAt <= now);
+}
 function addSignal(signals, id, occurredAt, options = {}) {
     signals.push({ id, occurredAt, ...options });
 }
@@ -120,6 +236,8 @@ function buildReviewSignals(beforeRaw, afterRaw, prefs) {
     const after = latestUniqueReviews(values(afterRaw));
     const old = new Map(before.map(review => [review.gameId || review.id, review]));
     const metas = metaById(prefs);
+    const birthYearRaw = Number(prefs['playprint.birthYear']);
+    const birthYear = Number.isInteger(birthYearRaw) && birthYearRaw >= 1900 && birthYearRaw <= new Date().getFullYear() ? birthYearRaw : undefined;
     const signals = [];
     const additions = after.filter(review => !old.has(review.gameId || review.id))
         .sort((left, right) => left.saved - right.saved || String(left.gameId || left.id).localeCompare(String(right.gameId || right.id)));
@@ -142,6 +260,8 @@ function buildReviewSignals(beforeRaw, afterRaw, prefs) {
         if (reviewTime !== undefined && release && elapsedCalendarTimeAtLeast(reviewTime, release.getTime(), 'years', 20))
             progress['achievement-13'] = 1;
         const unlock = reviewConditionUnlocks(review);
+        if (birthYear !== undefined && year !== undefined && year < birthYear)
+            unlock.push('achievement-37');
         const franchises = new Map();
         const developers = new Map();
         for (const item of after) {
@@ -169,7 +289,7 @@ function buildReviewSignals(beforeRaw, afterRaw, prefs) {
             uniqueDimensions: { genres, platforms, decades: decade === undefined ? [] : [decade], releaseYears: releaseYear === undefined ? [] : [releaseYear] },
             baseRewards: 50,
             groupId: eventId('review-activity', id),
-            details: { gameId: id },
+            details: { gameId: id, publishedLocalDate: review.publishedLocalDate, publishedTimeZone: review.publishedTimeZone },
         });
     }
     for (const updated of after) {
@@ -189,11 +309,36 @@ function buildReviewSignals(beforeRaw, afterRaw, prefs) {
         if (!textOfReview(previous) && textOfReview(updated))
             addSignal(signals, eventId('written-review', id), updated.saved || Date.now(), { progress: { 'achievement-2': 1 }, groupId: editGroup });
     }
+    const scores = reviewScores(after);
+    if (scores.length >= 10 && scores.reduce((sum, value) => sum + value, 0) / scores.length < 60) {
+        const latest = Math.max(...after.map(review => Number(review.saved) || 0));
+        signals.push({ id: 'tough-but-fair:eligible', occurredAt: latest || Date.now(), unlock: ['achievement-27'], groupId: 'tough-but-fair' });
+    }
+    const dailyReviews = new Map();
+    const changedPublicationDays = new Set(additions.map(review => review.publishedLocalDate).filter((day) => typeof day === 'string'));
+    for (const review of after) {
+        const gameId = review.gameId || review.id;
+        if (!review.publishedLocalDate || !/^\d{4}-\d{2}-\d{2}$/.test(review.publishedLocalDate) || !gameId)
+            continue;
+        const games = dailyReviews.get(review.publishedLocalDate) || new Set();
+        games.add(gameId);
+        dailyReviews.set(review.publishedLocalDate, games);
+    }
+    for (const [day, games] of dailyReviews) {
+        if (changedPublicationDays.has(day) && games.size >= 5)
+            signals.push({ id: `reviews-five-day:${day}`, occurredAt: Math.max(...after.filter(review => review.publishedLocalDate === day).map(review => review.saved)), unlock: ['achievement-33'], groupId: `daily-reviews:${day}` });
+    }
+    signals.push(...lightningFastSessions([
+        ...values(prefs['playprint.activity.v1']),
+        ...values(prefs['playprint.achievementStatusHistory.v1']),
+    ], after));
     return signals;
 }
 function buildReviewMetadataSignals(prefs) {
     const reviews = latestUniqueReviews(values(prefs['playprint.reviews.v1']));
     const metas = metaById(prefs);
+    const birthYear = Number(prefs['playprint.birthYear']);
+    const validBirthYear = Number.isInteger(birthYear) && birthYear >= 1900 && birthYear <= new Date().getFullYear();
     return reviews.flatMap(review => {
         const gameId = review.gameId || review.id;
         if (!gameId)
@@ -203,61 +348,83 @@ function buildReviewMetadataSignals(prefs) {
         const platforms = [...new Set((meta.platformDetails?.map(row => row.id != null ? String(row.id) : row.name) || meta.platforms || []).map(canonicalDimension).filter(Boolean))].sort();
         const year = dateYear(meta.released);
         const uniqueDimensions = { genres, platforms, decades: year ? [Math.floor(year / 10)] : [], releaseYears: year ? [year] : [] };
-        if (!genres.length && !platforms.length && !year)
+        const unlock = validBirthYear && year !== undefined && year < birthYear ? ['achievement-37'] : [];
+        if (!genres.length && !platforms.length && !year && !unlock.length)
             return [];
         return [{
                 id: `review-metadata:${gameId}:${stableHash(JSON.stringify(uniqueDimensions))}`,
                 occurredAt: Number.isFinite(review.saved) ? review.saved : Date.now(),
                 uniqueDimensions,
+                ...(unlock.length ? { unlock } : {}),
                 details: { gameId, source: 'metadata-refresh' },
             }];
     });
 }
+function buildBirthYearSignals(prefs) {
+    const birthYear = Number(prefs['playprint.birthYear']);
+    if (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > new Date().getFullYear())
+        return [];
+    const metas = metaById(prefs);
+    return latestUniqueReviews(values(prefs['playprint.reviews.v1'])).flatMap(review => {
+        const id = review.gameId || review.id;
+        const releasedYear = dateYear(metas.get(id)?.released);
+        return id && releasedYear !== undefined && releasedYear < birthYear
+            ? [{ id: eventId('before-my-time', id), occurredAt: review.saved, unlock: ['achievement-37'], groupId: `before-my-time:${id}`, details: { gameId: id, birthYear, releasedYear } }]
+            : [];
+    });
+}
 function buildStatusSignals(beforeRaw, afterRaw, prefs) {
-    const before = values(beforeRaw);
-    const after = values(afterRaw);
-    const existing = new Set(before.map(item => item.id || `${item.gameId}:${item.time}`));
+    const permanent = values(prefs['playprint.achievementStatusHistory.v1']);
+    const merge = (raw) => {
+        const byId = new Map();
+        for (const event of [...values(raw), ...permanent]) {
+            const id = event.id || `${event.gameId}:${event.time}`;
+            if (id)
+                byId.set(id, event);
+        }
+        return [...byId.values()];
+    };
+    const before = merge(beforeRaw);
+    const after = merge(afterRaw);
+    const existing = new Set(values(beforeRaw).map(item => item.id || `${item.gameId}:${item.time}`));
+    const beforeById = new Map(before.map(item => [item.id || `${item.gameId}:${item.time}`, item]));
     const backlogDates = parse(prefs['playprint.backlogDates'], {});
+    const backlog = new Set(values(prefs['playprint.backlog.v1']).map(idOf).filter(Boolean));
+    const backlogPeriods = values(prefs['playprint.backlogHistory.v1']);
     const signals = [];
-    for (const item of [...after].sort((left, right) => left.time - right.time)) {
+    const newEvents = [...after].filter(item => Number.isFinite(item.time)).sort((left, right) => left.time - right.time);
+    for (const item of newEvents) {
         const activityId = item.id || `${item.gameId}:${item.time}`;
         if (!item.gameId || existing.has(activityId))
             continue;
         const history = after.filter(candidate => candidate.gameId === item.gameId && candidate.time < item.time).sort((a, b) => b.time - a.time);
-        if (item.status === 'Completed') {
+        const normalized = normalizedStatus(item.status);
+        if (normalized === 'Completed') {
             const uniqueCompletionId = eventId('completed-game', item.gameId);
-            const previousCompleted = history.some(candidate => candidate.status === 'Completed');
-            const stoppedBeforeReplay = history.find(candidate => ['Dropped', 'Stopped'].includes(candidate.status)) &&
-                history.find(candidate => ['Playing', 'Completed'].includes(candidate.status));
-            const firstCompletion = history.filter(candidate => candidate.status === 'Completed').sort((left, right) => left.time - right.time)[0];
-            const firstCompletionTime = firstCompletion?.time || item.time;
             const addedBacklogTime = backlogDates[item.gameId];
             addSignal(signals, uniqueCompletionId, item.time, {
-                progress: {
-                    'achievement-16': 1,
-                    ...(addedBacklogTime && addedBacklogTime <= firstCompletionTime ? { 'achievement-14': 1 } : {}),
-                },
+                progress: { 'achievement-16': 1 },
                 baseRewards: 25,
                 groupId: eventId('completion-activity', item.gameId),
                 details: { gameId: item.gameId, action: item.action || '' },
             });
-            const activitySignalId = activityId;
-            if (previousCompleted)
-                addSignal(signals, eventId('repeat-completion', activitySignalId), item.time, { unlock: ['achievement-50'], groupId: eventId('repeat-activity', activitySignalId) });
-            if (stoppedBeforeReplay)
-                addSignal(signals, eventId('second-chance', activitySignalId), item.time, { unlock: ['achievement-46'], groupId: eventId('completion-activity', item.gameId) });
-            if (addedBacklogTime && elapsedCalendarTimeAtLeast(item.time, addedBacklogTime, 'years', 1))
-                addSignal(signals, eventId('late-completion', activitySignalId), item.time, { unlock: ['achievement-49'], groupId: eventId('completion-activity', item.gameId) });
+            // Only an active backlog period at completion qualifies. A later re-add starts a new period.
+            const period = [...backlogPeriods].reverse().find(row => row.gameId === item.gameId && Number.isFinite(row.addedAt) && row.addedAt <= item.time && (!Number.isFinite(row.removedAt) || row.removedAt >= item.time));
+            const continuousStart = period?.addedAt || (backlog.has(item.gameId) ? addedBacklogTime : undefined);
+            if (continuousStart && continuousStart <= item.time && (period || backlog.has(item.gameId))) {
+                addSignal(signals, eventId('backlog-slayer-game', item.gameId), item.time, {
+                    progress: { 'achievement-14': 1 }, groupId: eventId('backlog-slayer', item.gameId), details: { gameId: item.gameId },
+                });
+                if (elapsedCalendarTimeAtLeast(item.time, continuousStart, 'years', 1))
+                    addSignal(signals, eventId('late-completion', item.gameId), item.time, { unlock: ['achievement-49'], groupId: eventId('completion-activity', item.gameId) });
+            }
         }
-        if (item.status === 'Playing' && item.action === 'Resumed playing') {
-            const previousPaused = history.find(candidate => candidate.status === 'Paused');
-            if (previousPaused && item.time - previousPaused.time >= 30 * 24 * 60 * 60 * 1000)
-                addSignal(signals, eventId('resume-after-pause', item.gameId), item.time, { unlock: ['achievement-47'], groupId: eventId('status-activity', item.gameId) });
-        }
-        const stateChanges = after.filter(candidate => candidate.gameId === item.gameId && candidate.time <= item.time);
-        if (stateChanges.length >= 5)
-            addSignal(signals, eventId('status-changes', item.gameId), item.time, { unlock: ['achievement-56'], groupId: eventId('status-activity', item.gameId) });
     }
+    const achievementTimeline = after.map(item => beforeById.get(item.id || `${item.gameId}:${item.time}`) || item);
+    const changedGames = new Set(newEvents.filter(item => item.gameId && !existing.has(item.id || `${item.gameId}:${item.time}`)).map(item => item.gameId));
+    const relevantTimeline = achievementTimeline.filter(item => changedGames.has(item.gameId));
+    signals.push(...statusMilestoneSignals(relevantTimeline));
+    signals.push(...lightningFastSessions(relevantTimeline, values(prefs['playprint.reviews.v1'])));
     return signals;
 }
 function buildJournalSignals(beforeRaw, afterRaw) {
@@ -265,7 +432,8 @@ function buildJournalSignals(beforeRaw, afterRaw) {
     const oldIds = new Set(before.map(item => item.id || `${item.gameId}:${item.time}`));
     return values(afterRaw).flatMap(item => {
         const id = item.id || `${item.gameId}:${item.time}`;
-        const text = String(item.text || item.note || item.rich || item.richNote || '').replace(/<[^>]*>/g, ' ').trim();
+        const text = String(item.text || item.note || item.rich || item.richNote || '').replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;|&#160;|&#x0*a0;/gi, ' ').replace(/&(?:zwnj|zwj|#8204|#8205);/gi, '').trim();
         if (oldIds.has(id) || !text || !item.gameId)
             return [];
         return [{
@@ -298,6 +466,39 @@ function buildBacklogSignals(beforeRaw, afterRaw, prefs) {
     if ([...after].some(id => dates[id] && elapsedCalendarTimeAtLeast(Date.now(), dates[id], 'months', 6)))
         signals.push({ id: 'backlog-six-months:eligible', occurredAt: Date.now(), unlock: ['achievement-60'], groupId: 'backlog-six-months:eligible' });
     return signals;
+}
+function backlogPeriodSignals(beforeRaw, afterRaw) {
+    const previousIds = new Set(values(beforeRaw).map(period => period.id).filter((id) => Boolean(id)));
+    const periods = values(afterRaw);
+    const changedDays = new Set(periods.filter(period => period.id && !previousIds.has(period.id)).map(period => period.localDate).filter((day) => typeof day === 'string'));
+    const days = new Map();
+    for (const period of periods) {
+        if (!period.gameId || !period.localDate || !/^\d{4}-\d{2}-\d{2}$/.test(period.localDate))
+            continue;
+        const games = days.get(period.localDate) || new Set();
+        games.add(period.gameId);
+        days.set(period.localDate, games);
+    }
+    const signals = [];
+    // Backlog additions already have a stable per-game signal. This record only
+    // supplies a trustworthy local-day aggregate and preserves interval history.
+    for (const [date, games] of days) {
+        if (changedDays.has(date) && games.size >= 10)
+            signals.push({ id: `backlog-ten-day:${date}`, occurredAt: Math.max(...periods.filter(period => period.localDate === date).map(period => period.addedAt || 0)), unlock: ['achievement-59'], groupId: `daily-backlog:${date}` });
+    }
+    return signals;
+}
+export function achievementTimedEligibilitySignals(prefs, now = Date.now()) {
+    const current = new Set(values(prefs['playprint.backlog.v1']).map(idOf).filter(Boolean));
+    const dates = parse(prefs['playprint.backlogDates'], {});
+    const periods = values(prefs['playprint.backlogHistory.v1']);
+    return [...current].some(id => {
+        const currentPeriod = [...periods].reverse().find(period => period.gameId === id && !Number.isFinite(period.removedAt));
+        const addedAt = currentPeriod?.addedAt || dates[id];
+        return addedAt && elapsedCalendarTimeAtLeast(now, addedAt, 'months', 6);
+    })
+        ? [{ id: 'backlog-six-months:eligible', occurredAt: now, unlock: ['achievement-60'], groupId: 'backlog-six-months:eligible' }]
+        : [];
 }
 function buildCollectionSignals(beforeRaw, afterRaw) {
     const before = values(beforeRaw);
@@ -334,11 +535,12 @@ function buildFavoriteSignals(afterRaw) {
     return favorites.length >= 8 ? [{ id: 'favorites:all-eight', occurredAt: Date.now(), unlock: ['achievement-51'], groupId: 'favorites:all-eight' }] : [];
 }
 function buildProfileSignals(beforeRaw, afterRaw) {
-    const before = parse(beforeRaw, {});
     const after = parse(afterRaw, {});
-    const customizedImage = Boolean(after.image || after.savedImage);
-    const profileWasCustomized = Boolean(before.image || before.savedImage) && Boolean(before.bio?.trim());
-    return customizedImage && Boolean(after.bio?.trim()) && !profileWasCustomized
+    const customAvatar = (profile) => Boolean(profile.image || profile.savedImage ||
+        (Number.isInteger(profile.icon) && profile.icon !== 0) ||
+        (profile.iconColor && profile.iconColor.toLowerCase() !== '#ffffff') ||
+        (profile.color && profile.color.toLowerCase() !== '#8265bd'));
+    return customAvatar(after) && Boolean(after.bio?.trim())
         ? [{ id: 'profile:customized-avatar-and-bio', occurredAt: Date.now(), unlock: ['achievement-55'], groupId: 'profile:customized-avatar-and-bio' }]
         : [];
 }
@@ -346,12 +548,18 @@ export function achievementSignalsForPreferenceChange(key, beforeRaw, afterRaw, 
     switch (key) {
         case 'playprint.reviews.v1': return buildReviewSignals(beforeRaw, afterRaw, preferences);
         case 'playprint.activity.v1': return buildStatusSignals(beforeRaw, afterRaw, preferences);
+        case 'playprint.achievementStatusHistory.v1': {
+            const activity = values(preferences['playprint.activity.v1']);
+            return buildStatusSignals(JSON.stringify([...values(beforeRaw), ...activity]), JSON.stringify([...values(afterRaw), ...activity]), preferences);
+        }
         case 'playprint.journal.v1': return buildJournalSignals(beforeRaw, afterRaw);
         case 'playprint.backlog.v1': return buildBacklogSignals(beforeRaw, afterRaw, preferences);
+        case 'playprint.backlogHistory.v1': return backlogPeriodSignals(beforeRaw, afterRaw);
         case 'playprint.collections.v6': return buildCollectionSignals(beforeRaw, afterRaw);
         case 'playprint.tierlists.v6': return buildTierListSignals(beforeRaw, afterRaw);
         case 'playprint.favorites': return buildFavoriteSignals(afterRaw);
         case 'playprint.profile64': return buildProfileSignals(beforeRaw, afterRaw);
+        case 'playprint.birthYear': return buildBirthYearSignals(preferences);
         case 'playprint.igdbCatalog': return buildReviewMetadataSignals(preferences);
         default: return [];
     }

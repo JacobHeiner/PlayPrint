@@ -6,7 +6,7 @@ import { favoritesKey } from './preferences.js';
 import { auth } from './auth.js';
 import { deletedKey, eventsKey, invalidateActivityReceipts, receiptKey, reviewsKey } from './activity-sync.js';
 import { pp652Schedule } from './community-feed.js';
-import { achievementPreferenceKeys, achievementSignalsForPreferenceChange } from '../domain/achievement-activity.js';
+import { achievementPreferenceKeys, achievementSignalsForPreferenceChange, achievementTimedEligibilitySignals } from '../domain/achievement-activity.js';
 import { initializeAchievementStore, recordAchievementActivity, runAchievementMigration } from './achievement-store.js';
 import { isAchievementMigrationDataRestored } from '../domain/achievement-migration.js';
 import type { Account, Firestore, FirestoreApi } from './firebase-types.js';
@@ -107,6 +107,29 @@ function pp680MergeTierLists(baseRaw: string | null, localRaw: string | null, re
   return JSON.stringify([...result.values()]);
 }
 
+function pp680MergeBacklogHistory(leftRaw: string | null, rightRaw: string | null) {
+  const parse = (raw: string | null) => {
+    try { const value = JSON.parse(raw || '[]'); return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string') as { id: string; gameId: string; addedAt: number; removedAt?: number; localDate?: string; timeZone?: string }[] : []; }
+    catch { return []; }
+  };
+  const merged = new Map<string, ReturnType<typeof parse>[number]>();
+  for (const row of [...parse(leftRaw), ...parse(rightRaw)]) {
+    const old = merged.get(row.id);
+    merged.set(row.id, old ? { ...old, ...row, removedAt: Math.max(old.removedAt || 0, row.removedAt || 0) || undefined } : row);
+  }
+  return JSON.stringify([...merged.values()].sort((a, b) => a.addedAt - b.addedAt || a.id.localeCompare(b.id)));
+}
+
+function pp680MergeStatusHistory(leftRaw: string | null, rightRaw: string | null) {
+  const parse = (raw: string | null) => {
+    try { const value = JSON.parse(raw || '[]'); return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string') as { id: string; time?: number }[] : []; }
+    catch { return []; }
+  };
+  const merged = new Map<string, ReturnType<typeof parse>[number]>();
+  for (const row of [...parse(leftRaw), ...parse(rightRaw)]) if (!merged.has(row.id)) merged.set(row.id, row);
+  return JSON.stringify([...merged.values()].sort((a, b) => (a.time || 0) - (b.time || 0) || a.id.localeCompare(b.id)));
+}
+
 export async function pp680Prepare(u: Account | null) {
   if (!u) return;
   if (pp680Uid !== u.uid) {
@@ -133,6 +156,13 @@ export async function pp680Prepare(u: Account | null) {
         const v = remote.get(k);
         if (typeof v !== 'string') continue;
         pp680Base.set(k, v);
+        if (k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1') {
+          const merged = k === 'playprint.backlogHistory.v1' ? pp680MergeBacklogHistory(v, local) : pp680MergeStatusHistory(v, local);
+          localStorage.setItem(pp680Local(k), merged);
+          localStorage.setItem(pp680Local(k) + '.syncBase', v);
+          if (merged !== v) pp680Pending.set(k, merged);
+          continue;
+        }
         if (k === 'playprint.seenTips' || k === deletedKey || k === IGDB_CATALOG_KEY) {
           const merged = k === IGDB_CATALOG_KEY ? mergeCatalogPreferences(v, local) : pp681Merge(v, local);
           localStorage.setItem(pp680Local(k), merged);
@@ -248,6 +278,8 @@ function pp680RunAchievementMigration() {
       for (const signal of achievementSignalsForPreferenceChange(key, before, after, preferences))
         await recordAchievementActivity(signal);
     }
+    const timedPreferences = Object.fromEntries([...achievementPreferenceKeys].map(key => [key, localStorage.getItem(pp680Local(key))]));
+    for (const signal of achievementTimedEligibilitySignals(timedPreferences)) await recordAchievementActivity(signal);
     pp680RestorationBase.clear();
     return true;
   })().catch(error => {
@@ -288,6 +320,8 @@ async function pp680Flush(k: string) {
         current = d.exists() ? d.data().value : null;
       if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
       else if (k === 'playprint.seenTips' || k === deletedKey) v = pp681Merge(current, requested!);
+      else if (k === 'playprint.backlogHistory.v1') v = pp680MergeBacklogHistory(current, requested!);
+      else if (k === 'playprint.achievementStatusHistory.v1') v = pp680MergeStatusHistory(current, requested!);
       else if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts')
         v = pp680MergeTierLists(base || null, requested!, current);
       else if (current !== base && current !== v) throw Error('Cloud conflict');
@@ -300,7 +334,7 @@ async function pp680Flush(k: string) {
     localStorage.setItem(pp680Local(k) + '.syncBase', v!);
     if (pp680Pending.get(k) === requested) {
       pp680Pending.delete(k);
-      if (k === 'playprint.seenTips' || k === deletedKey || k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts')
+      if (k === 'playprint.seenTips' || k === deletedKey || k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts' || k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1')
         localStorage.setItem(pp680Local(k), v!);
     }
   } catch (e) {
@@ -417,6 +451,9 @@ export function initializePreferenceSync() {
     'playprint.artDNA',
     backlogKey,
     'playprint.backlogDates',
+    'playprint.backlogHistory.v1',
+    'playprint.achievementStatusHistory.v1',
+    'playprint.birthYear',
     'playprint.collections.v6',
     'playprint.customGames',
     deletedKey,

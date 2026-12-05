@@ -71,6 +71,8 @@ import {
 import { navigateBrowserBack, ppMissing, render } from './shell.js';
 import { refreshBonus, tierLists, v625back, v625stash } from './tier-lists.js';
 import { revealSpoiler } from './spoilers.js';
+import { invalidReviewAttemptSignal, localCalendarStamp } from '../domain/achievement-activity.js';
+import { recordAchievementActivity } from '../services/achievement-store.js';
 
 function val(key: string, review: ReviewDraft = reviewSession.d) {
   return reviewRating(key, review);
@@ -78,6 +80,19 @@ function val(key: string, review: ReviewDraft = reviewSession.d) {
 
 function persistConfirmedReview() {
   storeScoreValues(reviewSession.d);
+  const prior = reviewLibrary.library.find(review => review.id === reviewSession.d.id);
+  if (prior) {
+    reviewSession.d.saved = prior.saved;
+    reviewSession.d.publishedLocalDate = prior.publishedLocalDate;
+    reviewSession.d.publishedTimeZone = prior.publishedTimeZone;
+  } else {
+    reviewSession.d.saved = Date.now();
+    const stamp = localCalendarStamp(reviewSession.d.saved);
+    if (stamp) {
+      reviewSession.d.publishedLocalDate = stamp.date;
+      reviewSession.d.publishedTimeZone = stamp.timeZone;
+    }
+  }
   reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
   reviewLibrary.library.push(JSON.parse(JSON.stringify(reviewSession.d)));
   persist();
@@ -706,6 +721,7 @@ export function attachReviewEventHandlers() {
         break;
       case 'submitreview':
         if (!complete()) {
+          void recordAchievementActivity(invalidReviewAttemptSignal(reviewSession.d.id, reviewSession.d.gameId, reviewSession.d.name));
           ppMissing(true);
           return;
         }
@@ -715,7 +731,6 @@ export function attachReviewEventHandlers() {
         reviewSession.d.gameId = match?.id || 'custom:' + canonical(reviewSession.d.name);
         reviewSession.d.id =
           reviewSession.d.id || globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
-        reviewSession.d.saved = reviewLibrary.library.find((x) => x.id === reviewSession.d.id)?.saved || Date.now();
         reviewSession.stage = 'calculating';
         sync('enter');
         window.scrollTo(0, 0);

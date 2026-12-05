@@ -10,7 +10,7 @@ import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
-import { pp644backlog, pp654Backlog } from './backlog.js';
+import { pp644backlog, pp654Backlog, pp656RecordBacklogMembership } from './backlog.js';
 import { esc, pp644date, pp644time, pp64ago, root, v61dialog } from './dom.js';
 import { pp645comments, pp645social, saveSocial, social } from './feed.js';
 import { pp633Icon, pp64icons, pp64svg } from './icons.js';
@@ -204,27 +204,41 @@ export function pp64update(
                 prior?.status!
               ] || 'Started playing'
             : pp64word({ status: st });
+        const eventTime = edit?.time || Date.now();
+        const statusEvent: ActivityEvent = {
+          id: edit ? pp645id(edit) : pp645newId(),
+          gameId: id,
+          name: game.name,
+          status: st,
+          action,
+          time: eventTime,
+          note: dlg.querySelector('textarea')!.value.trim(),
+        };
         writePref('playprint.activity.v1', [
-          {
-            id: edit ? pp645id(edit) : pp645newId(),
-            gameId: id,
-            name: game.name,
-            status: st,
-            action,
-            time: edit?.time || Date.now(),
-            note: dlg.querySelector('textarea')!.value.trim(),
-          },
+          statusEvent,
           ...pp64events().filter((x) => !edit || x.gameId !== edit.gameId || x.time !== edit.time),
         ]);
+        if (!edit && old?.status !== st) {
+          const history = readPref<ActivityEvent[]>('playprint.achievementStatusHistory.v1', []);
+          if (!history.some(event => (event.id || `${event.gameId}:${event.time}`) === statusEvent.id))
+            writePref('playprint.achievementStatusHistory.v1', [...history, statusEvent]);
+        }
       }
       if (st === 'Playing' || st === 'Paused') {
         let a = pp654Backlog();
-        if (a.includes(id) || initial) writePref('playprint.backlog.v1', [...new Set([...a, id])]);
+        if (!a.includes(id) && initial) {
+          const addedAt = Date.now();
+          writePref('playprint.backlog.v1', [...a, id]);
+          const dates = readPref<Record<string, number>>('playprint.backlogDates', {});
+          dates[id] = addedAt;
+          writePref('playprint.backlogDates', dates);
+          pp656RecordBacklogMembership(id, true, addedAt);
+        }
       } else if (st === 'Completed' || st === 'Dropped')
-        writePref(
-          'playprint.backlog.v1',
-          pp654Backlog().filter((x) => x !== id),
-        );
+        {
+          pp656RecordBacklogMembership(id, false);
+          writePref('playprint.backlog.v1', pp654Backlog().filter((x) => x !== id));
+        }
       dlg.close();
       render();
     }

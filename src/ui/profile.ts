@@ -54,7 +54,7 @@ export function pp64avatar(p: Partial<PlayerProfile>) {
 function pp64edit() {
   let p = { ...pp64profile() },
     dlg = v61dialog(
-      `<h3>Edit Profile</h3><div id="pp64preview">${pp64avatar(p)}</div><div class="pp652editrow"><button id="pp641editimg">Edit Image</button><button id="pp644toggle">Icon Editor</button></div><input type="file" accept="image/*" hidden id="pp64file"><label>Username</label><input id="pp64name" maxlength="32" value="${esc(p.name)}"><label>Bio</label><input id="pp644bio" maxlength="80" value="${esc(p.bio || '')}" placeholder="Write a short bio"><div class="pp644fold"><div><div class="pp64icons">${pp64icons()
+      `<h3>Edit Profile</h3><div id="pp64preview">${pp64avatar(p)}</div><div class="pp652editrow"><button id="pp641editimg">Edit Image</button><button id="pp644toggle">Icon Editor</button></div><input type="file" accept="image/*" hidden id="pp64file"><label>Username</label><input id="pp64name" maxlength="32" value="${esc(p.name)}"><label>Bio</label><input id="pp644bio" maxlength="80" value="${esc(p.bio || '')}" placeholder="Write a short bio"><label for="pp64birthyear">Birth year (optional, private)</label><input id="pp64birthyear" type="number" inputmode="numeric" min="1900" max="${new Date().getFullYear()}" step="1" value="${esc(String(readPref<number | null>('playprint.birthYear', null) ?? ''))}" placeholder="YYYY"><div class="pp644fold"><div><div class="pp64icons">${pp64icons()
         .map((x, i) => `<button data-icon="${i}" aria-label="Avatar ${i + 1}">${pp64svg(x)}</button>`)
         .join('')}</div><div class="pp644colors">${[
         ['iconColor', 'Icon', '#ffffff'],
@@ -128,8 +128,18 @@ function pp64edit() {
       p.name = dlg.querySelector<HTMLInputElement>('#pp64name')!.value.trim();
       p.bio = dlg.querySelector<HTMLInputElement>('#pp644bio')!.value.trim();
       if (!p.name) return;
+      const birthYearInput = dlg.querySelector<HTMLInputElement>('#pp64birthyear')!;
+      const birthYearText = birthYearInput.value.trim();
+      const birthYear = birthYearText ? Number(birthYearText) : null;
+      if (birthYearText && (!/^\d{4}$/.test(birthYearText) || !Number.isInteger(birthYear) || birthYear! < 1900 || birthYear! > new Date().getFullYear())) {
+        birthYearInput.setCustomValidity(`Enter a year from 1900 through ${new Date().getFullYear()}, or leave it blank.`);
+        birthYearInput.reportValidity();
+        return;
+      }
+      birthYearInput.setCustomValidity('');
       writePref('playprint.profile64', p);
       writePref('playprint.profileName', p.name);
+      writePref('playprint.birthYear', birthYear);
       dlg.close();
       render();
     }

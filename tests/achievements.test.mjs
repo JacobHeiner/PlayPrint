@@ -88,10 +88,14 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 63).legacyEligibility, 'beforePublicLaunchConfig');
   assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'foundingFewConfig');
   assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveSupport, 'pending');
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'full').length, 12);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 25);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 15);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 9);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'full').length, 13);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 28);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 16);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 4);
+  for (const number of [14, 15, 16, 17, 18, 19, 25, 27, 28, 33, 37, 46, 47, 49, 50, 55, 56, 59, 60, 61]) {
+    assert.notEqual(achievementCatalog.find(item => item.number === number).retroactiveSupport, 'pending');
+  }
+  assert.equal(achievementCatalog.find(item => item.number === 57).retroactiveSupport, 'unsupported');
 });
 
 test('achievement release gate hides ordinary users while retaining the explicit preview and persistent official switch', () => {
@@ -613,15 +617,16 @@ test('review metadata signals carry canonical dimensions for transactional accou
 
 test('completion replay and backlog signals keep unique activity rewards separate', () => {
   const first = { id: 'status-1', gameId: 'game-1', name: 'Game', status: 'Completed', time: 100 };
-  const second = { id: 'status-2', gameId: 'game-1', name: 'Game', status: 'Completed', time: 200 };
+  const playing = { id: 'status-2', gameId: 'game-1', name: 'Game', status: 'Playing', time: 150 };
+  const second = { id: 'status-3', gameId: 'game-1', name: 'Game', status: 'Completed', time: 200 };
   const firstCompletion = achievementSignalsForPreferenceChange(
     'playprint.activity.v1', '[]', JSON.stringify([first]), {},
   ).find(signal => signal.id === 'completed-game:game-1');
   assert.equal(firstCompletion.baseRewards, 25);
   const statusSignals = achievementSignalsForPreferenceChange(
-    'playprint.activity.v1', JSON.stringify([first]), JSON.stringify([first, second]), {},
+    'playprint.activity.v1', JSON.stringify([first]), JSON.stringify([first, playing, second]), {},
   );
-  const replay = statusSignals.find(signal => signal.id === 'repeat-completion:status-2');
+  const replay = statusSignals.find(signal => signal.id === 'repeat-completion:status-3');
   assert.deepEqual(replay.unlock, ['achievement-50']);
   assert.equal(replay.baseRewards, undefined);
   assert.equal(statusSignals.filter(signal => signal.id === 'completed-game:game-1').length, 1);

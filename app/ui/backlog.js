@@ -10,6 +10,25 @@ import { pp64current, pp64meta } from './profile.js';
 import { render } from './shell.js';
 import { themeAccent } from './settings.js';
 import { v6cover, v6game } from './tier-lists.js';
+import { localCalendarStamp } from '../domain/achievement-activity.js';
+/** Append-only per-account evidence for uninterrupted backlog periods. */
+export function pp656RecordBacklogMembership(gameId, added, at = Date.now()) {
+    const history = readPref('playprint.backlogHistory.v1', []);
+    const periods = Array.isArray(history) ? history : [];
+    const active = periods.filter(period => period.gameId === gameId && !Number.isFinite(period.removedAt));
+    if (added) {
+        if (active.length)
+            return;
+        const stamp = localCalendarStamp(at);
+        periods.push({ id: `backlog-period:${gameId}:${at}`, gameId, addedAt: at, ...(stamp ? { localDate: stamp.date, timeZone: stamp.timeZone } : {}) });
+    }
+    else if (active.length) {
+        active.forEach(period => { period.removedAt = at; });
+    }
+    else
+        return;
+    writePref('playprint.backlogHistory.v1', periods);
+}
 export function pp654Backlog() {
     let a = readPref('playprint.backlog.v1', []);
     return Array.isArray(a) ? a.map((x) => (typeof x === 'string' ? x : x.gameId || x.id)).filter(Boolean) : [];
@@ -114,10 +133,12 @@ export function pp654BacklogPage() {
 export function pp656Add(id) {
     let a = pp654Backlog();
     if (!a.includes(id)) {
+        const addedAt = Date.now();
         writePref('playprint.backlog.v1', [...a, id]);
         let dates = readPref('playprint.backlogDates', {});
-        dates[id] = Date.now();
+        dates[id] = addedAt;
         writePref('playprint.backlogDates', dates);
+        pp656RecordBacklogMembership(id, true, addedAt);
     }
 }
 export function pp644backlog(a, ids) {
@@ -176,6 +197,7 @@ export function attachBacklogHandlers() {
             pp64update(b.dataset.id, null, b.dataset['656state']);
         }
         else {
+            pp656RecordBacklogMembership(b.dataset['656remove'], false);
             writePref('playprint.backlog.v1', pp654Backlog().filter((x) => x !== b.dataset['656remove']));
             render();
         }

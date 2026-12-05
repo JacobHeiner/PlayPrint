@@ -23,6 +23,9 @@ export interface ReviewDraft {
   name: string;
   gameId?: string;
   saved?: number;
+  /** Captured at first publication and retained across edits and timezone changes. */
+  publishedLocalDate?: string;
+  publishedTimeZone?: string;
   time?: number;
   overall: number | null;
   deep: boolean;

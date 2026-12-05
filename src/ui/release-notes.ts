@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.56', 'Personal Achievement Progress', [
+    'Track durable personal milestones across your reviews, journal, backlog, play history, collections, and profile customization.',
+    'Keep local-day activity and private birth-year eligibility consistent as your account syncs between devices.',
+  ]],
   ['6.11.55', 'Achievement Data Integrity Foundation', [
     'Make saved game activity and account progress more consistent when you sign in on another device.',
     'Keep unfinished achievement details private while the collection experience is being prepared.',

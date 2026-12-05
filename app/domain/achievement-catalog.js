@@ -24,9 +24,9 @@ function tiered([number, name, requirement, counts, rewards]) {
         legacy: false,
     };
 }
-const retroactiveFull = new Set([1, 2, 16, 18, 21, 22, 26, 29, 51, 52, 53, 54]);
-const retroactivePartial = new Set([3, 7, 9, 10, 11, 13, 14, 15, 17, 19, 25, 27, 39, 40, 41, 42, 43, 46, 47, 49, 50, 55, 56, 60, 61]);
-const retroactiveUnsupported = new Set([4, 8, 12, 20, 23, 24, 30, 31, 32, 34, 35, 36, 38, 44, 45]);
+const retroactiveFull = new Set([1, 2, 21, 22, 26, 27, 29, 51, 52, 53, 54, 55, 61]);
+const retroactivePartial = new Set([3, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 25, 28, 33, 37, 39, 40, 41, 42, 43, 46, 47, 49, 50, 56, 59, 60]);
+const retroactiveUnsupported = new Set([4, 8, 12, 20, 23, 24, 30, 31, 32, 34, 35, 36, 38, 44, 45, 57]);
 function retroactiveStatus(number) {
     if (retroactiveFull.has(number))
         return 'full';
