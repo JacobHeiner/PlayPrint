@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.1 A New Home for PlayPrint
+## Current release: V6.12.2 Game Artwork Reliability
+
+- Known legacy games Lethal Company (`game-15`) and Boomerang Fu (`game-14`) recover metadata through their verified IGDB IDs while preserving their PlayPrint IDs and saved activity. Failed artwork refresh uses its own bounded retry cooldown. Freshly recovered cover URLs take precedence over older cached URLs during local and cross-device catalog merges. Details and validation limits are in `docs/GAME_ARTWORK_RELIABILITY_V6.12.2.md`.
+
+## Previous release: V6.12.1 A New Home for PlayPrint
 
 - The official app address is `https://playprint.app/`. Profile QR links, canonical and social metadata use this host; `CNAME` is tracked to retain the GitHub Pages custom domain across deployments. The prior GitHub Pages URL currently redirects to the custom domain.
 - The manifest uses a root-relative `./` start URL and scope, and app assets remain relative. Browser storage, sign-in sessions, and installed PWAs remain tied to their original origin. Existing users should open the new domain and sign in to restore cloud-synced data, then install the app again from the new domain; local-only unsynced data does not transfer automatically.

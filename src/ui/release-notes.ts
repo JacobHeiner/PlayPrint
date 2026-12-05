@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.2', 'Game Artwork Reliability', [
+    'Find game covers more reliably, including for Lethal Company and Boomerang Fu.',
+    'Keep refreshed covers consistent across saved game details and the places they appear.',
+  ]],
   ['6.12.1', 'A New Home for PlayPrint', [
     'PlayPrint is now officially available at playprint.app, with profile sharing links updated for the new address.',
     'Improve game details and artwork recovery when saved records are incomplete or an image stops loading.',

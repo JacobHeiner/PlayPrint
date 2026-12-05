@@ -29,8 +29,15 @@ export function mergeGameMetadata(current, incoming) {
     if (incoming.meta?.metadataSchemaVersion || current.meta?.metadataSchemaVersion) {
         meta.metadataSchemaVersion = Math.max(incoming.meta?.metadataSchemaVersion || 0, current.meta?.metadataSchemaVersion || 0);
     }
-    const image = coverUrl(current.meta?.image) || coverUrl(current.cover) ||
-        coverUrl(incoming.meta?.image) || coverUrl(incoming.cover);
+    const currentImage = coverUrl(current.meta?.image) || coverUrl(current.cover);
+    const incomingImage = coverUrl(incoming.meta?.image) || coverUrl(incoming.cover);
+    const currentArtworkUpdatedAt = Number(current.meta?.artworkUpdatedAt) || 0;
+    const incomingArtworkUpdatedAt = Number(incoming.meta?.artworkUpdatedAt) || 0;
+    const image = incomingImage && incomingArtworkUpdatedAt > currentArtworkUpdatedAt
+        ? incomingImage : currentImage || incomingImage;
+    const artworkUpdatedAt = Math.max(currentArtworkUpdatedAt, incomingArtworkUpdatedAt);
+    if (artworkUpdatedAt)
+        meta.artworkUpdatedAt = artworkUpdatedAt;
     if (image)
         meta.image = image;
     return {

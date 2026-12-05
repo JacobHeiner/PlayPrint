@@ -78,6 +78,8 @@ export interface ScoreResult {
 
 export interface GameMetadata {
   image?: string;
+  /** Client timestamp used to keep a newer confirmed cover through offline catalog merges. */
+  artworkUpdatedAt?: number;
   genres?: string[];
   themes?: string[];
   gameModes?: string[];

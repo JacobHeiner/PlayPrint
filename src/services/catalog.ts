@@ -58,8 +58,14 @@ export function pp660Register(x: Game, replaceArtwork = false) {
   const old = catalog.find((y) => y.id === x.id);
   const previousName = old?.name;
   const previousMeta = old?.meta;
+  const previousImage = old ? coverUrl(old.meta?.image) || coverUrl(old.cover) : '';
+  const incomingImage = coverUrl(x.meta?.image) || coverUrl(x.cover);
+  const previousArtworkUpdatedAt = Number(old?.meta?.artworkUpdatedAt) || 0;
+  const incoming = incomingImage && incomingImage !== previousImage
+    ? { ...x, meta: { ...x.meta, artworkUpdatedAt: Math.max(Date.now(), previousArtworkUpdatedAt + 1) } }
+    : x;
   const previous = old && replaceArtwork ? { ...old, cover: '', meta: { ...old.meta, image: '' } } : old;
-  const next = previous && igdbId(x.id) !== undefined ? mergeGameMetadata(previous, x) : x;
+  const next = previous && igdbId(x.id) !== undefined ? mergeGameMetadata(previous, incoming) : incoming;
   if (old && JSON.stringify(old) === JSON.stringify(next)) return old;
   if (old) Object.assign(old, next);
   else catalog.push(next);
@@ -265,6 +271,16 @@ let recoveryResumeAt = 0;
 const retryAfter = new Map<string, number>();
 const cooldownKey = 'playprint.igdbRecovery.v1';
 const day = 24 * 60 * 60 * 1000;
+const legacyIgdbIds = new Map([['game-14', 111529], ['game-15', 212089]]);
+
+function saveRecoveryCooldown(id: string, delay: number) {
+  const until = Date.now() + delay;
+  retryAfter.set(id, until);
+  const active = Object.entries(readPref<Record<string, number>>(cooldownKey, {}))
+    .filter(([, expiry]) => expiry > Date.now());
+  writePref(cooldownKey, { ...Object.fromEntries(active), [id]: until });
+  return until;
+}
 
 function drainRecoveryQueue() {
   if (!queue.length || queueTimer !== undefined || recoveryActive >= 2) return;
@@ -326,8 +342,9 @@ export function recoverGameMetadata(id: string, fallback = id, needPopularity = 
       (!needPopularity || game.meta?.igdbRatingCount !== undefined) && !refreshFailedArtwork) return Promise.resolve(game);
   const existing = recoveryJobs.get(id);
   if (existing) return existing;
+  const retryId = refreshFailedArtwork ? 'artwork:' + id : id;
   const cooldowns = readPref<Record<string, number>>(cooldownKey, {});
-  if (Date.now() < Math.max(retryAfter.get(id) || 0, cooldowns[id] || 0)) return Promise.resolve(game);
+  if (Date.now() < Math.max(retryAfter.get(retryId) || 0, cooldowns[retryId] || 0)) return Promise.resolve(game);
 
   const job = (async () => {
     try {
@@ -348,17 +365,21 @@ export function recoverGameMetadata(id: string, fallback = id, needPopularity = 
         }
       }
       const stored = gameFor(id);
-      if (!stored || needsGameMetadata(stored) || (refreshAchievementMetadata && needsAchievementMetadata(stored)) ||
-          (needPopularity && stored.meta?.igdbRatingCount === undefined)) {
-        const until = Date.now() + day;
-        retryAfter.set(id, until);
-        const active = Object.entries(readPref<Record<string, number>>(cooldownKey, {}))
-          .filter(([, expiry]) => expiry > Date.now());
-        writePref(cooldownKey, { ...Object.fromEntries(active), [id]: until });
+      const currentImage = coverUrl(game?.meta?.image) || coverUrl(game?.cover);
+      const storedImage = coverUrl(stored?.meta?.image) || coverUrl(stored?.cover);
+      const artworkStillStale = refreshFailedArtwork && (!storedImage || storedImage === currentImage);
+      if (refreshFailedArtwork) {
+        saveRecoveryCooldown(retryId, artworkStillStale ? 5 * 60 * 1000 : 60 * 60 * 1000);
+      } else if (
+            !stored || needsGameMetadata(stored) ||
+            (refreshAchievementMetadata && needsAchievementMetadata(stored)) ||
+            (needPopularity && stored.meta?.igdbRatingCount === undefined)
+          ) {
+        saveRecoveryCooldown(retryId, recovered ? day : 5 * 60 * 1000);
       }
       return stored;
     } catch {
-      retryAfter.set(id, Date.now() + 5 * 60 * 1000);
+      saveRecoveryCooldown(retryId, 5 * 60 * 1000);
       return gameFor(id);
     }
   })().finally(() => recoveryJobs.delete(id));
@@ -374,29 +395,41 @@ function recoverLegacyGameMetadata(id: string, fallback: string, refreshFailedAr
   const existing = recoveryJobs.get(id);
   if (existing) return existing;
   const cooldowns = readPref<Record<string, number>>(cooldownKey, {});
-  if (Date.now() < Math.max(retryAfter.get(id) || 0, cooldowns[id] || 0)) return Promise.resolve(current);
   const key = canonical(fallback);
+  const retryId = refreshFailedArtwork ? 'artwork:' + id : id;
+  if (Date.now() < Math.max(retryAfter.get(retryId) || 0, cooldowns[retryId] || 0)) return Promise.resolve(current);
   const job = (async () => {
     try {
-      const rows = await queueRecovery(() => fetchGameMatches(fallback, key, AbortSignal.timeout(8000), refreshFailedArtwork));
-      const matches = mapGameMatches(rows).filter(row => canonical(row.name) === key);
-      if (matches.length === 1) {
-        const match = { ...matches[0], id, name: current.name };
+      let match: Game | undefined;
+      const mappedId = legacyIgdbIds.get(id);
+      if (mappedId !== undefined) {
+        const direct = await lookupExact(mappedId);
+        if (direct && canonical(direct.name) === key && eligibleRelease(direct.meta?.label || '', direct.name))
+          match = direct;
+      }
+      if (!match && mappedId === undefined) {
+        const rows = await queueRecovery(() => fetchGameMatches(fallback, key, AbortSignal.timeout(8000), refreshFailedArtwork));
+        const matches = mapGameMatches(rows).filter(row => canonical(row.name) === key);
+        if (matches.length === 1) match = matches[0];
+      }
+      if (match) {
+        const legacyMatch = { ...match, id, name: current.name };
         const base = refreshFailedArtwork ? { ...current, cover: '', meta: { ...current.meta, image: '' } } : current;
-        const merged = mergeGameMetadata(base, match);
+        const merged = mergeGameMetadata(base, legacyMatch);
         if (JSON.stringify(current) !== JSON.stringify(merged)) pp660Register(merged);
       }
       const stored = gameFor(id);
-      if (!stored || needsGameMetadata(stored)) {
-        const until = Date.now() + day;
-        retryAfter.set(id, until);
-        const active = Object.entries(readPref<Record<string, number>>(cooldownKey, {}))
-          .filter(([, expiry]) => expiry > Date.now());
-        writePref(cooldownKey, { ...Object.fromEntries(active), [id]: until });
+      const previousImage = coverUrl(current.meta?.image) || coverUrl(current.cover);
+      const storedImage = coverUrl(stored?.meta?.image) || coverUrl(stored?.cover);
+      const artworkStillStale = refreshFailedArtwork && (!storedImage || storedImage === previousImage);
+      if (refreshFailedArtwork) {
+        saveRecoveryCooldown(retryId, artworkStillStale ? 5 * 60 * 1000 : 60 * 60 * 1000);
+      } else if (!stored || needsGameMetadata(stored)) {
+        saveRecoveryCooldown(retryId, match ? day : 5 * 60 * 1000);
       }
       return stored;
     } catch {
-      retryAfter.set(id, Date.now() + 5 * 60 * 1000);
+      saveRecoveryCooldown(retryId, 5 * 60 * 1000);
       return gameFor(id);
     }
   })().finally(() => recoveryJobs.delete(id));

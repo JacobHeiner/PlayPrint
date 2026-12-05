@@ -36,6 +36,25 @@ test('account merge preserves unrelated IDs, fills blanks, and keeps valid field
   assert.equal(mergeCatalogPreferences(JSON.stringify(merged), JSON.stringify(b)), JSON.stringify(merged));
 });
 
+test('newly retrieved cover revisions survive local and cross-device catalog merges', () => {
+  const oldCover = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co-old.jpg';
+  const newCover = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co-new.jpg';
+  const stale = record('igdb:998', { cover: oldCover, meta: { ...record('igdb:998').meta, image: oldCover } });
+  const refreshed = record('igdb:998', { cover: newCover, meta: { ...record('igdb:998').meta, image: newCover } });
+  loadGameCatalog();
+  pp660Register(stale);
+  const registered = pp660Register(refreshed);
+  assert.equal(registered.meta.image, newCover);
+  assert.ok(registered.meta.artworkUpdatedAt > 0);
+
+  for (const [current, incoming] of [[stale, [registered]], [[registered], stale]]) {
+    const merged = JSON.parse(mergeCatalogPreferences(JSON.stringify(current), JSON.stringify(incoming)));
+    assert.equal(merged[0].meta.image, newCover);
+    assert.equal(merged[0].cover, newCover);
+    assert.equal(merged[0].meta.artworkUpdatedAt, registered.meta.artworkUpdatedAt);
+  }
+});
+
 test('IGDB metadata retains explicit identity fields without treating date precision as a release time', () => {
   loadGameCatalog();
   const game = mapGameMatches([workerRow(321, {
@@ -173,27 +192,71 @@ test('recovery uses exact identity, deduplicates views, preserves reviews, and s
   assert.deepEqual(requests.sort((a, b) => a - b), [1020, 1021, 1022, 1024, 1025, 1026, 1026, 1027]);
 });
 
-test('legacy catalog metadata recovers by one exact title without changing saved identity or syncing catalog data', async t => {
+test('known legacy games use their exact IGDB identity without changing PlayPrint IDs or syncing legacy records', async t => {
   const prefs = new Map();
   session.storage = { read: key => prefs.get(key) ?? null, write: (key, value) => prefs.set(key, value) };
   loadGameCatalog();
   const requests = [];
   t.mock.method(globalThis, 'fetch', async value => {
     const url = new URL(value);
-    assert.equal(url.pathname, '/search');
-    requests.push(url.searchParams.get('q'));
-    return Response.json([workerRow(551, { name: 'Lethal Company' })]);
+    assert.equal(url.pathname, '/game');
+    const id = Number(url.searchParams.get('id'));
+    requests.push(id);
+    return Response.json(workerRow(id, { name: id === 212089 ? 'Lethal Company' : 'Boomerang Fu' }));
   });
 
-  const original = gameFor('game-15');
-  const recovered = await recoverGameMetadata('game-15', 'Lethal Company');
-  assert.equal(recovered.id, 'game-15');
-  assert.equal(recovered.name, original.name);
-  assert.equal(recovered.meta.developers[0], 'Studio');
-  assert.equal(recovered.meta.image, cover);
-  assert.equal(gameKey({ name: 'Lethal Company' }), 'game-15');
-  assert.deepEqual(requests, ['Lethal Company']);
+  for (const [legacyId, name, externalId] of [
+    ['game-15', 'Lethal Company', 212089], ['game-14', 'Boomerang Fu', 111529],
+  ]) {
+    const original = gameFor(legacyId);
+    const recovered = await recoverGameMetadata(legacyId, name);
+    assert.equal(recovered.id, legacyId);
+    assert.equal(recovered.name, original.name);
+    assert.equal(recovered.meta.developers[0], 'Studio');
+    assert.equal(recovered.meta.image, cover);
+    assert.equal(gameKey({ name }), legacyId);
+    assert.equal(externalId, requests.at(-1));
+  }
+  assert.deepEqual(requests, [212089, 111529]);
   assert.equal(prefs.has(catalogKey), false, 'legacy enrichment remains in-memory and is not saved to account preferences');
+});
+
+test('known legacy covers map to their official IGDB image IDs', () => {
+  const games = mapGameMatches([
+    workerRow(111529, { name: 'Boomerang Fu', cover: { image_id: 'cocwpd' } }),
+    workerRow(212089, { name: 'Lethal Company', cover: { image_id: 'co5ive' } }),
+  ]);
+  assert.deepEqual(games.map(game => [game.id, game.cover]), [
+    ['igdb:111529', 'https://images.igdb.com/igdb/image/upload/t_cover_big/cocwpd.jpg'],
+    ['igdb:212089', 'https://images.igdb.com/igdb/image/upload/t_cover_big/co5ive.jpg'],
+  ]);
+});
+
+test('empty legacy search failures retry after a short cooldown instead of suppressing artwork for a day', async t => {
+  const prefs = new Map();
+  session.storage = { read: key => prefs.get(key) ?? null, write: (key, value) => prefs.set(key, value) };
+  loadGameCatalog();
+  const now = { value: 1_800_000_000_000 };
+  t.mock.method(Date, 'now', () => now.value);
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async value => {
+    assert.match(String(value), /\/search\?/);
+    requests++;
+    return requests === 1
+      ? Response.json([])
+      : Response.json([workerRow(1800, { name: 'Super Mario Odyssey' })]);
+  });
+
+  const first = await recoverGameMetadata('game-20', 'Super Mario Odyssey');
+  assert.equal(first.meta, undefined);
+  assert.equal(requests, 1);
+  assert.ok(JSON.parse(prefs.get('playprint.igdbRecovery.v1'))['game-20'] <= now.value + 5 * 60 * 1000);
+
+  now.value += 6 * 60 * 1000;
+  const recovered = await recoverGameMetadata('game-20', 'Super Mario Odyssey');
+  assert.equal(recovered.id, 'game-20');
+  assert.equal(recovered.meta.image, cover);
+  assert.equal(requests, 2);
 });
 
 test('failed artwork can request a bounded fresh metadata lookup while preserving saved game identity', async t => {
@@ -206,6 +269,7 @@ test('failed artwork can request a bounded fresh metadata lookup while preservin
     image: oldCover, released: '2001-01-01', developers: ['Studio'], genres: ['Action'],
     platforms: ['PC'], summary: 'Description', label: 'Main Game', metadataSchemaVersion: 2,
   } }));
+  prefs.set('playprint.igdbRecovery.v1', JSON.stringify({ 'igdb:778': Date.now() + 24 * 60 * 60 * 1000 }));
   let requests = 0;
   t.mock.method(globalThis, 'fetch', async value => {
     assert.match(String(value), /\/game\?id=778$/);
@@ -217,6 +281,7 @@ test('failed artwork can request a bounded fresh metadata lookup while preservin
   assert.equal(refreshed.id, 'igdb:778');
   assert.equal(refreshed.cover, newCover);
   assert.equal(refreshed.meta.image, newCover);
+  assert.ok(JSON.parse(prefs.get('playprint.igdbRecovery.v1'))['artwork:igdb:778'] > Date.now());
 });
 
 test('IGDB search and metadata recovery share concurrent requests and cache empty results', async t => {
