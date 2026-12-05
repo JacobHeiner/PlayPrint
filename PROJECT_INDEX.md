@@ -1,11 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.11.47 Individual Achievement Celebrations
+## Current release: V6.11.48 Grouped Achievement Celebrations
 
-- A single newly earned achievement or tier uses the shared two-sided metallic medal renderer in a focused celebration with rotation, tilt, entrance motion, confetti, XP details, and a Continue collection flight. Reduced-motion settings use a shorter, simpler sequence.
-- Pending unlock records are watched once per signed-in account and claimed transactionally before playback. Acknowledgement is idempotent and cross-device; celebration playback never awards XP. Retroactive groups and multi-unlock records remain pending for Phase 5.
-- Settings offers a development-only tester at `?devPreview=achievement-celebration`, with selectable artwork/material/tier and a 1–30 count selector. Preview Continue never claims or acknowledges a real record and never writes simulated state.
-- The shared badge back displays the metallic reverse with the existing PlayPrint symbol and Play/Print wordmark assets. Phase 5 grouped celebrations remain outstanding.
+- Newly earned groups use one adaptive, scrollable celebration with progressively faster medal arrivals, individual inspection, combined XP, confetti, and a single collection flight. Reduced-motion settings skip entrance effects and keep controls available.
+- The shared two-sided medal retains its 3D context by keeping CSS filters off the rotating element. The entrance animation releases its transform when it ends so pointer rotation can control the medal.
+- Pending records remain transactionally claimed and acknowledged across devices. Playback never awards XP. Retroactive groups remain queued until the official V7.0.0 release gate is enabled.
+- Settings offers a development-only tester at `?devPreview=achievement-celebration`, with selectable artwork/material/tier and a 1–30 count selector. One selection plays the individual experience; larger counts play the group experience. Preview Continue never claims or acknowledges real records and never writes simulated state.
+- Existing Firestore Spark trust limits and ten-minute crashed-session claim expiry remain. Authenticated live account playback and public deployment visuals require signed-in creator testing; local browser automation is unavailable in this environment.
 
 ## Previous release: V6.11.46 Metallic Achievement Artwork Refinement
 

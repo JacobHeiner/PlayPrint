@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.48', 'Grouped Achievement Celebrations', [
+    'Celebrate multiple achievements and tiers together in one adaptive medal collection.',
+    'Inspect each earned medal within the group, then collect the group in one motion.',
+    'Enjoy a smoother medal entrance and reliable two-sided badge rotation.',
+  ]],
   ['6.11.47', 'Individual Achievement Celebrations', [
     'Celebrate individual achievement and tier unlocks with an interactive two-sided metallic medal.',
     'Keep pending celebrations synchronized and acknowledge each one once across devices.',

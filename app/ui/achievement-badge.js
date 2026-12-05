@@ -25,9 +25,9 @@ export function achievementBadgeViewerMarkup(definition, tier) {
     return `<div class="ppBadgeStage" aria-label="Drag to rotate the achievement badge"><div class="ppBadge3d" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${tier || 1}">${front}${back}</div></div>`;
 }
 /** Attach the shared pointer rotation controls to an embedded two-sided badge. */
-export function attachAchievementBadgeInteraction(dialog) {
-    const stage = dialog.querySelector('.ppBadgeStage');
-    const badge = dialog.querySelector('.ppBadge3d');
+export function attachAchievementBadgeInteraction(root) {
+    const stage = root.querySelector('.ppBadgeStage');
+    const badge = root.querySelector('.ppBadge3d');
     if (!stage || !badge)
         return;
     let yaw = 0;
@@ -72,9 +72,10 @@ export function attachAchievementBadgeInteraction(dialog) {
         paint();
         settleTimer = window.setTimeout(() => badge.classList.remove('ppBadgeSettling'), 430);
     };
-    dialog.querySelectorAll('[data-badge-front]').forEach(button => button.addEventListener('click', () => settle(0)));
-    dialog.querySelectorAll('[data-badge-back]').forEach(button => button.addEventListener('click', () => settle(Math.round((yaw - 180) / 360) * 360 + 180)));
-    dialog.addEventListener('close', () => window.clearTimeout(settleTimer), { once: true });
+    root.querySelectorAll('[data-badge-front]').forEach(button => button.addEventListener('click', () => settle(0)));
+    root.querySelectorAll('[data-badge-back]').forEach(button => button.addEventListener('click', () => settle(Math.round((yaw - 180) / 360) * 360 + 180)));
+    if (root instanceof HTMLDialogElement)
+        root.addEventListener('close', () => window.clearTimeout(settleTimer), { once: true });
 }
 export function openAchievementBadgeViewer(definition, tier, requirement, rarity) {
     const tierLabel = tier ? `<small class="ppBadgeViewerTier">Tier ${tier}</small>` : '';

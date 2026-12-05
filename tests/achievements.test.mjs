@@ -12,6 +12,10 @@ import {
   reduceAchievementActivity,
 } from '../app/domain/achievement-engine.js';
 import {
+  achievementCelebrationArrivalDelay,
+  achievementCelebrationGridLayout,
+} from '../app/domain/achievement-celebration.js';
+import {
   collectionBonusRewards,
   playerLevelProgress,
   totalXPForLevel,
@@ -71,6 +75,36 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 63).legacyEligibility, 'registeredBeforePublicLaunch');
   assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'first50RegisteredUsers');
   assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveEligible, true);
+});
+
+test('group celebration grid uses the approved arrangements and centers larger batches', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 10, 30].map(achievementCelebrationGridLayout), [
+    'one', 'two', 'three', 'four', 'five', 'six', 'many', 'many', 'many',
+  ]);
+  const delays = Array.from({ length: 30 }, (_, index) => achievementCelebrationArrivalDelay(index));
+  assert.equal(delays[0], 0);
+  assert.equal(delays[1], 190);
+  assert.equal(delays[2], 380);
+  assert.equal(delays[3], 414);
+  assert.ok(delays.slice(1, 3).every((delay, index) => delay - delays[index] === 190));
+  assert.ok(delays.slice(3).every((delay, index) => delay - delays[index + 2] === 34));
+  assert.ok(delays.at(-1) + 430 < 1800, '30-medal entrance remains capped under two seconds');
+  assert.equal(achievementCelebrationArrivalDelay(60), delays.at(-1), 'larger retroactive groups cannot extend the entrance');
+});
+
+test('two-sided badge retains its 3D context and entrance animation releases interactive transform', () => {
+  const badgeStyles = readFileSync(resolve('styles/achievements.css'), 'utf8');
+  const badgeSource = readFileSync(resolve('src/ui/achievement-badge.ts'), 'utf8');
+  const badge3dRule = badgeStyles.match(/\.ppBadge3d\s*\{([^}]+)\}/)?.[1] || '';
+  assert.match(badge3dRule, /transform-style:\s*preserve-3d/);
+  assert.doesNotMatch(badge3dRule, /filter\s*:/, 'filter flattening must stay outside the 3D element');
+  assert.match(badgeStyles, /\.ppBadgeFaceBack\s*\{\s*transform:\s*rotateY\(180deg\) translateZ\(3px\)/);
+  assert.match(badgeStyles, /ppBadge3d\s*\{\s*animation:\s*ppMedalSpinIn 1\.08s[^;]+;\s*\}/);
+  assert.doesNotMatch(badgeStyles.match(/\.ppAchievementCelebrationDialog:not\(\.ppCelebrationReducedMotion\) \.ppCelebrationMedalWrap \.ppBadge3d\s*\{([^}]+)\}/)?.[1] || '', /both|forwards/);
+  assert.match(badgeStyles, /playprint-symbol\.png/);
+  assert.match(badgeStyles, /playprint-word-play\.png/);
+  assert.match(badgeStyles, /playprint-word-print\.png/);
+  assert.match(badgeSource, /side === 'back'[\s\S]*ppBadgeEngravedLogo/);
 });
 
 test('tiered badge artwork blends original light line art into its metallic face without inversion', () => {

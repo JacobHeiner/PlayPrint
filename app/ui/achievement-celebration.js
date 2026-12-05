@@ -1,8 +1,10 @@
 import { achievementsById, achievementCatalog } from '../domain/achievement-catalog.js';
+import { achievementCelebrationArrivalDelay, achievementCelebrationGridLayout } from '../domain/achievement-celebration.js';
 import { claimAchievementCelebration, acknowledgeAchievementCelebration, subscribeAchievementCelebrations, } from '../services/achievement-store.js';
-import { achievementBadgeViewerMarkup, attachAchievementBadgeInteraction } from './achievement-badge.js';
+import { achievementBadgeMarkup, achievementBadgeViewerMarkup, attachAchievementBadgeInteraction } from './achievement-badge.js';
 import { esc, v61dialog } from './dom.js';
 import { navigation } from '../state/navigation.js';
+import { pp635log } from './release-notes.js';
 let unsubscribe = null;
 let activeDialog = null;
 let activeRecord = null;
@@ -24,7 +26,9 @@ function sessionClaimant() {
     return claimant;
 }
 function eligible(record) {
-    return !record.acknowledgedAt && record.retroactive !== true && Array.isArray(record.unlocks) && record.unlocks.length === 1;
+    const retroactiveLaunchEnabled = pp635log[0]?.[0] === '7.0.0';
+    return !record.acknowledgedAt && Array.isArray(record.unlocks) && record.unlocks.length > 0 &&
+        (record.retroactive !== true || retroactiveLaunchEnabled);
 }
 function requirementFor(definition, tier) {
     const milestone = tier ? definition.milestones?.[tier - 1] : undefined;
@@ -38,11 +42,12 @@ function rewardXP(record) {
 }
 function confetti(dialog) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches)
-        return;
+        return () => { };
     const host = dialog.querySelector('.ppCelebrationConfetti');
     if (!host)
-        return;
+        return () => { };
     const colors = ['#ffd166', '#66d9c8', '#7aa9ff', '#f28fbd', '#ffffff'];
+    const timers = [];
     for (let i = 0; i < 24; i += 1) {
         const piece = document.createElement('i');
         piece.style.setProperty('--confetti-x', `${(Math.random() - .5) * 300}px`);
@@ -50,8 +55,9 @@ function confetti(dialog) {
         piece.style.setProperty('--confetti-delay', `${Math.random() * 150}ms`);
         piece.style.setProperty('--confetti-color', colors[i % colors.length]);
         host.append(piece);
-        window.setTimeout(() => piece.remove(), 1400);
+        timers.push(window.setTimeout(() => piece.remove(), 1400));
     }
+    return () => { timers.forEach(window.clearTimeout); host.replaceChildren(); };
 }
 function createCelebrationMarkup(definition, tier, xp, preview = false) {
     const label = tier ? `Tier ${tier}` : 'Achievement';
@@ -70,6 +76,52 @@ function createCelebrationMarkup(definition, tier, xp, preview = false) {
       <p class="ppCelebrationError" role="status" aria-live="polite"></p>
     </div>
   </section>`;
+}
+function createGroupedCelebrationMarkup(record, preview = false) {
+    const count = record.unlocks.length;
+    const xp = rewardXP(record);
+    const medals = record.unlocks.map((unlock, index) => {
+        const definition = achievementsById.get(unlock.achievementId);
+        if (!definition)
+            return '';
+        const label = unlock.tier ? `${definition.name}, Tier ${unlock.tier}` : definition.name;
+        return `<button type="button" class="ppGroupMedalButton" data-group-inspect="${index}" aria-label="Inspect ${esc(label)}"><span class="ppGroupMedalTile">${achievementBadgeMarkup(definition, { tier: unlock.tier, earned: true })}<span class="ppGroupMedalLabel">${esc(definition.name)}${unlock.tier ? ` · Tier ${unlock.tier}` : ''}</span></span></button>`;
+    }).join('');
+    const retroactive = record.retroactive === true;
+    return `<section class="ppAchievementCelebration ppAchievementGroupedCelebration" aria-labelledby="ppCelebrationTitle">
+    <div class="ppCelebrationConfetti" aria-hidden="true"></div>
+    <div class="ppCelebrationGroupView">
+      <p class="ppCelebrationEyebrow">${preview ? 'Development Preview' : retroactive ? 'Welcome Back' : 'Achievement Collection'}</p>
+      <h2 id="ppCelebrationTitle">Achievements Unlocked</h2>
+      <p class="ppGroupCount">${count} ${count === 1 ? 'achievement' : 'achievements'} earned</p>
+      <div class="ppAchievementCelebrationGrid" data-count="${count}" data-layout="${achievementCelebrationGridLayout(count)}" role="list" aria-label="${count} earned achievements">${medals}</div>
+      <div class="ppCelebrationGroupReward" data-celebration-reveal hidden>
+        <p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>
+        <button type="button" class="primary ppCelebrationContinue" data-celebration-continue>Continue</button>
+        <p class="ppCelebrationError" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="ppCelebrationInspectView" hidden></div>
+  </section>`;
+}
+function inspectGroupedMedal(dialog, record, index) {
+    const unlock = record.unlocks[index];
+    const definition = achievementsById.get(unlock.achievementId);
+    const inspect = dialog.querySelector('.ppCelebrationInspectView');
+    const group = dialog.querySelector('.ppCelebrationGroupView');
+    if (!definition || !inspect || !group)
+        return;
+    group.hidden = true;
+    inspect.hidden = false;
+    inspect.innerHTML = `<div class="ppGroupInspection"><p class="ppCelebrationEyebrow">Medal Inspection</p>${achievementBadgeViewerMarkup(definition, unlock.tier)}<h2>${esc(definition.name)}</h2>${unlock.tier ? `<strong class="ppCelebrationTier">Tier ${unlock.tier}</strong>` : ''}<p class="ppCelebrationRequirement">${esc(requirementFor(definition, unlock.tier))}</p><p class="ppBadgeInstruction">Drag to rotate and inspect both sides</p><div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button></div><button type="button" class="ppGroupReturn" data-group-return>Return to celebration</button></div>`;
+    attachAchievementBadgeInteraction(inspect);
+    inspect.querySelector('[data-group-return]')?.addEventListener('click', () => {
+        inspect.hidden = true;
+        inspect.replaceChildren();
+        group.hidden = false;
+        group.querySelector(`[data-group-inspect="${index}"]`)?.focus({ preventScroll: true });
+    }, { once: true });
+    inspect.querySelector('[data-badge-front]')?.focus({ preventScroll: true });
 }
 function destinationButton() {
     if (navigation.page === 'section' && navigation.section === 'Achievements') {
@@ -104,6 +156,44 @@ async function continueCelebration(dialog, record, preview) {
     window.clearTimeout(retryTimers.get(record.id));
     retryTimers.delete(record.id);
     window.clearInterval(renewTimer);
+    const grouped = record.unlocks.length > 1 || record.retroactive === true;
+    if (grouped) {
+        const medals = [...dialog.querySelectorAll('.ppGroupMedalButton')];
+        const target = destinationButton();
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        dialog.classList.add('ppCelebrationLeaving');
+        if (target && medals.length && !reduced) {
+            const destination = target.getBoundingClientRect();
+            const flights = medals.map((medal, index) => {
+                const source = medal.getBoundingClientRect();
+                const dx = destination.left + destination.width / 2 - (source.left + source.width / 2);
+                const dy = destination.top + destination.height / 2 - (source.top + source.height / 2);
+                const animation = medal.animate([
+                    { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
+                    { transform: `translate3d(${dx}px,${dy}px,0) scale(.08)`, opacity: .05 },
+                ], { duration: 500, delay: Math.min(index * 22, 400), easing: 'cubic-bezier(.2,.72,.25,1)', fill: 'forwards' });
+                return animation.finished.catch(() => undefined);
+            });
+            await Promise.all(flights);
+        }
+        else if (!reduced) {
+            await new Promise(resolve => window.setTimeout(resolve, 480));
+        }
+        if (target) {
+            target.classList.remove('ppCelebrationDestinationBounce');
+            void target.offsetWidth;
+            target.classList.add('ppCelebrationDestinationBounce');
+            window.setTimeout(() => target.classList.remove('ppCelebrationDestinationBounce'), 600);
+        }
+        if (dialog.open)
+            dialog.close();
+        if (activeDialog === dialog) {
+            activeDialog = null;
+            activeRecord = null;
+        }
+        window.setTimeout(tryPlayNext, 0);
+        return;
+    }
     const medal = dialog.querySelector('.ppCelebrationMedalWrap');
     const target = destinationButton();
     if (medal && target && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -135,9 +225,12 @@ async function showRecord(record, preview = false) {
     const definition = achievementsById.get(unlock.achievementId);
     if (!definition)
         return;
-    const dialog = v61dialog(createCelebrationMarkup(definition, unlock.tier, preview ? unlock.xp : rewardXP(record), preview));
+    const grouped = record.unlocks.length > 1 || record.retroactive === true;
+    const dialog = v61dialog(grouped
+        ? createGroupedCelebrationMarkup(record, preview)
+        : createCelebrationMarkup(definition, unlock.tier, preview ? unlock.xp : rewardXP(record), preview));
     dialog.classList.add('ppAchievementCelebrationDialog');
-    dialog.setAttribute('aria-label', `Achievement unlocked: ${definition.name}`);
+    dialog.setAttribute('aria-label', grouped ? `${record.unlocks.length} achievements unlocked` : `Achievement unlocked: ${definition.name}`);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced)
         dialog.classList.add('ppCelebrationReducedMotion');
@@ -148,33 +241,86 @@ async function showRecord(record, preview = false) {
     });
     activeDialog = dialog;
     activeRecord = preview ? null : record;
-    attachAchievementBadgeInteraction(dialog);
+    if (!grouped)
+        attachAchievementBadgeInteraction(dialog);
     dialog.querySelector('[data-celebration-continue]')?.addEventListener('click', () => void continueCelebration(dialog, record, preview));
-    const playConfetti = () => confetti(dialog);
-    const confettiTimer = window.setTimeout(playConfetti, reduced ? 80 : 1180);
     window.clearInterval(renewTimer);
     if (!preview)
         renewTimer = window.setInterval(() => {
             if (activeRecord?.id === record.id)
                 void claimAchievementCelebration(record.id, sessionClaimant());
         }, 5 * 60 * 1000);
-    if (!reduced) {
-        const medal = dialog.querySelector('.ppCelebrationMedalWrap');
-        const face = dialog.querySelector('.ppCelebrationMedalWrap .ppBadge3d');
-        medal?.addEventListener('animationend', () => face?.classList.add('ppCelebrationEntranceSettled'), { once: true });
+    let clearConfetti = () => { };
+    let confettiTimer = 0;
+    const animations = new Set();
+    if (grouped)
+        void animateGroupedMedals(dialog, animations, () => { clearConfetti = confetti(dialog); });
+    else {
+        confettiTimer = window.setTimeout(() => { clearConfetti = confetti(dialog); }, reduced ? 80 : 1180);
+        if (!reduced)
+            window.setTimeout(() => dialog.classList.add('ppCelebrationEntranceComplete'), 1100);
     }
     dialog.addEventListener('close', () => {
         window.clearTimeout(confettiTimer);
+        clearConfetti();
         window.clearInterval(renewTimer);
+        animations.forEach(animation => animation.cancel());
         if (activeDialog === dialog) {
             activeDialog = null;
             activeRecord = null;
         }
     }, { once: true });
-    window.setTimeout(() => {
-        if (dialog.open)
-            dialog.querySelector('[data-celebration-continue]')?.focus({ preventScroll: true });
-    }, reduced ? 0 : 1250);
+    if (!grouped)
+        window.setTimeout(() => {
+            if (dialog.open)
+                dialog.querySelector('[data-celebration-continue]')?.focus({ preventScroll: true });
+        }, reduced ? 0 : 1250);
+    dialog.querySelectorAll('[data-group-inspect]').forEach(button => button.addEventListener('click', () => {
+        inspectGroupedMedal(dialog, record, Number(button.dataset.groupInspect));
+    }));
+}
+async function animateGroupedMedals(dialog, activeAnimations, playFinalConfetti) {
+    const medals = [...dialog.querySelectorAll('.ppGroupMedalButton')];
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+        medals.forEach(medal => { medal.style.opacity = '1'; medal.style.transform = 'none'; });
+    }
+    else {
+        const arrivals = medals.map((medal, index) => {
+            const delay = achievementCelebrationArrivalDelay(index);
+            const animation = medal.animate([
+                { transform: 'translate3d(0,-58px,0) scale(.78)', opacity: 0 },
+                { transform: 'translate3d(0,3px,0) scale(1.035)', opacity: 1, offset: .78 },
+                { transform: 'none', opacity: 1 },
+            ], { duration: 430, delay, easing: 'cubic-bezier(.16,.76,.24,1)', fill: 'both' });
+            activeAnimations.add(animation);
+            return animation.finished.catch(() => undefined).then(() => {
+                animation.cancel();
+                activeAnimations.delete(animation);
+                if (dialog.open) {
+                    if (index < 6 && typeof navigator.vibrate === 'function') {
+                        try {
+                            navigator.vibrate(10);
+                        }
+                        catch { /* optional haptic feedback */ }
+                    }
+                    medal.style.opacity = '1';
+                    medal.style.transform = 'none';
+                    medal.classList.add('ppGroupMedalArrived');
+                }
+            });
+        });
+        await Promise.all(arrivals);
+    }
+    if (!dialog.open)
+        return;
+    playFinalConfetti();
+    const reward = dialog.querySelector('[data-celebration-reveal]');
+    if (reward) {
+        reward.hidden = false;
+        reward.classList.add('ppGroupRewardRevealed');
+        reward.querySelector('[data-celebration-continue]')?.focus({ preventScroll: true });
+    }
 }
 async function tryPlayNext() {
     if (activeDialog || !queued.size || navigation.page === 'review')
@@ -233,7 +379,7 @@ export function achievementCelebrationTesterMarkup() {
     if (!isDevelopmentPreview())
         return '';
     const choices = previewChoices();
-    return `<section class="panel ppAchievementTester"><h2>Development Preview: Achievement Celebrations</h2><p class="muted">Previews use the real medal renderer and never write achievements, XP, or celebration records.</p><label for="ppAchievementPreviewMedal">Medal material and tier</label><select id="ppAchievementPreviewMedal">${choices.map((choice, index) => `<option value="${index}">${esc(choice.definition.name)}${choice.tier ? ` · Tier ${choice.tier}` : ''}</option>`).join('')}</select><label for="ppAchievementPreviewCount">Simulated achievement count: <strong data-preview-count>1</strong></label><input id="ppAchievementPreviewCount" type="range" min="1" max="30" step="1" value="1"><p class="muted" data-preview-count-note>Individual preview is available. Grouped previews will be added in Phase 5.</p><button type="button" class="primary" data-preview-achievement>Preview Celebration</button></section>`;
+    return `<section class="panel ppAchievementTester"><h2>Development Preview: Achievement Celebrations</h2><p class="muted">Previews use catalog medals and the real celebration renderer. They never write achievements, XP, or celebration records.</p><label for="ppAchievementPreviewMedal">Starting medal material and tier</label><select id="ppAchievementPreviewMedal">${choices.map((choice, index) => `<option value="${index}">${esc(choice.definition.name)}${choice.tier ? ` · Tier ${choice.tier}` : ''}</option>`).join('')}</select><label for="ppAchievementPreviewCount">Simulated achievement count: <strong data-preview-count>1</strong></label><input id="ppAchievementPreviewCount" type="range" min="1" max="30" step="1" value="1"><p class="muted" data-preview-count-note>One achievement previews the individual celebration.</p><button type="button" class="primary" data-preview-achievement>Preview Celebration</button></section>`;
 }
 function previewChoices() {
     const choices = [];
@@ -247,15 +393,35 @@ function previewChoices() {
 }
 function startPreview() {
     const select = document.querySelector('#ppAchievementPreviewMedal');
+    const slider = document.querySelector('#ppAchievementPreviewCount');
     if (!select || !isDevelopmentPreview())
         return;
     const choices = previewChoices();
     const selected = choices[Number(select.value)] || choices[0];
+    const count = Math.max(1, Math.min(30, Math.floor(Number(slider?.value || 1))));
+    const key = (choice) => `${choice.definition.id}:${choice.tier || 0}`;
+    const representative = [
+        { id: 'achievement-1', tier: 1 }, { id: 'achievement-1', tier: 4 }, { id: 'achievement-3', tier: 3 },
+        { id: 'achievement-20' }, { id: 'achievement-37' }, { id: 'achievement-52' },
+        { id: 'achievement-63' }, { id: 'achievement-64' },
+    ].map(item => choices.find(choice => choice.definition.id === item.id && choice.tier === item.tier));
+    const ordered = [selected, ...representative.filter((choice) => !!choice), ...choices]
+        .filter((choice, index, all) => all.findIndex(candidate => key(candidate) === key(choice)) === index);
+    const picked = ordered.slice(0, count);
+    const unlocks = picked.map((choice, index) => ({
+        id: `preview-unlock-${index}`,
+        achievementId: choice.definition.id,
+        ...(choice.tier ? { tier: choice.tier } : {}),
+        xp: choice.xp,
+        retroactive: false,
+    }));
+    const rewards = picked.map((choice, index) => ({ rewardId: `preview-reward-${index}`, xp: choice.xp, source: 'achievement' }));
+    const totalXP = rewards.reduce((sum, reward) => sum + reward.xp, 0);
     const simulated = {
         id: `preview-${crypto.randomUUID()}`,
-        unlocks: [{ id: 'preview', achievementId: selected.definition.id, ...(selected.tier ? { tier: selected.tier } : {}), xp: selected.xp, retroactive: false }],
-        rewards: [{ rewardId: 'preview-reward', xp: selected.xp, source: 'achievement' }],
-        totalXP: selected.xp,
+        unlocks,
+        rewards,
+        totalXP,
         retroactive: false,
     };
     if (activeDialog || document.querySelector('dialog[open]'))
@@ -274,9 +440,9 @@ export function attachAchievementCelebrations() {
             return;
         const count = Number(target.value);
         document.querySelector('[data-preview-count]').textContent = String(count);
-        document.querySelector('[data-preview-count-note]').textContent = count > 1
-            ? 'This selector is ready for Phase 5. Preview Celebration still previews one selected medal.'
-            : 'Individual preview is available. Grouped previews will be added in Phase 5.';
+        document.querySelector('[data-preview-count-note]').textContent = count === 1
+            ? 'One achievement previews the individual celebration.'
+            : `${count} achievements preview the combined celebration.`;
     });
     document.addEventListener('click', event => {
         if (event.target.closest('[data-preview-achievement]'))

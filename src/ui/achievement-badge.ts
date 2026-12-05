@@ -32,9 +32,9 @@ export function achievementBadgeViewerMarkup(definition: AchievementDefinition, 
 }
 
 /** Attach the shared pointer rotation controls to an embedded two-sided badge. */
-export function attachAchievementBadgeInteraction(dialog: HTMLDialogElement) {
-  const stage = dialog.querySelector<HTMLElement>('.ppBadgeStage');
-  const badge = dialog.querySelector<HTMLElement>('.ppBadge3d');
+export function attachAchievementBadgeInteraction(root: HTMLElement) {
+  const stage = root.querySelector<HTMLElement>('.ppBadgeStage');
+  const badge = root.querySelector<HTMLElement>('.ppBadge3d');
   if (!stage || !badge) return;
   let yaw = 0;
   let pitch = 0;
@@ -75,9 +75,9 @@ export function attachAchievementBadgeInteraction(dialog: HTMLDialogElement) {
     paint();
     settleTimer = window.setTimeout(() => badge.classList.remove('ppBadgeSettling'), 430);
   };
-  dialog.querySelectorAll<HTMLButtonElement>('[data-badge-front]').forEach(button => button.addEventListener('click', () => settle(0)));
-  dialog.querySelectorAll<HTMLButtonElement>('[data-badge-back]').forEach(button => button.addEventListener('click', () => settle(Math.round((yaw - 180) / 360) * 360 + 180)));
-  dialog.addEventListener('close', () => window.clearTimeout(settleTimer), { once: true });
+  root.querySelectorAll<HTMLButtonElement>('[data-badge-front]').forEach(button => button.addEventListener('click', () => settle(0)));
+  root.querySelectorAll<HTMLButtonElement>('[data-badge-back]').forEach(button => button.addEventListener('click', () => settle(Math.round((yaw - 180) / 360) * 360 + 180)));
+  if (root instanceof HTMLDialogElement) root.addEventListener('close', () => window.clearTimeout(settleTimer), { once: true });
 }
 
 export function openAchievementBadgeViewer(
