@@ -2,7 +2,7 @@
 
 ## Current release: V6.12.3 Game Artwork Recovery Fix
 
-- Known legacy game recovery uses a separate cooldown key from older title-search failures, so a past failed lookup does not block the direct game identity lookup. Cover recovery remains bounded and retains existing PlayPrint game IDs. Details and validation limits are in `docs/GAME_ARTWORK_RECOVERY_V6.12.3.md`.
+- Known legacy game recovery uses a separate cooldown key from older title-search failures, so a past failed lookup does not block the direct game identity lookup. Cover recovery remains bounded and retains existing PlayPrint game IDs. Live verification found the external metadata Worker's CORS response still permits the former GitHub Pages origin only, so requests from playprint.app remain blocked until that external allowlist is updated. Details and validation limits are in `docs/GAME_ARTWORK_RECOVERY_V6.12.3.md`.
 
 ## Previous release: V6.12.2 Game Artwork Reliability
 
