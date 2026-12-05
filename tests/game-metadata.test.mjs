@@ -36,6 +36,33 @@ test('account merge preserves unrelated IDs, fills blanks, and keeps valid field
   assert.equal(mergeCatalogPreferences(JSON.stringify(merged), JSON.stringify(b)), JSON.stringify(merged));
 });
 
+test('IGDB metadata retains explicit identity fields without treating date precision as a release time', () => {
+  loadGameCatalog();
+  const game = mapGameMatches([workerRow(321, {
+    first_release_date: 978307200,
+    genres: [{ id: 8, name: 'Adventure' }, { id: 32, name: 'Indie' }],
+    platforms: [{ id: 130, name: 'Nintendo Switch' }, { id: 508, name: 'Nintendo Switch 2' }],
+    involved_companies: [
+      { developer: true, company: { id: 40, name: 'Studio' } },
+      { developer: false, company: { id: 41, name: 'Publisher' } },
+    ],
+    franchises: [{ id: 500, name: 'Series' }],
+    collections: [{ id: 600, name: 'Bundle' }],
+  })])[0];
+  assert.equal(game.meta.released, '2001-01-01');
+  assert.equal(game.meta.releaseDatePrecision, 'date');
+  assert.equal(game.meta.releaseTimestamp, undefined);
+  assert.deepEqual(game.meta.genreDetails, [{ id: 8, name: 'Adventure' }, { id: 32, name: 'Indie' }]);
+  assert.equal(game.meta.indieClassification, 'indie');
+  assert.deepEqual(game.meta.platformDetails.map(row => row.id), [130, 508]);
+  assert.deepEqual(game.meta.developerDetails, [{ id: 40, name: 'Studio' }]);
+  assert.deepEqual(game.meta.franchiseDetails, [{ id: 500, name: 'Series' }]);
+  assert.ok(game.meta.franchises.includes('Bundle'), 'legacy recommendation metadata retains collection names');
+
+  const noIndieEvidence = mapGameMatches([workerRow(322, { genres: [{ id: 8, name: 'Adventure' }] })])[0];
+  assert.equal(noIndieEvidence.meta.indieClassification, undefined, 'absence of an Indie genre is not a confirmed negative');
+});
+
 test('recovery uses exact identity, deduplicates views, preserves reviews, and survives reload', async t => {
   const getReview = (gameId, name) => ({
     id: gameId, gameId, name, saved: 1, overall: 7, deep: false, weights: [],

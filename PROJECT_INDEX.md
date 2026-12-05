@@ -1,6 +1,15 @@
 # PlayPrint project index
 
-## Current release: V6.11.57 Social and Community Achievement Progress
+## Current release: V6.11.58 Game Metadata Achievement Progress
+
+- Achievement metadata now preserves explicit IGDB genre, platform, franchise, and developer identities alongside the existing catalog fields. Genre and platform progress keeps normalized names as its canonical key for compatibility with older cache entries; franchise and developer matching prefers IGDB company/relationship IDs and falls back to normalized names.
+- Indie Spirit uses the explicit IGDB Indie genre only. Missing Indie metadata remains unknown. Collections are excluded from Family Reunion, publisher companies are excluded from Familiar Territory, and neither relationship is inferred from similar titles.
+- Time Traveler and A Long Way Around share transactionally deduplicated release decades; Genre Tourist and A Little Bit of Everything share canonical genre progress. Familiar Territory and Family Reunion count unique reviewed games per developer or explicit franchise.
+- Old School uses the review's stored publication time and reliable release dates, conservatively waiting through date-only anniversary boundaries. Fresh Out of the Oven uses a conservative date-only seven-day window. Before My Time continues to use the optional private birth year.
+- IGDB exposes a calendar release date to this application, not a verified release time. Lightning-fast 24-hour eligibility therefore remains unsupported until an approved source provides exact release timestamps; it is never inferred from midnight. Existing game-supported platform semantics are preserved. No new service, API request path, Firebase rule, billing, account data, XP, artwork, interface, or celebration behavior was added or changed.
+- Retroactive migration advances to version 3 so previously restored accounts can evaluate newly supported metadata using the existing stable reward ledger and resumable transaction markers. Full historical eligibility remains partial where prior reviews or metadata are absent.
+
+## Previous release: V6.11.57 Social and Community Achievement Progress
 
 - Added transaction-ready social activity signals for unique reactions, qualifying comments and replies, mutual friendships, followers, per-post reaction/commenter thresholds, friend review comparisons, and community review eligibility.
 - Reuse existing visible post interactions, follower edges, published PlayPrint reviews, and the account-owned achievement ledger. Current Firestore permissions still prevent one player from writing another player's private achievement state. Incoming retained interactions are evaluated when the owner loads the relevant post; current follower edges and existing mutual friendships are recovered during account sync.

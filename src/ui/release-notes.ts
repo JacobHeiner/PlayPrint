@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.58', 'Game Metadata Achievement Progress', [
+    'Track genre, platform, release-era, indie, franchise, and developer milestones from available game details.',
+    'Use release dates conservatively when an exact launch time is unavailable.',
+  ]],
   ['6.11.57', 'Social Achievement Progress', [
     'Keep social interactions and community review information more consistent as PlayPrint syncs between accounts.',
     'Preserve review scoring and the existing progression rewards.',

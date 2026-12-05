@@ -89,8 +89,8 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'foundingFewConfig');
   assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveSupport, 'pending');
   assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'full').length, 13);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 40);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 6);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 42);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 4);
   assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 2);
   for (const number of [14, 15, 16, 17, 18, 19, 25, 27, 28, 33, 37, 46, 47, 49, 50, 55, 56, 59, 60, 61]) {
     assert.notEqual(achievementCatalog.find(item => item.number === number).retroactiveSupport, 'pending');
@@ -546,11 +546,11 @@ test('canonical account dimensions deduplicate simultaneous genres, platforms, d
   let state = emptyAchievementState();
   const sameGenreA = reduceAchievementActivity(state, {
     id: 'dimension-device-a', occurredAt: 100,
-    uniqueDimensions: { genres: [' Action  Adventure '], platforms: ['48'], decades: [1990], releaseYears: [1998] },
+    uniqueDimensions: { genres: [' Action  Adventure '], platforms: ['48'], decades: [1990], releaseYears: [1998], releaseDates: ['1998-01-02'] },
   });
   const sameGenreB = reduceAchievementActivity(sameGenreA.state, {
     id: 'dimension-device-b', occurredAt: 101,
-    uniqueDimensions: { genres: ['action adventure'], platforms: ['48'], decades: [1990], releaseYears: [1998] },
+    uniqueDimensions: { genres: ['action adventure'], platforms: ['48'], decades: [1990], releaseYears: [1998], releaseDates: ['1998-01-02'] },
   });
   assert.equal(sameGenreB.state.progress['achievement-9'], 1);
   assert.equal(sameGenreB.state.progress['achievement-10'], 1);
@@ -561,7 +561,7 @@ test('canonical account dimensions deduplicate simultaneous genres, platforms, d
 
   const next = reduceAchievementActivity(sameGenreB.state, {
     id: 'dimension-device-c', occurredAt: 102,
-    uniqueDimensions: { genres: ['puzzle'], platforms: ['130'], decades: [1980], releaseYears: [1968] },
+    uniqueDimensions: { genres: ['puzzle'], platforms: ['130'], decades: [1980], releaseYears: [1968], releaseDates: ['1968-01-02'] },
   });
   assert.equal(next.state.progress['achievement-9'], 2);
   assert.equal(next.state.progress['achievement-10'], 2);
@@ -573,10 +573,117 @@ test('canonical account dimensions deduplicate simultaneous genres, platforms, d
   assert.equal(next.state.lifetimeXP, 475);
   state = reduceAchievementActivity(next.state, {
     id: 'dimension-device-c-retry', occurredAt: 103,
-    uniqueDimensions: { genres: ['puzzle'], platforms: ['130'], decades: [1980], releaseYears: [1968] },
+    uniqueDimensions: { genres: ['puzzle'], platforms: ['130'], decades: [1980], releaseYears: [1968], releaseDates: ['1968-01-02'] },
   }).state;
   assert.equal(state.progress['achievement-9'], 2);
   assert.equal(state.lifetimeXP, 475);
+});
+
+test('Generational Divide respects 29, 30, and 31 year metadata boundaries', () => {
+  const evaluate = difference => {
+    let state = reduceAchievementActivity(emptyAchievementState(), {
+      id: `generation-old-${difference}`, occurredAt: 1,
+      uniqueDimensions: { releaseYears: [1990], releaseDates: ['1990-06-01'] },
+    }).state;
+    const result = reduceAchievementActivity(state, {
+      id: `generation-new-${difference}`, occurredAt: 2,
+      uniqueDimensions: { releaseYears: [1990 + difference], releaseDates: [`${1990 + difference}-06-01`] },
+    });
+    state = result.state;
+    return Boolean(state.earned['achievement-41']);
+  };
+  assert.equal(evaluate(29), false);
+  assert.equal(evaluate(30), true);
+  assert.equal(evaluate(31), true);
+});
+
+test('metadata evaluators use distinct canonical genres, supported platforms, and accurate decades', () => {
+  const review = (id, meta) => achievementSignalsForPreferenceChange(
+    'playprint.reviews.v1', '[]', JSON.stringify([{ id, gameId: id, saved: Date.UTC(2024, 0, 1), overall: 80 }]),
+    { 'playprint.igdbCatalog': JSON.stringify([{ id, meta }]) },
+  ).find(signal => signal.id === `review:${id}`);
+  const first = review('g1', {
+    genres: [' Action ', 'ACTION'], genreDetails: [{ id: 8, name: 'Action' }, { id: 8, name: 'ACTION' }],
+    platforms: ['Nintendo Switch'], platformDetails: [{ id: 130, name: 'Nintendo Switch' }], released: '1989-12-31',
+  });
+  const next = review('g2', {
+    genres: ['action', 'Puzzle'], platforms: ['Nintendo Switch 2'], released: '1990-01-01',
+  });
+  assert.deepEqual(first.uniqueDimensions.genres, ['action']);
+  assert.deepEqual(first.uniqueDimensions.platforms, ['130']);
+  assert.deepEqual(first.uniqueDimensions.decades, [198]);
+  assert.deepEqual(next.uniqueDimensions.decades, [199]);
+  assert.deepEqual(next.uniqueDimensions.platforms, ['nintendo switch 2']);
+  assert.deepEqual(review('g3', {}).uniqueDimensions.decades, []);
+
+  let state = emptyAchievementState();
+  state = reduceAchievementActivity(state, { ...first, id: 'review:g1' }).state;
+  state = reduceAchievementActivity(state, { ...next, id: 'review:g2' }).state;
+  assert.equal(state.progress['achievement-9'], 2);
+  assert.equal(state.progress['achievement-10'], 2);
+  assert.equal(state.progress['achievement-11'], 2);
+  assert.ok(state.earned['achievement-11']);
+});
+
+test('indie, old school, recent release, birth year, franchise, and developer evaluators require reliable metadata', () => {
+  const makeSignals = (id, saved, meta, preferences = {}) => achievementSignalsForPreferenceChange(
+    'playprint.reviews.v1', '[]', JSON.stringify([{ id, gameId: id, saved, overall: 80 }]),
+    { 'playprint.igdbCatalog': JSON.stringify([{ id, meta }]), ...preferences },
+  );
+  const day = value => Date.parse(value + 'T00:00:00Z');
+  const indie = makeSignals('indie1', day('2024-01-01'), { genres: ['Indie'] });
+  assert.equal(indie.find(signal => signal.id === 'indie-game:indie1')?.progress['achievement-12'], 1);
+  assert.equal(makeSignals('unknown', day('2024-01-01'), { genres: ['Adventure'] }).some(signal => signal.progress?.['achievement-12']), false);
+
+  const oldAtAnniversary = makeSignals('old-a', day('2020-01-01'), { released: '2000-01-01' });
+  const oldAfterAnniversary = makeSignals('old-b', day('2020-01-02'), { released: '2000-01-01' });
+  assert.equal(oldAtAnniversary.some(signal => signal.progress?.['achievement-13']), false);
+  assert.equal(oldAfterAnniversary.some(signal => signal.progress?.['achievement-13']), true);
+  assert.equal(makeSignals('old-missing', day('2024-01-01'), {}).some(signal => signal.progress?.['achievement-13']), false);
+
+  const releaseTime = Date.parse('2024-01-01T12:00:00Z');
+  const exactRelease = { released: '2024-01-01', releaseDatePrecision: 'timestamp', releaseTimestamp: releaseTime };
+  assert.deepEqual(makeSignals('early-exact', releaseTime + 24 * 60 * 60 * 1000, exactRelease)
+    .flatMap(signal => signal.unlock || []), ['achievement-20', 'achievement-38']);
+  assert.equal(makeSignals('early-before', releaseTime - 1, exactRelease).some(signal => signal.unlock?.includes('achievement-20')), false);
+  assert.equal(makeSignals('early-late', releaseTime + 24 * 60 * 60 * 1000 + 1, exactRelease).some(signal => signal.unlock?.includes('achievement-20')), false);
+  assert.equal(makeSignals('date-only-day', day('2024-01-01') + 12 * 60 * 60 * 1000, { released: '2024-01-01' }).some(signal => signal.unlock?.includes('achievement-38')), false);
+  assert.equal(makeSignals('date-only-valid', day('2024-01-02'), { released: '2024-01-01' }).some(signal => signal.unlock?.includes('achievement-38')), true);
+  assert.equal(makeSignals('date-only-late', day('2024-01-08'), { released: '2024-01-01' }).some(signal => signal.unlock?.includes('achievement-38')), false);
+
+  const birthYear = makeSignals('born-before', day('2024-01-01'), { released: '1997-06-01' }, { 'playprint.birthYear': '1998' });
+  assert.deepEqual(birthYear.flatMap(signal => signal.unlock || []), ['achievement-37']);
+  assert.equal(makeSignals('same-birth-year', day('2024-01-01'), { released: '1998' }, { 'playprint.birthYear': '1998' }).some(signal => signal.unlock?.includes('achievement-37')), false);
+
+  const related = makeSignals('related-game', day('2024-01-01'), {
+    franchiseDetails: [{ id: 77, name: 'Series' }], franchises: ['Unrelated Collection'],
+    developerDetails: [{ id: 88, name: 'Studio' }], developers: ['Publisher must not be used'],
+  });
+  assert.deepEqual(related.map(signal => signal.metadataGroup).filter(Boolean), [
+    { type: 'franchise', identity: 'franchise:igdb:77', gameId: 'related-game' },
+    { type: 'developer', identity: 'developer:igdb:88', gameId: 'related-game' },
+  ]);
+});
+
+test('franchise and developer counts are transactional by identity and unique reviewed game', () => {
+  let state = emptyAchievementState();
+  let unlocks = [];
+  for (let index = 1; index <= 10; index += 1) {
+    const result = reduceAchievementActivity(state, {
+      id: `developer-${index}`, occurredAt: index,
+      metadataGroup: { type: 'developer', identity: 'developer:igdb:8', gameId: `game-${index}` },
+    });
+    state = result.state;
+    unlocks = [...unlocks, ...result.unlocks.map(item => item.achievementId)];
+  }
+  assert.equal(state.metadataGroups['developer:developer:igdb:8'], 10);
+  assert.ok(unlocks.includes('achievement-43'));
+
+  for (let index = 1; index <= 5; index += 1) state = reduceAchievementActivity(state, {
+    id: `franchise-${index}`, occurredAt: index,
+    metadataGroup: { type: 'franchise', identity: 'franchise:igdb:77', gameId: `series-game-${index}` },
+  }).state;
+  assert.ok(state.earned['achievement-42']);
 });
 
 test('review edits can unlock new criteria without replaying review XP or unique-review progress', () => {
@@ -595,7 +702,7 @@ test('review edits can unlock new criteria without replaying review XP or unique
 
 test('review metadata signals carry canonical dimensions for transactional account deduplication', () => {
   const before = [{ id: 'game-1', gameId: 'game-1', saved: Date.UTC(2020, 0, 1), overall: 80, note: 'Review' }];
-  const after = [...before, { id: 'game-2', gameId: 'game-2', saved: Date.UTC(2021, 0, 1), overall: 80, note: '' }];
+  const after = [...before, { id: 'game-2', gameId: 'game-2', saved: Date.UTC(2022, 0, 1), overall: 80, note: '' }];
   const metadata = [
     { id: 'game-1', meta: { genres: ['Action'], platforms: ['PC'], released: '2000-01-01' } },
     { id: 'game-2', meta: { genres: ['action', 'Strategy'], platforms: ['PC', 'Switch'], released: '2001-01-01' } },
@@ -605,14 +712,32 @@ test('review metadata signals carry canonical dimensions for transactional accou
     { 'playprint.igdbCatalog': JSON.stringify(metadata) },
   );
   const review = signals.find(signal => signal.id === 'review:game-2');
-  assert.equal(signals.length, 1);
+  assert.equal(signals.length, 2);
   assert.equal(review.baseRewards, 50);
   assert.deepEqual(review.uniqueDimensions.genres, ['action', 'strategy']);
   assert.deepEqual(review.uniqueDimensions.platforms, ['pc', 'switch']);
   assert.deepEqual(review.uniqueDimensions.decades, [200]);
   assert.deepEqual(review.uniqueDimensions.releaseYears, [2001]);
   assert.equal(review.progress['achievement-11'], undefined);
-  assert.equal(review.progress['achievement-13'], 1);
+  assert.equal(review.progress['achievement-13'], undefined);
+  assert.ok(signals.some(signal => signal.progress?.['achievement-13'] === 1));
+});
+
+test('metadata refresh re-evaluates only affected retained reviews with stable reward IDs', () => {
+  const reviews = JSON.stringify([
+    { id: 'game-a', gameId: 'game-a', saved: Date.UTC(2024, 0, 1), overall: 80 },
+    { id: 'game-b', gameId: 'game-b', saved: Date.UTC(2024, 0, 2), overall: 80 },
+  ]);
+  const before = JSON.stringify([{ id: 'game-a', meta: { genres: ['Action'] } }]);
+  const after = JSON.stringify([
+    { id: 'game-a', meta: { genres: ['Action'] } },
+    { id: 'game-b', meta: { genres: ['Indie'], released: '2000-01-01' } },
+  ]);
+  const signals = achievementSignalsForPreferenceChange('playprint.igdbCatalog', before, after, { 'playprint.reviews.v1': reviews });
+  assert.ok(signals.some(signal => signal.id === 'indie-game:game-b' && signal.progress['achievement-12'] === 1));
+  assert.ok(signals.some(signal => signal.id === 'old-school-game:game-b' && signal.progress['achievement-13'] === 1));
+  assert.equal(signals.some(signal => signal.details?.gameId === 'game-a'), false);
+  assert.equal(achievementSignalsForPreferenceChange('playprint.igdbCatalog', after, after, { 'playprint.reviews.v1': reviews }).length, 0);
 });
 
 test('completion replay and backlog signals keep unique activity rewards separate', () => {
@@ -809,7 +934,7 @@ test('retroactive migration resumes after an interrupted activity transaction', 
   assert.equal(await runAchievementMigration(() => signals), true);
   const state = await readAchievementState();
   assert.equal(state.migration.status, 'complete');
-  assert.equal(state.migration.version, 2);
+  assert.equal(state.migration.version, 3);
   assert.ok(state.migration.sourceHash);
   assert.equal(state.lifetimeXP, 250);
   assert.deepEqual(state.earned['achievement-1'].tiers, [1]);
@@ -841,8 +966,31 @@ test('migration upgrades completed v1 records without repeating their existing r
   const state = await readAchievementState();
   assert.equal(state.lifetimeXP, 125);
   assert.deepEqual(state.earned['achievement-1'].tiers, [1]);
-  assert.equal(state.migration.version, 2);
+  assert.equal(state.migration.version, 3);
   assert.equal(state.migration.status, 'complete');
+});
+
+test('metadata migration v3 reevaluates new metadata achievements without replaying v2 rewards', async () => {
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'user-metadata-v3');
+  const summary = 'apps/playprint/users/user-metadata-v3/achievementState/summary';
+  cloud.docs.set(summary, {
+    ...emptyAchievementState(),
+    lifetimeXP: 125,
+    progress: { 'achievement-1': 1 },
+    earned: { 'achievement-1': { earnedAt: 100, tiers: [1], legacy: false } },
+    migration: { version: 2, status: 'complete', source: 'account-activity', completedAt: 200 },
+  });
+  cloud.docs.set(`${summary}/activityEvents/review%3Agame-a`, { id: 'review:game-a', rewardIds: ['base:review:game-a', 'achievement:achievement-1:tier:1'] });
+  assert.equal(await runAchievementMigration(() => [
+    { id: 'review:game-a', occurredAt: 100, progress: { 'achievement-1': 1 }, baseRewards: 50 },
+    { id: 'indie-game:game-a', occurredAt: 100, progress: { 'achievement-12': 1 } },
+  ]), true);
+  const state = await readAchievementState();
+  assert.equal(state.migration.version, 3);
+  assert.equal(state.lifetimeXP, 200);
+  assert.deepEqual(state.earned['achievement-1'].tiers, [1]);
+  assert.deepEqual(state.earned['achievement-12'].tiers, [1]);
 });
 
 test('retroactive migration ignores unsupported and pending catalog definitions', async () => {

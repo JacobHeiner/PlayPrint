@@ -83,11 +83,22 @@ export interface GameMetadata {
   gameModes?: string[];
   perspectives?: string[];
   franchises?: string[];
+  /** Explicit IGDB franchise relationships only, excluding collections. */
+  franchiseDetails?: { id?: number; name: string }[];
   developers?: (string | undefined)[];
+  developerDetails?: { id?: number; name: string }[];
   label?: string;
   platforms?: string[];
   platformDetails?: { id?: number; name: string }[];
+  genreDetails?: { id?: number; name: string }[];
   released?: string;
+  /** IGDB first_release_date is a calendar date, not a confirmed release time. */
+  releaseDatePrecision?: 'year' | 'month' | 'date' | 'timestamp';
+  /** Present only when a source supplies a verified time, not a midnight date encoding. */
+  releaseTimestamp?: number;
+  /** Only set to indie when an explicit Indie genre is present. Absence means unknown. */
+  indieClassification?: 'indie' | 'notIndie';
+  metadataSchemaVersion?: number;
   slug?: string;
   url?: string;
   rating?: number;

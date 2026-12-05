@@ -324,7 +324,7 @@ export async function runAchievementMigration(buildSignals) {
     const current = await readAchievementState();
     if (context?.uid !== ctx.uid)
         return false;
-    if (current?.migration?.version === 2 && current.migration.status === 'complete')
+    if (current?.migration?.version === 3 && current.migration.status === 'complete')
         return true;
     const eligibleSignals = buildSignals().map(signal => ({
         ...signal,
@@ -336,28 +336,29 @@ export async function runAchievementMigration(buildSignals) {
             const definition = achievementsById.get(id);
             return definition && definition.retroactiveSupport !== 'unsupported' && definition.retroactiveSupport !== 'pending';
         }),
-    })).filter(signal => Object.keys(signal.progress || {}).length || signal.unlock?.length || signal.baseRewards || signal.uniqueDimensions);
+    })).filter(signal => Object.keys(signal.progress || {}).length || signal.unlock?.length || signal.baseRewards || signal.uniqueDimensions || signal.metadataGroup);
     const dimensions = {
         genres: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.genres || []))].sort(),
         platforms: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.platforms || []))].sort(),
         decades: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.decades || []))].sort((a, b) => a - b),
         releaseYears: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.releaseYears || []))].sort((a, b) => a - b),
+        releaseDates: [...new Set(eligibleSignals.flatMap(signal => signal.uniqueDimensions?.releaseDates || []))].sort(),
     };
     const dimensionsSignal = {
-        id: 'metadata-dimensions:retroactive:v2',
+        id: 'metadata-dimensions:retroactive:v3',
         occurredAt: eligibleSignals.reduce((time, signal) => Math.min(time, signal.occurredAt), Date.now()),
         retroactive: true,
-        groupId: 'retroactive:migration:v2',
+        groupId: 'retroactive:migration:v3',
         uniqueDimensions: dimensions,
     };
     const ordered = [...eligibleSignals, dimensionsSignal]
-        .map(signal => ({ ...signal, retroactive: true, groupId: 'retroactive:migration:v2' }))
+        .map(signal => ({ ...signal, retroactive: true, groupId: 'retroactive:migration:v3' }))
         .sort((left, right) => left.occurredAt - right.occurredAt ||
         (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
     const sourceHash = await migrationSourceHash(ordered);
-    let cursor = current?.migration?.version === 2 && current.migration.sourceHash === sourceHash
+    let cursor = current?.migration?.version === 3 && current.migration.sourceHash === sourceHash
         ? current.migration.cursor || '' : '';
-    if (!await updateAchievementMigration({ version: 2, status: 'running', source: 'account-activity', sourceHash, cursor }, ctx.uid))
+    if (!await updateAchievementMigration({ version: 3, status: 'running', source: 'account-activity', sourceHash, cursor }, ctx.uid))
         return false;
     const cursorIndex = cursor ? ordered.findIndex(signal => signal.id === cursor) : -1;
     const pending = cursorIndex >= 0 ? ordered.slice(cursorIndex + 1) : ordered;
@@ -369,12 +370,12 @@ export async function runAchievementMigration(buildSignals) {
             return false;
         cursor = signal.id;
         if ((index + 1) % 20 === 0) {
-            if (!await updateAchievementMigration({ version: 2, status: 'running', source: 'account-activity', sourceHash, cursor }, ctx.uid))
+            if (!await updateAchievementMigration({ version: 3, status: 'running', source: 'account-activity', sourceHash, cursor }, ctx.uid))
                 return false;
         }
     }
     if (!await updateAchievementMigration({
-        version: 2,
+        version: 3,
         status: 'complete',
         source: 'account-activity',
         sourceHash,
@@ -391,6 +392,7 @@ async function migrationSourceHash(signals) {
         unlock: signal.unlock || [],
         baseRewards: signal.baseRewards || 0,
         uniqueDimensions: signal.uniqueDimensions || {},
+        metadataGroup: signal.metadataGroup || null,
         details: signal.details || {},
     })));
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));

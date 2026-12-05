@@ -26,7 +26,8 @@ export interface AchievementAccountState {
   earned: Record<string, EarnedAchievement>;
   collectionBonuses: Record<string, boolean>;
   migration: AchievementMigrationState;
-  dimensions?: { genres: string[]; platforms: string[]; decades: number[]; releaseYears: number[] };
+  dimensions?: { genres: string[]; platforms: string[]; decades: number[]; releaseYears: number[]; releaseDateRange?: { earliest: string; latest: string } };
+  metadataGroups?: Record<string, number>;
 }
 
 export interface AchievementActivitySignal {
@@ -38,7 +39,8 @@ export interface AchievementActivitySignal {
   retroactive?: boolean;
   groupId?: string;
   details?: Record<string, unknown>;
-  uniqueDimensions?: { genres?: string[]; platforms?: string[]; decades?: number[]; releaseYears?: number[] };
+  uniqueDimensions?: { genres?: string[]; platforms?: string[]; decades?: number[]; releaseYears?: number[]; releaseDates?: string[] };
+  metadataGroup?: { type: 'franchise' | 'developer'; identity: string; gameId: string };
 }
 
 export interface AchievementUnlockEvent {
@@ -65,6 +67,7 @@ export function emptyAchievementState(): AchievementAccountState {
     collectionBonuses: {},
     migration: { version: 1, status: 'notStarted' },
     dimensions: { genres: [], platforms: [], decades: [], releaseYears: [] },
+    metadataGroups: {},
   };
 }
 
@@ -87,7 +90,9 @@ export function reduceAchievementActivity(
       platforms: [...(current.dimensions?.platforms || [])],
       decades: [...(current.dimensions?.decades || [])],
       releaseYears: [...(current.dimensions?.releaseYears || [])],
+      ...(current.dimensions?.releaseDateRange ? { releaseDateRange: { ...current.dimensions.releaseDateRange } } : {}),
     },
+    metadataGroups: { ...(current.metadataGroups || {}) },
   };
   const rewards: XPReward[] = [];
   const unlocks: AchievementUnlockEvent[] = [];
@@ -131,11 +136,36 @@ export function reduceAchievementActivity(
     if (year >= 1 && year <= 9999) years.add(year);
   }
   state.dimensions!.releaseYears = [...years].sort((a, b) => a - b);
+  const releaseDates = new Set<string>();
+  for (const raw of signal.uniqueDimensions?.releaseDates || []) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw) && Number.isFinite(Date.parse(raw + 'T00:00:00Z')) &&
+        new Date(raw + 'T00:00:00Z').toISOString().slice(0, 10) === raw) releaseDates.add(raw);
+  }
+  const priorRange = state.dimensions!.releaseDateRange;
+  if (priorRange?.earliest) releaseDates.add(priorRange.earliest);
+  if (priorRange?.latest) releaseDates.add(priorRange.latest);
+  const sortedDates = [...releaseDates].sort();
+  if (sortedDates.length) state.dimensions!.releaseDateRange = { earliest: sortedDates[0], latest: sortedDates.at(-1)! };
   const dimensionUnlocks: string[] = [];
   if (state.dimensions!.decades.length >= 5) dimensionUnlocks.push('achievement-39');
   if (state.dimensions!.genres.length >= 10) dimensionUnlocks.push('achievement-40');
-  if (state.dimensions!.releaseYears.length >= 2 && state.dimensions!.releaseYears.at(-1)! - state.dimensions!.releaseYears[0] >= 30)
+  const safelySeparatedDates = sortedDates.some((earlier, index) => sortedDates.slice(index + 1).some(later => {
+    const threshold = new Date(earlier + 'T00:00:00Z');
+    threshold.setUTCFullYear(threshold.getUTCFullYear() + 30);
+    return Date.parse(later + 'T00:00:00Z') >= threshold.getTime();
+  }));
+  if (safelySeparatedDates || (state.dimensions!.releaseYears.length >= 2 &&
+      state.dimensions!.releaseYears.at(-1)! - state.dimensions!.releaseYears[0] >= 30))
     dimensionUnlocks.push('achievement-41');
+
+  if (signal.metadataGroup?.identity && signal.metadataGroup.gameId) {
+    const groupKey = `${signal.metadataGroup.type}:${signal.metadataGroup.identity}`;
+    const groups = state.metadataGroups || (state.metadataGroups = {});
+    const next = (groups[groupKey] || 0) + 1;
+    groups[groupKey] = next;
+    if (signal.metadataGroup.type === 'franchise' && next >= 5) dimensionUnlocks.push('achievement-42');
+    if (signal.metadataGroup.type === 'developer' && next >= 10) dimensionUnlocks.push('achievement-43');
+  }
 
   for (const [key, rawIncrement] of Object.entries(signal.progress || {})) {
     const increment = Math.max(0, Math.floor(rawIncrement));

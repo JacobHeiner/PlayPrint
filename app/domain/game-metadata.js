@@ -26,6 +26,9 @@ export function mergeGameMetadata(current, incoming) {
         if (!populated(current.meta?.[key]) && populated(value))
             meta[key] = value;
     }
+    if (incoming.meta?.metadataSchemaVersion || current.meta?.metadataSchemaVersion) {
+        meta.metadataSchemaVersion = Math.max(incoming.meta?.metadataSchemaVersion || 0, current.meta?.metadataSchemaVersion || 0);
+    }
     const image = coverUrl(current.meta?.image) || coverUrl(current.cover) ||
         coverUrl(incoming.meta?.image) || coverUrl(incoming.cover);
     if (image)

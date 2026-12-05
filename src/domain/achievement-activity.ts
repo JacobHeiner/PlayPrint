@@ -65,15 +65,122 @@ function metaById(prefs: AchievementPreferences) {
   return new Map(rows.filter(row => typeof row.id === 'string').map(row => [row.id!, row.meta || {}]));
 }
 
-function dateYear(value?: string) {
-  const match = /^(\d{4})/.exec(value || '');
-  return match ? Number(match[1]) : undefined;
+function releaseMetadata(meta: GameMetadata) {
+  const value = typeof meta.released === 'string' ? meta.released.trim() : '';
+  const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(value);
+  const year = match ? Number(match[1]) : undefined;
+  if (!year || year > 9999) return {} as { year?: number; day?: Date; timestamp?: number };
+  if (match?.[2] && (Number(match[2]) < 1 || Number(match[2]) > 12)) return {};
+  let day: Date | undefined;
+  if (match?.[3]) {
+    const parsed = new Date(value + 'T00:00:00Z');
+    if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value) day = parsed;
+  }
+  const timestamp = meta.releaseDatePrecision === 'timestamp' && Number.isFinite(meta.releaseTimestamp)
+    ? meta.releaseTimestamp : undefined;
+  return { year, day, timestamp };
 }
 
-function releaseDay(value?: string) {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(value + 'T00:00:00Z');
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date : undefined;
+function dateYear(value?: string) {
+  return releaseMetadata({ released: value }).year;
+}
+
+function yearAnniversary(start: number, years: number) {
+  const anniversary = new Date(start);
+  const month = anniversary.getUTCMonth();
+  const day = anniversary.getUTCDate();
+  anniversary.setUTCFullYear(anniversary.getUTCFullYear() + years);
+  if (anniversary.getUTCMonth() !== month || anniversary.getUTCDate() !== day) {
+    anniversary.setUTCMonth(month + 1, 0);
+  }
+  return anniversary.getTime();
+}
+
+function oldSchoolEligible(reviewTime: number, meta: GameMetadata) {
+  const release = releaseMetadata(meta);
+  if (release.timestamp !== undefined) return reviewTime >= yearAnniversary(release.timestamp, 20);
+  if (!release.day) return false;
+  // For a date only release, wait until the day after its twentieth anniversary
+  // so an unknown release time cannot make the award early.
+  return reviewTime >= yearAnniversary(release.day.getTime(), 20) + 24 * 60 * 60 * 1000;
+}
+
+function recentReleaseEligibility(reviewTime: number, meta: GameMetadata) {
+  const release = releaseMetadata(meta);
+  if (release.timestamp !== undefined) {
+    const elapsed = reviewTime - release.timestamp;
+    return { early: elapsed >= 0 && elapsed <= 24 * 60 * 60 * 1000,
+      fresh: elapsed >= 0 && elapsed <= 7 * 24 * 60 * 60 * 1000 };
+  }
+  if (!release.day) return { early: false, fresh: false };
+  const dayStart = release.day.getTime();
+  // Date only records cannot establish an exact 24 hour window. For the
+  // seven day award, require the review to be after release day and no later
+  // than seven days after the earliest possible release time.
+  return { early: false,
+    fresh: reviewTime >= dayStart + 24 * 60 * 60 * 1000 &&
+      reviewTime < dayStart + 7 * 24 * 60 * 60 * 1000 };
+}
+
+function metadataIds(details: { id?: number; name: string }[] | undefined, names: readonly (string | undefined)[], prefix: string) {
+  const rows: { id?: number; name: string }[] = details?.length ? details : names.filter((name): name is string => Boolean(name?.trim()))
+    .map(name => ({ name: name!.trim() }));
+  return [...new Set(rows.flatMap(row => {
+    const name = canonicalDimension(row.name);
+    if (Number.isSafeInteger(row.id)) return [`${prefix}:igdb:${row.id}`];
+    return name ? [`${prefix}:name:${name}`] : [];
+  }))];
+}
+
+function metadataDimensions(meta: GameMetadata) {
+  const genreRows: { id?: number; name: string }[] = meta.genreDetails?.length ? meta.genreDetails : (meta.genres || []).map(name => ({ name }));
+  const platformRows: { id?: number; name: string }[] = meta.platformDetails?.length ? meta.platformDetails : (meta.platforms || []).map(name => ({ name }));
+  // Retain the platform IDs established by the earlier evaluator. Names are
+  // normalized for compatible older records that lack IDs.
+  const genres = [...new Set(genreRows.map(row => canonicalDimension(row.name)).filter(Boolean))];
+  const platforms = [...new Set(platformRows.map(row => Number.isSafeInteger(row.id)
+    ? String(row.id) : canonicalDimension(row.name)).filter(Boolean))];
+  const release = releaseMetadata(meta);
+  const releaseDate = release.day?.toISOString().slice(0, 10);
+  return {
+    genres,
+    platforms,
+    decades: release.year ? [Math.floor(release.year / 10)] : [],
+    releaseYears: release.year ? [release.year] : [],
+    releaseDates: releaseDate ? [releaseDate] : [],
+  };
+}
+
+function metadataAchievementSignals(review: SavedReview, meta: GameMetadata, birthYear?: number, retroactive = false): AchievementActivitySignal[] {
+  const gameId = review.gameId || review.id;
+  const reviewTime = Number.isFinite(review.saved) ? review.saved : undefined;
+  if (!gameId || reviewTime === undefined) return [];
+  const occurredAt = reviewTime;
+  const groupId = retroactive ? 'retroactive:migration:v3' : `game-metadata:${encodeURIComponent(gameId)}`;
+  const signals: AchievementActivitySignal[] = [];
+  const add = (id: string, options: Partial<AchievementActivitySignal>) => signals.push({
+    id, occurredAt, retroactive, groupId, details: { gameId, source: 'game-metadata' }, ...options,
+  });
+  const indie = meta.indieClassification === 'indie' ||
+    (meta.genreDetails || []).some(row => canonicalDimension(row.name) === 'indie') ||
+    (meta.genres || []).some(value => canonicalDimension(value) === 'indie');
+  if (indie) add(`indie-game:${encodeURIComponent(gameId)}`, { progress: { 'achievement-12': 1 } });
+  if (oldSchoolEligible(reviewTime, meta))
+    add(`old-school-game:${encodeURIComponent(gameId)}`, { progress: { 'achievement-13': 1 } });
+  const recent = recentReleaseEligibility(reviewTime, meta);
+  if (recent.early) add(`early-release:${encodeURIComponent(gameId)}`, { unlock: ['achievement-20'] });
+  if (recent.fresh) add(`fresh-release:${encodeURIComponent(gameId)}`, { unlock: ['achievement-38'] });
+  const year = releaseMetadata(meta).year;
+  if (year && Number.isInteger(birthYear) && year < birthYear!)
+    add(`before-my-time:${encodeURIComponent(gameId)}`, { unlock: ['achievement-37'], details: { gameId, releasedYear: year, birthYear } });
+  const groups: Array<{ type: 'franchise' | 'developer'; identity: string }> = [
+    ...metadataIds(meta.franchiseDetails, [], 'franchise').map(identity => ({ type: 'franchise' as const, identity })),
+    ...metadataIds(meta.developerDetails, meta.developers || [], 'developer').map(identity => ({ type: 'developer' as const, identity })),
+  ];
+  for (const { type, identity } of groups) add(`metadata-group:${type}:${encodeURIComponent(identity)}:${encodeURIComponent(gameId)}`, {
+    metadataGroup: { type, identity, gameId },
+  });
+  return signals;
 }
 
 function shiftCalendarDate(start: number, unit: 'months' | 'years', amount: number) {
@@ -252,31 +359,11 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
     const id = review.gameId || review.id;
     if (!id) continue;
     const meta = metas.get(id) || {};
-    const year = dateYear(meta.released);
     const written = textOfReview(review);
     const progress: Record<string, number> = { 'achievement-1': 1 };
-    const genres = [...new Set((meta.genres || []).map(canonicalDimension).filter(Boolean))];
-    const platforms = [...new Set((meta.platformDetails?.map(row => row.id != null ? String(row.id) : row.name) || meta.platforms || []).map(canonicalDimension).filter(Boolean))];
-    const decade = year ? Math.floor(year / 10) : undefined;
-    const releaseYear = year;
+    const dimensions = metadataDimensions(meta);
     if (written) progress['achievement-2'] = 1;
-    const reviewTime = Number.isFinite(review.saved) ? review.saved : undefined;
-    const release = releaseDay(meta.released);
-    if (reviewTime !== undefined && release && elapsedCalendarTimeAtLeast(reviewTime, release.getTime(), 'years', 20))
-      progress['achievement-13'] = 1;
     const unlock = reviewConditionUnlocks(review);
-    if (birthYear !== undefined && year !== undefined && year < birthYear) unlock.push('achievement-37');
-    const franchises = new Map<string, number>();
-    const developers = new Map<string, number>();
-    for (const item of after) {
-      const itemMeta = metas.get(item.gameId || item.id);
-      for (const franchise of new Set((itemMeta?.franchises || []).map(value => value.trim().toLowerCase()).filter(Boolean)))
-        franchises.set(franchise, (franchises.get(franchise) || 0) + 1);
-      for (const developer of new Set((itemMeta?.developers || []).filter((value): value is string => Boolean(value)).map(value => value.trim().toLowerCase()).filter(Boolean)))
-        developers.set(developer, (developers.get(developer) || 0) + 1);
-    }
-    if ([...franchises.values()].some(count => count >= 5)) unlock.push('achievement-42');
-    if ([...developers.values()].some(count => count >= 10)) unlock.push('achievement-43');
     const scores = after.flatMap(item => {
       const value = typeof item.finalScore === 'number' ? item.finalScore :
         typeof item.calculatedScore === 'number' ? item.calculatedScore :
@@ -288,11 +375,12 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
     addSignal(signals, eventId('review', id), review.saved || Date.now(), {
       progress,
       unlock: [...new Set(unlock)],
-      uniqueDimensions: { genres, platforms, decades: decade === undefined ? [] : [decade], releaseYears: releaseYear === undefined ? [] : [releaseYear] },
+      uniqueDimensions: dimensions,
       baseRewards: 50,
       groupId: eventId('review-activity', id),
       details: { gameId: id, publishedLocalDate: review.publishedLocalDate, publishedTimeZone: review.publishedTimeZone },
     });
+    signals.push(...metadataAchievementSignals(review, meta, birthYear));
   }
   for (const updated of after) {
     const id = updated.gameId || updated.id;
@@ -333,28 +421,30 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
   return signals;
 }
 
-function buildReviewMetadataSignals(prefs: AchievementPreferences) {
+function buildReviewMetadataSignals(beforeRaw: string | null | undefined, afterRaw: string | null | undefined, prefs: AchievementPreferences) {
   const reviews = latestUniqueReviews(values<SavedReview>(prefs['playprint.reviews.v1']));
-  const metas = metaById(prefs);
+  const before = metaById({ 'playprint.igdbCatalog': beforeRaw });
+  const after = metaById({ 'playprint.igdbCatalog': afterRaw });
+  const changedIds = new Set([...new Set([...before.keys(), ...after.keys()])]
+    .filter(id => JSON.stringify(before.get(id) || {}) !== JSON.stringify(after.get(id) || {})));
+  const metas = after;
   const birthYear = Number(prefs['playprint.birthYear']);
   const validBirthYear = Number.isInteger(birthYear) && birthYear >= 1900 && birthYear <= new Date().getFullYear();
-  return reviews.flatMap(review => {
+  return reviews.filter(review => changedIds.has(review.gameId || review.id)).flatMap(review => {
     const gameId = review.gameId || review.id;
     if (!gameId) return [];
     const meta = metas.get(gameId) || {};
-    const genres = [...new Set((meta.genres || []).map(canonicalDimension).filter(Boolean))].sort();
-    const platforms = [...new Set((meta.platformDetails?.map(row => row.id != null ? String(row.id) : row.name) || meta.platforms || []).map(canonicalDimension).filter(Boolean))].sort();
-    const year = dateYear(meta.released);
-    const uniqueDimensions = { genres, platforms, decades: year ? [Math.floor(year / 10)] : [], releaseYears: year ? [year] : [] };
-    const unlock = validBirthYear && year !== undefined && year < birthYear ? ['achievement-37'] : [];
-    if (!genres.length && !platforms.length && !year && !unlock.length) return [];
-    return [{
-      id: `review-metadata:${gameId}:${stableHash(JSON.stringify(uniqueDimensions))}`,
+    const uniqueDimensions = metadataDimensions(meta);
+    const hasDimensions = Object.values(uniqueDimensions).some(values => values.length);
+    const dimensionsSignal: AchievementActivitySignal[] = hasDimensions ? [{
+      id: `review-metadata:${encodeURIComponent(gameId)}:${stableHash(JSON.stringify(uniqueDimensions))}`,
       occurredAt: Number.isFinite(review.saved) ? review.saved : Date.now(),
+      retroactive: true,
+      groupId: 'retroactive:migration:v3',
       uniqueDimensions,
-      ...(unlock.length ? { unlock } : {}),
       details: { gameId, source: 'metadata-refresh' },
-    } satisfies AchievementActivitySignal];
+    }] : [];
+    return [...dimensionsSignal, ...metadataAchievementSignals(review, meta, validBirthYear ? birthYear : undefined, true)];
   });
 }
 
@@ -568,7 +658,7 @@ export function achievementSignalsForPreferenceChange(
     case 'playprint.favorites': return buildFavoriteSignals(afterRaw);
     case 'playprint.profile64': return buildProfileSignals(beforeRaw, afterRaw);
     case 'playprint.birthYear': return buildBirthYearSignals(preferences);
-    case 'playprint.igdbCatalog': return buildReviewMetadataSignals(preferences);
+    case 'playprint.igdbCatalog': return buildReviewMetadataSignals(beforeRaw, afterRaw, preferences);
     default: return [];
   }
 }

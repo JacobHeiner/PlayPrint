@@ -162,16 +162,36 @@ function mapGame(row) {
     const developers = Array.isArray(row.involved_companies)
         ? row.involved_companies.filter(item => item?.developer === true).map(item => item.company || {})
         : [];
+    const franchises = [
+        ...(Array.isArray(row.franchises) ? row.franchises : []),
+        ...(row.franchise ? [row.franchise] : []),
+    ].filter(item => typeof item?.name === 'string' && item.name.trim());
+    const genreDetails = Array.isArray(row.genres) ? row.genres.flatMap(item => typeof item?.name === 'string' && item.name.trim()
+        ? [Number.isSafeInteger(item.id) ? { id: item.id, name: item.name.trim() } : { name: item.name.trim() }]
+        : []) : [];
+    const developerDetails = developers.flatMap(item => typeof item?.name === 'string' && item.name.trim()
+        ? [Number.isSafeInteger(item.id) ? { id: item.id, name: item.name.trim() } : { name: item.name.trim() }]
+        : []);
+    const franchiseDetails = franchises.flatMap(item => typeof item?.name === 'string' && item.name.trim()
+        ? [Number.isSafeInteger(item.id) ? { id: item.id, name: item.name.trim() } : { name: item.name.trim() }]
+        : []);
+    const releaseDate = typeof row.first_release_date === 'number' && Number.isFinite(date.getTime())
+        ? date.toISOString().slice(0, 10) : '';
     return {
         id,
         name: validTitle(row.name, id) ? row.name : id,
         cover,
         meta: {
             image: cover,
-            released: typeof row.first_release_date === 'number' && Number.isFinite(date.getTime())
-                ? date.toISOString().slice(0, 10) : '',
+            released: releaseDate,
+            ...(releaseDate ? { releaseDatePrecision: 'date' } : {}),
+            metadataSchemaVersion: 2,
+            ...(genreDetails.some(item => item.name.trim().toLocaleLowerCase('en-US') === 'indie')
+                ? { indieClassification: 'indie' } : {}),
             developers: names(developers),
+            developerDetails,
             genres: names(row.genres),
+            genreDetails,
             themes: names(row.themes),
             gameModes: names(row.game_modes),
             perspectives: names(row.player_perspectives),
@@ -180,6 +200,7 @@ function mapGame(row) {
                 ...(Array.isArray(row.collections) ? row.collections : []),
                 ...[row.franchise, row.collection].filter(item => item != null),
             ]),
+            franchiseDetails,
             platforms: names(row.platforms),
             ...(Array.isArray(row.platforms) && row.platforms.some(platform => Number.isSafeInteger(platform?.id))
                 ? { platformDetails: row.platforms.flatMap(platform => {
@@ -279,7 +300,7 @@ export function recoverGameMetadata(id, fallback = id, needPopularity = false) {
                     : { id, name: fallback, exactOnly: true };
                 const merged = mergeGameMetadata(base, recovered);
                 if (current ? JSON.stringify(current) !== JSON.stringify(merged) : validTitle(merged.name, id) ||
-                    coverUrl(merged.cover) || Object.values(merged.meta || {}).some(value => Array.isArray(value) ? value.length > 0 : Boolean(value))) {
+                    coverUrl(merged.cover) || Object.entries(merged.meta || {}).some(([key, value]) => key !== 'metadataSchemaVersion' && (Array.isArray(value) ? value.length > 0 : Boolean(value)))) {
                     pp660Register(merged);
                     pp660Save();
                 }

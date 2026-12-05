@@ -29,6 +29,12 @@ export function mergeGameMetadata(current: Game, incoming: Game): Game {
   for (const [key, value] of Object.entries(incoming.meta || {})) {
     if (!populated(current.meta?.[key]) && populated(value)) meta[key] = value;
   }
+  if (incoming.meta?.metadataSchemaVersion || current.meta?.metadataSchemaVersion) {
+    meta.metadataSchemaVersion = Math.max(
+      incoming.meta?.metadataSchemaVersion || 0,
+      current.meta?.metadataSchemaVersion || 0,
+    );
+  }
   const image = coverUrl(current.meta?.image) || coverUrl(current.cover) ||
     coverUrl(incoming.meta?.image) || coverUrl(incoming.cover);
   if (image) meta.image = image;
