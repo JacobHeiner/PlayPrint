@@ -1,6 +1,6 @@
-/** Explicit switch for the public achievement launch. Keep true in later releases once V7 is activated. */
+/** Public achievement access switch. Keep enabled through the V6.12 prelaunch and V7 release. */
 export const achievementReleaseConfiguration = {
-    officialReleaseEnabled: false,
+    officialReleaseEnabled: true,
     /**
      * Creator-controlled client configuration. When closing an award, set
      * enabled=false and cutoffAt to the UTC epoch-millisecond cutoff. Accounts
@@ -26,8 +26,7 @@ export function isAchievementDevelopmentPreview(location) {
         return false;
     const params = new URLSearchParams(current.search);
     const local = current.hostname === 'localhost' || current.hostname === '127.0.0.1';
-    const previewQuery = !achievementReleaseConfiguration.officialReleaseEnabled &&
-        params.get('devPreview') === 'achievement-celebration';
+    const previewQuery = params.get('devPreview') === 'achievement-celebration';
     return local || previewQuery;
 }
 export function isAchievementExperienceEnabled(location, officialReleaseEnabled = achievementReleaseConfiguration.officialReleaseEnabled) {

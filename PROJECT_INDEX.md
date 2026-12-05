@@ -1,11 +1,16 @@
 # PlayPrint project index
 
-## Current release: V6.11.62 Reliable Social Achievement Progress
+## Current release: V6.12.0 Achievement System Preview
+
+- The existing achievement system is available to all users for public prelaunch testing. V7.0.0 remains reserved for the official release. Achievement ownership, XP, collections, celebrations, privacy checks, and the existing synchronization and reward ledger remain in use.
+- Both legacy awards, Before It Was Cool and The Founding Few, remain independently enabled with their manual availability controls and zero XP rewards. The development celebration tester remains available through its existing `?devPreview=achievement-celebration` access mechanism and does not write ownership, XP, or persistent celebration records.
+- The once-per-version welcome popup introduces the prelaunch preview. Earned progression is retained for the later V7 release; no bulk production data changes are part of activation.
+- Phase 6.2.7 activation and validation results are recorded in `docs/PHASE_6_2_7_PUBLIC_PRELAUNCH.md`.
 
 - Reaction/comment intent is persisted to a bounded sender-account queue before the original social write. A successful interaction triggers delivery; reconnect/account initialization safely retries. The original social write remains independent of inbox permission. The sender checks that the matching interaction still exists, while recipient achievement ownership and XP continue through the existing deterministic transaction and ledger.
 - Recipient inboxes use the separate `/apps/playprint/socialAchievementInboxes/{uid}/events/{eventId}` path, outside the recursive `/users/{uid}` rule. Phase 6.2.6B synchronized the exact emulator-tested proposal into `firestore.rules`. The creator reports manually publishing the revised rules on 2026-12-05. Emulator coverage verifies the repository rules, but production permissions were not independently authenticated or queried; two-account production testing remains open.
 - On account resume, recipient sync reads at most 200 evidence events, groups them by post, processes a maximum of five posts, then checks current bounded reaction/comment snapshots for achievements 32, 34, 35, and 36. It never combines events from different posts or historical inbox rows into simultaneous thresholds. Relationship and friend-review achievements retain their existing triggers.
-- Phase 6.2.6A and 6.2.6B results, limits, emulator coverage, reported publication, and creator actions are recorded in `docs/PHASE_6_2_6B_FINAL_VERIFICATION.md`, `docs/PHASE_6_2_6_RECOVERY.md`, and `docs/PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md`. Ordinary and public achievement interfaces and celebrations remain behind the existing V7 release gate.
+- Phase 6.2.6A and 6.2.6B results, limits, emulator coverage, reported publication, and creator actions are recorded in `docs/PHASE_6_2_6B_FINAL_VERIFICATION.md`, `docs/PHASE_6_2_6_RECOVERY.md`, and `docs/PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md`. Repository rules are synchronized with the published proposal; only Emulator behavior was independently verified.
 
 ## Previous release: V6.11.61 Automatic Social Achievement Progress
 

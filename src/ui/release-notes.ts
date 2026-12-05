@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.0', 'Achievement System Preview', [
+    'Explore all achievements, player levels, XP, and collectible medals during public prelaunch testing.',
+  ]],
   ['6.11.62', 'Reliable Social Achievement Progress', [
     'Keep new reactions and comments connected to social progress when a connection drops or you return later.',
     'Unlock post interaction milestones from the current reactions and commenters on that post.',
@@ -837,6 +840,17 @@ export const pp635log: [string, string, string[]][] = [
   ['6.0', 'Profile expansion', ['Profile navigation and game library']],
   ['5.x', 'Review foundation', ['Weighted scoring, categories and bonus points']],
 ];
+
+export const pp635welcome: Record<string, { title: string; message: string[] }> = {
+  '6.12.0': {
+    title: 'Achievement System Preview',
+    message: [
+      'Achievements, player levels, XP and collectible medals are now available for prelaunch testing!',
+      "We're preparing for the official PlayPrint V7 release. During this testing period, some achievement behavior may receive adjustments and improvements.",
+      'Please report any unexpected behavior through the feedback feature.',
+    ],
+  },
+};
 
 export function attachReleaseNotes() {
   root.addEventListener('click', (e) => {

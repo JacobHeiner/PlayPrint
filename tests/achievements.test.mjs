@@ -102,23 +102,35 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 57).retroactiveSupport, 'unsupported');
 });
 
-test('achievement release gate hides ordinary users while retaining the explicit preview and persistent official switch', () => {
-  assert.equal(isAchievementExperienceEnabled({ hostname: 'jacobheiner.github.io', search: '' }), false);
+test('achievement preview is publicly active while the development tester remains available', () => {
+  assert.equal(achievementReleaseConfiguration.officialReleaseEnabled, true);
+  assert.equal(isAchievementExperienceEnabled({ hostname: 'jacobheiner.github.io', search: '' }), true);
   assert.equal(isAchievementExperienceEnabled({ hostname: 'localhost', search: '' }), true);
   assert.equal(isAchievementExperienceEnabled({ hostname: 'jacobheiner.github.io', search: '?devPreview=achievement-celebration' }), true);
   assert.equal(isAchievementExperienceEnabled({ hostname: 'jacobheiner.github.io', search: '' }, true), true);
-  const previous = achievementReleaseConfiguration.officialReleaseEnabled;
-  achievementReleaseConfiguration.officialReleaseEnabled = true;
-  assert.equal(isAchievementDevelopmentPreview({ hostname: 'jacobheiner.github.io', search: '?devPreview=achievement-celebration' }), false);
+  assert.equal(isAchievementDevelopmentPreview({ hostname: 'jacobheiner.github.io', search: '?devPreview=achievement-celebration' }), true);
   assert.equal(isAchievementDevelopmentPreview({ hostname: 'localhost', search: '' }), true);
-  achievementReleaseConfiguration.officialReleaseEnabled = previous;
+  assert.deepEqual(achievementReleaseConfiguration.legacyAwards, {
+    'achievement-63': { enabled: true, cutoffAt: null },
+    'achievement-64': { enabled: true, cutoffAt: null },
+  });
   const profile = readFileSync(resolve(repo, 'src/ui/profile.ts'), 'utf8');
   const publicProfile = readFileSync(resolve(repo, 'src/ui/public-profile.ts'), 'utf8');
   const celebration = readFileSync(resolve(repo, 'src/ui/achievement-celebration.ts'), 'utf8');
+  const release = readFileSync(resolve(repo, 'src/ui/release-notes.ts'), 'utf8');
+  const shell = readFileSync(resolve(repo, 'src/ui/shell.ts'), 'utf8');
   assert.match(profile, /isAchievementExperienceEnabled\(\).*Achievements/s);
+  assert.match(profile, /achievementCelebrationTesterMarkup\(\)/);
   assert.match(publicProfile, /isAchievementExperienceEnabled\(\).*pp689LoadShared/s);
   assert.match(celebration, /achievementReleaseConfiguration\.officialReleaseEnabled\s*\?\s*subscribeAchievementCelebrations/);
   assert.match(celebration, /showRecord\(simulated, true\)/);
+  assert.match(release, /\['6\.12\.0', 'Achievement System Preview'/);
+  assert.match(release, /Achievements, player levels, XP and collectible medals are now available for prelaunch testing!/);
+  assert.match(release, /We're preparing for the official PlayPrint V7 release\. During this testing period, some achievement behavior may receive adjustments and improvements\./);
+  assert.match(release, /Please report any unexpected behavior through the feedback feature\./);
+  assert.match(shell, /readPref\('playprint\.lastWelcome', ''\) === version/);
+  assert.match(shell, /writePref\('playprint\.lastWelcome', version\)/);
+  assert.match(shell, /welcome\.message\.map/);
 });
 
 test('migration cannot run until the active account remote preferences have been restored', () => {

@@ -14,7 +14,7 @@ import { esc, root, v61dialog } from './dom.js';
 import { attachExploreHandlers, explorePage, mountExplorePage } from './explore.js';
 import { ico, ppMissingKeys } from './icons.js';
 import { profilePage } from './profile.js';
-import { pp635log } from './release-notes.js';
+import { pp635log, pp635welcome } from './release-notes.js';
 import {
   bars,
   bonusPage,
@@ -587,18 +587,17 @@ export async function ppDrawBrand(
 function ppWelcome() {
   if (session.guest || settingsState.onboarding) return;
   let version = pp635log[0][0];
+  let welcome = pp635welcome[version];
   if (
     readPref('playprint.lastWelcome', '') === version ||
     document.querySelector<HTMLDialogElement>('dialog.ppWelcome')
   )
     return;
-  let dlg = v61dialog(
-    '<div class="ppWelcomeLogo"></div><h3>Welcome back!</h3><p>What’s new in V' +
-      esc(version) +
-      '</p><ul>' +
-      pp635log[0][2].map((t) => '<li>' + esc(t) + '</li>').join('') +
-      '</ul><button data-ok>Awesome!</button>',
-  );
+  let message = welcome
+    ? '<h3>' + esc(welcome.title) + '</h3>' + welcome.message.map((text) => '<p>' + esc(text) + '</p>').join('')
+    : '<h3>Welcome back!</h3><p>What’s new in V' + esc(version) + '</p><ul>' +
+      pp635log[0][2].map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+  let dlg = v61dialog('<div class="ppWelcomeLogo"></div>' + message + '<button data-ok>Awesome!</button>');
   dlg.classList.add('ppWelcome', 'ppPopup', 'v624tip');
   dlg.querySelector<HTMLElement>('.ppWelcomeLogo')!.append(ppBrand()!);
   let seen = () => writePref('playprint.lastWelcome', version);
