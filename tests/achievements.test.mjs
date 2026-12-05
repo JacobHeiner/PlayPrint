@@ -13,8 +13,12 @@ import {
 } from '../app/domain/achievement-engine.js';
 import {
   achievementCelebrationArrivalDelay,
+  achievementCelebrationCollectionDelay,
   achievementCelebrationGridLayout,
   achievementCelebrationGridSpec,
+  achievementIndividualHapticBuildup,
+  achievementIndividualHapticCrackles,
+  achievementIndividualHapticImpact,
 } from '../app/domain/achievement-celebration.js';
 import { tierMetalSequence } from '../app/domain/achievement-metal.js';
 import {
@@ -118,6 +122,27 @@ test('group medal arrivals accelerate smoothly and adapt to batch size', () => {
   assert.ok(achievementCelebrationArrivalDelay(60, 61) <= 4800);
 });
 
+test('medal collection stream accelerates smoothly and stays capped for large groups', () => {
+  for (const count of [2, 6, 9, 15, 20, 30]) {
+    const delays = Array.from({ length: count }, (_, index) => achievementCelebrationCollectionDelay(index, count));
+    const intervals = delays.slice(1).map((delay, index) => delay - delays[index]);
+    assert.equal(delays[0], 0);
+    assert.ok(intervals.every((gap, index) => index === 0 || gap <= intervals[index - 1]));
+  }
+  assert.ok(achievementCelebrationCollectionDelay(5, 6) < achievementCelebrationCollectionDelay(29, 30));
+  assert.ok(achievementCelebrationCollectionDelay(29, 30) <= 1320);
+  assert.equal(achievementCelebrationCollectionDelay(0, 1), 0);
+});
+
+test('individual firework haptics build to a snap and diminish through trailing crackles', () => {
+  const buildup = achievementIndividualHapticBuildup(1420);
+  assert.deepEqual(buildup.map(step => step.pulse), [7, 10, 15, 21]);
+  assert.ok(buildup.every((step, index) => index === 0 || step.at > buildup[index - 1].at));
+  assert.ok(buildup.at(-1).at < 1420);
+  assert.ok(achievementIndividualHapticImpact > buildup.at(-1).pulse);
+  assert.deepEqual([...achievementIndividualHapticCrackles], [15, 34, 11, 45, 7]);
+});
+
 test('tiered medals use the approved adaptive ten-metal sequences', () => {
   const expected = {
     5: ['bronze', 'silver', 'gold', 'obsidian', 'iridescent'],
@@ -143,8 +168,9 @@ test('two-sided medal entrance finishes on a separate static turn layer before d
   assert.match(badgeStyles, /@keyframes ppMedalScaleIn/);
   assert.match(badgeStyles, /\.ppAchievementCelebrationDialog\.ppCelebrationEntranceActive \.ppCelebrationMedalWrap \.ppBadgeEntranceTurn/);
   assert.doesNotMatch(badgeStyles, /ppCelebrationMedalWrap \.ppBadge3d\s*\{\s*animation:\s*ppMedalTurnIn/);
-  assert.match(celebrationSource, /turn\.style\.transform\s*=\s*'rotateY\(1800deg\)'/);
-  assert.match(celebrationSource, /querySelector<HTMLElement>\('\.ppBadgeEntranceTurn'\)/);
+  assert.match(celebrationSource, /ppCelebrationEntranceFinished/);
+  assert.match(celebrationSource, /Keep the filled entrance effect attached/);
+  assert.doesNotMatch(celebrationSource, /dialog\.classList\.remove\('ppCelebrationEntranceActive'\)/);
   assert.match(badgeStyles, /\.ppBadgeStage:focus[^}]*outline: none/);
   assert.match(badgeStyles, /\.ppGroupMedalButton:focus-visible[^}]*outline: 2px solid/);
   assert.match(badgeStyles, /\.ppAchievementGroupedDialog \.ppGroupMedalButton[^}]*margin:\s*0[^}]*padding:\s*0[^}]*border:\s*0/);
@@ -176,7 +202,27 @@ test('grouped celebrations size from the opened grid box and preserve inspectabl
   assert.match(source, /aria-label="Inspect \$\{esc\(label\)\}"/);
   assert.doesNotMatch(source, /ppGroupMedalLabel|ppGroupMedalTile/);
   assert.match(source, /data-celebration-continue disabled/);
-  assert.match(source, /if \(continueButton\) continueButton\.disabled = false/);
+  assert.match(source, /if \(continueButton\) \{\s*continueButton\.disabled = false/);
+  assert.doesNotMatch(source, /data-celebration-reveal/);
+  assert.match(source, /dismissingCelebrations\.has\(dialog\)/);
+  assert.match(source, /acknowledged = await acknowledgeAchievementCelebration/);
+  assert.match(source, /captureFlightMedals\(dialog, grouped\)/);
+  assert.match(source, /if \(dialog\.open\) dialog\.close\(\);\s*void playCollectionFlights/);
+  assert.match(source, /.ppAchievementFlightLayer/);
+  assert.match(source, /pointerEvents = 'none'/);
+  assert.match(source, /achievementCelebrationCollectionDelay\(index, medals\.length\)/);
+});
+
+test('celebration haptics follow animation events, respect reduced motion, and cancel on interruption', () => {
+  const source = readFileSync(resolve('src/ui/achievement-celebration.ts'), 'utf8');
+  assert.match(source, /prefers-reduced-motion: reduce/);
+  assert.match(source, /addEventListener\('animationstart', onStart\)/);
+  assert.match(source, /haptics\?\.impact\(\)/);
+  assert.match(source, /haptics\?\.crackles\(\)/);
+  assert.match(source, /navigator\.vibrate\(0\)/);
+  assert.match(source, /visibilitychange/);
+  assert.match(source, /if \(started && supported\)/);
+  assert.match(source, /if \(index < 6 && typeof navigator\.vibrate === 'function'\)/, 'group haptics keep the prior six-medal pattern');
 });
 
 test('tiered badge artwork and reverse surfaces use the selected matching metal without modifying source art', () => {

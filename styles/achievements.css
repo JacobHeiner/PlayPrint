@@ -395,6 +395,7 @@ html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
 .ppCelebrationError { min-height: 1.2em; margin: 6px 0 0; color: #f08d8d; font-size: 12px; }
 .ppCelebrationConfetti { position: absolute; z-index: 4; top: 31%; left: 50%; width: 0; height: 0; pointer-events: none; }
 .ppCelebrationConfetti i { position: absolute; display: block; width: 7px; height: 11px; border-radius: 2px; background: var(--confetti-color); animation: ppConfettiBurst 900ms cubic-bezier(.1,.7,.3,1) var(--confetti-delay) both; }
+.ppAchievementFlightLayer { position: fixed; inset: 0; z-index: 2147483000; overflow: visible; pointer-events: none !important; user-select: none; -webkit-user-select: none; }
 .ppAchievementGroupedDialog { box-sizing: border-box; width: min(760px, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)); height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px), 780px); max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px), 780px); padding: clamp(10px, 2.5vw, 22px); overflow: hidden; }
 .ppAchievementGroupedCelebration { display: flex; height: 100%; min-height: 0; }
 .ppCelebrationGroupView { display: flex; flex: 1; flex-direction: column; align-items: stretch; min-height: 0; width: 100%; }

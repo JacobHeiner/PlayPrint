@@ -1,5 +1,13 @@
 import { achievementsById, achievementCatalog, type AchievementDefinition } from '../domain/achievement-catalog.js';
-import { achievementCelebrationArrivalDelay, achievementCelebrationGridLayout, achievementCelebrationGridSpec } from '../domain/achievement-celebration.js';
+import {
+  achievementCelebrationArrivalDelay,
+  achievementCelebrationCollectionDelay,
+  achievementCelebrationGridLayout,
+  achievementCelebrationGridSpec,
+  achievementIndividualHapticBuildup,
+  achievementIndividualHapticCrackles,
+  achievementIndividualHapticImpact,
+} from '../domain/achievement-celebration.js';
 import {
   claimAchievementCelebration,
   acknowledgeAchievementCelebration,
@@ -19,6 +27,7 @@ let renewTimer = 0;
 let retryTimers = new Map<string, number>();
 let queued = new Map<string, AchievementCelebrationRecord>();
 let claimBusy = new Set<string>();
+const dismissingCelebrations = new WeakSet<HTMLDialogElement>();
 
 function sessionClaimant() {
   if (claimant) return claimant;
@@ -64,6 +73,68 @@ function confetti(dialog: HTMLDialogElement) {
     timers.push(window.setTimeout(() => piece.remove(), 1400));
   }
   return () => { timers.forEach(window.clearTimeout); host.replaceChildren(); };
+}
+
+function individualCelebrationHaptics(turn: HTMLElement) {
+  const timers = new Set<number>();
+  const supported = typeof navigator.vibrate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let started = false;
+  let snapped = false;
+  let canceled = false;
+  const vibrate = (pattern: number | number[]) => {
+    if (!supported || !started || canceled || !document.contains(turn)) return;
+    try { navigator.vibrate(pattern); } catch { /* optional device haptics */ }
+  };
+  const after = (delay: number, effect: () => void) => {
+    const timer = window.setTimeout(() => { timers.delete(timer); effect(); }, delay);
+    timers.add(timer);
+  };
+  const onStart = (event: AnimationEvent) => {
+    if (event.animationName !== 'ppMedalTurnIn' || started || !supported) return;
+    started = true;
+    const timing = getComputedStyle(turn).animationDuration.split(',')[0].trim();
+    const durationMs = timing.endsWith('ms') ? Number.parseFloat(timing) : Number.parseFloat(timing) * 1000;
+    for (const step of achievementIndividualHapticBuildup(Number.isFinite(durationMs) ? durationMs : 1420)) {
+      after(step.at, () => vibrate(step.pulse));
+    }
+  };
+  const onCancel = () => {
+    timers.forEach(window.clearTimeout);
+    timers.clear();
+    if (started && supported) {
+      try { navigator.vibrate(0); } catch { /* optional device haptics */ }
+    }
+    started = false;
+  };
+  const onVisibilityChange = () => {
+    if (!document.hidden) return;
+    canceled = true;
+    onCancel();
+  };
+  turn.addEventListener('animationstart', onStart);
+  turn.addEventListener('animationcancel', onCancel);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  return {
+    impact() {
+      if (!started || snapped) return;
+      snapped = true;
+      vibrate(achievementIndividualHapticImpact);
+    },
+    crackles() {
+      if (snapped) vibrate([...achievementIndividualHapticCrackles]);
+    },
+    cleanup() {
+      turn.removeEventListener('animationstart', onStart);
+      turn.removeEventListener('animationcancel', onCancel);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      timers.forEach(window.clearTimeout);
+      timers.clear();
+      if (started && supported) {
+        try { navigator.vibrate(0); } catch { /* optional device haptics */ }
+      }
+      started = false;
+    },
+  };
 }
 
 function createCelebrationMarkup(definition: AchievementDefinition, tier: number | undefined, xp: number, preview = false) {
@@ -169,7 +240,112 @@ function destinationButton() {
   return profile && profile.getClientRects().length ? profile : null;
 }
 
+type FlightMedal = { element: HTMLElement; left: number; top: number; width: number; height: number };
+
+function captureFlightMedals(dialog: HTMLDialogElement, grouped: boolean): { layer: HTMLElement; medals: FlightMedal[] } {
+  const layer = document.createElement('div');
+  layer.className = 'ppAchievementFlightLayer';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  const medals: FlightMedal[] = [];
+  const sources = grouped
+    ? [...dialog.querySelectorAll<HTMLElement>('.ppGroupMedalButton')].map(button => button.querySelector<HTMLElement>('.ppAchievementBadge')).filter((node): node is HTMLElement => !!node)
+    : [dialog.querySelector<HTMLElement>('.ppBadgeStage')].filter((node): node is HTMLElement => !!node);
+  for (const source of sources) {
+    const rect = source.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+    const clone = source.cloneNode(true) as HTMLElement;
+    clone.setAttribute('aria-hidden', 'true');
+    clone.inert = true;
+    clone.removeAttribute('tabindex');
+    clone.removeAttribute('aria-label');
+    clone.classList.remove('ppBadgeDragging', 'ppBadgeSettling', 'ppGroupMedalButton', 'ppGroupMedalArrived');
+    clone.removeAttribute('data-group-inspect');
+    if (!grouped) {
+      const turn = clone.querySelector<HTMLElement>('.ppBadgeEntranceTurn');
+      const liveTurn = source.closest('.ppBadgeStage')?.querySelector<HTMLElement>('.ppBadgeEntranceTurn');
+      if (turn && liveTurn) turn.style.transform = getComputedStyle(liveTurn).transform;
+      clone.style.height = `${rect.height}px`;
+      clone.style.width = `${rect.width}px`;
+      clone.style.minHeight = '0';
+      clone.style.margin = '0';
+      clone.style.cursor = 'default';
+    } else {
+      clone.style.width = `${rect.width}px`;
+      clone.style.height = `${rect.height}px`;
+    }
+    clone.style.position = 'absolute';
+    clone.style.left = `${rect.left}px`;
+    clone.style.top = `${rect.top}px`;
+    clone.style.margin = '0';
+    clone.style.transformOrigin = 'center center';
+    clone.style.pointerEvents = 'none';
+    layer.append(clone);
+    medals.push({ element: clone, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+  }
+  document.body.append(layer);
+  return { layer, medals };
+}
+
+function bounceDestination(target: HTMLElement | null) {
+  if (!target?.isConnected || !target.getClientRects().length) return;
+  target.classList.remove('ppCelebrationDestinationBounce');
+  void target.offsetWidth;
+  target.classList.add('ppCelebrationDestinationBounce');
+  window.setTimeout(() => target.classList.remove('ppCelebrationDestinationBounce'), 600);
+}
+
+async function playCollectionFlights(
+  layer: HTMLElement,
+  medals: FlightMedal[],
+  target: HTMLElement | null,
+  grouped: boolean,
+  reducedMotion: boolean,
+) {
+  const targetRect = target?.isConnected ? target.getBoundingClientRect() : null;
+  const dx = targetRect ? targetRect.left + targetRect.width / 2 : 0;
+  const dy = targetRect ? targetRect.top + targetRect.height / 2 : 0;
+  const animations: Animation[] = [];
+  let cancelledByViewportChange = false;
+  const cancelForViewport = () => {
+    cancelledByViewportChange = true;
+    animations.forEach(animation => animation.cancel());
+  };
+  window.addEventListener('resize', cancelForViewport, { once: true });
+  window.addEventListener('scroll', cancelForViewport, { once: true, capture: true });
+  window.visualViewport?.addEventListener('resize', cancelForViewport, { once: true });
+  try {
+    if (typeof medals[0]?.element.animate === 'function') {
+      const flights = medals.map((medal, index) => {
+        const distanceX = targetRect ? dx - (medal.left + medal.width / 2) : 0;
+        const distanceY = targetRect ? dy - (medal.top + medal.height / 2) : 0;
+        const delay = reducedMotion ? 0 : grouped ? 140 + achievementCelebrationCollectionDelay(index, medals.length) : 150;
+        const duration = reducedMotion ? 130 : grouped ? Math.max(430, 760 - Math.max(0, medals.length - 6) * 11) : 690;
+        const animation = medal.element.animate([
+          { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
+          ...(reducedMotion ? [] : [{ transform: `translate3d(${distanceX * .48}px,${distanceY * .48}px,0) scale(.58)`, opacity: .82 }]),
+          { transform: `translate3d(${distanceX}px,${distanceY}px,0) scale(${targetRect && !reducedMotion ? .09 : .82})`, opacity: 0 },
+        ], { duration, delay, easing: 'cubic-bezier(.2,.68,.22,1)', fill: 'forwards' });
+        animations.push(animation);
+        return animation.finished.catch(() => undefined);
+      });
+      await Promise.all(flights);
+    } else {
+      await new Promise(resolve => window.setTimeout(resolve, reducedMotion ? 140 : grouped ? 1500 : 850));
+    }
+  } finally {
+    window.removeEventListener('resize', cancelForViewport);
+    window.removeEventListener('scroll', cancelForViewport, true);
+    window.visualViewport?.removeEventListener('resize', cancelForViewport);
+    animations.forEach(animation => animation.cancel());
+    layer.remove();
+  }
+  if (!cancelledByViewportChange) bounceDestination(target);
+}
+
 async function continueCelebration(dialog: HTMLDialogElement, record: AchievementCelebrationRecord, preview: boolean) {
+  if (dismissingCelebrations.has(dialog) || !dialog.open) return;
+  dismissingCelebrations.add(dialog);
   const button = dialog.querySelector<HTMLButtonElement>('[data-celebration-continue]');
   const error = dialog.querySelector<HTMLElement>('.ppCelebrationError');
   if (button) button.disabled = true;
@@ -180,6 +356,7 @@ async function continueCelebration(dialog: HTMLDialogElement, record: Achievemen
     acknowledged = false;
   }
   if (!acknowledged) {
+    dismissingCelebrations.delete(dialog);
     if (button) button.disabled = false;
     if (error) error.textContent = 'Could not save this celebration yet. Please try Continue again when connected.';
     return;
@@ -189,62 +366,12 @@ async function continueCelebration(dialog: HTMLDialogElement, record: Achievemen
   retryTimers.delete(record.id);
   window.clearInterval(renewTimer);
   const grouped = record.unlocks.length > 1 || record.retroactive === true;
-  if (grouped) {
-    const medals = [...dialog.querySelectorAll<HTMLElement>('.ppGroupMedalButton')];
-    const target = destinationButton();
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    dialog.classList.add('ppCelebrationLeaving');
-    if (target && medals.length && !reduced) {
-      const destination = target.getBoundingClientRect();
-      const flights = medals.map((medal, index) => {
-        const source = medal.getBoundingClientRect();
-        const dx = destination.left + destination.width / 2 - (source.left + source.width / 2);
-        const dy = destination.top + destination.height / 2 - (source.top + source.height / 2);
-        const animation = medal.animate([
-          { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
-          { transform: `translate3d(${dx}px,${dy}px,0) scale(.08)`, opacity: .05 },
-        ], { duration: 500, delay: Math.min(index * 22, 400), easing: 'cubic-bezier(.2,.72,.25,1)', fill: 'forwards' });
-        return animation.finished.catch(() => undefined);
-      });
-      await Promise.all(flights);
-    } else if (!reduced) {
-      await new Promise(resolve => window.setTimeout(resolve, 480));
-    }
-    if (target) {
-      target.classList.remove('ppCelebrationDestinationBounce');
-      void target.offsetWidth;
-      target.classList.add('ppCelebrationDestinationBounce');
-      window.setTimeout(() => target.classList.remove('ppCelebrationDestinationBounce'), 600);
-    }
-    if (dialog.open) dialog.close();
-    if (activeDialog === dialog) { activeDialog = null; activeRecord = null; }
-    window.setTimeout(tryPlayNext, 0);
-    return;
-  }
-  const medal = dialog.querySelector<HTMLElement>('.ppCelebrationMedalWrap');
   const target = destinationButton();
-  if (medal && target && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const from = medal.getBoundingClientRect();
-    const to = target.getBoundingClientRect();
-    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    dialog.classList.add('ppCelebrationLeaving');
-    const flight = medal.animate([
-      { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
-      { transform: `translate3d(${dx}px,${dy}px,0) scale(.08)`, opacity: .1 },
-    ], { duration: 650, easing: 'cubic-bezier(.2,.72,.25,1)', fill: 'forwards' });
-    await flight.finished.catch(() => undefined);
-    target.classList.remove('ppCelebrationDestinationBounce');
-    void target.offsetWidth;
-    target.classList.add('ppCelebrationDestinationBounce');
-    window.setTimeout(() => target.classList.remove('ppCelebrationDestinationBounce'), 600);
-  }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const captured = captureFlightMedals(dialog, grouped);
   if (dialog.open) dialog.close();
-  if (activeDialog === dialog) {
-    activeDialog = null;
-    activeRecord = null;
-  }
-  window.setTimeout(tryPlayNext, 0);
+  void playCollectionFlights(captured.layer, captured.medals, target, grouped, reduced)
+    .finally(() => window.setTimeout(tryPlayNext, 0));
 }
 
 async function showRecord(record: AchievementCelebrationRecord, preview = false) {
@@ -261,6 +388,8 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
   if (reduced) dialog.classList.add('ppCelebrationReducedMotion');
   if (grouped) dialog.classList.add('ppAchievementGroupedDialog');
   else if (!reduced) dialog.classList.add('ppCelebrationEntranceActive');
+  const individualContinue = !grouped ? dialog.querySelector<HTMLButtonElement>('[data-celebration-continue]') : null;
+  if (individualContinue && !reduced) individualContinue.disabled = true;
   dialog.addEventListener('cancel', event => event.preventDefault());
   dialog.addEventListener('click', event => {
     if (event.target === dialog) event.preventDefault();
@@ -277,18 +406,29 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
   let clearConfetti = () => {};
   let confettiTimer = 0;
   let entranceTimer = 0;
+  const entranceTurn = !grouped ? dialog.querySelector<HTMLElement>('.ppBadgeEntranceTurn') : null;
+  const haptics = entranceTurn ? individualCelebrationHaptics(entranceTurn) : null;
   const animations = new Set<Animation>();
   if (grouped) void animateGroupedMedals(dialog, animations, () => { clearConfetti = confetti(dialog); });
   else {
-    confettiTimer = window.setTimeout(() => { clearConfetti = confetti(dialog); }, reduced ? 80 : 1480);
-    if (!reduced) {
-      const finishEntrance = () => {
-        const turn = dialog.querySelector<HTMLElement>('.ppBadgeEntranceTurn');
-        if (!turn || !dialog.classList.contains('ppCelebrationEntranceActive')) return;
-        turn.style.transform = 'rotateY(1800deg)';
-        dialog.classList.remove('ppCelebrationEntranceActive');
-      };
-      dialog.querySelector<HTMLElement>('.ppBadgeEntranceTurn')?.addEventListener('animationend', event => {
+    const finishEntrance = () => {
+      if (!entranceTurn || dialog.classList.contains('ppCelebrationEntranceFinished')) return;
+      // Keep the filled entrance effect attached: dropping a large unwrapped angle here
+      // lets browsers normalize it to zero and can visibly spin the medal a second time.
+      dialog.classList.add('ppCelebrationEntranceFinished');
+      if (individualContinue) individualContinue.disabled = false;
+      haptics?.impact();
+      confettiTimer = window.setTimeout(() => {
+        clearConfetti = confetti(dialog);
+        haptics?.crackles();
+      }, 60);
+    };
+    if (reduced) {
+      dialog.classList.add('ppCelebrationEntranceFinished');
+      if (individualContinue) individualContinue.disabled = false;
+      confettiTimer = window.setTimeout(() => { clearConfetti = confetti(dialog); }, 80);
+    } else {
+      entranceTurn?.addEventListener('animationend', event => {
         if ((event as AnimationEvent).animationName === 'ppMedalTurnIn') finishEntrance();
       }, { once: true });
       entranceTimer = window.setTimeout(finishEntrance, 1500);
@@ -299,6 +439,7 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
     window.clearTimeout(entranceTimer);
     clearConfetti();
     cleanupGridLayout();
+    haptics?.cleanup();
     window.clearInterval(renewTimer);
     animations.forEach(animation => animation.cancel());
     if (activeDialog === dialog) { activeDialog = null; activeRecord = null; }
@@ -342,12 +483,10 @@ async function animateGroupedMedals(dialog: HTMLDialogElement, activeAnimations:
   }
   if (!dialog.open) return;
   playFinalConfetti();
-  const reward = dialog.querySelector<HTMLElement>('[data-celebration-reveal]');
-  if (reward) {
-    reward.classList.add('ppGroupRewardRevealed');
-    const continueButton = reward.querySelector<HTMLButtonElement>('[data-celebration-continue]');
-    if (continueButton) continueButton.disabled = false;
-    reward.querySelector<HTMLButtonElement>('[data-celebration-continue]')?.focus({ preventScroll: true });
+  const continueButton = dialog.querySelector<HTMLButtonElement>('[data-celebration-continue]');
+  if (continueButton) {
+    continueButton.disabled = false;
+    continueButton.focus({ preventScroll: true });
   }
 }
 

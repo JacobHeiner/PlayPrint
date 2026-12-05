@@ -1,6 +1,14 @@
 # PlayPrint project index
 
-## Current release: V6.11.50 Achievement Celebration Visual Corrections
+## Current release: V6.11.51 Achievement Celebration Collection Polish
+
+- The individual Y-turn animation stays attached at its completed forward-facing frame instead of transferring its multi-turn rotation to a normalized CSS transform. Dragging continues to rotate the inner badge independently. Continue is unavailable only during the entrance.
+- Individual unlocks use short, increasing device-vibration pulses during the entrance, a stronger snap pulse, then diminishing crackles with the confetti. Reduced motion and unsupported vibration skip the sequence; grouped haptics are unchanged.
+- Group Continue is enabled directly when all arrivals finish. The prior disabled-state regression came from looking up a removed reward marker.
+- After successful acknowledgment, a non-interactive, pointer-transparent layer preserves medal appearances and positions. The modal closes before individual or accelerating grouped collection flights begin, so the app can be used while the flight runs. Preview playback keeps bypassing all reward and acknowledgment writes.
+- The approved grouped grid sizing, spacing, layout, metals, artwork, records, rewards, level formula, and Firebase behavior are unchanged.
+
+## Previous release: V6.11.50 Achievement Celebration Visual Corrections
 
 - Individual entrance rotation now animates on a separate 3D-preserving wrapper. Its final 1800-degree turn is retained as a static transform before the badge hands off to drag controls, avoiding a reset on the interactive medal.
 - Interactive medal faces and the independent depth slab have explicit rounded corners as well as their existing clip paths. Initial identity transforms retain the rounded badge geometry; visual confirmation on the signed-in tester remains pending.

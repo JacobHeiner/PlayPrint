@@ -62,3 +62,29 @@ export function achievementCelebrationArrivalDelay(index: number, count: number)
   const normalized = (1 - Math.exp(-intensity * progress)) / (1 - Math.exp(-intensity));
   return Math.round(duration * normalized);
 }
+
+/** Delay each collected medal along a smooth, progressively faster stream. */
+export function achievementCelebrationCollectionDelay(index: number, count: number): number {
+  const safeCount = Math.max(1, Math.floor(count));
+  const safeIndex = Math.max(0, Math.min(safeCount - 1, Math.floor(index)));
+  if (safeCount <= 1 || safeIndex === 0) return 0;
+  const progress = safeIndex / (safeCount - 1);
+  const intensity = .35 + 1.85 * Math.min(1, Math.max(0, (safeCount - 2) / 28));
+  const duration = Math.min(1320, 120 + (safeCount - 2) * 42);
+  const normalized = (1 - Math.exp(-intensity * progress)) / (1 - Math.exp(-intensity));
+  return Math.round(duration * normalized);
+}
+
+/** Short vibration pulses grow into a snap, followed by diminishing crackles. */
+export function achievementIndividualHapticBuildup(durationMs: number) {
+  const duration = Math.max(0, durationMs);
+  return [
+    { at: Math.round(duration * .06), pulse: 7 },
+    { at: Math.round(duration * .30), pulse: 10 },
+    { at: Math.round(duration * .56), pulse: 15 },
+    { at: Math.round(duration * .82), pulse: 21 },
+  ];
+}
+
+export const achievementIndividualHapticImpact = 42;
+export const achievementIndividualHapticCrackles = [15, 34, 11, 45, 7] as const;

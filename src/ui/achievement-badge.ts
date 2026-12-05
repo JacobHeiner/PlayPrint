@@ -51,7 +51,7 @@ export function attachAchievementBadgeInteraction(root: HTMLElement) {
     badge.style.setProperty('--ppBadgeIrisAngle', `${yaw}deg`);
   };
   stage.addEventListener('pointerdown', event => {
-    if (root.classList.contains('ppCelebrationEntranceActive')) return;
+    if (root.classList.contains('ppCelebrationEntranceActive') && !root.classList.contains('ppCelebrationEntranceFinished')) return;
     if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault();
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch };
