@@ -30,7 +30,7 @@
 
 ## Creator live test checklist
 
-1. Open `https://jacobheiner.github.io/PlayPrint/` and confirm the app shows V6.12.0. Sign in using an authorized test account. Expected: the achievement welcome dialog says “Achievement System Preview” and appears only once for that account and version.
+1. Open `https://playprint.app/` and confirm the app shows V6.12.0. Sign in using an authorized test account. Expected: the achievement welcome dialog says “Achievement System Preview” and appears only once for that account and version.
 2. Open Profile → Achievements. Expected: the achievement catalog, levels, XP, collections, medals, and earned progress are available. Check a public profile with each existing visibility setting. Expected: only earned achievements appear, subject to the selected profile visibility.
 3. Use a second authorized test account to create a reaction, comment, and reply on the first account's eligible post while the recipient is offline. Restore the recipient account without opening the post. Expected: achievements 4 and 6 can progress from incoming activity; pending evidence is processed and cleaned up after success.
 4. On a single eligible post, test the approved thresholds independently: 25 reactions for 32, 10 funny reactions for 34, 10 love reactions for 35, and 10 unique commenters across comments and replies for 36. Expected: each threshold is scoped to that post; reactions or commenters across unrelated posts do not combine.

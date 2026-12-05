@@ -1,10 +1,9 @@
 import { coverUrl, igdbId, validTitle } from '../domain/game-metadata.js';
-import { canonical, fetchGameMatches, gameFor, mapGameMatches, onGameMetadata, pp653Meta, queueRecovery, recoverGameMetadata } from '../services/catalog.js';
+import { canonical, gameFor, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
 import { esc } from './dom.js';
 import { fitTitleFontSize } from '../domain/title-fit.js';
 import { v6game } from './tier-lists.js';
 
-const legacyArtwork = new Map<string, Promise<string>>();
 const failedImages = new Set<string>();
 
 export function gameDisplayName(id: string, fallback = id) {
@@ -60,24 +59,9 @@ export function pp666Info(id: string, fallback?: string) {
   };
 }
 
-export function pp666Resolve(id: string, name: string): Promise<string> {
-  if (igdbId(id) !== undefined) {
-    return recoverGameMetadata(id, name).then(() => pp666Info(id, name).url);
-  }
-  // Legacy titles can provide display artwork when the response has one exact title.
-  // No IGDB identity or other metadata is copied to the legacy game.
-  if (/^igdb:/i.test(id) || !name.trim() ||
-      /^(?:game-\d+|rawg:|custom:|\d+$)/i.test(name)) return Promise.resolve('');
-  const key = name.trim().toLowerCase();
-  const existing = legacyArtwork.get(key);
-  if (existing) return existing;
-  const job = queueRecovery(() => fetchGameMatches(name, key, AbortSignal.timeout(8000))).then(rows => {
-    const exact = rows.filter(row => typeof row?.name === 'string' && row.name.trim().toLowerCase() === key);
-    if (new Set(exact.map(row => row.id)).size !== 1) return '';
-    return coverUrl(mapGameMatches(exact)[0]?.cover);
-  }).catch(() => '');
-  legacyArtwork.set(key, job);
-  return job;
+export function pp666Resolve(id: string, name: string, refreshFailedArtwork = false): Promise<string> {
+  return recoverGameMetadata(id, name, false, false, refreshFailedArtwork)
+    .then(() => pp666Info(id, name).url);
 }
 
 export function pp666Image(id: string, name: string, url: string) {
@@ -106,12 +90,15 @@ function pp666Hydrate(img: HTMLImageElement, failed = false) {
   if (!id) return;
   if (failed) {
     img.hidden = true;
-    failedImages.add(img.getAttribute('src')!);
-    if (img.closest('[data-cached-artwork]')) return;
+    const failedUrl = img.getAttribute('src');
+    if (failedUrl) {
+      failedImages.add(failedUrl);
+      if (failedImages.size > 200) failedImages.delete(failedImages.values().next().value!);
+    }
   }
   if (img.getAttribute('src') && !failed) return;
   img.dataset.pp666Busy = '1';
-  pp666Resolve(id, name || id)
+  pp666Resolve(id, name || id, failed)
     .then((url) => {
       if (url && !failedImages.has(url) && img.isConnected) {
         img.src = url;

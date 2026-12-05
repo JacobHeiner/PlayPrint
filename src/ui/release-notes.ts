@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.1', 'A New Home for PlayPrint', [
+    'PlayPrint is now officially available at playprint.app, with profile sharing links updated for the new address.',
+    'Improve game details and artwork recovery when saved records are incomplete or an image stops loading.',
+  ]],
   ['6.12.0', 'Achievement System Preview', [
     'Explore all achievements, player levels, XP, and collectible medals during public prelaunch testing.',
   ]],

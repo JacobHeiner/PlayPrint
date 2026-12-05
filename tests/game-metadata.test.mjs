@@ -4,7 +4,7 @@ import { mergeCatalogPreferences, needsAchievementMetadata, needsGameMetadata } 
 import { rankGames } from '../app/domain/search.js';
 import {
   gameFor, gameKey, loadGameCatalog, mapGameMatches, onGameMetadata,
-  pp660Restore, recoverGameMetadata, recoverSavedGameMetadata,
+  pp660Register, pp660Restore, recoverGameMetadata, recoverSavedGameMetadata,
 } from '../app/services/catalog.js';
 import { session } from '../app/services/runtime.js';
 import { combined, loadReviewLibrary } from '../app/state/review-library.js';
@@ -173,6 +173,52 @@ test('recovery uses exact identity, deduplicates views, preserves reviews, and s
   assert.deepEqual(requests.sort((a, b) => a - b), [1020, 1021, 1022, 1024, 1025, 1026, 1026, 1027]);
 });
 
+test('legacy catalog metadata recovers by one exact title without changing saved identity or syncing catalog data', async t => {
+  const prefs = new Map();
+  session.storage = { read: key => prefs.get(key) ?? null, write: (key, value) => prefs.set(key, value) };
+  loadGameCatalog();
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async value => {
+    const url = new URL(value);
+    assert.equal(url.pathname, '/search');
+    requests.push(url.searchParams.get('q'));
+    return Response.json([workerRow(551, { name: 'Lethal Company' })]);
+  });
+
+  const original = gameFor('game-15');
+  const recovered = await recoverGameMetadata('game-15', 'Lethal Company');
+  assert.equal(recovered.id, 'game-15');
+  assert.equal(recovered.name, original.name);
+  assert.equal(recovered.meta.developers[0], 'Studio');
+  assert.equal(recovered.meta.image, cover);
+  assert.equal(gameKey({ name: 'Lethal Company' }), 'game-15');
+  assert.deepEqual(requests, ['Lethal Company']);
+  assert.equal(prefs.has(catalogKey), false, 'legacy enrichment remains in-memory and is not saved to account preferences');
+});
+
+test('failed artwork can request a bounded fresh metadata lookup while preserving saved game identity', async t => {
+  const prefs = new Map();
+  session.storage = { read: key => prefs.get(key) ?? null, write: (key, value) => prefs.set(key, value) };
+  loadGameCatalog();
+  const oldCover = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co123.jpg';
+  const newCover = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co999.jpg';
+  pp660Register(record('igdb:778', { name: 'Fresh cover', cover: oldCover, meta: {
+    image: oldCover, released: '2001-01-01', developers: ['Studio'], genres: ['Action'],
+    platforms: ['PC'], summary: 'Description', label: 'Main Game', metadataSchemaVersion: 2,
+  } }));
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async value => {
+    assert.match(String(value), /\/game\?id=778$/);
+    requests++;
+    return Response.json(workerRow(778, { cover: { image_id: 'co999' } }));
+  });
+  const refreshed = await recoverGameMetadata('igdb:778', 'Fresh cover', false, false, true);
+  assert.equal(requests, 1);
+  assert.equal(refreshed.id, 'igdb:778');
+  assert.equal(refreshed.cover, newCover);
+  assert.equal(refreshed.meta.image, newCover);
+});
+
 test('IGDB search and metadata recovery share concurrent requests and cache empty results', async t => {
   const { fetchGameMatches } = await import('../app/services/catalog.js');
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([]));
@@ -185,4 +231,9 @@ test('IGDB search and metadata recovery share concurrent requests and cache empt
   assert.deepEqual(await active, []);
   assert.deepEqual(await fetchGameMatches('Shared lookup', 'shared lookup'), []);
   assert.equal(fetch.mock.callCount(), 1);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  now += 60 * 1000 + 1;
+  assert.deepEqual(await fetchGameMatches('Shared lookup', 'shared lookup'), []);
+  assert.equal(fetch.mock.callCount(), 2, 'an empty response expires after one minute');
 });

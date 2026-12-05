@@ -5,7 +5,7 @@ import jsQR from 'jsqr';
 import { profileLink, profileQrSvg, profileUidFromSearch } from '../app/domain/profile-qr.js';
 
 test('profile QR links use the permanent HTTPS account URL', () => {
-  assert.equal(profileLink('stable_UID-123'), 'https://jacobheiner.github.io/PlayPrint/?profile=stable_UID-123');
+  assert.equal(profileLink('stable_UID-123'), 'https://playprint.app/?profile=stable_UID-123');
 });
 
 test('shared profile URLs accept stable account IDs and reject malformed targets', () => {

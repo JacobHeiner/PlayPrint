@@ -84,7 +84,7 @@ export function pp660Search(input, el, draw) {
         await shared;
         if (!current())
             return;
-        remote.forEach(pp660Register);
+        remote.forEach(game => pp660Register(game));
         const results = rankGames([...local(), ...remote], q).slice(0, 60);
         draw(results);
         if (failed) {

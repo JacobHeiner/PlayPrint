@@ -23,11 +23,12 @@ export function pp660Restore() {
         pp660Register({ ...game, name, exactOnly: game.exactOnly || !eligibleRelease(game.meta?.label || '', name) });
     }
 }
-export function pp660Register(x) {
+export function pp660Register(x, replaceArtwork = false) {
     const old = catalog.find((y) => y.id === x.id);
     const previousName = old?.name;
     const previousMeta = old?.meta;
-    const next = old && igdbId(x.id) !== undefined ? mergeGameMetadata(old, x) : x;
+    const previous = old && replaceArtwork ? { ...old, cover: '', meta: { ...old.meta, image: '' } } : old;
+    const next = previous && igdbId(x.id) !== undefined ? mergeGameMetadata(previous, x) : x;
     if (old && JSON.stringify(old) === JSON.stringify(next))
         return old;
     if (old)
@@ -48,9 +49,8 @@ export function pp660Register(x) {
     if (!pp653Meta.get(key) || pp653Meta.get(key) === previousMeta)
         pp653Meta.set(key, next.meta);
     const game = old || next;
-    if (igdbId(game.id) !== undefined)
-        for (const listener of metadataListeners)
-            listener(game);
+    for (const listener of metadataListeners)
+        listener(game);
     return game;
 }
 export function pp660Save() {
@@ -101,11 +101,15 @@ export function loadGameCatalog() {
     pp660Cache = new Map();
 }
 const pendingMatches = new Map();
-export function fetchGameMatches(q, key, signal) {
+export function fetchGameMatches(q, key, signal, forceRefresh = false) {
     signal?.throwIfAborted();
+    if (forceRefresh)
+        pp660Cache.delete(key);
     const cached = pp660Cache.get(key);
+    if (cached && cached.expires > Date.now())
+        return Promise.resolve(cached.rows);
     if (cached)
-        return Promise.resolve(cached);
+        pp660Cache.delete(key);
     let request = pendingMatches.get(key);
     if (!request) {
         request = fetch(worker + '/search?q=' + encodeURIComponent(q), { signal: AbortSignal.timeout(8000) })
@@ -115,7 +119,7 @@ export function fetchGameMatches(q, key, signal) {
             const rows = await response.json();
             if (!Array.isArray(rows))
                 throw Error('response');
-            pp660Cache.set(key, rows);
+            pp660Cache.set(key, { rows, expires: Date.now() + (rows.length ? 15 * 60 * 1000 : 60 * 1000) });
             if (pp660Cache.size > 100)
                 pp660Cache.delete(pp660Cache.keys().next().value);
             return rows;
@@ -277,12 +281,14 @@ async function lookupExact(numericId) {
         }
     }
 }
-export function recoverGameMetadata(id, fallback = id, needPopularity = false, refreshAchievementMetadata = false) {
+export function recoverGameMetadata(id, fallback = id, needPopularity = false, refreshAchievementMetadata = false, refreshFailedArtwork = false) {
     const numericId = igdbId(id);
     const game = gameFor(id);
-    if (numericId === undefined || (game && !needsGameMetadata(game) &&
+    if (numericId === undefined)
+        return recoverLegacyGameMetadata(id, fallback, refreshFailedArtwork);
+    if (game && !needsGameMetadata(game) &&
         (!refreshAchievementMetadata || !needsAchievementMetadata(game)) &&
-        (!needPopularity || game.meta?.igdbRatingCount !== undefined)))
+        (!needPopularity || game.meta?.igdbRatingCount !== undefined) && !refreshFailedArtwork)
         return Promise.resolve(game);
     const existing = recoveryJobs.get(id);
     if (existing)
@@ -297,18 +303,61 @@ export function recoverGameMetadata(id, fallback = id, needPopularity = false, r
                 const current = gameFor(id);
                 const base = current
                     ? { ...current, exactOnly: current.exactOnly || !validTitle(current.name, id) ||
-                            !eligibleRelease(current.meta?.label || '', current.name) }
+                            !eligibleRelease(current.meta?.label || '', current.name),
+                        ...(refreshFailedArtwork ? { cover: '', meta: { ...current.meta, image: '' } } : {}) }
                     : { id, name: fallback, exactOnly: true };
                 const merged = mergeGameMetadata(base, recovered);
                 if (current ? JSON.stringify(current) !== JSON.stringify(merged) : validTitle(merged.name, id) ||
                     coverUrl(merged.cover) || Object.entries(merged.meta || {}).some(([key, value]) => key !== 'metadataSchemaVersion' && (Array.isArray(value) ? value.length > 0 : Boolean(value)))) {
-                    pp660Register(merged);
+                    pp660Register(merged, refreshFailedArtwork);
                     pp660Save();
                 }
             }
             const stored = gameFor(id);
             if (!stored || needsGameMetadata(stored) || (refreshAchievementMetadata && needsAchievementMetadata(stored)) ||
                 (needPopularity && stored.meta?.igdbRatingCount === undefined)) {
+                const until = Date.now() + day;
+                retryAfter.set(id, until);
+                const active = Object.entries(readPref(cooldownKey, {}))
+                    .filter(([, expiry]) => expiry > Date.now());
+                writePref(cooldownKey, { ...Object.fromEntries(active), [id]: until });
+            }
+            return stored;
+        }
+        catch {
+            retryAfter.set(id, Date.now() + 5 * 60 * 1000);
+            return gameFor(id);
+        }
+    })().finally(() => recoveryJobs.delete(id));
+    recoveryJobs.set(id, job);
+    return job;
+}
+function recoverLegacyGameMetadata(id, fallback, refreshFailedArtwork = false) {
+    const current = gameFor(id);
+    if (!current || !fallback.trim() || /^(?:game-\d+|rawg:|custom:|\d+)$/i.test(fallback.trim()))
+        return Promise.resolve(current);
+    if (!refreshFailedArtwork && !needsGameMetadata(current))
+        return Promise.resolve(current);
+    const existing = recoveryJobs.get(id);
+    if (existing)
+        return existing;
+    const cooldowns = readPref(cooldownKey, {});
+    if (Date.now() < Math.max(retryAfter.get(id) || 0, cooldowns[id] || 0))
+        return Promise.resolve(current);
+    const key = canonical(fallback);
+    const job = (async () => {
+        try {
+            const rows = await queueRecovery(() => fetchGameMatches(fallback, key, AbortSignal.timeout(8000), refreshFailedArtwork));
+            const matches = mapGameMatches(rows).filter(row => canonical(row.name) === key);
+            if (matches.length === 1) {
+                const match = { ...matches[0], id, name: current.name };
+                const base = refreshFailedArtwork ? { ...current, cover: '', meta: { ...current.meta, image: '' } } : current;
+                const merged = mergeGameMetadata(base, match);
+                if (JSON.stringify(current) !== JSON.stringify(merged))
+                    pp660Register(merged);
+            }
+            const stored = gameFor(id);
+            if (!stored || needsGameMetadata(stored)) {
                 const until = Date.now() + day;
                 retryAfter.set(id, until);
                 const active = Object.entries(readPref(cooldownKey, {}))

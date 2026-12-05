@@ -1,7 +1,7 @@
 import qrcode from 'qrcode-generator';
 
 export function profileLink(uid: string) {
-  const url = new URL('https://jacobheiner.github.io/PlayPrint/');
+  const url = new URL('https://playprint.app/');
   url.searchParams.set('profile', uid);
   return url.href;
 }
