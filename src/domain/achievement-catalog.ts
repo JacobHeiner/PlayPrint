@@ -1,6 +1,6 @@
 export type AchievementVisibility = 'visible' | 'mysterious' | 'hidden' | 'superSecret';
 export type BadgeShape = 'roundedSquare';
-export type BadgeMetal = 'tiered' | 'gold' | 'blue' | 'roseCopper' | 'platinum';
+export type BadgeMetal = 'tiered' | 'gold' | 'blue' | 'roseCopper' | 'platinum' | 'bronze' | 'silver' | 'roseGold' | 'titaniumBlue' | 'emerald' | 'amethyst' | 'obsidian' | 'iridescent';
 
 export interface AchievementMilestone {
   count: number;

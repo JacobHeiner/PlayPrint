@@ -1,12 +1,20 @@
 # PlayPrint project index
 
-## Current release: V6.11.48 Grouped Achievement Celebrations
+## Current release: V6.11.49 Achievement Medal Polish
 
-- Newly earned groups use one adaptive, scrollable celebration with progressively faster medal arrivals, individual inspection, combined XP, confetti, and a single collection flight. Reduced-motion settings skip entrance effects and keep controls available.
+- Individual celebration medals grow in place while turning continuously around the Y axis, then hand control to the shared drag interaction at the forward-facing resting angle. Grouped medal arrivals use a smooth batch-sized acceleration curve.
+- Grouped celebrations fit up to 30 medals into a centered responsive grid while keeping the count, combined XP, and Continue control available. Only exceptional groups above 30 use a contained medal-grid scroll area. Medal inspection opens a separate modal and returns to the unchanged group.
+- Tiered families use the approved adaptive Bronze, Silver, Gold, Rose Gold, Platinum, Titanium Blue, Emerald, Amethyst, Obsidian, and Iridescent palette. The unbranded metallic reverse remains intentional. Game-case reflections are more visible and continue to respond to rotation.
+- The collection, Medal Gallery, celebrations, and development tester resolve each tier to its material from the shared renderer. No ownership, XP, level, migration, rarity, privacy, Firebase, or original artwork data changes.
+- Visual appearance still requires creator approval before Phase 6. Authenticated live celebration visuals have not been independently reviewed.
+
+## Previous release: V6.11.48 Grouped Achievement Celebrations
+
+- Newly earned groups use one adaptive celebration with progressively faster medal arrivals, individual inspection, combined XP, confetti, and a single collection flight. Reduced-motion settings skip entrance effects and keep controls available.
 - The shared two-sided medal retains its 3D context by keeping CSS filters off the rotating element. The entrance animation releases its transform when it ends so pointer rotation can control the medal.
 - Pending records remain transactionally claimed and acknowledged across devices. Playback never awards XP. Retroactive groups remain queued until the official V7.0.0 release gate is enabled.
 - Settings offers a development-only tester at `?devPreview=achievement-celebration`, with selectable artwork/material/tier and a 1–30 count selector. One selection plays the individual experience; larger counts play the group experience. Preview Continue never claims or acknowledges real records and never writes simulated state.
-- Existing Firestore Spark trust limits and ten-minute crashed-session claim expiry remain. Authenticated live account playback and public deployment visuals require signed-in creator testing; local browser automation is unavailable in this environment.
+- Existing Spark trust limits and ten-minute crashed-session claim expiry remain. Authenticated live account playback requires signed-in creator testing.
 
 ## Previous release: V6.11.46 Metallic Achievement Artwork Refinement
 

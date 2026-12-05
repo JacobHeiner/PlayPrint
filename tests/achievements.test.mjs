@@ -14,7 +14,9 @@ import {
 import {
   achievementCelebrationArrivalDelay,
   achievementCelebrationGridLayout,
+  achievementCelebrationGridSpec,
 } from '../app/domain/achievement-celebration.js';
+import { tierMetalSequence } from '../app/domain/achievement-metal.js';
 import {
   collectionBonusRewards,
   playerLevelProgress,
@@ -77,47 +79,81 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveEligible, true);
 });
 
-test('group celebration grid uses the approved arrangements and centers larger batches', () => {
+test('group celebration grid adapts to viewport dimensions and preserves a readable exceptional fallback', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 10, 30].map(achievementCelebrationGridLayout), [
     'one', 'two', 'three', 'four', 'five', 'six', 'many', 'many', 'many',
   ]);
-  const delays = Array.from({ length: 30 }, (_, index) => achievementCelebrationArrivalDelay(index));
-  assert.equal(delays[0], 0);
-  assert.equal(delays[1], 190);
-  assert.equal(delays[2], 380);
-  assert.equal(delays[3], 414);
-  assert.ok(delays.slice(1, 3).every((delay, index) => delay - delays[index] === 190));
-  assert.ok(delays.slice(3).every((delay, index) => delay - delays[index + 2] === 34));
-  assert.ok(delays.at(-1) + 430 < 1800, '30-medal entrance remains capped under two seconds');
-  assert.equal(achievementCelebrationArrivalDelay(60), delays.at(-1), 'larger retroactive groups cannot extend the entrance');
+  for (const count of [1, 2, 3, 4, 5, 6, 10, 15, 20, 25, 30]) {
+    for (const [width, height] of [[375, 812], [430, 932], [1440, 900]]) {
+      const grid = achievementCelebrationGridSpec(count, width, height);
+      assert.ok(grid.columns >= 1 && grid.columns <= 8);
+      assert.equal(grid.rows, Math.ceil(count / grid.columns));
+      assert.ok(grid.medalSize >= 28);
+      assert.equal(grid.scroll, false, `${count} medals fit ${width}x${height} without an inner scroll`);
+    }
+  }
+  assert.equal(achievementCelebrationGridSpec(31, 375, 812).scroll, true);
+  assert.equal(achievementCelebrationGridSpec(31, 375, 812).medalSize >= 36, true);
 });
 
-test('two-sided badge retains its 3D context and entrance animation releases interactive transform', () => {
+test('group medal arrivals accelerate smoothly and adapt to batch size', () => {
+  const delays30 = Array.from({ length: 30 }, (_, index) => achievementCelebrationArrivalDelay(index, 30));
+  const delays6 = Array.from({ length: 6 }, (_, index) => achievementCelebrationArrivalDelay(index, 6));
+  const intervals30 = delays30.slice(1).map((delay, index) => delay - delays30[index]);
+  const intervals6 = delays6.slice(1).map((delay, index) => delay - delays6[index]);
+  assert.equal(delays30[0], 0);
+  assert.ok(intervals30.every((gap, index) => index === 0 || gap < intervals30[index - 1]));
+  assert.ok(intervals6.every((gap, index) => index === 0 || gap < intervals6[index - 1]));
+  assert.ok(delays30.at(-1) > delays6.at(-1));
+  assert.ok(delays30.at(-1) + 430 <= 4800, 'large group arrival sequence stays capped');
+  assert.ok(achievementCelebrationArrivalDelay(60, 61) > delays30.at(-1));
+  assert.ok(achievementCelebrationArrivalDelay(60, 61) <= 4800);
+});
+
+test('tiered medals use the approved adaptive ten-metal sequences', () => {
+  const expected = {
+    5: ['bronze', 'silver', 'gold', 'obsidian', 'iridescent'],
+    6: ['bronze', 'silver', 'gold', 'amethyst', 'obsidian', 'iridescent'],
+    7: ['bronze', 'silver', 'gold', 'emerald', 'amethyst', 'obsidian', 'iridescent'],
+    8: ['bronze', 'silver', 'gold', 'titaniumBlue', 'emerald', 'amethyst', 'obsidian', 'iridescent'],
+    9: ['bronze', 'silver', 'gold', 'platinum', 'titaniumBlue', 'emerald', 'amethyst', 'obsidian', 'iridescent'],
+    10: ['bronze', 'silver', 'gold', 'roseGold', 'platinum', 'titaniumBlue', 'emerald', 'amethyst', 'obsidian', 'iridescent'],
+  };
+  for (const [count, sequence] of Object.entries(expected)) assert.deepEqual(tierMetalSequence(Number(count)), sequence);
+});
+
+test('two-sided medal entrance keeps continuous Y rotation and releases into drag interaction', () => {
   const badgeStyles = readFileSync(resolve('styles/achievements.css'), 'utf8');
   const badgeSource = readFileSync(resolve('src/ui/achievement-badge.ts'), 'utf8');
   const badge3dRule = badgeStyles.match(/\.ppBadge3d\s*\{([^}]+)\}/)?.[1] || '';
   assert.match(badge3dRule, /transform-style:\s*preserve-3d/);
   assert.doesNotMatch(badge3dRule, /filter\s*:/, 'filter flattening must stay outside the 3D element');
   assert.match(badgeStyles, /\.ppBadgeFaceBack\s*\{\s*transform:\s*rotateY\(180deg\) translateZ\(3px\)/);
-  assert.match(badgeStyles, /ppBadge3d\s*\{\s*animation:\s*ppMedalSpinIn 1\.08s[^;]+;\s*\}/);
-  assert.doesNotMatch(badgeStyles.match(/\.ppAchievementCelebrationDialog:not\(\.ppCelebrationReducedMotion\) \.ppCelebrationMedalWrap \.ppBadge3d\s*\{([^}]+)\}/)?.[1] || '', /both|forwards/);
-  assert.match(badgeStyles, /playprint-symbol\.png/);
-  assert.match(badgeStyles, /playprint-word-play\.png/);
-  assert.match(badgeStyles, /playprint-word-print\.png/);
-  assert.match(badgeSource, /side === 'back'[\s\S]*ppBadgeEngravedLogo/);
+  const entranceKeyframes = badgeStyles.match(/@keyframes ppMedalTurnIn[^{]*\{([\s\S]*?)\n\}/)?.[1] || '';
+  assert.match(entranceKeyframes, /rotateY\(1440deg\)[\s\S]*rotateY\(1728deg\)[\s\S]*rotateY\(1800deg\)/);
+  assert.match(badgeStyles, /@keyframes ppMedalScaleIn/);
+  assert.match(badgeStyles, /\.ppAchievementCelebrationDialog\.ppCelebrationEntranceActive \.ppCelebrationMedalWrap \.ppBadge3d/);
+  assert.match(badgeStyles, /\.ppBadgeStage:focus[^}]*outline: none/);
+  assert.match(badgeStyles, /\.ppGroupMedalButton:focus-visible[^}]*outline: 2px solid/);
+  assert.match(badgeStyles, /data-scroll='true'/, 'only exceptional batches use a contained scroll fallback');
+  assert.match(badgeStyles, /data-metal='iridescent'/);
+  assert.match(badgeSource, /side === 'back'[\s\S]*ppBadgeReverseRelief/);
+  assert.doesNotMatch(badgeSource, /ppBadgeEngravedLogo/);
+  assert.match(badgeSource, /stage\?\.focus/);
 });
 
-test('tiered badge artwork blends original light line art into its metallic face without inversion', () => {
+test('tiered badge artwork and reverse surfaces use the selected matching metal without modifying source art', () => {
   const styles = readFileSync(resolve(repo, 'styles/achievements.css'), 'utf8');
-  const tierArtwork = styles.match(/\.ppAchievementBadge\[data-metal='tiered'\] \.ppBadgeArtwork,[\s\S]*?\{([^}]+)\}/);
+  const tierArtwork = styles.match(/\.ppAchievementBadge\[data-metal-family='tiered'\] \.ppBadgeArtwork,[\s\S]*?\{([^}]+)\}/);
   assert.ok(tierArtwork, 'tiered badges have a dedicated artwork treatment');
   assert.match(tierArtwork[1], /mix-blend-mode:\s*multiply/);
   assert.doesNotMatch(tierArtwork[1], /invert\(/);
-  assert.match(styles, /\.ppBadge3d\[data-metal='tiered'\] \.ppBadgeFace::before/);
+  assert.match(styles, /\.ppBadge3d\[data-metal-family='tiered'\] \.ppBadgeFace::before/);
   assert.match(styles, /repeating-linear-gradient\(112deg/);
   assert.match(styles, /--ppBadgeLightX/);
-  for (const asset of ['assets/playprint-symbol.png', 'assets/playprint-word-play.png', 'assets/playprint-word-print.png']) {
-    assert.ok(readFileSync(resolve(repo, asset)).byteLength > 0, `${asset} remains available for the engraved reverse`);
+  assert.match(styles, /\.ppBadgeReverseRelief/);
+  for (const asset of ['assets/achievements/001.png', 'assets/achievements/064.png']) {
+    assert.ok(readFileSync(resolve(repo, asset)).byteLength > 0, `${asset} remains available and untouched`);
   }
 });
 

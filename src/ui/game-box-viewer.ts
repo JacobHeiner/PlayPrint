@@ -47,8 +47,8 @@ export function openGameBoxViewer(name: string, coverUrl: string, backArtworkUrl
   let settleTimer = 0;
   const paint = () => {
     box.style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`;
-    box.style.setProperty('--pp10light-x', `${50 + Math.sin(yaw * Math.PI / 180) * 18}%`);
-    box.style.setProperty('--pp10light-y', `${42 + Math.sin(pitch * Math.PI / 180) * 12}%`);
+    box.style.setProperty('--pp10light-x', `${50 + Math.sin(yaw * Math.PI / 180) * 25}%`);
+    box.style.setProperty('--pp10light-y', `${42 + Math.sin(pitch * Math.PI / 180) * 17}%`);
   };
   stage.addEventListener('pointerdown', event => {
     if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;

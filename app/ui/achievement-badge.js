@@ -1,28 +1,32 @@
+import { achievementBadgeMaterial } from '../domain/achievement-metal.js';
 import { esc, v61dialog } from './dom.js';
 function faceMarkup(definition, options) {
     const side = options.side || 'front';
     const tier = options.tier || 1;
+    const metal = achievementBadgeMaterial(definition.badgeMetal, definition.milestones?.length || 1, tier);
     const artwork = side === 'back'
-        ? '<span class="ppBadgeEngravedLogo" role="img" aria-label="PlayPrint logo"><span></span><i></i><b></b></span>'
+        ? '<span class="ppBadgeReverseRelief" aria-hidden="true"></span>'
         : options.earned
             ? `<img class="ppBadgeArtwork" src="./${esc(definition.artworkPath)}" alt="${esc(definition.name)} badge" loading="lazy" decoding="async">`
             : '<span class="ppBadgeQuestion" aria-hidden="true">?</span>';
-    return `<span class="ppBadgeFace ppBadgeFace${side === 'back' ? 'Back' : 'Front'}" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${tier}"><span class="ppBadgeInset">${artwork}</span><span class="ppBadgeShine" aria-hidden="true"></span></span>`;
+    return `<span class="ppBadgeFace ppBadgeFace${side === 'back' ? 'Back' : 'Front'}" data-shape="${definition.badgeShape}" data-metal="${metal}" data-metal-family="${definition.badgeMetal}" data-tier="${tier}"><span class="ppBadgeInset">${artwork}</span><span class="ppBadgeShine" aria-hidden="true"></span></span>`;
 }
 /** Shared badge faces are used by collection entries, the viewer and later celebrations. */
 export function achievementBadgeMarkup(definition, options) {
     const face = faceMarkup(definition, options);
+    const metal = achievementBadgeMaterial(definition.badgeMetal, definition.milestones?.length || 1, options.tier);
     if (options.interactive) {
         const rarity = Number.isFinite(options.rarity) && options.rarity > 0 && options.rarity <= 100 ? ` data-achievement-rarity="${options.rarity}"` : '';
-        return `<button type="button" class="ppAchievementBadge ppAchievementBadgeButton" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${options.tier || 1}" data-achievement-id="${esc(definition.id)}" data-achievement-tier="${options.tier || ''}" data-achievement-requirement="${esc(options.requirement || definition.requirement)}"${rarity} aria-label="Inspect ${esc(options.label || definition.name)}">${face}</button>`;
+        return `<button type="button" class="ppAchievementBadge ppAchievementBadgeButton" data-shape="${definition.badgeShape}" data-metal="${metal}" data-metal-family="${definition.badgeMetal}" data-tier="${options.tier || 1}" data-achievement-id="${esc(definition.id)}" data-achievement-tier="${options.tier || ''}" data-achievement-requirement="${esc(options.requirement || definition.requirement)}"${rarity} aria-label="Inspect ${esc(options.label || definition.name)}">${face}</button>`;
     }
-    return `<span class="ppAchievementBadge" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${options.tier || 1}">${face}</span>`;
+    return `<span class="ppAchievementBadge" data-shape="${definition.badgeShape}" data-metal="${metal}" data-metal-family="${definition.badgeMetal}" data-tier="${options.tier || 1}">${face}</span>`;
 }
 /** Same two-sided medal renderer is embedded in both the viewer and celebration. */
 export function achievementBadgeViewerMarkup(definition, tier) {
     const front = faceMarkup(definition, { tier, earned: true });
     const back = faceMarkup(definition, { tier, earned: true, side: 'back' });
-    return `<div class="ppBadgeStage" aria-label="Drag to rotate the achievement badge"><div class="ppBadge3d" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${tier || 1}">${front}${back}</div></div>`;
+    const metal = achievementBadgeMaterial(definition.badgeMetal, definition.milestones?.length || 1, tier);
+    return `<div class="ppBadgeStage" aria-label="Drag to rotate the achievement badge"><div class="ppBadge3d" data-shape="${definition.badgeShape}" data-metal="${metal}" data-metal-family="${definition.badgeMetal}" data-tier="${tier || 1}">${front}${back}</div></div>`;
 }
 /** Attach the shared pointer rotation controls to an embedded two-sided badge. */
 export function attachAchievementBadgeInteraction(root) {
@@ -36,10 +40,13 @@ export function attachAchievementBadgeInteraction(root) {
     let settleTimer = 0;
     const paint = () => {
         badge.style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`;
-        badge.style.setProperty('--ppBadgeLightX', `${50 + Math.sin(yaw * Math.PI / 180) * 25}%`);
-        badge.style.setProperty('--ppBadgeLightY', `${42 + Math.sin(pitch * Math.PI / 180) * 16}%`);
+        badge.style.setProperty('--ppBadgeLightX', `${50 + Math.sin(yaw * Math.PI / 180) * 30}%`);
+        badge.style.setProperty('--ppBadgeLightY', `${42 + Math.sin(pitch * Math.PI / 180) * 20}%`);
+        badge.style.setProperty('--ppBadgeIrisAngle', `${yaw}deg`);
     };
     stage.addEventListener('pointerdown', event => {
+        if (root.classList.contains('ppCelebrationEntranceActive'))
+            return;
         if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0))
             return;
         event.preventDefault();
@@ -77,7 +84,7 @@ export function attachAchievementBadgeInteraction(root) {
     if (root instanceof HTMLDialogElement)
         root.addEventListener('close', () => window.clearTimeout(settleTimer), { once: true });
 }
-export function openAchievementBadgeViewer(definition, tier, requirement, rarity) {
+export function openAchievementBadgeViewer(definition, tier, requirement, rarity, onClose) {
     const tierLabel = tier ? `<small class="ppBadgeViewerTier">Tier ${tier}</small>` : '';
     const rarityLabel = Number.isFinite(rarity) && rarity > 0 && rarity <= 100
         ? `<small class="ppBadgeViewerRarity">${rarity < .05 ? '&lt;0.1' : rarity.toFixed(1)}% of players earned this</small>` : '';
@@ -85,6 +92,11 @@ export function openAchievementBadgeViewer(definition, tier, requirement, rarity
     const dialog = v61dialog(`<section class="ppBadgeViewer" aria-label="Interactive achievement badge viewer"><button type="button" class="ppBadgeViewerClose" aria-label="Close badge viewer" data-badge-close>×</button>${achievementBadgeViewerMarkup(definition, tier)}<p class="ppBadgeInstruction">Hold and drag to rotate the badge</p><h2>${esc(definition.name)}</h2>${tierLabel}<p class="ppBadgeRequirement">${esc(requirement)}</p>${rarityLabel}<div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button><button type="button" data-badge-close>Close</button></div></section>`);
     dialog.classList.add('ppBadgeDialog');
     dialog.setAttribute('aria-label', `${label} achievement badge`);
+    const stage = dialog.querySelector('.ppBadgeStage');
+    stage?.setAttribute('tabindex', '-1');
+    stage?.focus({ preventScroll: true });
     attachAchievementBadgeInteraction(dialog);
     dialog.querySelectorAll('[data-badge-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
+    if (onClose)
+        dialog.addEventListener('close', onClose, { once: true });
 }

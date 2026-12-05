@@ -497,8 +497,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at var(--pp10light-x) var(--pp10light-y), #ffffff38 0, #ffffff16 18%, transparent 52%);
-  opacity: .58;
+  background: radial-gradient(ellipse at var(--pp10light-x) var(--pp10light-y), #ffffff55 0, #ffffff24 22%, transparent 60%);
+  opacity: .68;
 }
 .pp10instruction { margin: 0 0 10px; opacity: .68; font-size: 13px; }
 .pp10controls { display: flex; justify-content: center; gap: 8px; }

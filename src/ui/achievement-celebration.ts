@@ -1,12 +1,12 @@
 import { achievementsById, achievementCatalog, type AchievementDefinition } from '../domain/achievement-catalog.js';
-import { achievementCelebrationArrivalDelay, achievementCelebrationGridLayout } from '../domain/achievement-celebration.js';
+import { achievementCelebrationArrivalDelay, achievementCelebrationGridLayout, achievementCelebrationGridSpec } from '../domain/achievement-celebration.js';
 import {
   claimAchievementCelebration,
   acknowledgeAchievementCelebration,
   subscribeAchievementCelebrations,
   type AchievementCelebrationRecord,
 } from '../services/achievement-store.js';
-import { achievementBadgeMarkup, achievementBadgeViewerMarkup, attachAchievementBadgeInteraction } from './achievement-badge.js';
+import { achievementBadgeMarkup, achievementBadgeViewerMarkup, attachAchievementBadgeInteraction, openAchievementBadgeViewer } from './achievement-badge.js';
 import { esc, v61dialog } from './dom.js';
 import { navigation } from '../state/navigation.js';
 import { pp635log } from './release-notes.js';
@@ -71,7 +71,7 @@ function createCelebrationMarkup(definition: AchievementDefinition, tier: number
   return `<section class="ppAchievementCelebration" aria-labelledby="ppCelebrationTitle">
     <div class="ppCelebrationConfetti" aria-hidden="true"></div>
     <p class="ppCelebrationEyebrow">${preview ? 'Development Preview' : 'Achievement Unlocked'}</p>
-    <div class="ppCelebrationMedalWrap">${achievementBadgeViewerMarkup(definition, tier)}</div>
+    <div class="ppCelebrationMedalWrap"><div class="ppCelebrationEntranceScale">${achievementBadgeViewerMarkup(definition, tier)}</div></div>
     <div class="ppCelebrationDetails">
       <h2 id="ppCelebrationTitle">${esc(definition.name)}</h2>
       ${tier ? `<strong class="ppCelebrationTier">${label}</strong>` : ''}
@@ -87,6 +87,7 @@ function createCelebrationMarkup(definition: AchievementDefinition, tier: number
 
 function createGroupedCelebrationMarkup(record: AchievementCelebrationRecord, preview = false) {
   const count = record.unlocks.length;
+  const grid = achievementCelebrationGridSpec(count, window.visualViewport?.width || window.innerWidth, window.visualViewport?.height || window.innerHeight);
   const xp = rewardXP(record);
   const medals = record.unlocks.map((unlock, index) => {
     const definition = achievementsById.get(unlock.achievementId);
@@ -101,34 +102,23 @@ function createGroupedCelebrationMarkup(record: AchievementCelebrationRecord, pr
       <p class="ppCelebrationEyebrow">${preview ? 'Development Preview' : retroactive ? 'Welcome Back' : 'Achievement Collection'}</p>
       <h2 id="ppCelebrationTitle">Achievements Unlocked</h2>
       <p class="ppGroupCount">${count} ${count === 1 ? 'achievement' : 'achievements'} earned</p>
-      <div class="ppAchievementCelebrationGrid" data-count="${count}" data-layout="${achievementCelebrationGridLayout(count)}" role="list" aria-label="${count} earned achievements">${medals}</div>
+      <div class="ppAchievementCelebrationGrid" data-count="${count}" data-layout="${achievementCelebrationGridLayout(count)}" data-scroll="${grid.scroll}" style="--grid-columns:${grid.columns};--tile-basis:${grid.tilePercent}%;--medal-size:${grid.medalSize}px" role="list" aria-label="${count} earned achievements">${medals}</div>
       <div class="ppCelebrationGroupReward" data-celebration-reveal hidden>
         <p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>
         <button type="button" class="primary ppCelebrationContinue" data-celebration-continue>Continue</button>
         <p class="ppCelebrationError" role="status" aria-live="polite"></p>
       </div>
     </div>
-    <div class="ppCelebrationInspectView" hidden></div>
   </section>`;
 }
 
-function inspectGroupedMedal(dialog: HTMLDialogElement, record: AchievementCelebrationRecord, index: number) {
+function inspectGroupedMedal(dialog: HTMLDialogElement, record: AchievementCelebrationRecord, index: number, trigger: HTMLButtonElement) {
   const unlock = record.unlocks[index];
   const definition = achievementsById.get(unlock.achievementId);
-  const inspect = dialog.querySelector<HTMLElement>('.ppCelebrationInspectView');
-  const group = dialog.querySelector<HTMLElement>('.ppCelebrationGroupView');
-  if (!definition || !inspect || !group) return;
-  group.hidden = true;
-  inspect.hidden = false;
-  inspect.innerHTML = `<div class="ppGroupInspection"><p class="ppCelebrationEyebrow">Medal Inspection</p>${achievementBadgeViewerMarkup(definition, unlock.tier)}<h2>${esc(definition.name)}</h2>${unlock.tier ? `<strong class="ppCelebrationTier">Tier ${unlock.tier}</strong>` : ''}<p class="ppCelebrationRequirement">${esc(requirementFor(definition, unlock.tier))}</p><p class="ppBadgeInstruction">Drag to rotate and inspect both sides</p><div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button></div><button type="button" class="ppGroupReturn" data-group-return>Return to celebration</button></div>`;
-  attachAchievementBadgeInteraction(inspect);
-  inspect.querySelector<HTMLButtonElement>('[data-group-return]')?.addEventListener('click', () => {
-    inspect.hidden = true;
-    inspect.replaceChildren();
-    group.hidden = false;
-    group.querySelector<HTMLButtonElement>(`[data-group-inspect="${index}"]`)?.focus({ preventScroll: true });
-  }, { once: true });
-  inspect.querySelector<HTMLButtonElement>('[data-badge-front]')?.focus({ preventScroll: true });
+  if (!definition || !dialog.open) return;
+  openAchievementBadgeViewer(definition, unlock.tier, requirementFor(definition, unlock.tier), undefined, () => {
+    if (dialog.open && trigger.isConnected) trigger.focus({ preventScroll: true });
+  });
 }
 
 function destinationButton() {
@@ -230,6 +220,8 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
   dialog.setAttribute('aria-label', grouped ? `${record.unlocks.length} achievements unlocked` : `Achievement unlocked: ${definition.name}`);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) dialog.classList.add('ppCelebrationReducedMotion');
+  if (grouped) dialog.classList.add('ppAchievementGroupedDialog');
+  else if (!reduced) dialog.classList.add('ppCelebrationEntranceActive');
   dialog.addEventListener('cancel', event => event.preventDefault());
   dialog.addEventListener('click', event => {
     if (event.target === dialog) event.preventDefault();
@@ -244,14 +236,22 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
   }, 5 * 60 * 1000);
   let clearConfetti = () => {};
   let confettiTimer = 0;
+  let entranceTimer = 0;
   const animations = new Set<Animation>();
   if (grouped) void animateGroupedMedals(dialog, animations, () => { clearConfetti = confetti(dialog); });
   else {
-    confettiTimer = window.setTimeout(() => { clearConfetti = confetti(dialog); }, reduced ? 80 : 1180);
-    if (!reduced) window.setTimeout(() => dialog.classList.add('ppCelebrationEntranceComplete'), 1100);
+    confettiTimer = window.setTimeout(() => { clearConfetti = confetti(dialog); }, reduced ? 80 : 1480);
+    if (!reduced) {
+      const finishEntrance = () => dialog.classList.remove('ppCelebrationEntranceActive');
+      dialog.querySelector<HTMLElement>('.ppBadge3d')?.addEventListener('animationend', event => {
+        if ((event as AnimationEvent).animationName === 'ppMedalTurnIn') finishEntrance();
+      }, { once: true });
+      entranceTimer = window.setTimeout(finishEntrance, 1500);
+    }
   }
   dialog.addEventListener('close', () => {
     window.clearTimeout(confettiTimer);
+    window.clearTimeout(entranceTimer);
     clearConfetti();
     window.clearInterval(renewTimer);
     animations.forEach(animation => animation.cancel());
@@ -259,9 +259,9 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
   }, { once: true });
   if (!grouped) window.setTimeout(() => {
     if (dialog.open) dialog.querySelector<HTMLButtonElement>('[data-celebration-continue]')?.focus({ preventScroll: true });
-  }, reduced ? 0 : 1250);
+  }, reduced ? 0 : 1470);
   dialog.querySelectorAll<HTMLButtonElement>('[data-group-inspect]').forEach(button => button.addEventListener('click', () => {
-    inspectGroupedMedal(dialog, record, Number(button.dataset.groupInspect));
+    inspectGroupedMedal(dialog, record, Number(button.dataset.groupInspect), button);
   }));
 }
 
@@ -272,7 +272,7 @@ async function animateGroupedMedals(dialog: HTMLDialogElement, activeAnimations:
     medals.forEach(medal => { medal.style.opacity = '1'; medal.style.transform = 'none'; });
   } else {
     const arrivals = medals.map((medal, index) => {
-      const delay = achievementCelebrationArrivalDelay(index);
+      const delay = achievementCelebrationArrivalDelay(index, medals.length);
       const animation = medal.animate([
         { transform: 'translate3d(0,-58px,0) scale(.78)', opacity: 0 },
         { transform: 'translate3d(0,3px,0) scale(1.035)', opacity: 1, offset: .78 },

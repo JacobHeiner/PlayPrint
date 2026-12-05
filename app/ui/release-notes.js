@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.49', 'Achievement Medal Polish', [
+            'Settle individual achievement medals into place with a centered, smoothly decelerating turn.',
+            'Fit grouped celebration medals to the screen and inspect each one in its own viewer.',
+            'Give higher achievement tiers distinct metallic finishes and clearer angle-responsive reflections.',
+        ]],
     ['6.11.48', 'Grouped Achievement Celebrations', [
             'Celebrate multiple achievements and tiers together in one adaptive medal collection.',
             'Inspect each earned medal within the group, then collect the group in one motion.',
