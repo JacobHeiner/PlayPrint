@@ -1,10 +1,15 @@
 # PlayPrint project index
 
-## Current release: V6.11.61 Automatic Social Achievement Progress
+## Current release: V6.11.62 Reliable Social Achievement Progress
 
-- New clients write stable reaction and comment evidence to the recipient's account-scoped `socialAchievementInbox` after the existing social write succeeds. A failed inbox write never blocks a reaction or comment. On account initialization and reconnect/focus, the recipient fetches at most 200 oldest records, passes each through the existing deterministic achievement event and reward transaction, and deletes it only after processing. Retries are idempotent and account switching stops the active drain.
-- The inbox remains inactive for incoming events until the creator publishes the proposed Firestore rules in `docs/PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md`. V6.11.61 does not require the new permission for existing social actions, and does not change `firestore.rules`. Do not call the inbox operational in production until rules are published and authenticated actor/recipient testing succeeds.
-- Offline receipt supports durable lifetime progress for Fan Favorite (4) and Worth Talking About (6). The existing live per-post interaction evaluation remains responsible for simultaneous reaction thresholds (32, 34, 35) and commenters-per-post (36); those thresholds are not inferred by combining inbox history. Relationship and friend-review achievements continue to use existing follow-edge and review activity triggers.
+- Reaction/comment intent is persisted to a bounded sender-account queue before the original social write. A successful interaction triggers delivery; reconnect/account initialization safely retries. The original social write remains independent of inbox permission. The sender checks that the matching interaction still exists, while recipient achievement ownership and XP continue through the existing deterministic transaction and ledger.
+- Recipient inboxes now use the separate `/apps/playprint/socialAchievementInboxes/{uid}/events/{eventId}` path, outside the existing recursive `/users/{uid}` rule. The revised proposal was validated in the Firestore Emulator as an insertion into the complete active ruleset. It has not been added to active `firestore.rules` or published. Incoming offline evidence is not production-operational until the creator publishes the reviewed rules and completes authenticated account testing.
+- On account resume, recipient sync reads at most 200 evidence events, groups them by post, processes a maximum of five posts, then checks current bounded reaction/comment snapshots for achievements 32, 34, 35, and 36. It never combines events from different posts or historical inbox rows into simultaneous thresholds. Relationship and friend-review achievements retain their existing triggers.
+- Phase 6.2.6A results, limits, emulator coverage, and creator actions are recorded in `docs/PHASE_6_2_6_RECOVERY.md` and `docs/PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md`. Ordinary and public achievement interfaces and celebrations remain behind the existing V7 release gate.
+
+## Previous release: V6.11.61 Automatic Social Achievement Progress
+
+- Initial recipient inbox processing for reactions and comments, with deterministic recipient event markers and transactionally deduplicated rewards. The V6.11.62 sender outbox and per-post threshold retry improvements supersede its best-effort sender delivery behavior.
 
 ## Previous release: V6.11.60 Legacy Medals and Release Date Achievements
 

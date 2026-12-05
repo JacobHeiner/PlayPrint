@@ -18,7 +18,12 @@ import { pp656Posts, pp657Burst } from '../ui/activity.js';
 import { pp672PostKey, saveSocial, social } from '../ui/feed.js';
 import { esc, v61dialog } from '../ui/dom.js';
 import { ico } from '../ui/icons.js';
-import { recordAchievementActivity } from './achievement-store.js';
+import {
+  cancelSocialAchievementEvidence,
+  flushSocialAchievementDelivery,
+  queueSocialAchievementEvidence,
+  recordAchievementActivity,
+} from './achievement-store.js';
 import { incomingReactionSignals, outgoingReactionSignal } from '../domain/social-achievements.js';
 
 const pp677Emoji: Record<string, string> = {
@@ -364,6 +369,15 @@ export function initializeReactions() {
     if (pp672Busy.has(key)) return;
     pp672Busy.add(key);
     b.disabled = true;
+    const activity = pp656Posts.get(id);
+    const evidenceId = `${key}__${actorUid}`;
+    const queued = activity?.authorId && activity.authorId !== actorUid &&
+      (choice !== null || !pp672States.get(key)?.mine)
+      ? queueSocialAchievementEvidence({
+        id: evidenceId, actorUid, recipientUid: activity.authorId, kind: 'reaction', postId: key,
+        postType: activity.type, reaction: choice || 'like',
+      })
+      : false;
     try {
       const postRef = fs.doc(publicFeed, key);
       const ref = fs.doc(fs.collection(postRef, 'reactions'), actorUid);
@@ -389,23 +403,19 @@ export function initializeReactions() {
         t.set(ref, { reaction, createdAt: fs.serverTimestamp() });
         return reaction;
       });
-      if (scope !== actorUid) return;
+      if (scope !== actorUid) {
+        if (queued) cancelSocialAchievementEvidence(actorUid, evidenceId);
+        return;
+      }
+      if (!selected && queued) cancelSocialAchievementEvidence(actorUid, evidenceId);
       const v = social({ id });
       v.liked = !!selected;
       v.likers = selected ? ['You'] : [];
       saveSocial({ id }, v);
-      const activity = pp656Posts.get(id);
       if (selected && scope === actorUid && activity?.authorId !== actorUid) {
         const signal = outgoingReactionSignal(actorUid, key, activity?.authorId, Date.now());
         if (signal) void recordAchievementActivity(signal);
-        if (activity?.authorId) {
-          const evidenceRef = fs.doc(db, 'apps', 'playprint', 'users', activity.authorId, 'socialAchievementInbox',
-            `${key}__${actorUid}`);
-          void fs.setDoc(evidenceRef, {
-            kind: 'reaction', recipientUid: activity.authorId, actorUid, postId: key,
-            postType: activity.type, reaction: choice || 'like', createdAt: fs.serverTimestamp(),
-          }).catch(error => console.warn('Social achievement evidence', errorCode(error) || 'unavailable'));
-        }
+        if (activity?.authorId) void flushSocialAchievementDelivery();
       }
       pp672Paint();
       if (selected) {
@@ -423,6 +433,7 @@ export function initializeReactions() {
         } catch {}
       }
     } catch (e) {
+      if (queued) cancelSocialAchievementEvidence(actorUid, evidenceId);
       console.warn('Reaction write failed', errorCode(e));
       alert(
         'Unable to save reaction (' +

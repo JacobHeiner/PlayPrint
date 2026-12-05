@@ -22,6 +22,8 @@ const root = ['apps', 'playprint', 'users'] as const;
 let context: AchievementContext | null = null;
 const flushPromises = new Map<string, Promise<void>>();
 const socialEvidencePromises = new Map<string, Promise<void>>();
+const socialOutboxPromises = new Map<string, Promise<void>>();
+const blockedSocialOutboxUids = new Set<string>();
 let onlineListenerAdded = false;
 let cachedState: AchievementAccountState | null = null;
 let cachedAt = 0;
@@ -58,6 +60,148 @@ function watchCelebrations(ctx: AchievementContext) {
 
 function accountKey(uid: string) {
   return `playprint.account.playprint-4fae8.${uid}.achievementOutbox.v1`;
+}
+
+interface SocialEvidenceIntent {
+  id: string;
+  actorUid: string;
+  recipientUid: string;
+  kind: 'reaction' | 'comment';
+  postId: string;
+  postType: string;
+  reaction?: string;
+  collectionName?: 'comments' | 'commentReplies';
+  commentId?: string;
+  text?: string;
+}
+
+function socialOutboxKey(uid: string) {
+  return `playprint.account.playprint-4fae8.${uid}.socialEvidenceOutbox.v1`;
+}
+
+function socialOutbox(uid: string) {
+  try {
+    const value = JSON.parse(localStorage.getItem(socialOutboxKey(uid)) || '[]') as unknown;
+    return Array.isArray(value) ? value.filter((row): row is SocialEvidenceIntent =>
+      !!row && typeof row === 'object' && typeof row.id === 'string' &&
+      row.actorUid === uid && typeof row.recipientUid === 'string' && row.recipientUid !== uid &&
+      (row.kind === 'reaction' || row.kind === 'comment') && typeof row.postId === 'string' &&
+      typeof row.postType === 'string' && (row.kind !== 'reaction' || typeof row.reaction === 'string') &&
+      (row.kind !== 'comment' || ((row.collectionName === 'comments' || row.collectionName === 'commentReplies') &&
+        typeof row.commentId === 'string' && typeof row.text === 'string'))
+    ).slice(-50) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSocialOutbox(uid: string, rows: SocialEvidenceIntent[]) {
+  try {
+    const key = socialOutboxKey(uid);
+    if (rows.length) localStorage.setItem(key, JSON.stringify(rows.slice(-50)));
+    else localStorage.removeItem(key);
+    return true;
+  } catch {
+    // Social actions remain available if local storage is unavailable.
+    return false;
+  }
+}
+
+/** Persist an intent before its original interaction write, without coupling the two writes. */
+export function queueSocialAchievementEvidence(intent: SocialEvidenceIntent) {
+  if (!context || context.uid !== intent.actorUid || intent.actorUid === intent.recipientUid) return false;
+  const rows = socialOutbox(intent.actorUid);
+  const existing = rows.findIndex(row => row.id === intent.id);
+  if (existing !== -1) {
+    rows[existing] = intent;
+    return saveSocialOutbox(intent.actorUid, rows);
+  }
+  if (rows.length >= 50) return false;
+  rows.push(intent);
+  return saveSocialOutbox(intent.actorUid, rows);
+}
+
+export function cancelSocialAchievementEvidence(actorUid: string, id: string) {
+  saveSocialOutbox(actorUid, socialOutbox(actorUid).filter(row => row.id !== id));
+}
+
+export function updateQueuedSocialAchievementComment(
+  actorUid: string,
+  postId: string,
+  collectionName: 'comments' | 'commentReplies',
+  commentId: string,
+  text: string,
+) {
+  const id = `${postId}__comment__${commentId}`;
+  const rows = socialOutbox(actorUid);
+  const index = rows.findIndex(row => row.id === id && row.kind === 'comment');
+  if (index < 0) return false;
+  rows[index] = { ...rows[index]!, collectionName, text };
+  return saveSocialOutbox(actorUid, rows);
+}
+
+async function flushSocialAchievementOutbox(ctx: AchievementContext) {
+  if (blockedSocialOutboxUids.has(ctx.uid)) return;
+  for (const intent of socialOutbox(ctx.uid)) {
+    if (context?.uid !== ctx.uid) return;
+    const source = intent.kind === 'reaction'
+      ? ctx.fs.doc(ctx.db, 'apps', 'playprint', 'activity', intent.postId, 'reactions', intent.actorUid)
+      : ctx.fs.doc(ctx.db, 'apps', 'playprint', 'activity', intent.postId, intent.collectionName!, intent.commentId!);
+    let sourceSnapshot;
+    try {
+      sourceSnapshot = await ctx.fs.getDocFromServer(source);
+    } catch (error) {
+      if (errorCode(error) === 'permission-denied') blockedSocialOutboxUids.add(ctx.uid);
+      throw error;
+    }
+    if (!sourceSnapshot.exists()) {
+      cancelSocialAchievementEvidence(ctx.uid, intent.id);
+      continue;
+    }
+    const sourceData = sourceSnapshot.data();
+    const sourceMatches = intent.kind === 'reaction'
+      ? sourceData.reaction === intent.reaction
+      : sourceData.authorId === intent.actorUid && sourceData.text === intent.text && sourceData.deleted !== true;
+    if (!sourceMatches) {
+      cancelSocialAchievementEvidence(ctx.uid, intent.id);
+      continue;
+    }
+    const inbox = ctx.fs.doc(ctx.db, 'apps', 'playprint', 'socialAchievementInboxes', intent.recipientUid, 'events', intent.id);
+    const evidence = {
+      kind: intent.kind,
+      recipientUid: intent.recipientUid,
+      actorUid: intent.actorUid,
+      postId: intent.postId,
+      postType: intent.postType,
+      ...(intent.kind === 'reaction' ? { reaction: intent.reaction } : {
+        collectionName: intent.collectionName,
+        commentId: intent.commentId,
+        text: intent.text,
+      }),
+      createdAt: ctx.fs.serverTimestamp(),
+    };
+    try {
+      await ctx.fs.setDoc(inbox, evidence);
+      cancelSocialAchievementEvidence(ctx.uid, intent.id);
+    } catch (error) {
+      if (errorCode(error) === 'permission-denied') blockedSocialOutboxUids.add(ctx.uid);
+      // Keep the intent for a later account start/reconnect. Denial never blocks the social write.
+      return;
+    }
+  }
+}
+
+/** Delivers only this account's queued sender intents after a successful social write. */
+export function flushSocialAchievementDelivery() {
+  const ctx = context;
+  if (!ctx || (typeof navigator !== 'undefined' && !navigator.onLine)) return Promise.resolve();
+  const existing = socialOutboxPromises.get(ctx.uid);
+  if (existing) return existing;
+  const promise = flushSocialAchievementOutbox(ctx)
+    .catch(error => console.warn('Social evidence delivery', errorCode(error) || 'unavailable'))
+    .finally(() => { socialOutboxPromises.delete(ctx.uid); });
+  socialOutboxPromises.set(ctx.uid, promise);
+  return promise;
 }
 
 function safeDocumentId(value: string) {
@@ -139,6 +283,8 @@ export function initializeAchievementStore(fs: FirestoreApi, db: Firestore, uid:
     cachedAt = 0;
     readPromise = null;
   }
+  // An explicit account initialization is also the retry boundary after a rules update.
+  blockedSocialOutboxUids.delete(uid);
   context = { fs, db, uid };
   if (accountChanged || (celebrationListeners.size && !celebrationUnsubscribe)) watchCelebrations(context);
   if (!onlineListenerAdded && typeof window !== 'undefined') {
@@ -158,34 +304,67 @@ export function flushSocialAchievementEvidence() {
   const existing = socialEvidencePromises.get(ctx.uid);
   if (existing) return existing;
   const promise = (async () => {
-    const inbox = ctx.fs.collection(ctx.db, ...root, ctx.uid, 'socialAchievementInbox');
+    await flushSocialAchievementOutbox(ctx);
+    if (context?.uid !== ctx.uid) return;
+    const inbox = ctx.fs.collection(ctx.db, 'apps', 'playprint', 'socialAchievementInboxes', ctx.uid, 'events');
     const page = await ctx.fs.getDocsFromServer(ctx.fs.query(inbox, ctx.fs.orderBy('createdAt', 'asc'), ctx.fs.limit(200)));
+    const groups = new Map<string, { postId: string; postType: string; documents: typeof page.docs }>();
     for (const document of page.docs) {
-      if (context?.uid !== ctx.uid) return;
       const row = document.data();
-      if (row.recipientUid !== ctx.uid || typeof row.actorUid !== 'string' || !row.actorUid ||
-          typeof row.postId !== 'string' || !row.postId || typeof row.postType !== 'string') {
-        await ctx.fs.deleteDoc(document.ref);
-        continue;
-      }
-      const timestamp = row.createdAt && typeof row.createdAt.toMillis === 'function' ? row.createdAt.toMillis() : 0;
-      if (!timestamp) {
-        await ctx.fs.deleteDoc(document.ref);
-        continue;
-      }
-      let signals: AchievementActivitySignal[] = [];
-      if (row.kind === 'reaction' && typeof row.reaction === 'string') {
-        signals = incomingReactionSignals(ctx.uid, row.postId, row.postType,
-          [{ actorId: row.actorUid, reaction: row.reaction }], timestamp);
-      } else if (row.kind === 'comment' && typeof row.commentId === 'string' && typeof row.text === 'string' &&
-          (row.collectionName === 'comments' || row.collectionName === 'commentReplies')) {
-        signals = incomingCommentSignals(ctx.uid, row.postId, [{
-          id: `${row.collectionName}:${row.commentId}`, authorId: row.actorUid, text: row.text,
-        }], timestamp);
-      }
+      if (typeof row.postId !== 'string' || typeof row.postType !== 'string') continue;
+      const key = `${row.postType}\u0000${row.postId}`;
+      const group = groups.get(key) || { postId: row.postId, postType: row.postType, documents: [] };
+      group.documents.push(document);
+      groups.set(key, group);
+    }
+    // A small post budget bounds work on startup; unprocessed evidence remains in the inbox.
+    for (const group of [...groups.values()].slice(0, 5)) {
+      if (context?.uid !== ctx.uid) return;
       try {
-        for (const signal of signals) await commitSignal(ctx, signal);
-        await ctx.fs.deleteDoc(document.ref);
+        for (const document of group.documents) {
+          const row = document.data();
+          if (row.recipientUid !== ctx.uid || typeof row.actorUid !== 'string' || !row.actorUid) continue;
+          const timestamp = row.createdAt && typeof row.createdAt.toMillis === 'function' ? row.createdAt.toMillis() : 0;
+          if (!timestamp) continue;
+          let signals: AchievementActivitySignal[] = [];
+          if (row.kind === 'reaction' && typeof row.reaction === 'string') {
+            signals = incomingReactionSignals(ctx.uid, row.postId, row.postType,
+              [{ actorId: row.actorUid, reaction: row.reaction }], timestamp);
+          } else if (row.kind === 'comment' && typeof row.commentId === 'string' && typeof row.text === 'string' &&
+              (row.collectionName === 'comments' || row.collectionName === 'commentReplies')) {
+            signals = incomingCommentSignals(ctx.uid, row.postId, [{
+              id: `${row.collectionName}:${row.commentId}`, authorId: row.actorUid, text: row.text,
+            }], timestamp);
+          }
+          for (const signal of signals) await commitSignal(ctx, signal);
+        }
+        // Threshold evidence comes from one current bounded snapshot of this post, never inbox history.
+        const thresholdSignals: AchievementActivitySignal[] = [];
+        const post = ctx.fs.doc(ctx.db, 'apps', 'playprint', 'activity', group.postId);
+        const hasReactionEvents = group.documents.some(document => document.data().kind === 'reaction');
+        const hasCommentEvents = group.documents.some(document => document.data().kind === 'comment');
+        if (hasReactionEvents) {
+          const reactionRows = await ctx.fs.getDocsFromServer(ctx.fs.query(
+            ctx.fs.collection(post, 'reactions'), ctx.fs.orderBy('createdAt', 'desc'), ctx.fs.limit(100),
+          ));
+          thresholdSignals.push(...incomingReactionSignals(ctx.uid, group.postId, group.postType,
+            reactionRows.docs.map(row => ({ actorId: row.id, reaction: row.data().reaction })), Date.now()).filter(signal => signal.unlock));
+        }
+        if (hasCommentEvents) {
+          const commentRows = await Promise.all(['comments', 'commentReplies'].map(name =>
+            ctx.fs.getDocsFromServer(ctx.fs.query(ctx.fs.collection(post, name),
+              ctx.fs.orderBy('createdAt', 'desc'), ctx.fs.limit(50))),
+          ));
+          thresholdSignals.push(...incomingCommentSignals(ctx.uid, group.postId,
+            commentRows.flatMap((snapshot, index) => snapshot.docs.map(row => ({
+              id: `${index ? 'commentReplies' : 'comments'}:${row.id}`,
+              authorId: row.data().authorId,
+              text: row.data().text,
+              deleted: row.data().deleted === true,
+            }))), Date.now()).filter(signal => signal.unlock));
+        }
+        for (const signal of thresholdSignals) await commitSignal(ctx, signal);
+        for (const document of group.documents) await ctx.fs.deleteDoc(document.ref);
       } catch {
         return;
       }

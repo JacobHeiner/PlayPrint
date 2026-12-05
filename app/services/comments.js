@@ -12,7 +12,7 @@ import { pp64avatar, pp64profile } from '../ui/profile.js';
 import { pp651Open } from '../ui/public-profile.js';
 import { render } from '../ui/shell.js';
 import { incomingCommentSignals, outgoingCommentSignal } from '../domain/social-achievements.js';
-import { recordAchievementActivity } from './achievement-store.js';
+import { cancelSocialAchievementEvidence, flushSocialAchievementDelivery, queueSocialAchievementEvidence, recordAchievementActivity, updateQueuedSocialAchievementComment, } from './achievement-store.js';
 const pageSize = 20;
 const counts = new Map();
 const previews = new Map();
@@ -236,21 +236,34 @@ function remoteSource(key, uid) {
                 ...(target?.replyId ? { replyToId: target.replyId, replyToAuthorId: target.authorId } : {}),
             };
             const targetCollection = target ? replies : tops;
-            const ref = await fs.addDoc(targetCollection, { ...data, createdAt: fs.serverTimestamp() });
             const post = [...pp656Posts.values()].find(item => pp672PostKey(item) === key);
-            if (post?.authorId && post.authorId !== uid) {
-                const collectionName = target ? 'commentReplies' : 'comments';
-                const evidenceRef = fs.doc(db, 'apps', 'playprint', 'users', post.authorId, 'socialAchievementInbox', `${key}__comment__${ref.id}`);
-                void fs.setDoc(evidenceRef, {
-                    kind: 'comment', recipientUid: post.authorId, actorUid: uid, postId: key,
+            const ref = fs.doc(targetCollection);
+            const collectionName = target ? 'commentReplies' : 'comments';
+            const evidenceId = `${key}__comment__${ref.id}`;
+            const queued = post?.authorId && post.authorId !== uid
+                ? queueSocialAchievementEvidence({
+                    id: evidenceId, actorUid: uid, recipientUid: post.authorId, kind: 'comment', postId: key,
                     postType: post.type, collectionName, commentId: ref.id, text,
-                    createdAt: fs.serverTimestamp(),
-                }).catch(error => console.warn('Social achievement evidence', errorCode(error) || 'unavailable'));
+                })
+                : false;
+            try {
+                await fs.setDoc(ref, { ...data, createdAt: fs.serverTimestamp() });
+            }
+            catch (error) {
+                if (queued)
+                    cancelSocialAchievementEvidence(uid, evidenceId);
+                throw error;
+            }
+            if (post?.authorId && post.authorId !== uid) {
+                void flushSocialAchievementDelivery();
             }
             return { ...data, id: ref.id, localTime: Date.now() };
         },
         async edit(comment, text) {
             await fs.updateDoc(fs.doc(comment.parentId ? replies : tops, comment.id), { text });
+            const post = [...pp656Posts.values()].find(item => pp672PostKey(item) === key);
+            if (post?.authorId && post.authorId !== uid && updateQueuedSocialAchievementComment(uid, key, comment.parentId ? 'commentReplies' : 'comments', comment.id, text))
+                void flushSocialAchievementDelivery();
         },
         async remove(comment) {
             if (comment.parentId)

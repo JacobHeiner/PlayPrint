@@ -43,6 +43,7 @@ import {
   acknowledgeAchievementCelebration,
   flushAchievementOutbox,
   flushSocialAchievementEvidence,
+  queueSocialAchievementEvidence,
   readAchievementState,
   recordAchievementActivity,
   recordLegacyAchievementAward,
@@ -927,18 +928,32 @@ function fakeFirestore() {
   const docs = new Map();
   let queue = Promise.resolve();
   let failAfterTransactions = -1;
+  let failSetDoc = false;
   const ref = (parent, ...parts) => ({ path: [...(parent?.path ? parent.path.split('/') : []), ...parts].join('/') });
   const snapshot = path => ({ exists: () => docs.has(path), data: () => docs.get(path) });
   const api = {
     doc: ref,
     collection: ref,
-    query: collection => collection,
-    orderBy: () => ({}),
-    limit: () => ({}),
+    query: (collection, ...constraints) => ({ ...collection, constraints }),
+    orderBy: (field, direction = 'asc') => ({ type: 'orderBy', field, direction }),
+    limit: count => ({ type: 'limit', count }),
     async getDocsFromServer(collection) {
       const prefix = collection.path + '/';
-      return { docs: [...docs.entries()].filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
-        .map(([path, data]) => ({ ref: { path }, id: path.slice(prefix.length), data: () => data })) };
+      let rows = [...docs.entries()].filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
+        .map(([path, data]) => ({ ref: { path }, id: path.slice(prefix.length), data: () => data }));
+      const order = collection.constraints?.find(item => item.type === 'orderBy');
+      if (order) rows.sort((a, b) => {
+        const left = a.data()[order.field]?.toMillis?.() ?? a.data()[order.field] ?? 0;
+        const right = b.data()[order.field]?.toMillis?.() ?? b.data()[order.field] ?? 0;
+        return (left < right ? -1 : left > right ? 1 : 0) * (order.direction === 'desc' ? -1 : 1);
+      });
+      const max = collection.constraints?.find(item => item.type === 'limit')?.count;
+      if (max) rows = rows.slice(0, max);
+      return { docs: rows };
+    },
+    async setDoc(document, value) {
+      if (failSetDoc) throw Object.assign(new Error('permission denied'), { code: 'permission-denied' });
+      docs.set(document.path, structuredClone(value));
     },
     async deleteDoc(document) { docs.delete(document.path); },
     serverTimestamp: () => Date.now(),
@@ -967,7 +982,7 @@ function fakeFirestore() {
       return task;
     },
   };
-  return { api, db: {}, docs, failAfter: count => { failAfterTransactions = count; } };
+  return { api, db: {}, docs, failAfter: count => { failAfterTransactions = count; }, failSetDoc: value => { failSetDoc = value; } };
 }
 
 test('completed-account sync removes stale unfinished progress from an existing public snapshot', async () => {
@@ -992,7 +1007,7 @@ test('completed-account sync removes stale unfinished progress from an existing 
 test('recipient inbox processing is account isolated, durable, and idempotent', async () => {
   localValues.clear();
   const cloud = fakeFirestore();
-  const inboxPath = 'apps/playprint/users/recipient/socialAchievementInbox/post__actor';
+  const inboxPath = 'apps/playprint/socialAchievementInboxes/recipient/events/post__actor';
   cloud.docs.set(inboxPath, {
     kind: 'reaction', recipientUid: 'recipient', actorUid: 'actor', postId: 'post',
     postType: 'review', reaction: 'like', createdAt: { toMillis: () => 100 },
@@ -1009,7 +1024,7 @@ test('recipient inbox processing is account isolated, durable, and idempotent', 
   assert.equal(cloud.docs.has(inboxPath), false);
   assert.ok(cloud.docs.has('apps/playprint/users/recipient/achievementState/summary/activityEvents/received-reaction%3Apost%3Aactor'));
 
-  const commentInbox = 'apps/playprint/users/recipient/socialAchievementInbox/post__comment__comment-1';
+  const commentInbox = 'apps/playprint/socialAchievementInboxes/recipient/events/post__comment__comment-1';
   cloud.docs.set(commentInbox, {
     kind: 'comment', recipientUid: 'recipient', actorUid: 'commenter', postId: 'post',
     postType: 'review', collectionName: 'comments', commentId: 'comment-1', text: 'Hello',
@@ -1028,6 +1043,70 @@ test('recipient inbox processing is account isolated, durable, and idempotent', 
   await flushSocialAchievementEvidence();
   assert.equal((await readAchievementState()).lifetimeXP, 150, 'reprocessing cannot pay XP twice');
   assert.equal(cloud.docs.has(inboxPath), false);
+});
+
+test('sender-side social evidence intent retries after permission denial without affecting the source action', async () => {
+  localValues.clear();
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'actor');
+  const intent = {
+    id: 'post__actor', actorUid: 'actor', recipientUid: 'owner', kind: 'reaction',
+    postId: 'post', postType: 'review', reaction: 'like',
+  };
+  assert.equal(queueSocialAchievementEvidence(intent), true);
+  cloud.docs.set('apps/playprint/activity/post/reactions/actor', { reaction: 'like', createdAt: 1 });
+  cloud.failSetDoc(true);
+  await flushSocialAchievementEvidence();
+  assert.equal(cloud.docs.has('apps/playprint/socialAchievementInboxes/owner/events/post__actor'), false);
+  assert.ok(localValues.get('playprint.account.playprint-4fae8.actor.socialEvidenceOutbox.v1'));
+
+  // Existing social writes are independent: this source interaction commits while inbox access is denied.
+  assert.deepEqual(cloud.docs.get('apps/playprint/activity/post/reactions/actor'), { reaction: 'like', createdAt: 1 });
+  cloud.failSetDoc(false);
+  initializeAchievementStore(cloud.api, cloud.db, 'actor');
+  await flushSocialAchievementEvidence();
+  assert.equal(cloud.docs.get('apps/playprint/socialAchievementInboxes/owner/events/post__actor').reaction, 'like');
+  assert.equal(localValues.has('playprint.account.playprint-4fae8.actor.socialEvidenceOutbox.v1'), false);
+});
+
+test('inbox recipient evaluates current per-post reaction and unique-commenter thresholds without combining posts', async () => {
+  localValues.clear();
+  const cloud = fakeFirestore();
+  const inbox = (postId, actorUid, kind = 'reaction') => cloud.docs.set(
+    `apps/playprint/socialAchievementInboxes/threshold-owner/events/${postId}__${actorUid}`,
+    { kind, recipientUid: 'threshold-owner', actorUid, postId, postType: 'review', reaction: 'like',
+      createdAt: { toMillis: () => 100 } },
+  );
+  for (let index = 0; index < 13; index++) {
+    cloud.docs.set(`apps/playprint/activity/post-a/reactions/reactor-${index}`, { reaction: 'like', createdAt: index });
+    cloud.docs.set(`apps/playprint/activity/post-b/reactions/reactor-${index + 20}`, { reaction: 'like', createdAt: index });
+  }
+  inbox('post-a', 'reactor-0');
+  inbox('post-b', 'reactor-20');
+  initializeAchievementStore(cloud.api, cloud.db, 'threshold-owner');
+  await flushSocialAchievementEvidence();
+  assert.equal((await readAchievementState()).earned['achievement-32'], undefined,
+    'reactions on distinct posts cannot combine into the 25-reaction award');
+
+  for (let index = 13; index < 25; index++) {
+    cloud.docs.set(`apps/playprint/activity/post-a/reactions/reactor-${index}`, { reaction: 'like', createdAt: index });
+  }
+  inbox('post-a', 'reactor-13');
+  await flushSocialAchievementEvidence();
+  assert.ok((await readAchievementState()).earned['achievement-32'], '25 simultaneous reactions on one review unlock Standing Ovation');
+
+  for (let index = 0; index < 10; index++) {
+    const collection = index < 5 ? 'comments' : 'commentReplies';
+    cloud.docs.set(`apps/playprint/activity/post-c/comment${collection === 'comments' ? 's' : 'Replies'}/comment-${index}`,
+      { authorId: `commenter-${index}`, text: 'Hello', createdAt: index });
+  }
+  inbox('post-c', 'commenter-0', 'comment');
+  const commentInbox = cloud.docs.get('apps/playprint/socialAchievementInboxes/threshold-owner/events/post-c__commenter-0');
+  commentInbox.collectionName = 'comments';
+  commentInbox.commentId = 'comment-0';
+  commentInbox.text = 'Hello';
+  await flushSocialAchievementEvidence();
+  assert.ok((await readAchievementState()).earned['achievement-36'], '10 unique commenters on one post unlock Look Who’s Talking');
 });
 
 test('transactional event IDs prevent duplicate XP across retries and devices', async () => {

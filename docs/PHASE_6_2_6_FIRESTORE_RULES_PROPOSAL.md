@@ -1,28 +1,35 @@
-# Phase 6.2.6 social achievement inbox rules proposal
+# Phase 6.2.6A social evidence Firestore rules proposal
 
-Do not deploy this proposal until it has been reviewed and the creator explicitly chooses to publish it. The checked-in `firestore.rules` file remains unchanged.
+**Proposal only.** This change has not been added to active `firestore.rules` or published. Validate it with the full existing ruleset and emulator harness before the creator considers manual publication.
 
-## Placement
+## Placement and complete proposed change
 
-Insert the following nested match inside the existing `match /apps/playprint/users/{uid}` block, before its closing brace. Keep the existing owner-only rules and every other rule unchanged.
+Insert this top-level match inside `service cloud.firestore / match /databases/{database}/documents`, immediately before the existing `match /apps/playprint/games/{gameId}`. Keep the current `firestore.rules` unchanged. This deliberately places recipient inboxes outside `/users/{uid}` so the existing recursive owner-only private-document rule cannot overlap and grant broader access.
 
 ```firestore
-    match /socialAchievementInbox/{eventId} {
-      function ownedPublicPost() {
-        let postPath = /databases/$(database)/documents/apps/playprint/activity/$(request.resource.data.postId);
-        return exists(postPath)
-          && get(postPath).data.authorId == uid
-          && get(postPath).data.authorId != request.auth.uid
-          && get(postPath).data.type == request.resource.data.postType;
-      }
-
+    match /apps/playprint/socialAchievementInboxes/{uid}/events/{eventId} {
       function validEnvelope() {
         let d = request.resource.data;
         return d.recipientUid == uid
           && d.actorUid == request.auth.uid
+          && d.actorUid != uid
           && d.postId is string && d.postId.size() > 0 && d.postId.size() <= 500
           && d.postType in ['review', 'status']
           && d.createdAt == request.time;
+      }
+
+      function ownedVisiblePost(d) {
+        let postPath = /databases/$(database)/documents/apps/playprint/activity/$(d.postId);
+        let markerPath = /databases/$(database)/documents/apps/playprint/activityVisibility/$(d.postId);
+        return canViewInteractions(d.postId)
+          && (exists(postPath)
+            ? get(postPath).data.authorId == uid && get(postPath).data.type == d.postType
+            : exists(markerPath)
+              && get(markerPath).data.authorId == uid
+              && get(markerPath).data.section == activitySection(d.postType)
+              && exists(archivedPostPath(uid, get(markerPath).data.section, d.postId))
+              && get(archivedPostPath(uid, get(markerPath).data.section, d.postId)).data.authorId == uid
+              && get(archivedPostPath(uid, get(markerPath).data.section, d.postId)).data.type == d.postType);
       }
 
       function validReactionEvidence() {
@@ -32,8 +39,9 @@ Insert the following nested match inside the existing `match /apps/playprint/use
           && d.kind == 'reaction'
           && d.reaction in ['like', 'applause', 'funny', 'mindblown', 'love', 'fire']
           && eventId == d.postId + '__' + request.auth.uid
-          && ownedPublicPost()
+          && ownedVisiblePost(d)
           && exists(interactionPath)
+          && get(interactionPath).data.keys().hasOnly(['reaction', 'createdAt'])
           && get(interactionPath).data.reaction == d.reaction;
       }
 
@@ -47,7 +55,7 @@ Insert the following nested match inside the existing `match /apps/playprint/use
           && eventId == d.postId + '__comment__' + d.commentId
           && d.text is string && d.text.size() > 0 && d.text.size() <= 5000
           && d.text.matches('[\\s\\S]*\\S[\\s\\S]*')
-          && ownedPublicPost()
+          && ownedVisiblePost(d)
           && exists(commentPath)
           && get(commentPath).data.authorId == request.auth.uid
           && get(commentPath).data.text == d.text
@@ -62,25 +70,29 @@ Insert the following nested match inside the existing `match /apps/playprint/use
     }
 ```
 
-## Access this permits
+## Access and security behavior
 
-- A signed-in, non-anonymous actor can create one small evidence document under another player's inbox only when the matching public post belongs to that recipient and the actor's existing reaction or comment document is present with matching actor/content fields.
-- Only the recipient can read or list their inbox. Only the recipient can delete processed evidence. No actor can update or delete an existing event. No rule grants access to the achievement summary, reward ledger, activity markers, or celebration records.
-- Evidence documents are bounded to a 1,200-character post ID, 1,500-character comment ID, and 5,000-character comment text. Stable document IDs prevent the same actor/post reaction or comment ID from being written twice.
+- Authenticated nonanonymous actors can create only an event under a different recipient's account. The event has to match an existing interaction authored by that actor and the recipient's current visible post.
+- Both currently public posts and archived posts use the existing `canViewInteractions` privacy check. Archived records must also match the recipient, section, and post type in the existing visibility marker and archived post document. Private archived content cannot be used to generate inbox evidence for an unauthorized actor.
+- Recipient reads and deletes are account scoped. Other users cannot read, list, update, or delete the record. The actor cannot update/delete it. No rule grants access to the private achievement ledger, XP, or celebrations.
+- The inbox is outside the existing `/users/{uid}` recursive match, eliminating an overlapping owner rule. Existing social permissions remain unchanged.
+- Reaction IDs are `postId__actorUid`. Comment and reply IDs are `postId__comment__commentId`. A second create at the same ID is denied while the record exists. If the recipient has processed/deleted an event and it is recreated, the recipient's existing transactional activity marker and reward ledger prevent duplicate ownership or XP.
 
-## Limitations and abuse considerations
+## Limits, abuse, and resource use
 
-- This proposal supports public activity posts. The current UI stores some archived interactions under a missing public parent document; those continue to work, but cannot create inbox evidence under this first ruleset. No reaction or comment is blocked if inbox creation is denied.
-- Evidence is client initiated and is not a trusted server event. A determined actor can use their own client to create evidence for a real interaction they authored. The recipient evaluator still owns all award, XP, and celebration writes. Never treat the inbox as proof for account security or global rarity.
-- The recipient deletes evidence after the existing transaction succeeds. Offline recipients retain events until they return, subject to Firestore account storage and normal database availability. This design adds per-interaction writes and reads, so abusive interaction volume could increase Spark usage. Recipient fetches are bounded to 200 oldest events per synchronization attempt; another account resume or reconnect drains the next page.
-- Current and future inbox use requires exact agreement between the UI event ID and the Firestore rule expression. Test both comment collections, actor/recipient isolation, permission-denied fallback, and stable duplicate IDs in the Firebase Emulator before publication.
+- `postId` and `commentId` are each limited to 500 characters; comment text is limited to 5,000 characters. The prior proposal's prose incorrectly said 1,200 and 1,500 characters. Current client-generated IDs fit the 1,500-character Firestore document-ID ceiling when these limits are enforced.
+- Sender retry intents are stored in a per-actor localStorage queue capped at 50 records. Recipient inbox retrieval is capped at 200 records per account sync, and detailed threshold evaluation is capped at five posts per sync. Each affected post adds at most one read of 100 reactions and one read of up to 50 comments plus 50 replies. Thus the post-interaction check is bounded at 1,000 documents per sync, plus the 200 inbox records. Most batches use fewer reads. No polling loop is added.
+- Every qualifying interaction can add one sender-side source verification read, one inbox write, one bounded inbox query row, and eventual recipient deletion. Repeated retries at the same deterministic event ID may be denied after an ambiguous successful write, but cannot pay twice. After recipient cleanup, a recreated event may be created again because the proposed create-only rule does not inspect private reward state; the recipient's stable transaction marker prevents duplicate ownership/XP, and only one evidence document exists at a time. A malicious actor can churn legitimate self-authored interactions or retry evidence, consuming Spark reads/writes. Client-side queues and rate limits are practical bounds, not server-enforced quotas. No paid service is required.
+- Inbox permission denial never blocks the original reaction/comment. The sender keeps a bounded local retry intent and retries on an explicit account initialization or reconnect. If localStorage is unavailable, full, or cleared, or if the source interaction is deleted before permission is restored, that event may not reach the inbox. No client-only design can make a source write and cross-account inbox write atomic without trusted backend infrastructure.
+- Threshold awards come only from the current per-post interaction query, never by combining inbox history. Evidence is deleted only after lifetime signals and current threshold checks finish. Threshold queries are bounded; a very old interaction outside the newest 100 reactions or newest 50 comments/replies in either collection can be missed on that pass. A later incoming interaction rechecks the post. A threshold that was reached and lost while the owner was offline is not inferred.
 
-## Manual publication
+## Manual publication instructions
+
+After creator review and successful emulator validation:
 
 1. Open Firebase Console and select the existing PlayPrint project.
-2. Open Firestore Database, then Rules.
-3. Compare the current deployed rules with the repository's `firestore.rules` at the approved production commit.
-4. Insert only the nested match above inside `/apps/playprint/users/{uid}`. Do not replace the ruleset with this snippet.
-5. Review the Rules diff and publish it manually.
-6. Verify an actor can create evidence only for their own qualifying interaction on another user's post; verify the recipient can read/delete it; verify a different user cannot read, update, or delete it; verify the private achievement ledger remains owner-only.
-7. After successful emulator and authenticated checks, confirm the rules are live before marking incoming offline inbox processing operational.
+2. Open Firestore Database, then Rules. Compare the active rules to the production repository's `firestore.rules` at the approved commit.
+3. Insert only the match above inside the documents match, immediately before the games match. Do not replace the ruleset wholesale or modify any other rule.
+4. Review the full diff. Confirm the active user recursive rule is unchanged and the inbox match is at the top-level `/apps/playprint` path.
+5. Publish manually, then verify actor create, recipient read/delete, cross-account denial, archived visibility, and direct achievement-ledger denial with authorized test accounts.
+6. Treat inbox processing as production-operational only after the creator confirms publication and authenticated checks succeed.
