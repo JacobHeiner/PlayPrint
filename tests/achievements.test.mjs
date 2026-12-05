@@ -42,6 +42,7 @@ import {
   claimAchievementCelebration,
   acknowledgeAchievementCelebration,
   flushAchievementOutbox,
+  flushSocialAchievementEvidence,
   readAchievementState,
   recordAchievementActivity,
   recordLegacyAchievementAward,
@@ -930,6 +931,16 @@ function fakeFirestore() {
   const snapshot = path => ({ exists: () => docs.has(path), data: () => docs.get(path) });
   const api = {
     doc: ref,
+    collection: ref,
+    query: collection => collection,
+    orderBy: () => ({}),
+    limit: () => ({}),
+    async getDocsFromServer(collection) {
+      const prefix = collection.path + '/';
+      return { docs: [...docs.entries()].filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
+        .map(([path, data]) => ({ ref: { path }, id: path.slice(prefix.length), data: () => data })) };
+    },
+    async deleteDoc(document) { docs.delete(document.path); },
     serverTimestamp: () => Date.now(),
     getDocFromServer: async document => snapshot(document.path),
     runTransaction(_db, callback) {
@@ -958,6 +969,66 @@ function fakeFirestore() {
   };
   return { api, db: {}, docs, failAfter: count => { failAfterTransactions = count; } };
 }
+
+test('completed-account sync removes stale unfinished progress from an existing public snapshot', async () => {
+  localValues.clear();
+  const cloud = fakeFirestore();
+  cloud.docs.set('apps/playprint/users/snapshot-owner/achievementState/summary', {
+    ...emptyAchievementState(),
+    migration: { version: 3, status: 'complete', sourceHash: 'known' },
+  });
+  const sharedPath = 'apps/playprint/profileSections/snapshot-owner/sections/achievements';
+  cloud.docs.set(sharedPath, {
+    audience: 'public',
+    content: { progression: { lifetimeXP: 0, earned: {}, progress: { 'achievement-1': 7 } } },
+  });
+  initializeAchievementStore(cloud.api, cloud.db, 'snapshot-owner');
+  await runAchievementMigration(() => { throw new Error('completed migration must not rescan history'); });
+  const progression = cloud.docs.get(sharedPath).content.progression;
+  assert.equal(Object.hasOwn(progression, 'progress'), false);
+  assert.equal(progression.lifetimeXP, 0);
+});
+
+test('recipient inbox processing is account isolated, durable, and idempotent', async () => {
+  localValues.clear();
+  const cloud = fakeFirestore();
+  const inboxPath = 'apps/playprint/users/recipient/socialAchievementInbox/post__actor';
+  cloud.docs.set(inboxPath, {
+    kind: 'reaction', recipientUid: 'recipient', actorUid: 'actor', postId: 'post',
+    postType: 'review', reaction: 'like', createdAt: { toMillis: () => 100 },
+  });
+  initializeAchievementStore(cloud.api, cloud.db, 'other-account');
+  await flushSocialAchievementEvidence();
+  assert.equal((await readAchievementState()).lifetimeXP, 0);
+
+  initializeAchievementStore(cloud.api, cloud.db, 'recipient');
+  await flushSocialAchievementEvidence();
+  const state = await readAchievementState();
+  assert.equal(state.progress['achievement-4'], 1);
+  assert.equal(state.lifetimeXP, 75);
+  assert.equal(cloud.docs.has(inboxPath), false);
+  assert.ok(cloud.docs.has('apps/playprint/users/recipient/achievementState/summary/activityEvents/received-reaction%3Apost%3Aactor'));
+
+  const commentInbox = 'apps/playprint/users/recipient/socialAchievementInbox/post__comment__comment-1';
+  cloud.docs.set(commentInbox, {
+    kind: 'comment', recipientUid: 'recipient', actorUid: 'commenter', postId: 'post',
+    postType: 'review', collectionName: 'comments', commentId: 'comment-1', text: 'Hello',
+    createdAt: { toMillis: () => 101 },
+  });
+  await flushSocialAchievementEvidence();
+  const withComment = await readAchievementState();
+  assert.equal(withComment.progress['achievement-6'], 1);
+  assert.equal(withComment.lifetimeXP, 150);
+  assert.equal(cloud.docs.has(commentInbox), false);
+
+  cloud.docs.set(inboxPath, {
+    kind: 'reaction', recipientUid: 'recipient', actorUid: 'actor', postId: 'post',
+    postType: 'review', reaction: 'like', createdAt: { toMillis: () => 100 },
+  });
+  await flushSocialAchievementEvidence();
+  assert.equal((await readAchievementState()).lifetimeXP, 150, 'reprocessing cannot pay XP twice');
+  assert.equal(cloud.docs.has(inboxPath), false);
+});
 
 test('transactional event IDs prevent duplicate XP across retries and devices', async () => {
   const cloud = fakeFirestore();

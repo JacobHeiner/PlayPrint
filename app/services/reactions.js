@@ -363,6 +363,13 @@ export function initializeReactions() {
                 const signal = outgoingReactionSignal(actorUid, key, activity?.authorId, Date.now());
                 if (signal)
                     void recordAchievementActivity(signal);
+                if (activity?.authorId) {
+                    const evidenceRef = fs.doc(db, 'apps', 'playprint', 'users', activity.authorId, 'socialAchievementInbox', `${key}__${actorUid}`);
+                    void fs.setDoc(evidenceRef, {
+                        kind: 'reaction', recipientUid: activity.authorId, actorUid, postId: key,
+                        postType: activity.type, reaction: choice || 'like', createdAt: fs.serverTimestamp(),
+                    }).catch(error => console.warn('Social achievement evidence', errorCode(error) || 'unavailable'));
+                }
             }
             pp672Paint();
             if (selected) {

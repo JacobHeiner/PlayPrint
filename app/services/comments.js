@@ -1,7 +1,7 @@
 import { scope } from './auth.js';
 import { publicFeed } from './community-feed.js';
 import { errorCode } from './firebase-types.js';
-import { fs, loadPublicProfile, pp651Avatar } from './profiles.js';
+import { db, fs, loadPublicProfile, pp651Avatar } from './profiles.js';
 import { community } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { pp656Posts } from '../ui/activity.js';
@@ -235,7 +235,18 @@ function remoteSource(key, uid) {
                 ...(target ? { parentId: target.parentId } : {}),
                 ...(target?.replyId ? { replyToId: target.replyId, replyToAuthorId: target.authorId } : {}),
             };
-            const ref = await fs.addDoc(target ? replies : tops, { ...data, createdAt: fs.serverTimestamp() });
+            const targetCollection = target ? replies : tops;
+            const ref = await fs.addDoc(targetCollection, { ...data, createdAt: fs.serverTimestamp() });
+            const post = [...pp656Posts.values()].find(item => pp672PostKey(item) === key);
+            if (post?.authorId && post.authorId !== uid) {
+                const collectionName = target ? 'commentReplies' : 'comments';
+                const evidenceRef = fs.doc(db, 'apps', 'playprint', 'users', post.authorId, 'socialAchievementInbox', `${key}__comment__${ref.id}`);
+                void fs.setDoc(evidenceRef, {
+                    kind: 'comment', recipientUid: post.authorId, actorUid: uid, postId: key,
+                    postType: post.type, collectionName, commentId: ref.id, text,
+                    createdAt: fs.serverTimestamp(),
+                }).catch(error => console.warn('Social achievement evidence', errorCode(error) || 'unavailable'));
+            }
             return { ...data, id: ref.id, localTime: Date.now() };
         },
         async edit(comment, text) {

@@ -1,0 +1,110 @@
+# Phase 6.2.6 recovery and launch readiness audit
+
+## Repository state and work completed
+
+- Repository: `JacobHeiner/PlayPrint`, branch `main` at recovery start.
+- Starting head was `920f2216919070e256b66ee2912e6dccb657041d`, matching the creator's last confirmed commit. No newer commit was present at recovery.
+- The production source remains authoritative. No Lab repository, production player account, or Firebase ruleset was changed.
+- Implemented V6.11.61 recipient inbox draining for reaction/comment evidence, actor-side best-effort evidence writes after existing social writes, an idempotent transaction path, focused tests, this audit record, and a separate proposed-rules document.
+- Existing user-facing reaction/comment behavior remains independent of the new permission. The recipient inbox permission is unpublished and therefore incoming offline evidence is not yet live in production.
+
+## Incoming social evidence status
+
+The recipient's inbox reader uses the signed-in UID path only, reads at most 200 oldest events per attempt, runs each through the existing recipient achievement transaction, then deletes successfully processed or malformed documents. Event IDs remain stable by post plus actor for reactions and post plus comment ID for comments. The existing activity marker and reward ledger prevent duplicate ownership or XP if the app closes between evaluation and cleanup. Account changes stop the drain. Online and focus events retry without continuous polling.
+
+The evidence write follows the existing reaction/comment write and ignores permission failures. This preserves existing interactions under the currently deployed rules, but a close or network loss between the interaction and evidence write can lose that event. Public post events only are supported by the proposed rules. No actor can read the recipient inbox or write the recipient's private achievement ledger. `docs/PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md` contains the exact unactivated rules, scope, abuse/storage notes, and manual publication steps.
+
+With rules still inactive, reliable new automatic offline evidence is not operational in production. Fan Favorite (4) and Worth Talking About (6) have the inbox signal path prepared. Achievements 32, 34, and 35 remain based on currently simultaneous reactions on one post; achievements 36 remains based on distinct commenters on one post. Lifetime inbox records are deliberately not aggregated to invent a simultaneous reaction threshold. Opening/loading a relevant post can still be necessary for those thresholds. Achievements 7 and 8 use current mutual-follow/follower edges. Achievements 30 and 31 re-evaluate on mutual friendship initialization and qualifying review activity; no dedicated retained friend-review event was added.
+
+## Achievement inventory
+
+`F` means migration metadata says full historical reconstruction from available records; `P` means partial; `U` means unsupported. These flags do not promise missing records or metadata. New signals are deduplicated by the account-owned immutable activity marker; progress and reward are applied in the same Firestore transaction. `catalog` coverage means the existing test maps each catalog entry to the approved artwork index and valid PNG. `social` coverage means `tests/achievement-social.test.mjs`; `personal` means `tests/achievement-personal-activity.test.mjs`; `core` means `tests/achievements.test.mjs`; `metadata` means `tests/game-metadata.test.mjs` plus the achievement evaluator tests. These are automated source/evaluator/transaction tests, not authenticated production tests.
+
+| ID | Achievement | Functional status and trigger | Retro | Duplicate prevention and validation | Remaining limitation |
+|---:|---|---|:---:|---|---|
+| 1 | The Critic | Wired to first review per unique game | F | Stable review identity; catalog, core | Missing old reviews remain unrecoverable |
+| 2 | Words of Wisdom | Wired to first nonempty written review per game | F | Stable review identity; catalog, core | Old review text absent from synced records cannot count |
+| 3 | Spread the Love | Wired to reaction on another player's unique post | U | Stable post identity; social | No reliable historical outgoing reaction ledger |
+| 4 | Fan Favorite | Live owned-post reaction snapshots; inbox path prepared for offline events | P | Actor/post identity and recipient transaction; social, inbox mock | Inbox requires creator-published rules; current production rules deny actor writes |
+| 5 | Conversation Starter | Wired to each new nonempty comment/reply on another player's content | U | Comment collection plus ID; social | Old outgoing comment ledger is unavailable |
+| 6 | Worth Talking About | Live owned-post comments; inbox path prepared for offline events | P | Post/comment identity and recipient transaction; social, inbox mock | Inbox requires published rules; evidence write is best-effort after comment save |
+| 7 | Build a Party | Wired to current mutual friendship edges | P | Friend UID identity; social, account sync inspection | Removed historical friendships cannot be restored |
+| 8 | Familiar Face | Wired to current follower edges | P | Follower UID identity; social, account sync inspection | Removed followers predating observation cannot be reconstructed |
+| 9 | Genre Tourist | Wired to unique reviewed-game genres | P | Transactionally merged normalized genres; metadata, core | Missing historical metadata remains partial |
+| 10 | Platform Hopper | Wired to unique supported platforms of reviewed games | P | Transactionally merged platform identities; metadata, core | Missing historical metadata remains partial |
+| 11 | Time Traveler | Wired to unique reviewed-game release decades | P | Transactionally merged decades; metadata, core | Missing release years remain unknown |
+| 12 | Indie Spirit | Wired only to explicit IGDB Indie classification | P | Stable game identity; metadata | Missing Indie classification is not inferred |
+| 13 | Old School | Wired to reliable release dates and review timestamps | P | Stable game identity; metadata | Date-only release boundary is conservative; missing dates remain unknown |
+| 14 | Backlog Slayer | Wired to completion while a retained backlog period is active | P | Unique game completion ID; personal, core | Legacy add/remove intervals may be overwritten |
+| 15 | The Collector | Wired to unique games added to GameShelf | P | Stable game ID; personal | Earlier list records may be incomplete |
+| 16 | Game Over | Wired to first completion of each unique game | P | Unique completion ID and 25 base XP; personal, core | Missing historical status events remain unsupported |
+| 17 | Backlog Beast | Wired to unique backlog additions | P | Stable game ID; personal | Old backlog membership is not a full event history |
+| 18 | Dear Diary | Wired to nonempty published journal entries associated with a game | P | Journal entry ID and 10 base XP; personal | Historical journal details may be incomplete |
+| 19 | Matter of Taste | Wired to saved custom tier-list identities | P | Stable list ID; personal | Unsaved drafts do not qualify |
+| 20 | Early Worm Gets the Bird | Wired to review publication date matching full release calendar date | P | Stable game review event; metadata | Requires a reliable full release date and original publication date |
+| 21 | Flawless | Wired to score 100 | F | Review event; core | Only retained review scores can be evaluated |
+| 22 | Not My Cup of Tea | Wired to existing D/F grade classification | F | Review event; core | Same retained-review limitation |
+| 23 | Against the Grain | Wired when own published review compares to loaded PlayPrint average | P | Review identity; social, community feed source inspection | Community data must be available at evaluation time |
+| 24 | Hidden Gem | Wired to score 90+ with fewer than 10 unique community authors | P | Review identity; social | Requires current PlayPrint review set |
+| 25 | Change of Heart | Wired to an edit changing score by at least 20 | F | One-time stable score-change reward; core | Only retained before/after scores can prove old changes |
+| 26 | The Middle Ground | Wired to exact score 50 | F | Review event; core | Retained review scores only |
+| 27 | Tough but Fair | Wired to 10 unique reviews averaging below 60 | F | Stable eligibility event; core | Deleted/missing review history affects historical recovery |
+| 28 | Lightning Fast | Wired to playing, completion, and review within 24 hours | P | Stable playing event identity; personal, core | Requires retained timestamps for all three events |
+| 29 | Emotional Rollercoaster | Wired to one review containing category scores 1 and 5 | F | Review event; core | Retained category details only |
+| 30 | Great Minds Think Alike | Wired after mutual friendship and qualifying matching friend review | P | Friend/game/achievement identity; social, community feed | Current review visibility and matching game identity required |
+| 31 | A Friendly Debate | Wired after mutual friendship and 30+ point score difference | P | Friend/game/achievement identity; social, community feed | Same current visibility and identity limits as 30 |
+| 32 | Standing Ovation | Wired from live snapshot of 25 reactions on one review | P | One post threshold ID; social | Must observe simultaneous reactions; inbox history cannot replace this |
+| 33 | You're on Fire | Wired to five unique reviews on one stored local day | P | Stored local date and day ID; personal | Older records without a stored local day do not qualify retroactively |
+| 34 | Comedy Gold | Wired from live snapshot of 10 funny reactions on one post | P | One post threshold ID; social | Must observe simultaneous reaction types |
+| 35 | Made Someone's Day | Wired from live snapshot of 10 heart reactions on one post | P | One post threshold ID; social | Must observe simultaneous reaction types |
+| 36 | Look Who's Talking | Wired from 10 unique commenters on one post | P | One post threshold ID; social | Owned-post comment evaluation may require loading that post |
+| 37 | Before My Time | Wired to private optional birth year and reliable release year | P | Stable game ID; metadata, core | Missing birth year/release year is not inferred; birth year remains private |
+| 38 | Fresh Out of the Oven | Wired to review date on release day through following six calendar days | P | Stable game review event; metadata | Requires reliable full release date and original publication date |
+| 39 | A Long Way Around | Wired to five distinct release decades | P | Transactionally merged decade set; metadata | Missing release metadata remains partial |
+| 40 | A Little Bit of Everything | Wired to ten distinct genres | P | Transactionally merged genre set; metadata | Missing genres remain partial |
+| 41 | Generational Divide | Wired to games at least 30 years apart | P | Transactionally merged release range; metadata | Requires reliable release years |
+| 42 | Family Reunion | Wired to five games with explicit shared franchise | P | Stable franchise/game IDs; metadata | Missing franchise relationships are not guessed |
+| 43 | Familiar Territory | Wired to ten games from same developer | P | Stable developer/game IDs; metadata | Missing developer relationships are not guessed |
+| 44 | The Underdog | Wired to score 80+ when PlayPrint average is below 60 | P | Review identity; social | Requires current community average |
+| 45 | Deep Cut | Wired when fewer than five other authors reviewed the game | P | Review identity; social | Requires current published reviewer set |
+| 46 | A Second Chance | Wired to completion after a stopped status and resumed play | P | Completion event ID; personal | Old status transitions may not have been recorded |
+| 47 | Welcome Back | Wired to playing after 30 days paused | P | Resume event ID; personal | Requires retained status timestamps |
+| 49 | Better Late Than Never | Wired to completion after one uninterrupted backlog year | P | Game completion ID; personal | Re-add may replace old interval evidence |
+| 50 | One More Round | Wired to a later completion after prior completion; no repeat base XP | P | Completion event ID; personal, core | Requires retained multiple completions |
+| 51 | My Faves | Wired when all eight favorites slots are filled | F | Stable all-slots event; core | Existing saved favorites only |
+| 52 | The Novelist | Wired to published review with at least 1,000 words | F | Review identity; core | Historical formatted text must remain available |
+| 53 | Short and Sweet | Wired to published review with 1 to 5 words | F | Review identity; core | Historical formatted text must remain available |
+| 54 | The Curator | Wired to custom collection with 25 unique games | F | Collection ID; core | Deleted collections cannot prove past eligibility |
+| 55 | Making It Mine | Wired to customized avatar and nonempty bio | F | Stable profile eligibility ID; core | Earlier profile settings may be incomplete |
+| 56 | Indecisive | Wired to five actual game status transitions | P | Status event timeline; personal | Missing historical status records are accepted limitation |
+| 57 | Nice Try | Wired to existing invalid-review validation attempt | U | Draft/game attempt identity; personal | Intentionally unsupported retroactively |
+| 59 | Just One More | Wired to 10 unique backlog additions on stored local date | P | Stored local date and day ID; personal | Older additions without local dates are not inferred |
+| 60 | I'll Get to It | Wired when an active backlog period reaches six months | P | Current game-period key; personal | Re-evaluated on account activity, not a background timer |
+| 61 | The Backlog Strikes Back | Wired to 100 simultaneous backlog games | F | Stable threshold event; core | Historical current backlog only |
+| 63 | Before It Was Cool | Wired to independent enabled legacy config and Firebase Auth creation timestamp; zero XP | P | Per-account registration event; core | Creator must disable separately; no strict cutoff/first-N allocator |
+| 64 | The Founding Few | Wired to independent enabled config and Auth creation timestamp; zero XP | P | Per-account registration event; core | Approximate 50 is manual; no strict cutoff/first-N allocator |
+
+## Data integrity, privacy, and release gates
+
+- XP base awards in source are 50 for a unique first review, 25 for first unique completion, and 10 for a qualifying journal. Replays do not duplicate completion base XP. Activity marker, reward ledger, state, and celebrations are written in the recipient transaction.
+- The progression formula is centralized and automated tests cover all published boundary values, carryover, and high levels. Collection rewards use the ordinary family count and exclude legacy awards.
+- Account initialization resets in-memory cached state on UID changes. The inbox path is UID-scoped. Existing account restoration waits for remote preference restoration before running migration. Tests cover account-scoped transaction writes, duplicate activity delivery, interrupted migration, migration upgrade, and celebration acknowledgement/claim behavior.
+- Public achievement projection omits progress and filters to earned entries. A completed account migration now checks and repairs a stale nonprivate snapshot on normal account sync without rescanning activity or rewriting the account summary. Privacy tests cover section visibility and earned-only public rendering; a focused test verifies stale progress removal. Existing real production snapshots were not inspected or edited.
+- The official release switch is false and independent of patch version. Tests verify ordinary profile/collection/celebration concealment and the development preview path. No activation or V7.0.0 change was made.
+- Catalog tests verify 61 entries, the 19 tiered / 40 standalone / two legacy distribution, PNG signature and number/name/path mapping to `assets/achievements/index.csv`, and intentional missing IDs 48, 58, 62.
+- Celebration tests exercise data and animation logic including representative 1, 2, 3, 4, 5, 6, 10, 15, 20, 30 and over-30 sizing, reduced motion and haptic schedules. Automated tests do not substitute for physical device haptics or authenticated visual checks.
+- Firebase Emulator is not configured in the repository environment. The proposed rules have not been emulator-compiled or authenticated against production. No browser sign-in, cross-device account restoration, real Firestore permission behavior, deployment, or physical device verification was performed.
+
+## Remaining creator checklist
+
+1. Review and manually publish the inbox-only rules from `PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md` when ready. Do not replace the current rules wholesale.
+2. With two authorized test accounts, verify one recipient-only reaction and comment inbox event; deny other-account reads, actor updates/deletes, and all direct achievement-summary writes. Verify permission denial does not block the original reaction/comment.
+3. While recipient is offline, create reaction/comment events, reopen on a second device, and confirm progress, one XP payment, one pending celebration, and safe retry after closing before cleanup.
+4. Test account switch, storage clear, intermittent network, duplicate sync, and acknowledged celebration persistence using isolated accounts.
+5. Test active 25-reaction, 10-funny, 10-heart, and 10-commenter thresholds on one post; verify reactions from separate posts never combine.
+6. Review the achievement preview on Android and desktop, including grouped sizes and medal inspection; verify physical haptics with reduced motion both on and off.
+7. Keep V7 activation and V7.0.0 separate. Activate only after the launch report and creator testing are approved.
+
+## Release readiness
+
+Not ready for V7 release yet. The primary blocker is creator review/publication of the proposed inbox rules followed by authenticated permission and offline-recipient testing. Threshold achievements requiring simultaneous live interaction sets remain dependent on observing the relevant post. Automated functional coverage is broad, but Firebase Emulator, authenticated cross-device, browser visual, and physical haptic verification remain open. No claim of production inbox operation or V7 activation is made.

@@ -3,9 +3,11 @@ import { emptyAchievementState, reduceAchievementActivity, } from '../domain/ach
 import { buildPublicAchievementSnapshot } from '../domain/achievement-presentation.js';
 import { achievementsById, achievementsByProgressKey } from '../domain/achievement-catalog.js';
 import { isLegacyAchievementEligible } from '../domain/achievement-release.js';
+import { incomingCommentSignals, incomingReactionSignals } from '../domain/social-achievements.js';
 const root = ['apps', 'playprint', 'users'];
 let context = null;
 const flushPromises = new Map();
+const socialEvidencePromises = new Map();
 let onlineListenerAdded = false;
 let cachedState = null;
 let cachedAt = 0;
@@ -112,8 +114,61 @@ export function initializeAchievementStore(fs, db, uid) {
     if (!onlineListenerAdded && typeof window !== 'undefined') {
         onlineListenerAdded = true;
         window.addEventListener('online', () => void flushAchievementOutbox());
+        window.addEventListener('online', () => void flushSocialAchievementEvidence());
+        window.addEventListener('focus', () => void flushSocialAchievementEvidence());
     }
     void flushAchievementOutbox();
+    void flushSocialAchievementEvidence();
+}
+/** Drains only the signed-in account's bounded social evidence inbox. */
+export function flushSocialAchievementEvidence() {
+    const ctx = context;
+    if (!ctx || (typeof navigator !== 'undefined' && !navigator.onLine))
+        return Promise.resolve();
+    const existing = socialEvidencePromises.get(ctx.uid);
+    if (existing)
+        return existing;
+    const promise = (async () => {
+        const inbox = ctx.fs.collection(ctx.db, ...root, ctx.uid, 'socialAchievementInbox');
+        const page = await ctx.fs.getDocsFromServer(ctx.fs.query(inbox, ctx.fs.orderBy('createdAt', 'asc'), ctx.fs.limit(200)));
+        for (const document of page.docs) {
+            if (context?.uid !== ctx.uid)
+                return;
+            const row = document.data();
+            if (row.recipientUid !== ctx.uid || typeof row.actorUid !== 'string' || !row.actorUid ||
+                typeof row.postId !== 'string' || !row.postId || typeof row.postType !== 'string') {
+                await ctx.fs.deleteDoc(document.ref);
+                continue;
+            }
+            const timestamp = row.createdAt && typeof row.createdAt.toMillis === 'function' ? row.createdAt.toMillis() : 0;
+            if (!timestamp) {
+                await ctx.fs.deleteDoc(document.ref);
+                continue;
+            }
+            let signals = [];
+            if (row.kind === 'reaction' && typeof row.reaction === 'string') {
+                signals = incomingReactionSignals(ctx.uid, row.postId, row.postType, [{ actorId: row.actorUid, reaction: row.reaction }], timestamp);
+            }
+            else if (row.kind === 'comment' && typeof row.commentId === 'string' && typeof row.text === 'string' &&
+                (row.collectionName === 'comments' || row.collectionName === 'commentReplies')) {
+                signals = incomingCommentSignals(ctx.uid, row.postId, [{
+                        id: `${row.collectionName}:${row.commentId}`, authorId: row.actorUid, text: row.text,
+                    }], timestamp);
+            }
+            try {
+                for (const signal of signals)
+                    await commitSignal(ctx, signal);
+                await ctx.fs.deleteDoc(document.ref);
+            }
+            catch {
+                return;
+            }
+        }
+    })().catch(error => {
+        console.warn('Social achievement inbox sync', errorCode(error) || 'unavailable');
+    }).finally(() => { socialEvidencePromises.delete(ctx.uid); });
+    socialEvidencePromises.set(ctx.uid, promise);
+    return promise;
 }
 export async function recordAchievementActivity(signal) {
     if (!isSignal(signal))
@@ -320,7 +375,8 @@ export async function updateAchievementMigration(migration, expectedUid) {
         const [snapshot, shared] = await Promise.all([transaction.get(summary), transaction.get(sharedSection)]);
         const state = snapshot.exists() ? snapshot.data() : emptyAchievementState();
         updatedState = { ...state, migration: { ...migration } };
-        transaction.set(summary, updatedState);
+        if (JSON.stringify(state.migration) !== JSON.stringify(migration))
+            transaction.set(summary, updatedState);
         const sharedData = shared.exists() ? shared.data() : {};
         if (sharedData.audience && sharedData.audience !== 'private') {
             const content = sharedData.content && typeof sharedData.content === 'object' ? sharedData.content : {};
@@ -341,7 +397,7 @@ export async function runAchievementMigration(buildSignals) {
     if (context?.uid !== ctx.uid)
         return false;
     if (current?.migration?.version === 3 && current.migration.status === 'complete')
-        return true;
+        return updateAchievementMigration(current.migration, ctx.uid);
     const eligibleSignals = buildSignals().map(signal => ({
         ...signal,
         progress: Object.fromEntries(Object.entries(signal.progress || {}).filter(([key]) => {

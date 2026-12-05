@@ -44,6 +44,20 @@ test('incoming reaction progress is unique by actor and post and thresholds use 
   assert.equal(unlocks(incomingReactionSignals('owner', 'post', 'status', rows, 100)).includes('achievement-32'), false);
 });
 
+test('a single retained offline reaction or comment never fabricates a simultaneous per-post threshold', () => {
+  const reaction = incomingReactionSignals('owner', 'post', 'review', [
+    { actorId: 'friend', reaction: 'funny' },
+  ], 100);
+  assert.equal(progress(reaction, 'achievement-4'), 1);
+  assert.equal(unlocks(reaction).some(id => ['achievement-32', 'achievement-34', 'achievement-35'].includes(id)), false);
+
+  const comment = incomingCommentSignals('owner', 'post', [
+    { id: 'comments:c1', authorId: 'friend', text: 'Hello' },
+  ], 100);
+  assert.equal(progress(comment, 'achievement-6'), 1);
+  assert.equal(unlocks(comment).includes('achievement-36'), false);
+});
+
 test('outgoing comments qualify once only when published on another player content', () => {
   const comment = { id: 'c1', authorId: 'me', text: 'A comment' };
   const signal = outgoingCommentSignal('me', 'p1', 'other', comment, 100);

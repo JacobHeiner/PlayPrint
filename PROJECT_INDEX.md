@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.11.60 Legacy Medals and Release Date Achievements
+## Current release: V6.11.61 Automatic Social Achievement Progress
+
+- New clients write stable reaction and comment evidence to the recipient's account-scoped `socialAchievementInbox` after the existing social write succeeds. A failed inbox write never blocks a reaction or comment. On account initialization and reconnect/focus, the recipient fetches at most 200 oldest records, passes each through the existing deterministic achievement event and reward transaction, and deletes it only after processing. Retries are idempotent and account switching stops the active drain.
+- The inbox remains inactive for incoming events until the creator publishes the proposed Firestore rules in `docs/PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md`. V6.11.61 does not require the new permission for existing social actions, and does not change `firestore.rules`. Do not call the inbox operational in production until rules are published and authenticated actor/recipient testing succeeds.
+- Offline receipt supports durable lifetime progress for Fan Favorite (4) and Worth Talking About (6). The existing live per-post interaction evaluation remains responsible for simultaneous reaction thresholds (32, 34, 35) and commenters-per-post (36); those thresholds are not inferred by combining inbox history. Relationship and friend-review achievements continue to use existing follow-edge and review activity triggers.
+
+## Previous release: V6.11.60 Legacy Medals and Release Date Achievements
 
 - Early Worm Gets the Bird qualifies on the official release date. Fresh Out of the Oven qualifies on release day and the following six calendar days. Both use the review's stored original local publication date when available, and metadata-only reevaluation remains idempotent.
 - Before It Was Cool and The Founding Few have independent enabled-by-default settings at `src/domain/achievement-release.ts`. Registration uses Firebase Auth's existing account creation timestamp. To close either award, set its `enabled` value to `false` and set `cutoffAt` to the UTC Unix timestamp in milliseconds. Accounts registered before the cutoff remain eligible when restored later; accounts without a reliable registration timestamp are not inferred eligible. The Founding Few has no strict count limit.
