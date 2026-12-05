@@ -24,25 +24,18 @@ export function achievementBadgeMarkup(definition: AchievementDefinition, option
   return `<span class="ppAchievementBadge" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${options.tier || 1}">${face}</span>`;
 }
 
-export function openAchievementBadgeViewer(
-  definition: AchievementDefinition,
-  tier: number | undefined,
-  requirement: string,
-  rarity?: number,
-) {
-  const tierLabel = tier ? `<small class="ppBadgeViewerTier">Tier ${tier}</small>` : '';
-  const rarityLabel = Number.isFinite(rarity) && rarity! > 0 && rarity! <= 100
-    ? `<small class="ppBadgeViewerRarity">${rarity! < .05 ? '&lt;0.1' : rarity!.toFixed(1)}% of players earned this</small>` : '';
-  const label = tier ? `${definition.name}, tier ${tier}` : definition.name;
+/** Same two-sided medal renderer is embedded in both the viewer and celebration. */
+export function achievementBadgeViewerMarkup(definition: AchievementDefinition, tier?: number) {
   const front = faceMarkup(definition, { tier, earned: true });
   const back = faceMarkup(definition, { tier, earned: true, side: 'back' });
-  const dialog = v61dialog(
-    `<section class="ppBadgeViewer" aria-label="Interactive achievement badge viewer"><button type="button" class="ppBadgeViewerClose" aria-label="Close badge viewer" data-badge-close>×</button><div class="ppBadgeStage" aria-label="Drag to rotate the achievement badge"><div class="ppBadge3d" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${tier || 1}">${front}${back}</div></div><p class="ppBadgeInstruction">Hold and drag to rotate the badge</p><h2>${esc(definition.name)}</h2>${tierLabel}<p class="ppBadgeRequirement">${esc(requirement)}</p>${rarityLabel}<div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button><button type="button" data-badge-close>Close</button></div></section>`,
-  );
-  dialog.classList.add('ppBadgeDialog');
-  dialog.setAttribute('aria-label', `${label} achievement badge`);
-  const stage = dialog.querySelector<HTMLElement>('.ppBadgeStage')!;
-  const badge = dialog.querySelector<HTMLElement>('.ppBadge3d')!;
+  return `<div class="ppBadgeStage" aria-label="Drag to rotate the achievement badge"><div class="ppBadge3d" data-shape="${definition.badgeShape}" data-metal="${definition.badgeMetal}" data-tier="${tier || 1}">${front}${back}</div></div>`;
+}
+
+/** Attach the shared pointer rotation controls to an embedded two-sided badge. */
+export function attachAchievementBadgeInteraction(dialog: HTMLDialogElement) {
+  const stage = dialog.querySelector<HTMLElement>('.ppBadgeStage');
+  const badge = dialog.querySelector<HTMLElement>('.ppBadge3d');
+  if (!stage || !badge) return;
   let yaw = 0;
   let pitch = 0;
   let pointer: { id: number; x: number; y: number; yaw: number; pitch: number } | null = null;
@@ -84,6 +77,24 @@ export function openAchievementBadgeViewer(
   };
   dialog.querySelectorAll<HTMLButtonElement>('[data-badge-front]').forEach(button => button.addEventListener('click', () => settle(0)));
   dialog.querySelectorAll<HTMLButtonElement>('[data-badge-back]').forEach(button => button.addEventListener('click', () => settle(Math.round((yaw - 180) / 360) * 360 + 180)));
-  dialog.querySelectorAll<HTMLButtonElement>('[data-badge-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
   dialog.addEventListener('close', () => window.clearTimeout(settleTimer), { once: true });
+}
+
+export function openAchievementBadgeViewer(
+  definition: AchievementDefinition,
+  tier: number | undefined,
+  requirement: string,
+  rarity?: number,
+) {
+  const tierLabel = tier ? `<small class="ppBadgeViewerTier">Tier ${tier}</small>` : '';
+  const rarityLabel = Number.isFinite(rarity) && rarity! > 0 && rarity! <= 100
+    ? `<small class="ppBadgeViewerRarity">${rarity! < .05 ? '&lt;0.1' : rarity!.toFixed(1)}% of players earned this</small>` : '';
+  const label = tier ? `${definition.name}, tier ${tier}` : definition.name;
+  const dialog = v61dialog(
+    `<section class="ppBadgeViewer" aria-label="Interactive achievement badge viewer"><button type="button" class="ppBadgeViewerClose" aria-label="Close badge viewer" data-badge-close>×</button>${achievementBadgeViewerMarkup(definition, tier)}<p class="ppBadgeInstruction">Hold and drag to rotate the badge</p><h2>${esc(definition.name)}</h2>${tierLabel}<p class="ppBadgeRequirement">${esc(requirement)}</p>${rarityLabel}<div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button><button type="button" data-badge-close>Close</button></div></section>`,
+  );
+  dialog.classList.add('ppBadgeDialog');
+  dialog.setAttribute('aria-label', `${label} achievement badge`);
+  attachAchievementBadgeInteraction(dialog);
+  dialog.querySelectorAll<HTMLButtonElement>('[data-badge-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
 }

@@ -18,6 +18,7 @@ import { attachReleaseNotes } from './ui/release-notes.js';
 import { attachReviewEventHandlers } from './ui/review-events.js';
 import { attachReviewEditor, attachExpandedReview, attachReviewHistory, attachQuickReviewActions, } from './ui/reviews.js';
 import { loadAppearanceAndPreferences } from './ui/settings.js';
+import { attachAchievementCelebrations } from './ui/achievement-celebration.js';
 import { attachFavoritesEditor } from './ui/favorites.js';
 import { attachShellHandlers } from './ui/shell.js';
 import { loadTierListsAndAttachHandlers, loadTierDraftsAndAttachHandlers, attachFloatingTierActions, } from './ui/tier-lists.js';
@@ -27,6 +28,7 @@ export function startApplication() {
     loadJournal();
     registerSocialIcons();
     loadAppearanceAndPreferences();
+    attachAchievementCelebrations();
     loadGameCatalog();
     pp660Restore();
     attachSearchPersistence();

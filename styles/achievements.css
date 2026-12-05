@@ -371,6 +371,65 @@ html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
 .ppBadgeControls button { flex: 1 1 0; max-width: 140px; min-height: 42px; margin: 0 !important; border-radius: 999px !important; }
 .ppBadgeControls [data-badge-front] { background: var(--themeAccent) !important; color: #102522 !important; border-color: transparent !important; }
 
+/* Phase 4 reuses the same two-sided medal renderer for the individual reward. */
+.ppAchievementCelebrationDialog {
+  width: min(680px, 94vw); max-width: 94vw; max-height: min(94dvh, 900px);
+  padding: clamp(16px, 3vw, 28px); overflow: auto; text-align: center;
+  border-radius: 24px; transform-origin: center; animation: ppCelebrationDialogIn 260ms ease-out both;
+}
+.ppAchievementCelebrationDialog::backdrop { background: #000a; animation: ppCelebrationBackdrop 260ms ease-out both; }
+.ppAchievementCelebration { position: relative; isolation: isolate; }
+.ppCelebrationEyebrow { margin: 0 0 4px; color: var(--themeAccent); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.ppCelebrationMedalWrap { position: relative; z-index: 1; transform-origin: center; }
+.ppCelebrationMedalWrap .ppBadgeStage { height: clamp(240px, 44vh, 390px); min-height: 220px; margin: 0; }
+.ppCelebrationMedalWrap .ppBadge3d { width: min(64vw, 310px); height: min(64vw, 310px); max-width: 310px; max-height: 310px; }
+.ppCelebrationDetails { position: relative; z-index: 2; }
+.ppCelebrationDetails h2 { margin: 4px 0; font-size: clamp(21px, 4vw, 29px); }
+.ppCelebrationTier { display: inline-block; margin: 3px 0 0; padding: 4px 11px; border-radius: 99px; background: color-mix(in srgb, var(--themeAccent) 18%, transparent); font-size: 13px; }
+.ppCelebrationRequirement { max-width: 38em; margin: 8px auto 0; font-size: 14px; opacity: .78; }
+.ppCelebrationXP { margin: 9px 0 3px; color: var(--themeAccent); font-size: 25px; font-weight: 850; }
+.ppCelebrationDetails .ppBadgeInstruction { margin: 4px 0; }
+.ppCelebrationDetails .ppBadgeControls { margin: 8px 0; }
+.ppCelebrationContinue { display: block; width: min(100%, 300px); min-height: 48px; margin: 12px auto 0 !important; border-radius: 999px !important; }
+.ppCelebrationContinue:disabled { opacity: .6; }
+.ppCelebrationError { min-height: 1.2em; margin: 6px 0 0; color: #f08d8d; font-size: 12px; }
+.ppCelebrationConfetti { position: absolute; z-index: 4; top: 31%; left: 50%; width: 0; height: 0; pointer-events: none; }
+.ppCelebrationConfetti i { position: absolute; display: block; width: 7px; height: 11px; border-radius: 2px; background: var(--confetti-color); animation: ppConfettiBurst 900ms cubic-bezier(.1,.7,.3,1) var(--confetti-delay) both; }
+.ppCelebrationLeaving { opacity: 0; transition: opacity 480ms ease; }
+.ppCelebrationDestinationBounce { animation: ppCelebrationTargetBounce 500ms cubic-bezier(.2,.8,.25,1); }
+.ppAchievementTester { display: grid; gap: 10px; margin-top: 18px; }
+.ppAchievementTester h2 { margin: 0; }
+.ppAchievementTester label { font-size: 13px; font-weight: 650; }
+.ppAchievementTester select { width: 100%; min-height: 42px; border-radius: 12px; padding: 8px 10px; background: var(--card, #282828); color: var(--text, #fff); border: 1px solid #8886; }
+.ppAchievementTester input[type='range'] { width: 100%; accent-color: var(--themeAccent); }
+.ppAchievementTester p { margin: 0; }
+.ppAchievementTester > button { border-radius: 999px; }
+.ppAchievementCelebrationDialog:not(.ppCelebrationReducedMotion) .ppCelebrationMedalWrap { animation: ppMedalDrop 1.08s cubic-bezier(.15,.72,.2,1) both; }
+.ppAchievementCelebrationDialog:not(.ppCelebrationReducedMotion) .ppCelebrationMedalWrap .ppBadge3d { animation: ppMedalSpinIn 1.08s cubic-bezier(.18,.8,.2,1) both; }
+.ppAchievementCelebrationDialog:not(.ppCelebrationReducedMotion) .ppCelebrationDetails { animation: ppCelebrationDetailsIn 330ms ease-out 1.18s both; }
+.ppAchievementCelebrationDialog.ppCelebrationReducedMotion .ppCelebrationDetails { animation: none; opacity: 1; }
+.ppAchievementCelebrationDialog.ppCelebrationReducedMotion .ppCelebrationMedalWrap { animation: none; }
+.ppAchievementCelebrationDialog.ppCelebrationReducedMotion .ppCelebrationMedalWrap .ppBadge3d { animation: none; }
+@keyframes ppCelebrationDialogIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ppCelebrationBackdrop { from { background: #0000; } to { background: #000a; } }
+@keyframes ppMedalDrop { 0% { transform: translateY(-34vh) scale(.16); } 56% { transform: translateY(8px) scale(1.06); } 70% { transform: translateY(-5px) scale(.99); } 82% { transform: translateY(2px) scale(1.015); } 100% { transform: none; } }
+@keyframes ppMedalSpinIn { 0% { transform: rotateX(52deg) rotateY(1080deg) scale(.55); } 70% { transform: rotateX(0) rotateY(0) scale(1.03); } 84% { transform: rotateX(0) rotateY(0) scale(.99); } 100% { transform: rotateX(0) rotateY(0) scale(1); } }
+@keyframes ppCelebrationDetailsIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ppConfettiBurst { 0% { opacity: 0; transform: translate3d(0,0,0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--confetti-x),var(--confetti-y),0) rotate(540deg); } }
+@keyframes ppCelebrationTargetBounce { 0%,100% { transform: none; } 35% { transform: scale(1.16); } 65% { transform: scale(.96); } }
+
+@media (max-width: 520px) {
+  .ppAchievementCelebrationDialog { width: 94vw; padding: 14px; border-radius: 20px; }
+  .ppCelebrationMedalWrap .ppBadgeStage { height: min(39vh, 310px); min-height: 205px; }
+  .ppCelebrationMedalWrap .ppBadge3d { width: min(70vw, 260px); height: min(70vw, 260px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ppAchievementCelebrationDialog, .ppAchievementCelebrationDialog::backdrop,
+  .ppCelebrationDestinationBounce, .ppCelebrationConfetti i { animation-duration: 1ms !important; }
+  .ppAchievementCelebrationDialog { scroll-behavior: auto; }
+  .ppCelebrationLeaving { transition-duration: 1ms; }
+}
+
 @media (max-width: 420px) {
   .ppAchievementAvatarButton, .ppAchievementAvatar { width: 82px !important; height: 82px; }
   .ppAchievementBadge { width: 58px; height: 58px; }

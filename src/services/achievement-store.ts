@@ -23,6 +23,34 @@ let cachedState: AchievementAccountState | null = null;
 let cachedAt = 0;
 let readPromise: Promise<AchievementAccountState | null> | null = null;
 const stateListeners = new Set<(state: AchievementAccountState) => void>();
+export interface AchievementCelebrationRecord {
+  id: string;
+  unlocks: { id: string; achievementId: string; tier?: number; xp: number; retroactive: boolean }[];
+  rewards: { rewardId: string; xp: number; source: string }[];
+  totalXP: number;
+  retroactive: boolean;
+  acknowledgedAt?: unknown;
+  claimedBy?: string | null;
+  claimUntil?: number | null;
+}
+const celebrationListeners = new Set<(records: AchievementCelebrationRecord[]) => void>();
+let celebrationUnsubscribe: (() => void) | null = null;
+
+function watchCelebrations(ctx: AchievementContext) {
+  celebrationUnsubscribe?.();
+  celebrationUnsubscribe = null;
+  if (!celebrationListeners.size) return;
+  const celebrations = ctx.fs.collection(stateRef(ctx), 'celebrations');
+  celebrationUnsubscribe = ctx.fs.onSnapshot(ctx.fs.query(
+    celebrations,
+    ctx.fs.where('acknowledgedAt', '==', null),
+    ctx.fs.limit(200),
+  ), snapshot => {
+    if (context?.uid !== ctx.uid) return;
+    const records = snapshot.docs.map(document => ({ id: document.id, ...document.data() } as AchievementCelebrationRecord));
+    celebrationListeners.forEach(listener => listener(records));
+  }, error => console.warn('Achievement celebrations sync', errorCode(error) || 'unavailable'));
+}
 
 function accountKey(uid: string) {
   return `playprint.account.playprint-4fae8.${uid}.achievementOutbox.v1`;
@@ -84,12 +112,14 @@ function isSignal(value: unknown): value is AchievementActivitySignal {
 }
 
 export function initializeAchievementStore(fs: FirestoreApi, db: Firestore, uid: string) {
+  const accountChanged = context?.uid !== uid;
   if (context?.uid !== uid) {
     cachedState = null;
     cachedAt = 0;
     readPromise = null;
   }
   context = { fs, db, uid };
+  if (accountChanged || (celebrationListeners.size && !celebrationUnsubscribe)) watchCelebrations(context);
   if (!onlineListenerAdded && typeof window !== 'undefined') {
     onlineListenerAdded = true;
     window.addEventListener('online', () => void flushAchievementOutbox());
@@ -215,6 +245,19 @@ export function subscribeAchievementState(listener: (state: AchievementAccountSt
   return () => stateListeners.delete(listener);
 }
 
+/** A single account-scoped Firestore listener feeds durable, unacknowledged celebration records. */
+export function subscribeAchievementCelebrations(listener: (records: AchievementCelebrationRecord[]) => void) {
+  celebrationListeners.add(listener);
+  if (context && !celebrationUnsubscribe) watchCelebrations(context);
+  return () => {
+    celebrationListeners.delete(listener);
+    if (!celebrationListeners.size) {
+      celebrationUnsubscribe?.();
+      celebrationUnsubscribe = null;
+    }
+  };
+}
+
 export async function readAchievementState(maxAgeMs = 30000): Promise<AchievementAccountState | null> {
   const ctx = context;
   if (!ctx) return null;
@@ -248,7 +291,24 @@ export async function acknowledgeAchievementCelebration(id: string) {
   return ctx.fs.runTransaction(ctx.db, async transaction => {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists() || snapshot.data().acknowledgedAt) return false;
-    transaction.update(ref, { acknowledgedAt: ctx.fs.serverTimestamp() });
+    transaction.update(ref, { acknowledgedAt: ctx.fs.serverTimestamp(), claimedBy: null, claimUntil: null });
+    return true;
+  });
+}
+
+/** Claims playback across devices without changing ownership or the reward ledger. */
+export async function claimAchievementCelebration(id: string, claimant: string, now = Date.now(), leaseMs = 10 * 60 * 1000) {
+  const ctx = context;
+  if (!ctx || !id || !claimant) return false;
+  const ref = ctx.fs.doc(stateRef(ctx), 'celebrations', safeDocumentId(id));
+  return ctx.fs.runTransaction(ctx.db, async transaction => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) return false;
+    const record = snapshot.data();
+    if (record.acknowledgedAt) return false;
+    const claimUntil = Number(record.claimUntil || 0);
+    if (record.claimedBy && record.claimedBy !== claimant && claimUntil > now) return false;
+    transaction.update(ref, { claimedBy: claimant, claimUntil: now + leaseMs });
     return true;
   });
 }

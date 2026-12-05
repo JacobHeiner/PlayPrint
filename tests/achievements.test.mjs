@@ -25,6 +25,7 @@ import {
 } from '../app/domain/achievement-presentation.js';
 import {
   initializeAchievementStore,
+  claimAchievementCelebration,
   acknowledgeAchievementCelebration,
   flushAchievementOutbox,
   readAchievementState,
@@ -363,6 +364,21 @@ test('transactional event IDs prevent duplicate XP across retries and devices', 
   assert.equal(await acknowledgeAchievementCelebration(celebrationId), true);
   initializeAchievementStore(cloud.api, cloud.db, 'user-a');
   assert.equal(await acknowledgeAchievementCelebration(celebrationId), false);
+});
+
+test('celebration claims serialize playback across devices and acknowledgement is idempotent', async () => {
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'user-claims');
+  await recordAchievementActivity({ id: 'unlock:flawless', occurredAt: 100, unlock: ['achievement-21'] });
+  const path = [...cloud.docs.keys()].find(value => value.includes('/celebrations/'));
+  const id = cloud.docs.get(path).id;
+  assert.equal(await claimAchievementCelebration(id, 'tab-a', 1000, 5000), true);
+  assert.equal(await claimAchievementCelebration(id, 'tab-b', 2000, 5000), false);
+  assert.equal(await claimAchievementCelebration(id, 'tab-b', 6000, 5000), true);
+  assert.equal(await acknowledgeAchievementCelebration(id), true);
+  assert.equal(await acknowledgeAchievementCelebration(id), false);
+  assert.equal(await claimAchievementCelebration(id, 'tab-c', 7000, 5000), false);
+  assert.equal(cloud.docs.get(path).acknowledgedAt > 0, true);
 });
 
 test('offline activity remains queued and synchronizes when connectivity returns', async () => {

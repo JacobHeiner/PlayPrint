@@ -26,6 +26,7 @@ import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
 import { appearance, preferencesPanel, themeAccent } from './settings.js';
+import { achievementCelebrationTesterMarkup } from './achievement-celebration.js';
 import { profileCounters, render, sectionPage } from './shell.js';
 import { v624tipSetting, v625weightSetting, v6Rank, v6Shelf } from './tier-lists.js';
 import { achievementPageMarkup, attachAchievementActions, avatarProgressMarkup, ensureOwnAchievementState, levelIndicatorMarkup } from './achievements.js';
@@ -597,6 +598,7 @@ export function profilePage() {
       navigation.section,
       navigation.section === 'Settings'
         ? appearance() +
+            achievementCelebrationTesterMarkup() +
             expPreference() +
             preferencesPanel() +
             v625weightSetting() +

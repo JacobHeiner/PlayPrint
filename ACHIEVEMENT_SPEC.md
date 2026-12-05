@@ -235,6 +235,17 @@ The viewer reverse uses the same rounded corners, beveled metallic frame, materi
 The Medal Gallery reuses the shared badge renderer and is available from personal and permitted public achievement collections. It displays earned tiers only in a five-column grid, with a capped staggered entrance and occasional randomized metallic reflections. Reduced motion disables these effects.
 
 
+## Phase 4 individual celebration implementation
+
+- Newly earned, non-retroactive records containing exactly one achievement or tier can play an individual celebration. Existing grouped and retroactive records remain unacknowledged for Phase 5; Phase 4 never fans a group out into sequential popups.
+- The popup embeds the shared two-sided medal renderer used in the collection and Medal Gallery. Its dedicated back uses the actual PlayPrint symbol and Play/Print wordmark assets with the badge's matching metal, and the same drag, tilt, reflective lighting, Front, and Back controls remain available during the celebration.
+- The entrance uses a short medal drop, rapid rotation that settles front-facing, snap pulse, and a limited confetti burst. Achievement details and the reward amount appear after the entrance. Continue acknowledges the durable record first, then animates the medal toward Profile or the visible Achievements destination and briefly bounces that button without changing the current route. A failed acknowledgement leaves the celebration open for retry.
+- A single account-scoped Firestore listener streams unacknowledged celebration records. A Firestore transaction claims a record for a browser tab before playback, with a renewable ten-minute lease; acknowledgement is transactional and idempotent. A crashed session leaves the record pending so it can be retried after the lease expires. Reward ownership and XP remain solely in the Phase 1 activity transaction and are never modified by playback.
+- Reduced motion disables the drop, spin, confetti, and flight effects and keeps the controls usable. Pointer capture supports touch and mouse; Escape and backdrop clicks cannot discard a pending celebration. No animation loop runs outside an open celebration.
+- Localhost, or the explicit `?devPreview=achievement-celebration` development preview query, reveals a Settings tester with actual catalog artwork, material/tier selection, a 1–30 simulated count, and repeatable individual playback. The count is informational in Phase 4; grouped playback is reserved for Phase 5. Preview mode does not call the reward store, claim/acknowledgement APIs, or write to Firebase.
+- Remaining limitations: grouped unlock and retroactive celebration playback are Phase 5. A newly opened tab on another device waits for an active ten-minute playback claim to expire if the claiming tab closes without acknowledging. Existing Spark client-side trust limitations, trusted legacy eligibility, reliable global rarity, and unresolved activity metadata are unchanged. Visual validation of authenticated live account events requires a signed-in creator session; test previews are available without changing account progression.
+
+
 ## Phase 3.1 completion record
 
 - Earned tiers are grouped inside collapsible achievement-family cards. Each family summary prominently identifies its highest earned tier, and each previously earned tier remains individually accessible in the expanded list and Medal Gallery. Families with unfinished milestones remain in the unfinished portion of All; fully completed families stay in the completed portion.

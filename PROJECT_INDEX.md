@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.46 Metallic Achievement Artwork Refinement
+## Current release: V6.11.47 Individual Achievement Celebrations
+
+- A single newly earned achievement or tier uses the shared two-sided metallic medal renderer in a focused celebration with rotation, tilt, entrance motion, confetti, XP details, and a Continue collection flight. Reduced-motion settings use a shorter, simpler sequence.
+- Pending unlock records are watched once per signed-in account and claimed transactionally before playback. Acknowledgement is idempotent and cross-device; celebration playback never awards XP. Retroactive groups and multi-unlock records remain pending for Phase 5.
+- Settings offers a development-only tester at `?devPreview=achievement-celebration`, with selectable artwork/material/tier and a 1–30 count selector. Preview Continue never claims or acknowledges a real record and never writes simulated state.
+- The shared badge back displays the metallic reverse with the existing PlayPrint symbol and Play/Print wordmark assets. Phase 5 grouped celebrations remain outstanding.
+
+## Previous release: V6.11.46 Metallic Achievement Artwork Refinement
 
 - Earned tiers are grouped into expandable achievement families, with every previously earned badge still individually inspectable. The Medal Gallery displays earned badges in a five-column grid with a capped staggered entrance and occasional metallic reflections.
 - Profile progression indicators use a thicker XP ring with a clear gap around the avatar, place the level bubble beneath the bio, and remain subject to existing public profile permissions.

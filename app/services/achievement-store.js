@@ -9,6 +9,21 @@ let cachedState = null;
 let cachedAt = 0;
 let readPromise = null;
 const stateListeners = new Set();
+const celebrationListeners = new Set();
+let celebrationUnsubscribe = null;
+function watchCelebrations(ctx) {
+    celebrationUnsubscribe?.();
+    celebrationUnsubscribe = null;
+    if (!celebrationListeners.size)
+        return;
+    const celebrations = ctx.fs.collection(stateRef(ctx), 'celebrations');
+    celebrationUnsubscribe = ctx.fs.onSnapshot(ctx.fs.query(celebrations, ctx.fs.where('acknowledgedAt', '==', null), ctx.fs.limit(200)), snapshot => {
+        if (context?.uid !== ctx.uid)
+            return;
+        const records = snapshot.docs.map(document => ({ id: document.id, ...document.data() }));
+        celebrationListeners.forEach(listener => listener(records));
+    }, error => console.warn('Achievement celebrations sync', errorCode(error) || 'unavailable'));
+}
 function accountKey(uid) {
     return `playprint.account.playprint-4fae8.${uid}.achievementOutbox.v1`;
 }
@@ -68,12 +83,15 @@ function isSignal(value) {
         (signal.groupId === undefined || typeof signal.groupId === 'string');
 }
 export function initializeAchievementStore(fs, db, uid) {
+    const accountChanged = context?.uid !== uid;
     if (context?.uid !== uid) {
         cachedState = null;
         cachedAt = 0;
         readPromise = null;
     }
     context = { fs, db, uid };
+    if (accountChanged || (celebrationListeners.size && !celebrationUnsubscribe))
+        watchCelebrations(context);
     if (!onlineListenerAdded && typeof window !== 'undefined') {
         onlineListenerAdded = true;
         window.addEventListener('online', () => void flushAchievementOutbox());
@@ -202,6 +220,19 @@ export function subscribeAchievementState(listener) {
     stateListeners.add(listener);
     return () => stateListeners.delete(listener);
 }
+/** A single account-scoped Firestore listener feeds durable, unacknowledged celebration records. */
+export function subscribeAchievementCelebrations(listener) {
+    celebrationListeners.add(listener);
+    if (context && !celebrationUnsubscribe)
+        watchCelebrations(context);
+    return () => {
+        celebrationListeners.delete(listener);
+        if (!celebrationListeners.size) {
+            celebrationUnsubscribe?.();
+            celebrationUnsubscribe = null;
+        }
+    };
+}
 export async function readAchievementState(maxAgeMs = 30000) {
     const ctx = context;
     if (!ctx)
@@ -235,7 +266,27 @@ export async function acknowledgeAchievementCelebration(id) {
         const snapshot = await transaction.get(ref);
         if (!snapshot.exists() || snapshot.data().acknowledgedAt)
             return false;
-        transaction.update(ref, { acknowledgedAt: ctx.fs.serverTimestamp() });
+        transaction.update(ref, { acknowledgedAt: ctx.fs.serverTimestamp(), claimedBy: null, claimUntil: null });
+        return true;
+    });
+}
+/** Claims playback across devices without changing ownership or the reward ledger. */
+export async function claimAchievementCelebration(id, claimant, now = Date.now(), leaseMs = 10 * 60 * 1000) {
+    const ctx = context;
+    if (!ctx || !id || !claimant)
+        return false;
+    const ref = ctx.fs.doc(stateRef(ctx), 'celebrations', safeDocumentId(id));
+    return ctx.fs.runTransaction(ctx.db, async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists())
+            return false;
+        const record = snapshot.data();
+        if (record.acknowledgedAt)
+            return false;
+        const claimUntil = Number(record.claimUntil || 0);
+        if (record.claimedBy && record.claimedBy !== claimant && claimUntil > now)
+            return false;
+        transaction.update(ref, { claimedBy: claimant, claimUntil: now + leaseMs });
         return true;
     });
 }
