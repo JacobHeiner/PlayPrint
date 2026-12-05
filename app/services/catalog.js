@@ -1,5 +1,5 @@
 import { distinctEdition, eligibleRelease } from '../domain/search.js';
-import { IGDB_CATALOG_KEY, coverUrl, igdbId, mergeCatalogPreferences, mergeGameMetadata, needsGameMetadata, validTitle } from '../domain/game-metadata.js';
+import { IGDB_CATALOG_KEY, coverUrl, igdbId, mergeCatalogPreferences, mergeGameMetadata, needsAchievementMetadata, needsGameMetadata, validTitle } from '../domain/game-metadata.js';
 const worker = 'https://playprint-api.jaheiner18.workers.dev';
 import { readPref, writePref } from './preferences.js';
 export let catalog;
@@ -277,10 +277,11 @@ async function lookupExact(numericId) {
         }
     }
 }
-export function recoverGameMetadata(id, fallback = id, needPopularity = false) {
+export function recoverGameMetadata(id, fallback = id, needPopularity = false, refreshAchievementMetadata = false) {
     const numericId = igdbId(id);
     const game = gameFor(id);
     if (numericId === undefined || (game && !needsGameMetadata(game) &&
+        (!refreshAchievementMetadata || !needsAchievementMetadata(game)) &&
         (!needPopularity || game.meta?.igdbRatingCount !== undefined)))
         return Promise.resolve(game);
     const existing = recoveryJobs.get(id);
@@ -306,7 +307,8 @@ export function recoverGameMetadata(id, fallback = id, needPopularity = false) {
                 }
             }
             const stored = gameFor(id);
-            if (!stored || needsGameMetadata(stored) || (needPopularity && stored.meta?.igdbRatingCount === undefined)) {
+            if (!stored || needsGameMetadata(stored) || (refreshAchievementMetadata && needsAchievementMetadata(stored)) ||
+                (needPopularity && stored.meta?.igdbRatingCount === undefined)) {
                 const until = Date.now() + day;
                 retryAfter.set(id, until);
                 const active = Object.entries(readPref(cooldownKey, {}))
@@ -352,5 +354,25 @@ export function recoverSavedGameMetadata() {
     for (const key of ['reviews.v1', 'draft.v1', 'activity.v1', 'backlog.v1', 'favorites',
         'journal.v1', 'journalPins', 'collections.v6', 'tierlists.v6', 'tierDrafts', 'customGames']) {
         visit(readPref('playprint.' + key, []));
+    }
+    // Older complete catalog entries predate explicit metadata identities. Refresh
+    // a small batch of reviewed IGDB games per app start. Successfully enriched
+    // records persist schema version 2 and are skipped by later starts; failed
+    // lookups use the existing per-game retry cooldown and can resume next time.
+    const reviews = readPref('playprint.reviews.v1', []);
+    const scheduled = new Set();
+    let batchCount = 0;
+    for (const review of Array.isArray(reviews) ? reviews : []) {
+        const id = review?.gameId || review?.id;
+        if (!id || scheduled.has(id) || igdbId(id) === undefined)
+            continue;
+        const game = gameFor(id);
+        if (game && !needsAchievementMetadata(game))
+            continue;
+        scheduled.add(id);
+        void recoverGameMetadata(id, review.name || id, false, true);
+        batchCount += 1;
+        if (batchCount >= 10)
+            break;
     }
 }

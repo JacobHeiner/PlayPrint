@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.11.58 Game Metadata Achievement Progress
+## Current release: V6.11.59 Game Metadata Recovery
+
+- Older reviewed IGDB records are refreshed in batches of at most ten per app start, using the existing two-request queue and per-game cooldown. A successfully refreshed catalog entry records metadata schema version 2 and is skipped on later starts. Incomplete batches resume from still-stale reviewed records without a separate queue or Firebase writes.
+- This recovers explicit franchise/developer identities for legacy reviewed records where the existing IGDB source supplies them. It uses the existing catalog preference synchronization and adds no new service, API route, or achievement-state write. XP, rewards, eligibility, interface, and achievement ownership are unchanged.
+
+## Previous release: V6.11.58 Game Metadata Achievement Progress
 
 - Achievement metadata now preserves explicit IGDB genre, platform, franchise, and developer identities alongside the existing catalog fields. Genre and platform progress keeps normalized names as its canonical key for compatibility with older cache entries; franchise and developer matching prefers IGDB company/relationship IDs and falls back to normalized names.
 - Indie Spirit uses the explicit IGDB Indie genre only. Missing Indie metadata remains unknown. Collections are excluded from Family Reunion, publisher companies are excluded from Familiar Territory, and neither relationship is inferred from similar titles.

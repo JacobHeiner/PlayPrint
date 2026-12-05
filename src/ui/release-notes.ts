@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.59', 'Game Metadata Recovery', [
+    'Refresh reviewed game details in small batches so older saved reviews can use newly available achievement metadata.',
+    'Skip game records already refreshed and resume remaining lookups on a later app start.',
+  ]],
   ['6.11.58', 'Game Metadata Achievement Progress', [
     'Track genre, platform, release-era, indie, franchise, and developer milestones from available game details.',
     'Use release dates conservatively when an exact launch time is unavailable.',

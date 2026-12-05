@@ -53,6 +53,10 @@ export function needsGameMetadata(game: Game) {
     [m?.released, m?.developers, m?.genres, m?.platforms, m?.summary, m?.label].some(x => !populated(x));
 }
 
+export function needsAchievementMetadata(game: Game) {
+  return igdbId(game.id) !== undefined && (game.meta?.metadataSchemaVersion || 0) < 2;
+}
+
 export function mergeCatalogPreferences(current: string | null, incoming: string | null) {
   const games = new Map<string, Game>();
   for (const value of [current, incoming]) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeCatalogPreferences, needsGameMetadata } from '../app/domain/game-metadata.js';
+import { mergeCatalogPreferences, needsAchievementMetadata, needsGameMetadata } from '../app/domain/game-metadata.js';
 import { rankGames } from '../app/domain/search.js';
 import {
   gameFor, gameKey, loadGameCatalog, mapGameMatches, onGameMetadata,
@@ -61,6 +61,40 @@ test('IGDB metadata retains explicit identity fields without treating date preci
 
   const noIndieEvidence = mapGameMatches([workerRow(322, { genres: [{ id: 8, name: 'Adventure' }] })])[0];
   assert.equal(noIndieEvidence.meta.indieClassification, undefined, 'absence of an Indie genre is not a confirmed negative');
+});
+
+test('complete older reviewed catalog metadata refreshes once in bounded resumable batches', async t => {
+  const prefs = new Map();
+  session.storage = { read: key => prefs.get(key) ?? null, write: (key, value) => prefs.set(key, value) };
+  const saved = Array.from({ length: 12 }, (_, index) => record(`igdb:${2100 + index}`));
+  const reviews = saved.map(game => ({ id: game.id, gameId: game.id, name: game.name, saved: 1 }));
+  prefs.set(catalogKey, JSON.stringify(saved));
+  prefs.set('playprint.reviews.v1', JSON.stringify(reviews));
+  loadGameCatalog();
+  pp660Restore();
+  assert.equal(needsAchievementMetadata(gameFor(saved[0].id)), true);
+  assert.equal(needsGameMetadata(gameFor(saved[0].id)), false);
+
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async value => {
+    const id = Number(new URL(value).searchParams.get('id'));
+    requests.push(id);
+    return Response.json(workerRow(id, {
+      franchises: [{ id: 900, name: 'Example Franchise' }],
+      involved_companies: [{ developer: true, company: { id: 901, name: 'Example Developer' } }],
+    }));
+  });
+  recoverSavedGameMetadata();
+  await new Promise(resolve => setTimeout(resolve, 3600));
+  assert.equal(requests.length, 10);
+  const enriched = JSON.parse(prefs.get(catalogKey));
+  assert.equal(enriched.filter(game => game.meta.metadataSchemaVersion === 2).length, 10);
+  assert.equal(enriched.filter(game => !game.meta.metadataSchemaVersion).length, 2);
+
+  recoverSavedGameMetadata();
+  await new Promise(resolve => setTimeout(resolve, 900));
+  assert.equal(requests.length, 12, 'the next startup resumes with the remaining reviewed records');
+  assert.equal(JSON.parse(prefs.get(catalogKey)).every(game => game.meta.metadataSchemaVersion === 2), true);
 });
 
 test('recovery uses exact identity, deduplicates views, preserves reviews, and survives reload', async t => {

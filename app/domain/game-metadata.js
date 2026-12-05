@@ -46,6 +46,9 @@ export function needsGameMetadata(game) {
     return !validTitle(game.name, game.id) || !(coverUrl(m?.image) || coverUrl(game.cover)) ||
         [m?.released, m?.developers, m?.genres, m?.platforms, m?.summary, m?.label].some(x => !populated(x));
 }
+export function needsAchievementMetadata(game) {
+    return igdbId(game.id) !== undefined && (game.meta?.metadataSchemaVersion || 0) < 2;
+}
 export function mergeCatalogPreferences(current, incoming) {
     const games = new Map();
     for (const value of [current, incoming]) {
