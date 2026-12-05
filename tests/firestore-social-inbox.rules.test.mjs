@@ -7,9 +7,11 @@ import {
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -88,6 +90,15 @@ skipOrTest('full proposed rules reject impersonation, recipient mismatch, and mi
   await assertFails(setDoc(doc(db, path('other', 'post__actor')), evidence()));
   await assertFails(setDoc(doc(db, path('owner', 'post__actor')), evidence({ reaction: 'funny' })));
   await assertFails(setDoc(doc(db, path('owner', 'post__actor')), evidence({ postId: 'missing' })));
+  await assertFails(setDoc(doc(db, path('owner', 'post__comment__comment-1')), commentEvidence({
+    collectionName: 'comments', commentId: 'comment-1', text: 'Mismatched source text',
+  })));
+  await assertFails(setDoc(doc(db, path('owner', 'post__comment__comment-2')), commentEvidence({
+    collectionName: 'comments', commentId: 'comment-2', text: 'A comment',
+  })));
+  await assertFails(setDoc(doc(db, path('owner', 'post__comment__comment-1')), commentEvidence({
+    actorUid: 'someone-else', collectionName: 'comments', commentId: 'comment-1', text: 'A comment',
+  })));
 });
 
 skipOrTest('inbox reads, updates, deletes, account isolation, and private ledger access stay restricted', async () => {
@@ -101,7 +112,9 @@ skipOrTest('inbox reads, updates, deletes, account isolation, and private ledger
   await assertFails(deleteDoc(inboxDoc));
   await assertFails(getDoc(doc(other, path('owner', 'post__actor'))));
   await assertFails(deleteDoc(doc(other, path('owner', 'post__actor'))));
+  await assertFails(getDocs(collection(actor, 'apps/playprint/socialAchievementInboxes/owner/events')));
   await assertSucceeds(getDoc(doc(owner, path('owner', 'post__actor'))));
+  await assertSucceeds(getDocs(collection(owner, 'apps/playprint/socialAchievementInboxes/owner/events')));
   await assertSucceeds(deleteDoc(doc(owner, path('owner', 'post__actor'))));
   await assertFails(setDoc(doc(actor, 'apps/playprint/users/owner/achievementState/summary'), { lifetimeXP: 999999 }));
 });
