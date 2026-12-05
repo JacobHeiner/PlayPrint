@@ -258,24 +258,70 @@ test('tiered badge artwork and reverse surfaces use the selected matching metal 
   }
 });
 
-test('approved unlimited level formula preserves carryover and the first review remains below level 2', () => {
-  assert.equal(totalXPForLevel(1), 0);
-  assert.equal(totalXPForLevel(2), 150);
-  assert.equal(totalXPForLevel(3), 310);
-  assert.equal(xpForNextLevel(1), 150);
-  assert.equal(xpForNextLevel(2), 160);
-  assert.deepEqual(playerLevelProgress(125), {
-    level: 1,
-    lifetimeXP: 125,
-    xpTowardNextLevel: 125,
-    xpRequiredForNextLevel: 150,
-    remainingXP: 25,
-    progressPercent: 125 / 150 * 100,
+test('approved unlimited level formula meets every published threshold and preserves XP carryover', () => {
+  const thresholds = [
+    [1, 0], [2, 500], [3, 1100], [4, 1800], [5, 2600], [6, 3500], [7, 4500],
+    [8, 5600], [9, 6800], [10, 8100], [15, 16100], [20, 26600], [25, 39600],
+    [30, 55100], [50, 142100], [100, 534600],
+  ];
+  for (const [level, xp] of thresholds) {
+    assert.equal(totalXPForLevel(level), xp, `level ${level} threshold`);
+    assert.equal(playerLevelProgress(xp).level, level, `level ${level} at threshold`);
+    if (level > 1) assert.equal(playerLevelProgress(xp - 1).level, level - 1, `one XP before level ${level}`);
+    assert.equal(playerLevelProgress(xp).xpTowardNextLevel, 0, `level ${level} starts at zero progress`);
+  }
+  assert.deepEqual([1, 2, 3, 4, 5, 10, 20, 50, 100].map(xpForNextLevel), [500, 600, 700, 800, 900, 1400, 2400, 5400, 10400]);
+  assert.equal(playerLevelProgress(0).level, 1);
+  assert.equal(playerLevelProgress(125).level, 1);
+  assert.equal(playerLevelProgress(499).level, 1);
+  assert.equal(playerLevelProgress(500).level, 2);
+  assert.equal(playerLevelProgress(501).xpTowardNextLevel, 1);
+  assert.equal(playerLevelProgress(1099).level, 2);
+  assert.equal(playerLevelProgress(1100).level, 3);
+  assert.equal(playerLevelProgress(2599).level, 4);
+  assert.equal(playerLevelProgress(2600).level, 5);
+  assert.deepEqual(playerLevelProgress(4750), {
+    level: 7,
+    lifetimeXP: 4750,
+    xpTowardNextLevel: 250,
+    xpRequiredForNextLevel: 1100,
+    remainingXP: 850,
+    progressPercent: 250 / 1100 * 100,
   });
-  assert.equal(playerLevelProgress(150).level, 2);
-  assert.equal(playerLevelProgress(150).xpTowardNextLevel, 0);
-  assert.equal(playerLevelProgress(totalXPForLevel(100)).level, 100);
-  assert.equal(playerLevelProgress(totalXPForLevel(101) - 1).level, 100);
+  assert.equal(playerLevelProgress(8100).level, 10);
+  assert.equal(playerLevelProgress(26600).level, 20);
+  assert.equal(playerLevelProgress(142100).level, 50);
+  assert.equal(playerLevelProgress(534600).level, 100);
+  const veryHighXP = 1_000_000_000_000;
+  const veryHigh = playerLevelProgress(veryHighXP);
+  assert.ok(veryHigh.level > 100);
+  assert.ok(totalXPForLevel(veryHigh.level) <= veryHighXP);
+  assert.ok(totalXPForLevel(veryHigh.level + 1) > veryHighXP);
+  assert.ok(veryHigh.progressPercent >= 0 && veryHigh.progressPercent < 100);
+});
+
+test('all personal and public progression UI uses the centralized level calculation', () => {
+  const achievements = readFileSync(resolve('src/ui/achievements.ts'), 'utf8');
+  const personalProfile = readFileSync(resolve('src/ui/profile.ts'), 'utf8');
+  const publicProfile = readFileSync(resolve('src/ui/public-profile.ts'), 'utf8');
+  assert.match(achievements, /playerLevelProgress\(Math\.max\(0, lifetimeXP!\)\)\.level/);
+  assert.match(achievements, /playerLevelProgress\(Math\.max\(0, lifetimeXP!\)\)\.progressPercent/);
+  assert.match(achievements, /const level = playerLevelProgress\(state\.lifetimeXP\)/);
+  assert.match(personalProfile, /avatarProgressMarkup\(/);
+  assert.match(personalProfile, /levelIndicatorMarkup\(/);
+  assert.match(publicProfile, /avatarProgressMarkup\(/);
+  assert.match(publicProfile, /levelIndicatorMarkup\(/);
+});
+
+test('development celebration previews bypass activity, XP, and acknowledgement writes', () => {
+  const source = readFileSync(resolve('src/ui/achievement-celebration.ts'), 'utf8');
+  const preview = source.match(/function startPreview\(\) \{([\s\S]*?)\n\}/)?.[1] || '';
+  const continueFlow = source.match(/async function continueCelebration\([\s\S]*?\n\}/)?.[0] || '';
+  assert.match(preview, /showRecord\(simulated, true\)/);
+  assert.doesNotMatch(preview, /recordAchievementActivity|acknowledgeAchievementCelebration|claimAchievementCelebration/);
+  assert.match(continueFlow, /let acknowledged = preview/);
+  assert.match(continueFlow, /if \(!preview\) acknowledged = await acknowledgeAchievementCelebration/);
+  assert.doesNotMatch(continueFlow, /recordAchievementActivity|applyXPRewards/);
 });
 
 test('profile ring uses one continuous clockwise arc for zero through full progress', () => {
@@ -421,6 +467,7 @@ test('review metadata progress counts only new genres, platforms, decades, and o
   );
   const review = signals.find(signal => signal.id === 'review:game-2');
   assert.equal(signals.length, 1);
+  assert.equal(review.baseRewards, 50);
   assert.equal(review.progress['achievement-9'], 1);
   assert.equal(review.progress['achievement-10'], 1);
   assert.equal(review.progress['achievement-11'], undefined);
@@ -430,6 +477,10 @@ test('review metadata progress counts only new genres, platforms, decades, and o
 test('completion replay and backlog signals keep unique activity rewards separate', () => {
   const first = { id: 'status-1', gameId: 'game-1', name: 'Game', status: 'Completed', time: 100 };
   const second = { id: 'status-2', gameId: 'game-1', name: 'Game', status: 'Completed', time: 200 };
+  const firstCompletion = achievementSignalsForPreferenceChange(
+    'playprint.activity.v1', '[]', JSON.stringify([first]), {},
+  ).find(signal => signal.id === 'completed-game:game-1');
+  assert.equal(firstCompletion.baseRewards, 25);
   const statusSignals = achievementSignalsForPreferenceChange(
     'playprint.activity.v1', JSON.stringify([first]), JSON.stringify([first, second]), {},
   );
@@ -444,6 +495,16 @@ test('completion replay and backlog signals keep unique activity rewards separat
   );
   assert.equal(backlogSignals.filter(signal => signal.id === 'backlog-game:game-1').length, 1);
   assert.equal(backlogSignals[0].progress['achievement-17'], 1);
+});
+
+test('qualifying journal entries receive one ten XP activity signal', () => {
+  const entry = { id: 'journal-1', gameId: 'game-1', time: 100, text: 'A journal note' };
+  const first = achievementSignalsForPreferenceChange('playprint.journal.v1', '[]', JSON.stringify([entry]), {});
+  const repeated = achievementSignalsForPreferenceChange('playprint.journal.v1', JSON.stringify([entry]), JSON.stringify([entry]), {});
+  assert.equal(first.length, 1);
+  assert.equal(first[0].baseRewards, 10);
+  assert.deepEqual(first[0].progress, { 'achievement-18': 1 });
+  assert.equal(repeated.length, 0);
 });
 
 test('collection bonuses count 59 families once and exclude legacy achievements', () => {
@@ -534,7 +595,9 @@ test('transactional event IDs prevent duplicate XP across retries and devices', 
   const celebrationId = cloud.docs.get(celebrationPath).id;
   assert.equal(await acknowledgeAchievementCelebration(celebrationId), true);
   initializeAchievementStore(cloud.api, cloud.db, 'user-a');
+  await recordAchievementActivity(signal);
   assert.equal(await acknowledgeAchievementCelebration(celebrationId), false);
+  assert.equal((await readAchievementState()).lifetimeXP, 125, 'celebration acknowledgement and activity replay do not award XP twice');
 });
 
 test('celebration claims serialize playback across devices and acknowledgement is idempotent', async () => {

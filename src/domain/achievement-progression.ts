@@ -6,7 +6,8 @@ export const baseActivityXP = {
   qualifyingJournalEntry: 10,
 } as const;
 
-export const levelTwoXP = 150;
+export const levelTwoXP = 500;
+export const levelAdvanceStepXP = 100;
 
 export interface PlayerLevelProgress {
   level: number;
@@ -20,17 +21,17 @@ export interface PlayerLevelProgress {
 export function totalXPForLevel(level: number): number {
   const normalized = Math.max(1, Math.floor(Number.isFinite(level) ? level : 1));
   const previousLevels = normalized - 1;
-  return 150 * previousLevels + 5 * previousLevels * (previousLevels - 1);
+  return levelTwoXP * previousLevels + (levelAdvanceStepXP / 2) * previousLevels * (previousLevels - 1);
 }
 
 export function xpForNextLevel(level: number): number {
   const normalized = Math.max(1, Math.floor(Number.isFinite(level) ? level : 1));
-  return 150 + 10 * (normalized - 1);
+  return levelTwoXP + levelAdvanceStepXP * (normalized - 1);
 }
 
 export function playerLevelProgress(totalXP: number): PlayerLevelProgress {
   const lifetimeXP = Math.max(0, Math.floor(Number.isFinite(totalXP) ? totalXP : 0));
-  const offset = Math.max(0, Math.floor((-29 + Math.sqrt(841 + (4 * lifetimeXP) / 5)) / 2));
+  const offset = Math.max(0, Math.floor((-9 + Math.sqrt(81 + (4 * lifetimeXP) / (levelAdvanceStepXP / 2))) / 2));
   let level = offset + 1;
   while (level > 1 && lifetimeXP < totalXPForLevel(level)) level -= 1;
   while (lifetimeXP >= totalXPForLevel(level + 1)) level += 1;

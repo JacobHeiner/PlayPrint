@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.53', 'More Meaningful Player Levels', [
+            'Player levels now take longer to advance, with steady progress continuing at every level while all earned XP and achievements are retained.',
+        ]],
     ['6.11.52', 'Achievement Medal Entrance Rebuild', [
             'Rebuild individual achievement medal entrances with a smooth turn and growth that settle cleanly into interactive inspection.',
         ]],

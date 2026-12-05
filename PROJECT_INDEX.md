@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.52 Achievement Medal Entrance Rebuild
+## Current release: V6.11.53 More Meaningful Player Levels
+
+- Player levels now require `500 + 100 × (current level − 1)` XP to advance. Lifetime thresholds use `500 × (L − 1) + 50 × (L − 1) × (L − 2)`. Progress is unlimited and carried XP is preserved.
+- Profile labels and rings, public profile indicators, and the achievement progression card all derive from the centralized progression calculation. Account data stores lifetime XP, so existing levels recalculate without a migration or account write.
+- XP sources, activity and reward IDs, achievement and collection rewards, retroactive records, celebrations, and the Phase 5.2.2 individual medal animation are unchanged. The XP audit found no duplicate reward path requiring a correction; no production account data was accessed or changed.
+- Boundary and high-level progression tests cover the approved thresholds and XP carryover. The public formula and the audit record are in `ACHIEVEMENT_SPEC.md`.
+
+## Previous release: V6.11.52 Achievement Medal Entrance Rebuild
 
 - Individual celebrations now run a single Web Animations API Y turn and a separate scale animation. At the forward-facing endpoint, both effects are canceled only after transitions are disabled and equivalent resting styles are written. No CSS entrance keyframes or animation event callbacks remain in this lifecycle.
 - The entrance uses the approved 1.42-second growth, decelerating turn, final scale settle, impact haptic, and confetti. Pointer interaction becomes available after the resting transforms are installed. The existing firework haptic schedule is started and completed from the same animation lifecycle.

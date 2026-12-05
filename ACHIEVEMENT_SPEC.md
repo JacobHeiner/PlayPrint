@@ -39,11 +39,22 @@ Achievement reward classes are 75, 125, 250, 500, 1,000, and 2,500 XP. Use the e
 
 All players start at Level 1 with 0 XP. For current level `L`:
 
-- XP required to reach the next level: `150 + 10 × (L − 1)`.
-- Total lifetime XP required to reach level `L`: `150 × (L − 1) + 5 × (L − 1) × (L − 2)`.
+- XP required to reach the next level: `500 + 100 × (L − 1)`.
+- Total lifetime XP required to reach level `L`: `500 × (L − 1) + 50 × (L − 1) × (L − 2)`.
 - Levels are unlimited. Unspent XP carries forward.
 - All interfaces use the same centralized level calculation and expose lifetime XP, current level, XP toward the next level, XP required for that level, remaining XP, and percentage progress.
-- First unique review plus first Critic tier is 125 XP, below the 150 XP required for Level 2.
+- First unique review plus first Critic tier is 125 XP, below the 500 XP required for Level 2.
+
+| Level | Lifetime XP | Level | Lifetime XP |
+| ---: | ---: | ---: | ---: |
+| 1 | 0 | 2 | 500 |
+| 3 | 1,100 | 4 | 1,800 |
+| 5 | 2,600 | 6 | 3,500 |
+| 7 | 4,500 | 8 | 5,600 |
+| 9 | 6,800 | 10 | 8,100 |
+| 15 | 16,100 | 20 | 26,600 |
+| 25 | 39,600 | 30 | 55,100 |
+| 50 | 142,100 | 100 | 534,600 |
 
 Collection bonuses count unique **nonlegacy families**, not tiers:
 
@@ -280,6 +291,14 @@ The Medal Gallery reuses the shared badge renderer and is available from persona
 - When both effects finish, the handoff writes the forward-equivalent `rotateY(0deg)` and settled `scale(1)` inline, disables transform interpolation first, then cancels the finished effects. The turn wrapper remains transition-free. The inner shared badge begins pointer interaction from its existing zero yaw. This removes the former dependency on browser normalization of a retained multi-turn transform and prevents a transition from animating between the equivalent endpoint and resting value.
 - Haptic buildup starts with the replacement turn and the existing strongest pulse is triggered from its successful completion; the existing crackles stay aligned with confetti. Grouped haptics and reduced-motion behavior are unchanged. Closing the dialog cancels both entrance animations and pending haptics.
 - Automated regression coverage verifies ordered, one-direction rotation values, the 1800-degree forward endpoint, the disabled-transition-before-cancel handoff, removal of the old keyframes and event callbacks, animation cleanup, and the existing haptic lifecycle. These checks do not establish the rendered appearance. No authenticated visual run or five-second post-entrance observation has been completed in this environment; creator visual confirmation remains required before proceeding to Phase 5.3.
+
+## Phase 5.3 progression rebalancing
+
+- The centralized level formula is `500 + 100 × (L − 1)` XP for the next level and `500 × (L − 1) + 50 × (L − 1) × (L − 2)` lifetime XP to reach level `L`. Levels remain unlimited, and unused XP carries forward. Level 100 requires 534,600 lifetime XP; this is a milestone, not a cap.
+- XP audit: unique review, unique game completion, and qualifying journal activity signals use 50, 25, and 10 base XP. Review edits omit base review XP; repeat completions omit base completion XP. Transactional activity markers and reward IDs make retries, synchronization, and concurrent devices idempotent. Achievement tiers and one-time collection bonus IDs remain in the same transaction and the collection bonus total remains 19,250 XP.
+- Retroactive migration reuses deterministic activity signals and stored completion status; it is not relaunched by changing the level formula. Celebration playback and transactional acknowledgement only update celebration claim/acknowledgement fields and do not award XP. The development tester creates local simulated records and calls the celebration renderer with preview mode; preview Continue bypasses acknowledgement writes and does not record activity.
+- The account summary stores lifetime XP rather than a cached level. All profile rings, personal/public level indicators, and the achievement progression card derive their values from the centralized calculation. Applying the new formula therefore changes displayed levels without rewriting lifetime XP, achievement records, reward ledger entries, collection bonuses, activity history, or pending celebrations. No stored derived level needed reconciliation.
+- The source audit found no duplicate reward path requiring a correction. Production account totals were not read or changed, so this audit does not determine whether any particular user's earned lifetime XP is accurate. Existing device synchronization and Spark architecture are unchanged.
 
 ## Phase 3.1 completion record
 
