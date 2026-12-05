@@ -1,5 +1,6 @@
 import { achievementsById, achievementsByProgressKey, collectionBonusMilestones } from './achievement-catalog.js';
 import { playerLevelProgress } from './achievement-progression.js';
+import { isLegacyAchievementEligible } from './achievement-release.js';
 export function emptyAchievementState() {
     return {
         schemaVersion: 1,
@@ -153,6 +154,14 @@ export function reduceAchievementActivity(current, signal) {
             unlocks.push({ id: rewardId, achievementId: id, xp: definition.xp, retroactive: signal.retroactive === true });
         }
         else {
+            unlocks.push({ id: `legacy:${id}`, achievementId: id, xp: 0, retroactive: signal.retroactive === true });
+        }
+    }
+    if (signal.legacyAward && isLegacyAchievementEligible(signal.legacyAward.achievementId, signal.legacyAward.registeredAt)) {
+        const id = signal.legacyAward.achievementId;
+        const definition = achievementsById.get(id);
+        if (definition?.legacy && !state.earned[id]) {
+            state.earned[id] = { earnedAt: time, tiers: [], legacy: true, verifiedAt: time };
             unlocks.push({ id: `legacy:${id}`, achievementId: id, xp: 0, retroactive: signal.retroactive === true });
         }
     }

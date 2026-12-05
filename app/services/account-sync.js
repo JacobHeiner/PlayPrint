@@ -7,7 +7,7 @@ import { auth } from './auth.js';
 import { deletedKey, eventsKey, invalidateActivityReceipts, receiptKey, reviewsKey } from './activity-sync.js';
 import { pp652Schedule } from './community-feed.js';
 import { achievementPreferenceKeys, achievementSignalsForPreferenceChange, achievementTimedEligibilitySignals } from '../domain/achievement-activity.js';
-import { initializeAchievementStore, recordAchievementActivity, runAchievementMigration } from './achievement-store.js';
+import { initializeAchievementStore, recordAchievementActivity, recordLegacyAchievementAward, runAchievementMigration } from './achievement-store.js';
 import { isAchievementMigrationDataRestored } from '../domain/achievement-migration.js';
 let pp680Keys;
 let pp680Base;
@@ -303,6 +303,20 @@ function pp680RunAchievementMigration() {
         const timedPreferences = Object.fromEntries([...achievementPreferenceKeys].map(key => [key, localStorage.getItem(pp680Local(key))]));
         for (const signal of achievementTimedEligibilitySignals(timedPreferences))
             await recordAchievementActivity(signal);
+        // Legacy ownership is evaluated only after successful account restoration.
+        // The release gate still hides genuine celebration playback and interfaces;
+        // the development tester never calls this account-owned award path.
+        const account = auth.currentUser;
+        if (account?.uid === uid && !account.isAnonymous) {
+            const registeredAt = Date.parse(account.metadata.creationTime || '');
+            if (Number.isFinite(registeredAt) && registeredAt > 0) {
+                for (const id of ['achievement-63', 'achievement-64']) {
+                    if (pp680Uid !== uid || pp680RestoredUid !== uid || auth.currentUser?.uid !== uid)
+                        return false;
+                    await recordLegacyAchievementAward(id, registeredAt);
+                }
+            }
+        }
         pp680RestorationBase.clear();
         return true;
     })().catch(error => {

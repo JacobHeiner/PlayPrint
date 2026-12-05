@@ -1,11 +1,12 @@
 import { achievementsById, achievementsByProgressKey, collectionBonusMilestones } from './achievement-catalog.js';
 import { playerLevelProgress, type XPReward } from './achievement-progression.js';
+import { isLegacyAchievementEligible, type LegacyAchievementId } from './achievement-release.js';
 
 export interface EarnedAchievement {
   earnedAt: number;
   tiers: number[];
   legacy: boolean;
-  /** Present only on records approved by a future trusted legacy-award path. */
+  /** Present only on records emitted by the registration eligibility evaluator. */
   verifiedAt?: number;
 }
 
@@ -41,6 +42,7 @@ export interface AchievementActivitySignal {
   details?: Record<string, unknown>;
   uniqueDimensions?: { genres?: string[]; platforms?: string[]; decades?: number[]; releaseYears?: number[]; releaseDates?: string[] };
   metadataGroup?: { type: 'franchise' | 'developer'; identity: string; gameId: string };
+  legacyAward?: { achievementId: LegacyAchievementId; registeredAt: number };
 }
 
 export interface AchievementUnlockEvent {
@@ -199,6 +201,15 @@ export function reduceAchievementActivity(
       rewards.push({ rewardId, xp: definition.xp, source: 'achievement', achievementId: id });
       unlocks.push({ id: rewardId, achievementId: id, xp: definition.xp, retroactive: signal.retroactive === true });
     } else {
+      unlocks.push({ id: `legacy:${id}`, achievementId: id, xp: 0, retroactive: signal.retroactive === true });
+    }
+  }
+
+  if (signal.legacyAward && isLegacyAchievementEligible(signal.legacyAward.achievementId, signal.legacyAward.registeredAt)) {
+    const id = signal.legacyAward.achievementId;
+    const definition = achievementsById.get(id);
+    if (definition?.legacy && !state.earned[id]) {
+      state.earned[id] = { earnedAt: time, tiers: [], legacy: true, verifiedAt: time };
       unlocks.push({ id: `legacy:${id}`, achievementId: id, xp: 0, retroactive: signal.retroactive === true });
     }
   }

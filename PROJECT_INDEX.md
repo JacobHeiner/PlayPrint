@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.11.59 Game Metadata Recovery
+## Current release: V6.11.60 Legacy Medals and Release Date Achievements
+
+- Early Worm Gets the Bird qualifies on the official release date. Fresh Out of the Oven qualifies on release day and the following six calendar days. Both use the review's stored original local publication date when available, and metadata-only reevaluation remains idempotent.
+- Before It Was Cool and The Founding Few have independent enabled-by-default settings at `src/domain/achievement-release.ts`. Registration uses Firebase Auth's existing account creation timestamp. To close either award, set its `enabled` value to `false` and set `cutoffAt` to the UTC Unix timestamp in milliseconds. Accounts registered before the cutoff remain eligible when restored later; accounts without a reliable registration timestamp are not inferred eligible. The Founding Few has no strict count limit.
+- Legacy ownership uses the account's existing transactional ledger, has zero XP, is excluded from the 59-achievement collection total, and remains hidden until earned. Ownership may be recorded while the official achievement interface gate is closed; pending celebrations remain hidden until public activation. The normal achievement release switch remains disabled.
 
 - Older reviewed IGDB records are refreshed in batches of at most ten per app start, using the existing two-request queue and per-game cooldown. A successfully refreshed catalog entry records metadata schema version 2 and is skipped on later starts. Incomplete batches resume from still-stale reviewed records without a separate queue or Firebase writes.
 - This recovers explicit franchise/developer identities for legacy reviewed records where the existing IGDB source supplies them. It uses the existing catalog preference synchronization and adds no new service, API route, or achievement-state write. XP, rewards, eligibility, interface, and achievement ownership are unchanged.
@@ -10,8 +14,8 @@
 - Achievement metadata now preserves explicit IGDB genre, platform, franchise, and developer identities alongside the existing catalog fields. Genre and platform progress keeps normalized names as its canonical key for compatibility with older cache entries; franchise and developer matching prefers IGDB company/relationship IDs and falls back to normalized names.
 - Indie Spirit uses the explicit IGDB Indie genre only. Missing Indie metadata remains unknown. Collections are excluded from Family Reunion, publisher companies are excluded from Familiar Territory, and neither relationship is inferred from similar titles.
 - Time Traveler and A Long Way Around share transactionally deduplicated release decades; Genre Tourist and A Little Bit of Everything share canonical genre progress. Familiar Territory and Family Reunion count unique reviewed games per developer or explicit franchise.
-- Old School uses the review's stored publication time and reliable release dates, conservatively waiting through date-only anniversary boundaries. Fresh Out of the Oven uses a conservative date-only seven-day window. Before My Time continues to use the optional private birth year.
-- IGDB exposes a calendar release date to this application, not a verified release time. Lightning-fast 24-hour eligibility therefore remains unsupported until an approved source provides exact release timestamps; it is never inferred from midnight. Existing game-supported platform semantics are preserved. No new service, API request path, Firebase rule, billing, account data, XP, artwork, interface, or celebration behavior was added or changed.
+- Old School uses the review's stored publication time and reliable release dates, conservatively waiting through date-only anniversary boundaries. The release-date achievements now use calendar dates and do not require a verified release time. Before My Time continues to use the optional private birth year.
+- Existing game-supported platform semantics are preserved. No new service, API request path, Firebase rule, billing, base XP, artwork, interface, or celebration behavior was added or changed.
 - Retroactive migration advances to version 3 so previously restored accounts can evaluate newly supported metadata using the existing stable reward ledger and resumable transaction markers. Full historical eligibility remains partial where prior reviews or metadata are absent.
 
 ## Previous release: V6.11.57 Social and Community Achievement Progress

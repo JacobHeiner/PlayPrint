@@ -44,13 +44,14 @@ import {
   flushAchievementOutbox,
   readAchievementState,
   recordAchievementActivity,
+  recordLegacyAchievementAward,
   runAchievementMigration,
 } from '../app/services/achievement-store.js';
 import { achievementSignalsForPreferenceChange } from '../app/domain/achievement-activity.js';
 import { syncProfileSection } from '../app/services/profile-sections.js';
 import { isAchievementExperienceEnabled } from '../app/domain/achievement-release.js';
 import { isAchievementMigrationDataRestored } from '../app/domain/achievement-migration.js';
-import { achievementReleaseConfiguration, isAchievementDevelopmentPreview } from '../app/domain/achievement-release.js';
+import { achievementReleaseConfiguration, isAchievementDevelopmentPreview, isLegacyAchievementEligible } from '../app/domain/achievement-release.js';
 
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 const localValues = new Map();
@@ -87,11 +88,12 @@ test('achievement catalog exactly maps the approved numbered artwork index', () 
   assert.equal(achievementCatalog.find(item => item.number === 64).name, 'The Founding Few');
   assert.equal(achievementCatalog.find(item => item.number === 63).legacyEligibility, 'beforePublicLaunchConfig');
   assert.equal(achievementCatalog.find(item => item.number === 64).legacyEligibility, 'foundingFewConfig');
-  assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveSupport, 'pending');
+  assert.equal(achievementCatalog.find(item => item.number === 63).retroactiveSupport, 'partial');
+  assert.equal(achievementCatalog.find(item => item.number === 64).retroactiveSupport, 'partial');
   assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'full').length, 13);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 42);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 4);
-  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 2);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'partial').length, 45);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'unsupported').length, 3);
+  assert.equal(achievementCatalog.filter(item => item.retroactiveSupport === 'pending').length, 0);
   for (const number of [14, 15, 16, 17, 18, 19, 25, 27, 28, 33, 37, 46, 47, 49, 50, 55, 56, 59, 60, 61]) {
     assert.notEqual(achievementCatalog.find(item => item.number === number).retroactiveSupport, 'pending');
   }
@@ -643,11 +645,11 @@ test('indie, old school, recent release, birth year, franchise, and developer ev
 
   const releaseTime = Date.parse('2024-01-01T12:00:00Z');
   const exactRelease = { released: '2024-01-01', releaseDatePrecision: 'timestamp', releaseTimestamp: releaseTime };
-  assert.deepEqual(makeSignals('early-exact', releaseTime + 24 * 60 * 60 * 1000, exactRelease)
+  assert.deepEqual(makeSignals('early-exact', releaseTime + 6 * 60 * 60 * 1000, exactRelease)
     .flatMap(signal => signal.unlock || []), ['achievement-20', 'achievement-38']);
-  assert.equal(makeSignals('early-before', releaseTime - 1, exactRelease).some(signal => signal.unlock?.includes('achievement-20')), false);
+  assert.equal(makeSignals('early-before', releaseTime - 1, exactRelease).some(signal => signal.unlock?.includes('achievement-20')), true, 'release-day eligibility is calendar based, not timestamp based');
   assert.equal(makeSignals('early-late', releaseTime + 24 * 60 * 60 * 1000 + 1, exactRelease).some(signal => signal.unlock?.includes('achievement-20')), false);
-  assert.equal(makeSignals('date-only-day', day('2024-01-01') + 12 * 60 * 60 * 1000, { released: '2024-01-01' }).some(signal => signal.unlock?.includes('achievement-38')), false);
+  assert.equal(makeSignals('date-only-day', day('2024-01-01') + 12 * 60 * 60 * 1000, { released: '2024-01-01' }).some(signal => signal.unlock?.includes('achievement-38')), true);
   assert.equal(makeSignals('date-only-valid', day('2024-01-02'), { released: '2024-01-01' }).some(signal => signal.unlock?.includes('achievement-38')), true);
   assert.equal(makeSignals('date-only-late', day('2024-01-08'), { released: '2024-01-01' }).some(signal => signal.unlock?.includes('achievement-38')), false);
 
@@ -809,6 +811,115 @@ test('client activity cannot award the super-secret legacy achievements', () => 
   assert.deepEqual(award.state.earned, {});
   assert.equal(award.state.lifetimeXP, 0);
   assert.deepEqual(award.unlocks, []);
+});
+
+test('legacy availability switches are independent and cutoff dates preserve pre-cutoff accounts', () => {
+  const before = structuredClone(achievementReleaseConfiguration.legacyAwards);
+  try {
+    assert.deepEqual(before['achievement-63'], { enabled: true, cutoffAt: null });
+    assert.deepEqual(before['achievement-64'], { enabled: true, cutoffAt: null });
+    achievementReleaseConfiguration.legacyAwards['achievement-63'] = { enabled: true, cutoffAt: null };
+    achievementReleaseConfiguration.legacyAwards['achievement-64'] = { enabled: true, cutoffAt: null };
+    assert.equal(isLegacyAchievementEligible('achievement-63', 100), true);
+    assert.equal(isLegacyAchievementEligible('achievement-64', 100), true);
+    achievementReleaseConfiguration.legacyAwards['achievement-63'] = { enabled: false, cutoffAt: 500 };
+    assert.equal(isLegacyAchievementEligible('achievement-63', 499), true);
+    assert.equal(isLegacyAchievementEligible('achievement-63', 500), false);
+    assert.equal(isLegacyAchievementEligible('achievement-64', 500), true);
+    achievementReleaseConfiguration.legacyAwards['achievement-64'] = { enabled: false, cutoffAt: null };
+    assert.equal(isLegacyAchievementEligible('achievement-64', 100), false);
+    achievementReleaseConfiguration.legacyAwards['achievement-63'] = { enabled: true, cutoffAt: null };
+    assert.equal(isLegacyAchievementEligible('achievement-63', 100), true);
+    achievementReleaseConfiguration.legacyAwards['achievement-64'] = { enabled: true, cutoffAt: null };
+    assert.equal(isLegacyAchievementEligible('achievement-64', 100), true);
+    achievementReleaseConfiguration.legacyAwards['achievement-63'] = { enabled: false, cutoffAt: null };
+    achievementReleaseConfiguration.legacyAwards['achievement-64'] = { enabled: false, cutoffAt: null };
+    assert.equal(isLegacyAchievementEligible('achievement-63', 100), false);
+    assert.equal(isLegacyAchievementEligible('achievement-64', 100), false);
+    assert.equal(isLegacyAchievementEligible('achievement-63', NaN), false);
+  } finally {
+    achievementReleaseConfiguration.legacyAwards['achievement-63'] = before['achievement-63'];
+    achievementReleaseConfiguration.legacyAwards['achievement-64'] = before['achievement-64'];
+  }
+});
+
+test('legacy awards use the normal account transaction, give zero XP, and group without collection credit', async () => {
+  const cloud = fakeFirestore();
+  initializeAchievementStore(cloud.api, cloud.db, 'legacy-user');
+  const [a, b] = await Promise.all([
+    recordLegacyAchievementAward('achievement-63', 100),
+    recordLegacyAchievementAward('achievement-64', 100),
+  ]);
+  assert.equal(a, true);
+  assert.equal(b, true);
+  await recordLegacyAchievementAward('achievement-63', 100);
+  const state = await readAchievementState();
+  assert.equal(state.lifetimeXP, 0);
+  assert.deepEqual(state.earned['achievement-63'], { earnedAt: state.earned['achievement-63'].earnedAt, tiers: [], legacy: true, verifiedAt: state.earned['achievement-63'].verifiedAt });
+  assert.equal(state.earned['achievement-64'].legacy, true);
+  assert.equal(state.progress['achievement-63'], undefined);
+  assert.equal(state.progress['achievement-64'], undefined);
+  assert.deepEqual(state.collectionBonuses, {});
+  const celebrations = [...cloud.docs.entries()].filter(([path]) => path.includes('/celebrations/')).map(([, data]) => data);
+  assert.equal(celebrations.length, 1);
+  assert.equal(celebrations[0].unlocks.length, 2);
+  assert.equal(celebrations[0].totalXP, 0);
+  assert.deepEqual(celebrations[0].rewards, []);
+  const before = structuredClone(achievementReleaseConfiguration.legacyAwards);
+  achievementReleaseConfiguration.legacyAwards['achievement-63'] = { enabled: false, cutoffAt: null };
+  achievementReleaseConfiguration.legacyAwards['achievement-64'] = { enabled: false, cutoffAt: null };
+  try {
+    assert.equal(await recordLegacyAchievementAward('achievement-63', 100), false);
+    assert.equal(await recordLegacyAchievementAward('achievement-64', 100), false);
+    assert.ok((await readAchievementState()).earned['achievement-63']);
+    assert.ok((await readAchievementState()).earned['achievement-64']);
+  } finally {
+    achievementReleaseConfiguration.legacyAwards['achievement-63'] = before['achievement-63'];
+    achievementReleaseConfiguration.legacyAwards['achievement-64'] = before['achievement-64'];
+  }
+  const celebrationSource = readFileSync(resolve(repo, 'src/ui/achievement-celebration.ts'), 'utf8');
+  assert.equal((celebrationSource.match(/xp > 0 \? `<p class="ppCelebrationXP">/g) || []).length, 2, 'zero XP awards omit misleading XP lines in individual and grouped views');
+});
+
+test('release-date achievements use the stored publication calendar date and qualify offsets zero through six', () => {
+  const releaseDate = '2024-12-05';
+  const reviewSignals = (publishedLocalDate, saved = Date.parse(publishedLocalDate + 'T12:00:00Z'), officialReleaseDate = releaseDate) => {
+    const gameId = 'igdb:release-date-test';
+    const review = { id: gameId, gameId, name: 'Release date test', saved, publishedLocalDate, overall: 50, details: [] };
+    const preferences = { 'playprint.igdbCatalog': JSON.stringify([{ id: gameId, meta: { released: officialReleaseDate, releaseDatePrecision: 'date' } }]) };
+    return achievementSignalsForPreferenceChange('playprint.reviews.v1', null, JSON.stringify([review]), preferences);
+  };
+  const has = (signals, number) => signals.some(signal => signal.unlock?.includes(`achievement-${number}`));
+  assert.equal(has(reviewSignals('2024-12-04'), 20), false);
+  assert.equal(has(reviewSignals('2024-12-04'), 38), false);
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const day = new Date(Date.parse(releaseDate + 'T00:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
+    const signals = reviewSignals(day);
+    assert.equal(has(signals, 20), offset === 0, `same release date eligibility at day ${offset}`);
+    assert.equal(has(signals, 38), offset <= 6, `six following calendar days eligibility at day ${offset}`);
+  }
+  assert.equal(has(reviewSignals('2025-01-01'), 20), false);
+  assert.equal(has(reviewSignals('2025-01-01'), 38), false);
+  assert.equal(has(reviewSignals('2024-03-06', Date.parse('2024-03-06T12:00:00Z'), '2024-02-29'), 38), true);
+  assert.equal(has(reviewSignals('2024-03-07', Date.parse('2024-03-07T12:00:00Z'), '2024-02-29'), 38), false);
+});
+
+test('release-date eligibility preserves publication day across timezone changes, ignores edits, and supports metadata refresh', () => {
+  const gameId = 'igdb:local-day-test';
+  const review = { id: gameId, gameId, name: 'Local date test', saved: Date.parse('2025-01-01T01:00:00Z'), publishedLocalDate: '2024-12-31', publishedTimeZone: 'America/Los_Angeles', overall: 50, details: [] };
+  const makeMeta = released => JSON.stringify([{ id: gameId, meta: released ? { released, releaseDatePrecision: 'date' } : {} }]);
+  const reviews = JSON.stringify([review]);
+  const preferences = { 'playprint.igdbCatalog': makeMeta('2024-12-31') };
+  const signals = achievementSignalsForPreferenceChange('playprint.reviews.v1', null, reviews, preferences);
+  assert.ok(signals.some(signal => signal.unlock?.includes('achievement-20')));
+  const edited = { ...review, overall: 70, publishedLocalDate: '2025-01-01', publishedTimeZone: 'Asia/Tokyo' };
+  const edits = achievementSignalsForPreferenceChange('playprint.reviews.v1', reviews, JSON.stringify([edited]), { ...preferences, 'playprint.reviews.v1': JSON.stringify([edited]) });
+  assert.equal(edits.some(signal => signal.id.startsWith('early-release:') || signal.id.startsWith('fresh-release:')), false);
+  const refreshed = achievementSignalsForPreferenceChange('playprint.igdbCatalog', makeMeta(undefined), makeMeta('2024-12-31'), { ...preferences, 'playprint.reviews.v1': reviews });
+  assert.ok(refreshed.some(signal => signal.unlock?.includes('achievement-20') && signal.retroactive));
+  assert.ok(refreshed.some(signal => signal.unlock?.includes('achievement-38') && signal.retroactive));
+  const missing = achievementSignalsForPreferenceChange('playprint.reviews.v1', null, JSON.stringify([{ ...review, publishedLocalDate: undefined }]), { 'playprint.igdbCatalog': makeMeta(undefined) });
+  assert.equal(missing.some(signal => signal.unlock?.includes('achievement-20') || signal.unlock?.includes('achievement-38')), false);
 });
 
 function fakeFirestore() {
@@ -993,12 +1104,12 @@ test('metadata migration v3 reevaluates new metadata achievements without replay
   assert.deepEqual(state.earned['achievement-12'].tiers, [1]);
 });
 
-test('retroactive migration ignores unsupported and pending catalog definitions', async () => {
+test('retroactive migration skips unsupported awards and cannot directly award legacy definitions', async () => {
   const cloud = fakeFirestore();
   initializeAchievementStore(cloud.api, cloud.db, 'user-retro-metadata');
   assert.equal(await runAchievementMigration(() => [
-    { id: 'unsupported:early-release', occurredAt: 100, unlock: ['achievement-20'] },
-    { id: 'pending:legacy', occurredAt: 101, unlock: ['achievement-64'] },
+    { id: 'unsupported:social', occurredAt: 100, unlock: ['achievement-3'] },
+    { id: 'legacy:claim', occurredAt: 101, unlock: ['achievement-64'] },
     { id: 'supported:perfect-score', occurredAt: 102, unlock: ['achievement-21'] },
   ]), true);
   const state = await readAchievementState();

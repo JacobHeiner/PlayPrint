@@ -141,7 +141,7 @@ function createCelebrationMarkup(definition: AchievementDefinition, tier: number
       <h2 id="ppCelebrationTitle">${esc(definition.name)}</h2>
       ${tier ? `<strong class="ppCelebrationTier">${label}</strong>` : ''}
       <p class="ppCelebrationRequirement">${esc(requirementFor(definition, tier))}</p>
-      <p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>
+      ${xp > 0 ? `<p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>` : ''}
       <p class="ppBadgeInstruction">Drag the medal to inspect both sides</p>
       <div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button></div>
       <button type="button" class="primary ppCelebrationContinue" data-celebration-continue>Continue</button>
@@ -168,7 +168,7 @@ function createGroupedCelebrationMarkup(record: AchievementCelebrationRecord, pr
       <p class="ppGroupCount">${count} ${count === 1 ? 'achievement' : 'achievements'} earned</p>
       <div class="ppAchievementCelebrationGrid" data-count="${count}" data-layout="${achievementCelebrationGridLayout(count)}" data-scroll="${count > 30}" style="--grid-columns:1;--medal-size:1px" aria-label="${count} earned achievements">${medals}</div>
       <div class="ppCelebrationGroupReward">
-        <p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>
+        ${xp > 0 ? `<p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>` : ''}
         <button type="button" class="primary ppCelebrationContinue" data-celebration-continue disabled>Continue</button>
         <p class="ppCelebrationError" role="status" aria-live="polite"></p>
       </div>

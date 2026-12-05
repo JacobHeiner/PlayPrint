@@ -62,8 +62,8 @@ function tiered([number, name, requirement, counts, rewards]: TierInput): Achiev
 }
 
 const retroactiveFull = new Set([1, 2, 21, 22, 26, 27, 29, 51, 52, 53, 54, 55, 61]);
-const retroactivePartial = new Set([4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49, 50, 56, 59, 60]);
-const retroactiveUnsupported = new Set([3, 5, 20, 57]);
+const retroactivePartial = new Set([4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49, 50, 56, 59, 60, 63, 64]);
+const retroactiveUnsupported = new Set([3, 5, 57]);
 function retroactiveStatus(number: number): RetroactiveSupport {
   if (retroactiveFull.has(number)) return 'full';
   if (retroactivePartial.has(number)) return 'partial';
@@ -113,7 +113,7 @@ export const achievementCatalog: readonly AchievementDefinition[] = [
   tiered([17, 'Backlog Beast', 'Add unique games to the backlog.', [1, 5, 10, 25, 50, 100], [75, 125, 125, 250, 500, 1000]]),
   tiered([18, 'Dear Diary', 'Publish qualifying journal entries.', [1, 5, 10, 25, 50, 100, 500], [75, 125, 125, 250, 500, 1000, 2500]]),
   tiered([19, 'Matter of Taste', 'Create and save unique custom tier lists.', [1, 5, 10, 25, 50], [75, 125, 250, 500, 1000]]),
-  single([20, 'Early Worm Gets the Bird', 'Review a game within 24 hours of release.', 250]),
+  single([20, 'Early Worm Gets the Bird', 'Publish a review on the game’s official release date.', 250]),
   single([21, 'Flawless', 'Give a game a perfect overall score of 100.', 125]),
   single([22, 'Not My Cup of Tea', 'Review a game that receives a D or F under the existing PlayPrint grading system.', 75]),
   single([23, 'Against the Grain', 'Give a game an overall score at least 30 points different from the community average.', 250]),
@@ -131,7 +131,7 @@ export const achievementCatalog: readonly AchievementDefinition[] = [
   single([35, "Made Someone's Day", 'Receive 10 heart reactions on a single post.', 250]),
   single([36, "Look Who's Talking", 'Receive comments from 10 unique commenters on a single post.', 500]),
   single([37, 'Before My Time', "Review a game released before the user's birth year. Birth year is optional and private.", 125]),
-  single([38, 'Fresh Out of the Oven', 'Review a game within seven days of release.', 125]),
+  single([38, 'Fresh Out of the Oven', 'Publish a review on the game’s release date or within the following six calendar days.', 125]),
   single([39, 'A Long Way Around', 'Review games from five different decades.', 250]),
   single([40, 'A Little Bit of Everything', 'Review games across ten different genres.', 250]),
   single([41, 'Generational Divide', 'Review two games released at least 30 years apart.', 250]),

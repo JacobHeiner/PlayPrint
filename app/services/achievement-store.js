@@ -2,6 +2,7 @@ import { errorCode } from './firebase-types.js';
 import { emptyAchievementState, reduceAchievementActivity, } from '../domain/achievement-engine.js';
 import { buildPublicAchievementSnapshot } from '../domain/achievement-presentation.js';
 import { achievementsById, achievementsByProgressKey } from '../domain/achievement-catalog.js';
+import { isLegacyAchievementEligible } from '../domain/achievement-release.js';
 const root = ['apps', 'playprint', 'users'];
 let context = null;
 const flushPromises = new Map();
@@ -81,7 +82,22 @@ function isSignal(value) {
         Number.isFinite(signal.occurredAt) &&
         (!signal.progress || typeof signal.progress === 'object') &&
         (!signal.unlock || Array.isArray(signal.unlock)) &&
+        (!signal.legacyAward || ((signal.legacyAward.achievementId === 'achievement-63' || signal.legacyAward.achievementId === 'achievement-64') &&
+            Number.isFinite(signal.legacyAward.registeredAt) && signal.legacyAward.registeredAt > 0)) &&
         (signal.groupId === undefined || typeof signal.groupId === 'string');
+}
+/** Records an eligible legacy award in the normal account-owned transaction and reward/celebration ledger. */
+export async function recordLegacyAchievementAward(id, registeredAt) {
+    const ctx = context;
+    if (!ctx || !isLegacyAchievementEligible(id, registeredAt))
+        return false;
+    return recordAchievementActivity({
+        id: `legacy-award:${id}:registration:${Math.floor(registeredAt)}`,
+        occurredAt: Date.now(),
+        retroactive: true,
+        groupId: `legacy-registration:${Math.floor(registeredAt)}`,
+        legacyAward: { achievementId: id, registeredAt: Math.floor(registeredAt) },
+    });
 }
 export function initializeAchievementStore(fs, db, uid) {
     const accountChanged = context?.uid !== uid;

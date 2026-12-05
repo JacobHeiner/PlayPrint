@@ -106,22 +106,26 @@ function oldSchoolEligible(reviewTime, meta) {
     // so an unknown release time cannot make the award early.
     return reviewTime >= yearAnniversary(release.day.getTime(), 20) + 24 * 60 * 60 * 1000;
 }
-function recentReleaseEligibility(reviewTime, meta) {
+function validCalendarDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+        return false;
+    const parsed = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+function recentReleaseEligibility(review, meta) {
     const release = releaseMetadata(meta);
-    if (release.timestamp !== undefined) {
-        const elapsed = reviewTime - release.timestamp;
-        return { early: elapsed >= 0 && elapsed <= 24 * 60 * 60 * 1000,
-            fresh: elapsed >= 0 && elapsed <= 7 * 24 * 60 * 60 * 1000 };
-    }
     if (!release.day)
         return { early: false, fresh: false };
-    const dayStart = release.day.getTime();
-    // Date only records cannot establish an exact 24 hour window. For the
-    // seven day award, require the review to be after release day and no later
-    // than seven days after the earliest possible release time.
-    return { early: false,
-        fresh: reviewTime >= dayStart + 24 * 60 * 60 * 1000 &&
-            reviewTime < dayStart + 7 * 24 * 60 * 60 * 1000 };
+    const publishedDate = validCalendarDate(review.publishedLocalDate)
+        ? review.publishedLocalDate
+        : Number.isFinite(review.saved) && review.saved > 0
+            ? new Date(review.saved).toISOString().slice(0, 10)
+            : undefined;
+    if (!publishedDate)
+        return { early: false, fresh: false };
+    const releaseDate = release.day.toISOString().slice(0, 10);
+    const dayOffset = Math.round((Date.parse(publishedDate + 'T00:00:00Z') - release.day.getTime()) / 86400000);
+    return { early: dayOffset === 0, fresh: dayOffset >= 0 && dayOffset <= 6 };
 }
 function metadataIds(details, names, prefix) {
     const rows = details?.length ? details : names.filter((name) => Boolean(name?.trim()))
@@ -169,7 +173,7 @@ function metadataAchievementSignals(review, meta, birthYear, retroactive = false
         add(`indie-game:${encodeURIComponent(gameId)}`, { progress: { 'achievement-12': 1 } });
     if (oldSchoolEligible(reviewTime, meta))
         add(`old-school-game:${encodeURIComponent(gameId)}`, { progress: { 'achievement-13': 1 } });
-    const recent = recentReleaseEligibility(reviewTime, meta);
+    const recent = recentReleaseEligibility(review, meta);
     if (recent.early)
         add(`early-release:${encodeURIComponent(gameId)}`, { unlock: ['achievement-20'] });
     if (recent.fresh)

@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.11.60', 'Legacy Medals and Release Date Achievements', [
+            'Earn the hidden legacy medals while their independent availability settings remain open.',
+            'Recognize reviews published on a game’s release date and during its following six calendar days.',
+        ]],
     ['6.11.59', 'Game Metadata Recovery', [
             'Refresh reviewed game details in small batches so older saved reviews can use newly available achievement metadata.',
             'Skip game records already refreshed and resume remaining lookups on a later app start.',
