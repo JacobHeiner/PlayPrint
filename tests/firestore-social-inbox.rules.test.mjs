@@ -26,7 +26,13 @@ const activeRules = readFileSync(new URL('../firestore.rules', import.meta.url),
 const anchor = '    match /apps/playprint/games/{gameId} {';
 assert.ok(proposal, 'proposal contains one Firestore rules block');
 assert.equal(activeRules.split(anchor).length, 2, 'whole active ruleset has one insertion anchor');
-const completeProposedRules = activeRules.replace(anchor, `${proposal}\n\n${anchor}`);
+const inboxRulePath = 'match /apps/playprint/socialAchievementInboxes/';
+const inboxRuleCount = activeRules.split(inboxRulePath).length - 1;
+assert.ok(inboxRuleCount <= 1, 'active ruleset does not duplicate the inbox match');
+if (inboxRuleCount) assert.ok(activeRules.includes(proposal), 'committed inbox match exactly matches the approved proposal');
+const completeProposedRules = inboxRuleCount
+  ? activeRules
+  : activeRules.replace(anchor, `${proposal}\n\n${anchor}`);
 
 before(async () => {
   if (emulatorAvailable) env = await initializeTestEnvironment({

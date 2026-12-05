@@ -17,6 +17,68 @@ service cloud.firestore {
       }
     }
 
+    match /apps/playprint/socialAchievementInboxes/{uid}/events/{eventId} {
+      function validEnvelope() {
+        let d = request.resource.data;
+        return d.recipientUid == uid
+          && d.actorUid == request.auth.uid
+          && d.actorUid != uid
+          && d.postId is string && d.postId.size() > 0 && d.postId.size() <= 500
+          && d.postType in ['review', 'status']
+          && d.createdAt == request.time;
+      }
+
+      function ownedVisiblePost(d) {
+        let postPath = /databases/$(database)/documents/apps/playprint/activity/$(d.postId);
+        let markerPath = /databases/$(database)/documents/apps/playprint/activityVisibility/$(d.postId);
+        return canViewInteractions(d.postId)
+          && (exists(postPath)
+            ? get(postPath).data.authorId == uid && get(postPath).data.type == d.postType
+            : exists(markerPath)
+              && get(markerPath).data.authorId == uid
+              && get(markerPath).data.section == activitySection(d.postType)
+              && exists(archivedPostPath(uid, get(markerPath).data.section, d.postId))
+              && get(archivedPostPath(uid, get(markerPath).data.section, d.postId)).data.authorId == uid
+              && get(archivedPostPath(uid, get(markerPath).data.section, d.postId)).data.type == d.postType);
+      }
+
+      function validReactionEvidence() {
+        let d = request.resource.data;
+        let interactionPath = /databases/$(database)/documents/apps/playprint/activity/$(d.postId)/reactions/$(request.auth.uid);
+        return d.keys().hasOnly(['kind', 'recipientUid', 'actorUid', 'postId', 'postType', 'reaction', 'createdAt'])
+          && d.kind == 'reaction'
+          && d.reaction in ['like', 'applause', 'funny', 'mindblown', 'love', 'fire']
+          && eventId == d.postId + '__' + request.auth.uid
+          && ownedVisiblePost(d)
+          && exists(interactionPath)
+          && get(interactionPath).data.keys().hasOnly(['reaction', 'createdAt'])
+          && get(interactionPath).data.reaction == d.reaction;
+      }
+
+      function validCommentEvidence() {
+        let d = request.resource.data;
+        let commentPath = /databases/$(database)/documents/apps/playprint/activity/$(d.postId)/$(d.collectionName)/$(d.commentId);
+        return d.keys().hasOnly(['kind', 'recipientUid', 'actorUid', 'postId', 'postType', 'collectionName', 'commentId', 'text', 'createdAt'])
+          && d.kind == 'comment'
+          && d.collectionName in ['comments', 'commentReplies']
+          && d.commentId is string && d.commentId.size() > 0 && d.commentId.size() <= 500
+          && eventId == d.postId + '__comment__' + d.commentId
+          && d.text is string && d.text.size() > 0 && d.text.size() <= 5000
+          && d.text.matches('[\\s\\S]*\\S[\\s\\S]*')
+          && ownedVisiblePost(d)
+          && exists(commentPath)
+          && get(commentPath).data.authorId == request.auth.uid
+          && get(commentPath).data.text == d.text
+          && !get(commentPath).data.get('deleted', false);
+      }
+
+      allow get, list: if owner(uid);
+      allow create: if signedIn() && validEnvelope()
+        && (validReactionEvidence() || validCommentEvidence());
+      allow update: if false;
+      allow delete: if owner(uid);
+    }
+
     match /apps/playprint/games/{gameId} {
       allow read: if true;
       allow create: if signedIn()

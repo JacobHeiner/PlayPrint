@@ -1,10 +1,10 @@
 # Phase 6.2.6A social evidence Firestore rules proposal
 
-**Proposal only.** This change has not been added to active `firestore.rules` or published. Validate it with the full existing ruleset and emulator harness before the creator considers manual publication.
+**Rules synchronization status.** This proposal's exact top-level match has been inserted into the repository's `firestore.rules` and passes the dedicated Firestore Emulator suite against the complete ruleset. The creator reports manually publishing the revised rules on 2026-12-05. Production publication and permissions have not been independently authenticated in this phase.
 
 ## Placement and complete proposed change
 
-Insert this top-level match inside `service cloud.firestore / match /databases/{database}/documents`, immediately before the existing `match /apps/playprint/games/{gameId}`. Keep the current `firestore.rules` unchanged. This deliberately places recipient inboxes outside `/users/{uid}` so the existing recursive owner-only private-document rule cannot overlap and grant broader access.
+The match is inserted inside `service cloud.firestore / match /databases/{database}/documents`, immediately before the existing `match /apps/playprint/games/{gameId}`. It deliberately places recipient inboxes outside `/users/{uid}` so the existing recursive owner-only private-document rule cannot overlap and grant broader access. The complete match is included below for review and is byte-for-byte synchronized with `firestore.rules`.
 
 ```firestore
     match /apps/playprint/socialAchievementInboxes/{uid}/events/{eventId} {
@@ -86,13 +86,6 @@ Insert this top-level match inside `service cloud.firestore / match /databases/{
 - Inbox permission denial never blocks the original reaction/comment. The sender keeps a bounded local retry intent and retries on an explicit account initialization or reconnect. If localStorage is unavailable, full, or cleared, or if the source interaction is deleted before permission is restored, that event may not reach the inbox. No client-only design can make a source write and cross-account inbox write atomic without trusted backend infrastructure.
 - Threshold awards come only from the current per-post interaction query, never by combining inbox history. Evidence is deleted only after lifetime signals and current threshold checks finish. Threshold queries are bounded; a very old interaction outside the newest 100 reactions or newest 50 comments/replies in either collection can be missed on that pass. A later incoming interaction rechecks the post. A threshold that was reached and lost while the owner was offline is not inferred.
 
-## Manual publication instructions
+## Production verification instructions
 
-After creator review and successful emulator validation:
-
-1. Open Firebase Console and select the existing PlayPrint project.
-2. Open Firestore Database, then Rules. Compare the active rules to the production repository's `firestore.rules` at the approved commit.
-3. Insert only the match above inside the documents match, immediately before the games match. Do not replace the ruleset wholesale or modify any other rule.
-4. Review the full diff. Confirm the active user recursive rule is unchanged and the inbox match is at the top-level `/apps/playprint` path.
-5. Publish manually, then verify actor create, recipient read/delete, cross-account denial, archived visibility, and direct achievement-ledger denial with authorized test accounts.
-6. Treat inbox processing as production-operational only after the creator confirms publication and authenticated checks succeed.
+The creator reports having published these rules. To independently verify production behavior, use two authorized test accounts and compare the Firebase Console rules with the complete repository `firestore.rules` file. Exercise actor create, recipient read/delete, cross-account denial, archived visibility, and direct achievement-ledger denial. Do not replace the ruleset with this block alone. Treat the report as confirmed production behavior only after authenticated checks succeed.

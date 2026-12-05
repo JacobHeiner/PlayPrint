@@ -1036,6 +1036,17 @@ test('recipient inbox processing is account isolated, durable, and idempotent', 
   assert.equal(withComment.lifetimeXP, 150);
   assert.equal(cloud.docs.has(commentInbox), false);
 
+  const replyInbox = 'apps/playprint/socialAchievementInboxes/recipient/events/post__comment__reply-1';
+  cloud.docs.set(replyInbox, {
+    kind: 'comment', recipientUid: 'recipient', actorUid: 'replier', postId: 'post',
+    postType: 'review', collectionName: 'commentReplies', commentId: 'reply-1', text: 'A reply',
+    createdAt: { toMillis: () => 102 },
+  });
+  await flushSocialAchievementEvidence();
+  assert.equal((await readAchievementState()).progress['achievement-6'], 2,
+    'incoming replies use the same durable recipient path as comments');
+  assert.equal(cloud.docs.has(replyInbox), false);
+
   cloud.docs.set(inboxPath, {
     kind: 'reaction', recipientUid: 'recipient', actorUid: 'actor', postId: 'post',
     postType: 'review', reaction: 'like', createdAt: { toMillis: () => 100 },
@@ -1043,6 +1054,36 @@ test('recipient inbox processing is account isolated, durable, and idempotent', 
   await flushSocialAchievementEvidence();
   assert.equal((await readAchievementState()).lifetimeXP, 150, 'reprocessing cannot pay XP twice');
   assert.equal(cloud.docs.has(inboxPath), false);
+});
+
+test('recipient inbox stays durable offline and resumes safely after an interrupted transaction', async () => {
+  localValues.clear();
+  const cloud = fakeFirestore();
+  const firstEvent = 'apps/playprint/socialAchievementInboxes/offline-recipient/events/post__actor-a';
+  const secondEvent = 'apps/playprint/socialAchievementInboxes/offline-recipient/events/post__actor-b';
+  for (const [path, actorUid] of [[firstEvent, 'actor-a'], [secondEvent, 'actor-b']]) {
+    cloud.docs.set(path, {
+      kind: 'reaction', recipientUid: 'offline-recipient', actorUid, postId: 'post',
+      postType: 'review', reaction: 'like', createdAt: { toMillis: () => actorUid === 'actor-a' ? 100 : 101 },
+    });
+  }
+  navigator.onLine = false;
+  initializeAchievementStore(cloud.api, cloud.db, 'offline-recipient');
+  await flushSocialAchievementEvidence();
+  assert.ok(cloud.docs.has(firstEvent) && cloud.docs.has(secondEvent), 'offline recipient leaves evidence in Firestore');
+  assert.equal((await readAchievementState()).lifetimeXP, 0);
+
+  navigator.onLine = true;
+  cloud.failAfter(1);
+  await flushSocialAchievementEvidence();
+  assert.ok(cloud.docs.has(firstEvent) && cloud.docs.has(secondEvent), 'interruption before group completion preserves all evidence');
+  assert.equal((await readAchievementState()).lifetimeXP, 75, 'the first committed event is retained once');
+
+  await flushSocialAchievementEvidence();
+  assert.equal((await readAchievementState()).progress['achievement-4'], 2);
+  assert.equal((await readAchievementState()).lifetimeXP, 75, 'retry cannot repay a committed event');
+  assert.equal(cloud.docs.has(firstEvent), false);
+  assert.equal(cloud.docs.has(secondEvent), false);
 });
 
 test('sender-side social evidence intent retries after permission denial without affecting the source action', async () => {
@@ -1072,9 +1113,9 @@ test('sender-side social evidence intent retries after permission denial without
 test('inbox recipient evaluates current per-post reaction and unique-commenter thresholds without combining posts', async () => {
   localValues.clear();
   const cloud = fakeFirestore();
-  const inbox = (postId, actorUid, kind = 'reaction') => cloud.docs.set(
+  const inbox = (postId, actorUid, kind = 'reaction', reaction = 'like') => cloud.docs.set(
     `apps/playprint/socialAchievementInboxes/threshold-owner/events/${postId}__${actorUid}`,
-    { kind, recipientUid: 'threshold-owner', actorUid, postId, postType: 'review', reaction: 'like',
+    { kind, recipientUid: 'threshold-owner', actorUid, postId, postType: 'review', reaction,
       createdAt: { toMillis: () => 100 } },
   );
   for (let index = 0; index < 13; index++) {
@@ -1107,6 +1148,19 @@ test('inbox recipient evaluates current per-post reaction and unique-commenter t
   commentInbox.text = 'Hello';
   await flushSocialAchievementEvidence();
   assert.ok((await readAchievementState()).earned['achievement-36'], '10 unique commenters on one post unlock Look Who’s Talking');
+
+  for (const [postId, reaction, achievementId] of [
+    ['post-funny', 'funny', 'achievement-34'],
+    ['post-love', 'love', 'achievement-35'],
+  ]) {
+    for (let index = 0; index < 10; index++) {
+      cloud.docs.set(`apps/playprint/activity/${postId}/reactions/reactor-${index}`, { reaction, createdAt: index });
+    }
+    inbox(postId, 'reactor-0', 'reaction', reaction);
+    await flushSocialAchievementEvidence();
+    assert.ok((await readAchievementState()).earned[achievementId],
+      `${reaction} threshold unlocks from inbox synchronization without opening the affected post`);
+  }
 });
 
 test('transactional event IDs prevent duplicate XP across retries and devices', async () => {

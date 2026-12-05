@@ -1,5 +1,18 @@
 # Phase 6.2.6 recovery and launch readiness audit
 
+## Phase 6.2.6B final verification addendum
+
+This addendum supersedes the Phase 6.2.6A publication status and emulator availability statements below. Phase 6.2.6B used `JacobHeiner/PlayPrint` on `main`, starting at V6.11.62 commit `1f1e8e2dcbcda7b64b6232fc3db91bdbccd3bbc7`. The latest `main` head was checked and matched this commit before changes. No Lab repository was accessed.
+
+- The exact top-level inbox match from `docs/PHASE_6_2_6_FIRESTORE_RULES_PROPOSAL.md` was synchronized into `firestore.rules`; every pre-existing rule was preserved. The dedicated test harness now validates the synchronized full ruleset directly and guards against duplicate matches.
+- The creator reports manually publishing the revised rules on 2026-12-05. This is not an independently verified production permission result. No authenticated production accounts or Firebase Console were accessed, and no Firebase rules were published by this phase.
+- `npm run typecheck` and `npm run build` passed. The complete automated suite passed 152 tests with six emulator-only tests skipped in that run. `npm run test:firestore-rules` separately passed all six emulator groups against the repository rules. Expected negative-permission cases produce emulator permission-denied logs.
+- The added recipient lifecycle regression verifies offline retention, interrupted transaction recovery, retry idempotency, and evidence cleanup. End-to-end inbox processing now exercises incoming comments and replies, reaction and comment lifetime progress, and automatic threshold unlocks for achievements 32, 34, 35, and 36 without opening the affected post. Unique commenter counting and separation between posts remain covered.
+- The 61-family catalog, artwork map, achievement progression, metadata and retroactive paths, privacy projections, account-owned transaction and reward ledger, legacy exclusions, pending celebrations, release gates, reduced motion behavior, and haptic scheduling remain covered by the automated suite. No user-facing application source changed, so V6.11.62 remains unchanged.
+- Official achievement release remains disabled, the local and query development preview remains available, and legacy availability switches 63 and 64 remain enabled. V7 was not activated and V7.0.0 remains reserved for Phase 6.3.
+
+Authenticated two-account production permission and cross-device testing and physical visual/haptic checks remain open. The detailed test results and creator checklist are in `docs/PHASE_6_2_6B_FINAL_VERIFICATION.md`.
+
 ## Phase 6.2.6A continuation: V6.11.62
 
 This section supersedes earlier V6.11.61 statements below where sender delivery, per-post evaluation, archived content, or emulator validation differ.
