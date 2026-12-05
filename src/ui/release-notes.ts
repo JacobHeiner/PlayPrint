@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.11.52', 'Achievement Medal Entrance Rebuild', [
+    'Rebuild individual achievement medal entrances with a smooth turn and growth that settle cleanly into interactive inspection.',
+  ]],
   ['6.11.51', 'Achievement Celebration Collection Polish', [
     'Keep individual medals settled after their entrance and add a rising firework-like haptic sequence on supported devices.',
     'Continue now works for grouped celebrations, then sends medals toward the collection while the app is ready to use.',

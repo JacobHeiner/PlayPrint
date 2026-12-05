@@ -421,17 +421,12 @@ html[data-theme='light'] .ppAchievementRingTrack { stroke: #5555; }
 .ppAchievementTester input[type='range'] { width: 100%; accent-color: var(--themeAccent); }
 .ppAchievementTester p { margin: 0; }
 .ppAchievementTester > button { border-radius: 999px; }
-.ppAchievementCelebrationDialog.ppCelebrationEntranceActive .ppCelebrationEntranceScale { animation: ppMedalScaleIn 1.42s cubic-bezier(.18,.68,.2,1) both; }
-.ppAchievementCelebrationDialog.ppCelebrationEntranceActive .ppCelebrationMedalWrap .ppBadgeEntranceTurn { animation: ppMedalTurnIn 1.42s cubic-bezier(.12,.7,.22,1) both; }
+.ppCelebrationEntranceScale { transform-origin: center; }
 .ppAchievementCelebrationDialog:not(.ppCelebrationReducedMotion) .ppCelebrationDetails { animation: ppCelebrationDetailsIn 330ms ease-out 1.38s both; }
 .ppAchievementCelebrationDialog.ppCelebrationReducedMotion .ppCelebrationDetails { animation: none; opacity: 1; }
-.ppAchievementCelebrationDialog.ppCelebrationReducedMotion .ppCelebrationEntranceScale,
-.ppAchievementCelebrationDialog.ppCelebrationReducedMotion .ppCelebrationMedalWrap .ppBadgeEntranceTurn { animation: none; }
-.ppBadgeEntranceTurn { transform-style: preserve-3d; transform-origin: center; }
+.ppBadgeEntranceTurn { transform-style: preserve-3d; transform-origin: center; transition: none; }
 @keyframes ppCelebrationDialogIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes ppCelebrationBackdrop { from { background: #0000; } to { background: #000a; } }
-@keyframes ppMedalScaleIn { 0% { transform: scale(.025); } 74% { transform: scale(1.025); } 84% { transform: scale(.985); } 92% { transform: scale(1.012); } 100% { transform: scale(1); } }
-@keyframes ppMedalTurnIn { 0% { transform: rotateX(0) rotateY(0); } 65% { transform: rotateX(0) rotateY(1440deg); } 88% { transform: rotateX(0) rotateY(1728deg); } 96% { transform: rotateX(0) rotateY(1788deg); } 100% { transform: rotateX(0) rotateY(1800deg); } }
 @keyframes ppCelebrationDetailsIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes ppConfettiBurst { 0% { opacity: 0; transform: translate3d(0,0,0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--confetti-x),var(--confetti-y),0) rotate(540deg); } }
 @keyframes ppCelebrationTargetBounce { 0%,100% { transform: none; } 35% { transform: scale(1.16); } 65% { transform: scale(.96); } }

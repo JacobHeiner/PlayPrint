@@ -4,9 +4,12 @@ import {
   achievementCelebrationCollectionDelay,
   achievementCelebrationGridLayout,
   achievementCelebrationGridSpec,
+  achievementIndividualEntranceDurationMs,
+  achievementIndividualEntranceTurnFrames,
   achievementIndividualHapticBuildup,
   achievementIndividualHapticCrackles,
   achievementIndividualHapticImpact,
+  settleIndividualEntranceTransform,
 } from '../domain/achievement-celebration.js';
 import {
   claimAchievementCelebration,
@@ -89,16 +92,7 @@ function individualCelebrationHaptics(turn: HTMLElement) {
     const timer = window.setTimeout(() => { timers.delete(timer); effect(); }, delay);
     timers.add(timer);
   };
-  const onStart = (event: AnimationEvent) => {
-    if (event.animationName !== 'ppMedalTurnIn' || started || !supported) return;
-    started = true;
-    const timing = getComputedStyle(turn).animationDuration.split(',')[0].trim();
-    const durationMs = timing.endsWith('ms') ? Number.parseFloat(timing) : Number.parseFloat(timing) * 1000;
-    for (const step of achievementIndividualHapticBuildup(Number.isFinite(durationMs) ? durationMs : 1420)) {
-      after(step.at, () => vibrate(step.pulse));
-    }
-  };
-  const onCancel = () => {
+  const cancel = () => {
     timers.forEach(window.clearTimeout);
     timers.clear();
     if (started && supported) {
@@ -109,12 +103,17 @@ function individualCelebrationHaptics(turn: HTMLElement) {
   const onVisibilityChange = () => {
     if (!document.hidden) return;
     canceled = true;
-    onCancel();
+    cancel();
   };
-  turn.addEventListener('animationstart', onStart);
-  turn.addEventListener('animationcancel', onCancel);
   document.addEventListener('visibilitychange', onVisibilityChange);
   return {
+    start(durationMs: number) {
+      if (!supported || started || canceled) return;
+      started = true;
+      for (const step of achievementIndividualHapticBuildup(durationMs)) {
+        after(step.at, () => vibrate(step.pulse));
+      }
+    },
     impact() {
       if (!started || snapped) return;
       snapped = true;
@@ -123,16 +122,10 @@ function individualCelebrationHaptics(turn: HTMLElement) {
     crackles() {
       if (snapped) vibrate([...achievementIndividualHapticCrackles]);
     },
+    cancel,
     cleanup() {
-      turn.removeEventListener('animationstart', onStart);
-      turn.removeEventListener('animationcancel', onCancel);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      timers.forEach(window.clearTimeout);
-      timers.clear();
-      if (started && supported) {
-        try { navigator.vibrate(0); } catch { /* optional device haptics */ }
-      }
-      started = false;
+      cancel();
     },
   };
 }
@@ -405,16 +398,14 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
   }, 5 * 60 * 1000);
   let clearConfetti = () => {};
   let confettiTimer = 0;
-  let entranceTimer = 0;
   const entranceTurn = !grouped ? dialog.querySelector<HTMLElement>('.ppBadgeEntranceTurn') : null;
   const haptics = entranceTurn ? individualCelebrationHaptics(entranceTurn) : null;
   const animations = new Set<Animation>();
+  const entranceAnimations = new Set<Animation>();
   if (grouped) void animateGroupedMedals(dialog, animations, () => { clearConfetti = confetti(dialog); });
   else {
     const finishEntrance = () => {
       if (!entranceTurn || dialog.classList.contains('ppCelebrationEntranceFinished')) return;
-      // Keep the filled entrance effect attached: dropping a large unwrapped angle here
-      // lets browsers normalize it to zero and can visibly spin the medal a second time.
       dialog.classList.add('ppCelebrationEntranceFinished');
       if (individualContinue) individualContinue.disabled = false;
       haptics?.impact();
@@ -428,20 +419,61 @@ async function showRecord(record: AchievementCelebrationRecord, preview = false)
       if (individualContinue) individualContinue.disabled = false;
       confettiTimer = window.setTimeout(() => { clearConfetti = confetti(dialog); }, 80);
     } else {
-      entranceTurn?.addEventListener('animationend', event => {
-        if ((event as AnimationEvent).animationName === 'ppMedalTurnIn') finishEntrance();
-      }, { once: true });
-      entranceTimer = window.setTimeout(finishEntrance, 1500);
+      const entranceScale = dialog.querySelector<HTMLElement>('.ppCelebrationEntranceScale');
+      if (entranceTurn && entranceScale) {
+        entranceTurn.style.transition = 'none';
+        entranceTurn.style.transform = 'rotateY(0deg)';
+        entranceScale.style.transition = 'none';
+        entranceScale.style.transform = 'scale(.025)';
+        haptics?.start(achievementIndividualEntranceDurationMs);
+        const turnAnimation = entranceTurn.animate(achievementIndividualEntranceTurnFrames(), {
+          duration: achievementIndividualEntranceDurationMs,
+          easing: 'cubic-bezier(.12,.7,.22,1)',
+          fill: 'forwards',
+        });
+        const scaleAnimation = entranceScale.animate([
+          { transform: 'scale(.025)', offset: 0 },
+          { transform: 'scale(1.025)', offset: .74 },
+          { transform: 'scale(.985)', offset: .84 },
+          { transform: 'scale(1.012)', offset: .92 },
+          { transform: 'scale(1)', offset: 1 },
+        ], {
+          duration: achievementIndividualEntranceDurationMs,
+          easing: 'cubic-bezier(.18,.68,.2,1)',
+          fill: 'forwards',
+        });
+        entranceAnimations.add(turnAnimation);
+        entranceAnimations.add(scaleAnimation);
+        void Promise.all([turnAnimation.finished, scaleAnimation.finished]).then(() => {
+          if (!dialog.open) return;
+          // Both resting values are visually identical to the final animated frames.
+          // Disable interpolation before removing either WAAPI effect so no transform
+          // transition can normalize the accumulated full turns into a visible spin.
+          settleIndividualEntranceTransform(entranceTurn.style, () => turnAnimation.cancel(), 'rotateY(0deg)');
+          settleIndividualEntranceTransform(entranceScale.style, () => scaleAnimation.cancel(), 'scale(1)');
+          entranceAnimations.delete(turnAnimation);
+          entranceAnimations.delete(scaleAnimation);
+          dialog.classList.remove('ppCelebrationEntranceActive');
+          finishEntrance();
+        }).catch(() => {
+          entranceAnimations.delete(turnAnimation);
+          entranceAnimations.delete(scaleAnimation);
+          haptics?.cancel();
+        });
+      } else {
+        finishEntrance();
+      }
     }
   }
   dialog.addEventListener('close', () => {
     window.clearTimeout(confettiTimer);
-    window.clearTimeout(entranceTimer);
     clearConfetti();
     cleanupGridLayout();
     haptics?.cleanup();
     window.clearInterval(renewTimer);
     animations.forEach(animation => animation.cancel());
+    entranceAnimations.forEach(animation => animation.cancel());
+    entranceAnimations.clear();
     if (activeDialog === dialog) { activeDialog = null; activeRecord = null; }
   }, { once: true });
   if (!grouped) window.setTimeout(() => {

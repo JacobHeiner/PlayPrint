@@ -16,9 +16,12 @@ import {
   achievementCelebrationCollectionDelay,
   achievementCelebrationGridLayout,
   achievementCelebrationGridSpec,
+  achievementIndividualEntranceDurationMs,
+  achievementIndividualEntranceTurnFrames,
   achievementIndividualHapticBuildup,
   achievementIndividualHapticCrackles,
   achievementIndividualHapticImpact,
+  settleIndividualEntranceTransform,
 } from '../app/domain/achievement-celebration.js';
 import { tierMetalSequence } from '../app/domain/achievement-metal.js';
 import {
@@ -155,22 +158,37 @@ test('tiered medals use the approved adaptive ten-metal sequences', () => {
   for (const [count, sequence] of Object.entries(expected)) assert.deepEqual(tierMetalSequence(Number(count)), sequence);
 });
 
-test('two-sided medal entrance finishes on a separate static turn layer before drag interaction', () => {
+test('individual entrance uses one monotonic Y turn and cancels at an equivalent transition-free resting transform', () => {
   const badgeStyles = readFileSync(resolve('styles/achievements.css'), 'utf8');
   const badgeSource = readFileSync(resolve('src/ui/achievement-badge.ts'), 'utf8');
   const celebrationSource = readFileSync(resolve('src/ui/achievement-celebration.ts'), 'utf8');
+  const frames = achievementIndividualEntranceTurnFrames();
+  const angles = frames.map(frame => Number(frame.transform.match(/rotateY\((-?\d+(?:\.\d+)?)deg\)/)?.[1]));
+  assert.equal(achievementIndividualEntranceDurationMs, 1420);
+  assert.deepEqual(angles, [0, 1440, 1728, 1788, 1800]);
+  assert.ok(angles.every((angle, index) => index === 0 || angle > angles[index - 1]), 'turn only advances in one direction');
+  assert.deepEqual(frames.map(frame => frame.offset), [0, .65, .88, .96, 1]);
+  let canceledAt = '';
+  const restingStyle = { transition: 'transform 300ms', transform: 'matrix3d(entrance frame)' };
+  settleIndividualEntranceTransform(restingStyle, () => { canceledAt = `${restingStyle.transition}|${restingStyle.transform}`; }, 'rotateY(0deg)');
+  assert.equal(canceledAt, 'none|rotateY(0deg)', 'disable interpolation and install the equivalent forward pose before removing the WAAPI effect');
+  assert.equal(restingStyle.transform, 'rotateY(0deg)');
   const badge3dRule = badgeStyles.match(/\.ppBadge3d\s*\{([^}]+)\}/)?.[1] || '';
   assert.match(badge3dRule, /transform-style:\s*preserve-3d/);
   assert.doesNotMatch(badge3dRule, /filter\s*:/, 'filter flattening must stay outside the 3D element');
   assert.match(badgeStyles, /\.ppBadgeFaceBack\s*\{\s*transform:\s*rotateY\(180deg\) translateZ\(3px\)/);
-  const entranceKeyframes = badgeStyles.match(/@keyframes ppMedalTurnIn[^{]*\{([\s\S]*?)\n\}/)?.[1] || '';
-  assert.match(entranceKeyframes, /rotateY\(1440deg\)[\s\S]*rotateY\(1728deg\)[\s\S]*rotateY\(1800deg\)/);
-  assert.match(badgeStyles, /@keyframes ppMedalScaleIn/);
-  assert.match(badgeStyles, /\.ppAchievementCelebrationDialog\.ppCelebrationEntranceActive \.ppCelebrationMedalWrap \.ppBadgeEntranceTurn/);
-  assert.doesNotMatch(badgeStyles, /ppCelebrationMedalWrap \.ppBadge3d\s*\{\s*animation:\s*ppMedalTurnIn/);
+  assert.doesNotMatch(badgeStyles, /ppMedalTurnIn|ppMedalScaleIn|@keyframes ppMedal/);
+  assert.match(badgeStyles, /\.ppBadgeEntranceTurn\s*\{[^}]*transition:\s*none/);
+  assert.match(celebrationSource, /entranceTurn\.animate\(achievementIndividualEntranceTurnFrames\(\)/);
+  assert.match(celebrationSource, /entranceScale\.animate\(/);
+  assert.match(celebrationSource, /settleIndividualEntranceTransform\(entranceTurn\.style,[\s\S]*?'rotateY\(0deg\)'\)/);
+  assert.match(celebrationSource, /settleIndividualEntranceTransform\(entranceScale\.style,[\s\S]*?'scale\(1\)'\)/);
+  assert.match(celebrationSource, /entranceAnimations\.forEach\(animation => animation\.cancel\(\)\)/);
+  assert.doesNotMatch(celebrationSource, /animationstart|animationend|animationcancel|entranceTimer/);
   assert.match(celebrationSource, /ppCelebrationEntranceFinished/);
-  assert.match(celebrationSource, /Keep the filled entrance effect attached/);
-  assert.doesNotMatch(celebrationSource, /dialog\.classList\.remove\('ppCelebrationEntranceActive'\)/);
+  assert.match(celebrationSource, /haptics\?\.start\(achievementIndividualEntranceDurationMs\)/);
+  assert.match(celebrationSource, /haptics\?\.impact\(\)/);
+  assert.match(celebrationSource, /haptics\?\.crackles\(\)/);
   assert.match(badgeStyles, /\.ppBadgeStage:focus[^}]*outline: none/);
   assert.match(badgeStyles, /\.ppGroupMedalButton:focus-visible[^}]*outline: 2px solid/);
   assert.match(badgeStyles, /\.ppAchievementGroupedDialog \.ppGroupMedalButton[^}]*margin:\s*0[^}]*padding:\s*0[^}]*border:\s*0/);
@@ -213,10 +231,10 @@ test('grouped celebrations size from the opened grid box and preserve inspectabl
   assert.match(source, /achievementCelebrationCollectionDelay\(index, medals\.length\)/);
 });
 
-test('celebration haptics follow animation events, respect reduced motion, and cancel on interruption', () => {
+test('celebration haptics follow the individual WAAPI lifecycle, respect reduced motion, and cancel on interruption', () => {
   const source = readFileSync(resolve('src/ui/achievement-celebration.ts'), 'utf8');
   assert.match(source, /prefers-reduced-motion: reduce/);
-  assert.match(source, /addEventListener\('animationstart', onStart\)/);
+  assert.match(source, /haptics\?\.start\(achievementIndividualEntranceDurationMs\)/);
   assert.match(source, /haptics\?\.impact\(\)/);
   assert.match(source, /haptics\?\.crackles\(\)/);
   assert.match(source, /navigator\.vibrate\(0\)/);

@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.11.51 Achievement Celebration Collection Polish
+## Current release: V6.11.52 Achievement Medal Entrance Rebuild
+
+- Individual celebrations now run a single Web Animations API Y turn and a separate scale animation. At the forward-facing endpoint, both effects are canceled only after transitions are disabled and equivalent resting styles are written. No CSS entrance keyframes or animation event callbacks remain in this lifecycle.
+- The entrance uses the approved 1.42-second growth, decelerating turn, final scale settle, impact haptic, and confetti. Pointer interaction becomes available after the resting transforms are installed. The existing firework haptic schedule is started and completed from the same animation lifecycle.
+- Grouped celebrations, their layout and haptics, Continue behavior, collection flights, medal rendering, progression, rewards, and data handling are unchanged.
+- Automated handoff checks cover monotonic rotation frames and transition-free effect cancellation. Authenticated visual inspection and the five-second stationary check still require creator review.
+
+## Previous release: V6.11.51 Achievement Celebration Collection Polish
 
 - The individual Y-turn animation stays attached at its completed forward-facing frame instead of transferring its multi-turn rotation to a normalized CSS transform. Dragging continues to rotate the inner badge independently. Continue is unavailable only during the entrance.
 - Individual unlocks use short, increasing device-vibration pulses during the entrance, a stronger snap pulse, then diminishing crackles with the confetti. Reduced motion and unsupported vibration skip the sequence; grouped haptics are unchanged.

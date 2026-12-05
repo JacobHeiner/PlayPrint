@@ -88,3 +88,27 @@ export function achievementIndividualHapticBuildup(durationMs: number) {
 
 export const achievementIndividualHapticImpact = 42;
 export const achievementIndividualHapticCrackles = [15, 34, 11, 45, 7] as const;
+
+export const achievementIndividualEntranceDurationMs = 1420;
+
+/** One monotonically increasing Y turn. The 1800-degree endpoint faces forward. */
+export function achievementIndividualEntranceTurnFrames() {
+  return [
+    { transform: 'rotateY(0deg)', offset: 0 },
+    { transform: 'rotateY(1440deg)', offset: .65 },
+    { transform: 'rotateY(1728deg)', offset: .88 },
+    { transform: 'rotateY(1788deg)', offset: .96 },
+    { transform: 'rotateY(1800deg)', offset: 1 },
+  ];
+}
+
+/** Remove a finished WAAPI effect at an equivalent resting transform without interpolation. */
+export function settleIndividualEntranceTransform(
+  style: { transition: string; transform: string },
+  cancelEffect: () => void,
+  restingTransform: string,
+) {
+  style.transition = 'none';
+  style.transform = restingTransform;
+  cancelEffect();
+}
