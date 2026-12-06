@@ -105,6 +105,8 @@ export interface GameMetadata {
   url?: string;
   rating?: number;
   summary?: string;
+  /** Alternate catalog titles used only for discovery, never as persistent identity. */
+  alternativeNames?: string[];
   igdbRatingCount?: number;
   [field: string]: unknown;
 }

@@ -80,6 +80,12 @@ test('IGDB metadata retains explicit identity fields without treating date preci
 
   const noIndieEvidence = mapGameMatches([workerRow(322, { genres: [{ id: 8, name: 'Adventure' }] })])[0];
   assert.equal(noIndieEvidence.meta.indieClassification, undefined, 'absence of an Indie genre is not a confirmed negative');
+
+  const alternativeTitle = mapGameMatches([workerRow(323, {
+    alternative_names: [{ name: 'Biohazard 4' }, { name: 'Resident Evil 4 HD' }],
+  })])[0];
+  assert.deepEqual(alternativeTitle.meta.alternativeNames, ['Biohazard 4', 'Resident Evil 4 HD']);
+  assert.equal(rankGames([alternativeTitle], 'Biohazard 4')[0].id, alternativeTitle.id);
 });
 
 test('complete older reviewed catalog metadata refreshes once in bounded resumable batches', async t => {

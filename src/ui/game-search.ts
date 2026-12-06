@@ -1,5 +1,5 @@
 import { searchableRecommendations } from '../services/recommendation-catalog.js';
-import { rankGames, searchQueries, relevance } from '../domain/search.js';
+import { rankGames, searchQueries } from '../domain/search.js';
 import { community } from '../services/runtime.js';
 import { demoGames, gameFor, gameMetadataFor } from '../services/catalog.js';
 import { ico } from './icons.js';
@@ -85,11 +85,14 @@ export function pp660Search(
   job.timer = setTimeout(async () => {
     const shared = community.searchSharedGames?.(q);
     const remote: Game[] = [];
+    const primaryQueryMatches = new Set<string>();
     let failed = false;
-    for (const query of searchQueries(q)) {
+    for (const [index, query] of searchQueries(q).entries()) {
       if (!current()) return;
       try {
-        remote.push(...mapGameMatches(await fetchGameMatches(query, query.toLowerCase())));
+        const matches = mapGameMatches(await fetchGameMatches(query, query.toLowerCase()));
+        remote.push(...matches);
+        if (index === 0) matches.forEach(game => primaryQueryMatches.add(game.id));
       } catch {
         failed = true;
       }
@@ -97,7 +100,7 @@ export function pp660Search(
     await shared;
     if (!current()) return;
     remote.forEach(game => pp660Register(game));
-    const results = rankGames([...local(), ...remote], q).slice(0, 60);
+    const results = rankGames([...local(), ...remote], q, primaryQueryMatches).slice(0, 60);
     draw(results);
     if (failed) {
       const p = document.createElement('p');

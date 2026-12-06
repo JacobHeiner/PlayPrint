@@ -5,6 +5,9 @@ const worker = 'https://playprint-api.jaheiner18.workers.dev';
 interface SearchResult {
   id: number;
   name: string;
+  alternative_names?: ({ name?: string } | string)[] | null;
+  alternativeNames?: string[] | null;
+  aliases?: string[] | null;
   cover?: { image_id: string };
   first_release_date?: number;
   involved_companies?: { developer: boolean; company?: { id?: number; name: string } }[];
@@ -241,6 +244,13 @@ function mapGame(row: SearchResult): Game {
   const names = (items: { name?: string }[] | undefined) =>
     Array.isArray(items) ? items.map(item => item?.name).filter((name): name is string =>
       typeof name === 'string' && Boolean(name.trim())) : [];
+  const alternativeNames = [
+    ...(Array.isArray(row.alternative_names) ? row.alternative_names : []),
+    ...(Array.isArray(row.alternativeNames) ? row.alternativeNames : []),
+    ...(Array.isArray(row.aliases) ? row.aliases : []),
+  ].map(item => typeof item === 'string' ? item : item?.name)
+    .filter((name): name is string => typeof name === 'string' && Boolean(name.trim()))
+    .map(name => name.trim());
   const developers: { id?: number; name?: string }[] = Array.isArray(row.involved_companies)
     ? row.involved_companies.filter(item => item?.developer === true).map(item => item.company || {})
     : [];
@@ -295,6 +305,7 @@ function mapGame(row: SearchResult): Game {
       ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
           row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),
       summary: typeof row.summary === 'string' ? row.summary : '',
+      ...(alternativeNames.length ? { alternativeNames: [...new Set(alternativeNames)] } : {}),
       label: typeof releaseLabel(row) === 'string' ? releaseLabel(row) : '',
       ...(excludedRelease(row) ? { excludedFromSearch: true } : {}),
     },

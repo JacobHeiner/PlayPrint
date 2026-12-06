@@ -213,6 +213,13 @@ function mapGame(row) {
         : '';
     const date = new Date(Number(row.first_release_date) * 1000);
     const names = (items) => Array.isArray(items) ? items.map(item => item?.name).filter((name) => typeof name === 'string' && Boolean(name.trim())) : [];
+    const alternativeNames = [
+        ...(Array.isArray(row.alternative_names) ? row.alternative_names : []),
+        ...(Array.isArray(row.alternativeNames) ? row.alternativeNames : []),
+        ...(Array.isArray(row.aliases) ? row.aliases : []),
+    ].map(item => typeof item === 'string' ? item : item?.name)
+        .filter((name) => typeof name === 'string' && Boolean(name.trim()))
+        .map(name => name.trim());
     const developers = Array.isArray(row.involved_companies)
         ? row.involved_companies.filter(item => item?.developer === true).map(item => item.company || {})
         : [];
@@ -265,6 +272,7 @@ function mapGame(row) {
             ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
                 row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),
             summary: typeof row.summary === 'string' ? row.summary : '',
+            ...(alternativeNames.length ? { alternativeNames: [...new Set(alternativeNames)] } : {}),
             label: typeof releaseLabel(row) === 'string' ? releaseLabel(row) : '',
             ...(excludedRelease(row) ? { excludedFromSearch: true } : {}),
         },

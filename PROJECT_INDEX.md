@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.4 Game Identity Integrity
+## Current release: V6.12.5 Intelligent Game Search and Edition Discovery
+
+- Search uses edition terms, release years, platforms, and available alternate titles to rank matching games without removing other relevant editions. Result selection retains the exact game ID and uses existing bounded search requests and caching. Metadata limits and validation: `docs/GAME_SEARCH_EDITION_DISCOVERY_V6.12.5.md`.
+
+## Previous release: V6.12.4 Game Identity Integrity
 
 - Reviews retain the selected permanent game ID through submission. Title lookup refuses to choose between independently cataloged editions with the same normalized title, and title keyed metadata fallbacks are disabled when titles are ambiguous. No production records or Firebase rules were changed. Identity audit and data recovery recommendation: `docs/GAME_IDENTITY_AUDIT_V6.12.4.md`.
 

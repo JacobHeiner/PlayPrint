@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.5', 'Find the Right Game Edition', [
+    'Find games with edition terms, release years, platform names, and alternate titles.',
+    'Rank editions by the details you searched for while keeping other matches available.',
+  ]],
   ['6.12.4', 'Keep Game Editions Separate', [
     'Keep reviews attached to the exact game edition you selected, even when another edition has the same title.',
     'Keep game details and artwork tied to the correct edition.',
