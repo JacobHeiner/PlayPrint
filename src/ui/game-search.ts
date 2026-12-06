@@ -1,7 +1,7 @@
 import { searchableRecommendations } from '../services/recommendation-catalog.js';
 import { rankGames, searchQueries, relevance } from '../domain/search.js';
 import { community } from '../services/runtime.js';
-import { demoGames, gameFor } from '../services/catalog.js';
+import { demoGames, gameFor, gameMetadataFor } from '../services/catalog.js';
 import { ico } from './icons.js';
 import type { Game } from '../domain/models.js';
 import {
@@ -30,7 +30,7 @@ export function pp661Rows(rows: Game[], attr: string, byId = false) {
     ? '<div class="pp661list">' +
         rows
           .map((x) => {
-            const m = x.meta || pp653Meta.get(canonical(x.name)) || {};
+            const m = x.meta || gameMetadataFor(x.id, x.name) || {};
             return (
               '<button class="pp661row" ' +
               attr +
@@ -138,7 +138,7 @@ export function pp653DataSources() {
 }
 
 function pp653Info(n: string, full = false) {
-  const m = pp653Meta.get(canonical(n));
+  const m = gameMetadataFor(gameFor(n)?.id || n, n);
   if (!m) return '';
   const image =
     typeof m.image === 'string' && /^https:\/\/images\.igdb\.com\//.test(m.image)

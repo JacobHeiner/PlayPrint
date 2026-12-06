@@ -41,19 +41,16 @@ export function pp660Register(x, replaceArtwork = false) {
         Object.assign(old, next);
     else
         catalog.push(next);
-    if (previousName && previousName !== next.name && !catalog.some(g => g.name === previousName)) {
+    if (previousName && previousName !== next.name && !catalog.some(g => canonical(g.name) === canonical(previousName))) {
         const index = demoGames.indexOf(previousName);
         if (index >= 0)
             demoGames.splice(index, 1);
-        if (pp653Meta.get(canonical(previousName)) === previousMeta)
-            pp653Meta.delete(canonical(previousName));
     }
     if (!next.exactOnly && !demoGames.includes(next.name))
         demoGames.push(next.name);
     pp653Meta.set(next.id, next.meta);
-    const key = canonical(next.name);
-    if (!pp653Meta.get(key) || pp653Meta.get(key) === previousMeta)
-        pp653Meta.set(key, next.meta);
+    for (const name of new Set([previousName, next.name].filter((value) => Boolean(value))))
+        syncCanonicalMetadata(name, previousMeta);
     const game = old || next;
     for (const listener of metadataListeners)
         listener(game);
@@ -67,8 +64,55 @@ export const canonical = (n) => n
     .toLowerCase()
     .replace(/[’']/g, '')
     .replace(/^the legend of zelda: /, '');
+function syncCanonicalMetadata(name, previousMeta) {
+    const key = canonical(name);
+    const matches = catalog.filter(game => !game.exactOnly && canonical(game.name) === key);
+    if (matches.length !== 1) {
+        pp653Meta.delete(key);
+        return;
+    }
+    if (matches[0].meta)
+        pp653Meta.set(key, matches[0].meta);
+    else if (pp653Meta.get(key) === previousMeta)
+        pp653Meta.delete(key);
+}
 export function gameFor(n) {
-    return catalog.find((x) => x.id === n) || (/^igdb:/i.test(n) ? undefined : catalog.find((x) => !x.exactOnly && canonical(x.name) === canonical(n)));
+    const byId = catalog.find((x) => x.id === n);
+    if (byId || /^igdb:/i.test(n))
+        return byId;
+    const matches = catalog.filter((x) => !x.exactOnly && canonical(x.name) === canonical(n));
+    const authoritative = matches.filter(game => game.id.startsWith('igdb:'));
+    if (authoritative.length > 1)
+        return undefined;
+    if (authoritative.length === 1)
+        return authoritative[0];
+    return matches.length === 1 ? matches[0] : undefined;
+}
+/** Resolve an edited review title without replacing a still-matching selected game ID. */
+export function resolveReviewGame(name, preferredId) {
+    const preferred = preferredId ? gameFor(preferredId) : undefined;
+    if (preferred && canonical(preferred.name) === canonical(name))
+        return preferred;
+    return gameFor(name);
+}
+/** Metadata keyed by a stable game ID wins; title-keyed fallback is safe only when unique. */
+export function gameMetadataFor(id, name) {
+    const direct = pp653Meta.get(id);
+    if (direct)
+        return direct;
+    const game = gameFor(id);
+    if (game?.meta)
+        return game.meta;
+    const title = name || game?.name || id;
+    const matches = catalog.filter(candidate => !candidate.exactOnly && canonical(candidate.name) === canonical(title));
+    const authoritative = matches.filter(candidate => candidate.id.startsWith('igdb:'));
+    if (authoritative.length > 1)
+        return undefined;
+    if (authoritative.length === 1 && authoritative[0].meta)
+        return authoritative[0].meta;
+    if (matches.length === 1 && matches[0].meta)
+        return matches[0].meta;
+    return pp653Meta.get(canonical(title));
 }
 export function gameKey(x) {
     const game = x.gameId ? undefined : gameFor(x.name);

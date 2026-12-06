@@ -1,5 +1,5 @@
 import { coverUrl, igdbId, validTitle } from '../domain/game-metadata.js';
-import { canonical, gameFor, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
+import { gameFor, gameMetadataFor, onGameMetadata, recoverGameMetadata } from '../services/catalog.js';
 import { esc } from './dom.js';
 import { fitTitleFontSize } from '../domain/title-fit.js';
 import { v6game } from './tier-lists.js';
@@ -48,11 +48,11 @@ export function pp666Info(id, fallback) {
     const g = gameFor(id) || v6game(id);
     const name = gameDisplayName(id, fallback || g.name || id);
     const exact = /^igdb:/i.test(id);
-    const m = pp653Meta.get(id) || g.meta;
+    const m = gameMetadataFor(id, name) || g.meta;
     return {
         name,
         url: coverUrl(m?.image) || coverUrl(g.cover) ||
-            (!exact ? coverUrl(pp653Meta.get(canonical(name))?.image) : ''),
+            (!exact ? coverUrl(gameMetadataFor(id, name)?.image) : ''),
     };
 }
 export function pp666Resolve(id, name, refreshFailedArtwork = false) {

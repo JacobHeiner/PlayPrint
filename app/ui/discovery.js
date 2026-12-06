@@ -5,7 +5,7 @@ import { rankGames } from '../domain/search.js';
 import { coverUrl, formatGameRelease } from '../domain/game-metadata.js';
 import { num } from '../domain/scoring.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
-import { canonical, catalog, gameFor, gameKey, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
+import { canonical, catalog, gameFor, gameKey, gameMetadataFor, onGameMetadata, recoverGameMetadata } from '../services/catalog.js';
 import { gameTitle, pp654Cover, pp666Image, pp666Info } from './game-artwork.js';
 import { pp653Credit, pp661Rows } from './game-search.js';
 import { navigation } from '../state/navigation.js';
@@ -44,9 +44,9 @@ export function pp669Rail(title, rows, attr, empty) {
 }
 function pp669Genres(id, name) {
     let g = gameFor(id) || gameFor(name || id);
-    return (pp653Meta.get(id)?.genres ||
+    return (gameMetadataFor(id, name)?.genres ||
         g?.meta?.genres ||
-        pp653Meta.get(canonical(name || g?.name || id))?.genres ||
+        gameMetadataFor(id, name || g?.name || id)?.genres ||
         []).filter((x) => typeof x === 'string');
 }
 function pp670Data() {
@@ -190,7 +190,7 @@ export function pp654GamePage() {
     let x = navigation.pp654Game;
     if (!x)
         return '';
-    let m = pp653Meta.get(x.id) || x.meta || pp653Meta.get(canonical(x.name)), mine = gameReviewsFor(x, reviewLibrary.library), saved = pp654Backlog().includes(x.id);
+    let m = gameMetadataFor(x.id, x.name) || x.meta, mine = gameReviewsFor(x, reviewLibrary.library), saved = pp654Backlog().includes(x.id);
     const personal = personalGameScore(mine);
     return ('<div class="profileview pp654page"><button class="profileback" data-654action="back" aria-label="Back">' +
         ico('Back') +

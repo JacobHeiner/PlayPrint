@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.4', 'Keep Game Editions Separate', [
+    'Keep reviews attached to the exact game edition you selected, even when another edition has the same title.',
+    'Keep game details and artwork tied to the correct edition.',
+  ]],
   ['6.12.3', 'Game Artwork Recovery Fix', [
     'Recover missing covers for older saved games even when an earlier search attempt had failed.',
   ]],

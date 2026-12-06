@@ -7,7 +7,7 @@ import type { Recommendation } from '../domain/recommendations.js';
 import { num } from '../domain/scoring.js';
 import type { Game, GameMetadata } from '../domain/models.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
-import { canonical, catalog, gameFor, gameKey, onGameMetadata, pp653Meta, recoverGameMetadata } from '../services/catalog.js';
+import { canonical, catalog, gameFor, gameKey, gameMetadataFor, onGameMetadata, recoverGameMetadata } from '../services/catalog.js';
 import { gameTitle, pp654Cover, pp666Image, pp666Info } from './game-artwork.js';
 import { pp653Credit, pp661Rows } from './game-search.js';
 import { navigation } from '../state/navigation.js';
@@ -54,9 +54,9 @@ export function pp669Rail(title: string, rows: Game[], attr: string, empty?: str
 function pp669Genres(id: string, name?: string) {
   let g = gameFor(id) || gameFor(name || id);
   return (
-    pp653Meta.get(id)?.genres ||
+    gameMetadataFor(id, name)?.genres ||
     g?.meta?.genres ||
-    pp653Meta.get(canonical(name || g?.name || id))?.genres ||
+    gameMetadataFor(id, name || g?.name || id)?.genres ||
     []
   ).filter((x) => typeof x === 'string');
 }
@@ -243,7 +243,7 @@ function gamePlatforms(metadata?: GameMetadata) {
 export function pp654GamePage() {
   let x = navigation.pp654Game;
   if (!x) return '';
-  let m = pp653Meta.get(x.id) || x.meta || pp653Meta.get(canonical(x.name)),
+  let m = gameMetadataFor(x.id, x.name) || x.meta,
     mine = gameReviewsFor(x, reviewLibrary.library),
     saved = pp654Backlog().includes(x.id);
   const personal = personalGameScore(mine);

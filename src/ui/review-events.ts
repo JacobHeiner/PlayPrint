@@ -11,7 +11,7 @@ import {
   storeScoreValues,
   val as reviewRating,
 } from '../domain/scoring.js';
-import { canonical, catalog, demoGames, gameFor, gameKey } from '../services/catalog.js';
+import { canonical, catalog, demoGames, gameFor, gameKey, resolveReviewGame } from '../services/catalog.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community } from '../services/runtime.js';
@@ -385,7 +385,7 @@ export function attachReviewEventHandlers() {
     }
     if ((e.target as HTMLElement).id === 'name') {
       reviewSession.d.name = (e.target as HTMLInputElement).value;
-      reviewSession.d.gameId = gameFor(reviewSession.d.name)?.id;
+      reviewSession.d.gameId = resolveReviewGame(reviewSession.d.name, reviewSession.d.gameId)?.id;
       let b = root.querySelector<HTMLButtonElement>('[data-a=save]');
       if (b) b.disabled = !reviewSession.d.name.trim() || score(reviewSession.d) === null;
       let n = root.querySelector<HTMLElement>('#currentname');
@@ -726,7 +726,7 @@ export function attachReviewEventHandlers() {
           return;
         }
         if (!reviewSession.d.name.trim() || score(reviewSession.d) === null) return;
-        let match = gameFor(reviewSession.d.name);
+        let match = resolveReviewGame(reviewSession.d.name, reviewSession.d.gameId);
         reviewSession.d.name = match?.name || reviewSession.d.name.trim();
         reviewSession.d.gameId = match?.id || 'custom:' + canonical(reviewSession.d.name);
         reviewSession.d.id =

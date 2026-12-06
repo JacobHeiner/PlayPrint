@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.3 Game Artwork Recovery Fix
+## Current release: V6.12.4 Game Identity Integrity
+
+- Reviews retain the selected permanent game ID through submission. Title lookup refuses to choose between independently cataloged editions with the same normalized title, and title keyed metadata fallbacks are disabled when titles are ambiguous. No production records or Firebase rules were changed. Identity audit and data recovery recommendation: `docs/GAME_IDENTITY_AUDIT_V6.12.4.md`.
+
+## Previous release: V6.12.3 Game Artwork Recovery Fix
 
 - Known legacy game recovery uses a separate cooldown key from older title-search failures, so a past failed lookup does not block the direct game identity lookup. Cover recovery remains bounded and retains existing PlayPrint game IDs. Live verification found the external metadata Worker's CORS response still permits the former GitHub Pages origin only, so requests from playprint.app remain blocked until that external allowlist is updated. Details and validation limits are in `docs/GAME_ARTWORK_RECOVERY_V6.12.3.md`.
 

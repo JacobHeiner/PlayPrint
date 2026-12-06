@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { reviewGameIds, scoreHistory } from '../app/domain/game-reviews.js';
-import { canonical, mapGameMatches } from '../app/services/catalog.js';
+import { canonical, catalog, gameFor, gameKey, gameMetadataFor, loadGameCatalog, mapGameMatches, pp660Register, resolveReviewGame } from '../app/services/catalog.js';
 import { rankGames } from '../app/domain/search.js';
 
 test('Echoes of Wisdom legacy and IGDB routes share review IDs without rewriting them', () => {
@@ -13,6 +13,43 @@ test('Echoes of Wisdom legacy and IGDB routes share review IDs without rewriting
   assert.ok(reviewGameIds(legacy, games, canonical).includes(official.id));
   assert.ok(!reviewGameIds(legacy, games, canonical).includes('igdb:99'));
   assert.deepEqual(reviewGameIds(official, [...games, { ...official, id: 'igdb:100' }], canonical), [official.id]);
+});
+
+test('independent editions keep exact review identity when normalized titles collide', () => {
+  loadGameCatalog();
+  const pairs = [
+    ['igdb:1001', 'igdb:1002', 'The Legend of Zelda: Ocarina of Time'],
+    ['igdb:1003', 'igdb:1004', 'Resident Evil 4'],
+    ['igdb:1005', 'igdb:1006', 'Dead Space'],
+    ['igdb:1007', 'igdb:1008', 'Silent Hill 2'],
+    ['igdb:1009', 'igdb:1010', "Demon's Souls"],
+  ];
+  for (const [originalId, remakeId, name] of pairs) {
+    const original = { id: originalId, name, meta: { image: 'original-cover' } };
+    const remake = { id: remakeId, name, meta: { image: 'remake-cover' } };
+    pp660Register(original);
+    pp660Register(remake);
+    assert.equal(resolveReviewGame(name, remakeId)?.id, remakeId);
+    assert.equal(resolveReviewGame(name, originalId)?.id, originalId);
+    assert.equal(gameFor(name), undefined);
+    assert.equal(gameMetadataFor(originalId, name).image, 'original-cover');
+    assert.equal(gameMetadataFor(remakeId, name).image, 'remake-cover');
+    assert.equal(gameMetadataFor('custom:unknown', name), undefined);
+    assert.equal(resolveReviewGame(name)?.id, undefined,
+      'a title alone cannot select one of multiple independently cataloged editions');
+    assert.deepEqual(reviewGameIds(original, catalog, canonical), [originalId]);
+    assert.deepEqual(reviewGameIds(remake, catalog, canonical), [remakeId]);
+    assert.equal(gameKey({ name, gameId: remakeId }), remakeId);
+    const reviews = [
+      { id: originalId + ':review', gameId: originalId, name, finalScore: 40 },
+      { id: remakeId + ':review', gameId: remakeId, name, finalScore: 90 },
+    ];
+    const forGame = game => reviews.filter(review => new Set(reviewGameIds(game, catalog, canonical)).has(gameKey(review)));
+    assert.deepEqual(forGame(original), [reviews[0]]);
+    assert.deepEqual(forGame(remake), [reviews[1]]);
+    assert.equal(forGame(original).reduce((total, review) => total + review.finalScore, 0) / forGame(original).length, 40);
+    assert.equal(forGame(remake).reduce((total, review) => total + review.finalScore, 0) / forGame(remake).length, 90);
+  }
 });
 
 test('community history averages every published review, including repeated reviews by one player', () => {

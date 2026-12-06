@@ -1,5 +1,5 @@
 import { pp645contrast } from '../domain/color.js';
-import { canonical, pp653Meta } from '../services/catalog.js';
+import { gameMetadataFor } from '../services/catalog.js';
 import { gameDisplayName, gameTitle, pp654Cover } from './game-artwork.js';
 import { pp653Credit } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -105,7 +105,7 @@ export function pp654BacklogPage() {
     if (sort[0] === 'title')
         games.sort((x, y) => v6game(x).name.localeCompare(v6game(y).name));
     if (sort[0] === 'release') {
-        const released = (id) => pp653Meta.get(id)?.released || pp653Meta.get(canonical(v6game(id).name))?.released || '9999';
+        const released = (id) => gameMetadataFor(id, v6game(id).name)?.released || '9999';
         games.sort((x, y) => released(x).localeCompare(released(y)));
     }
     if (sort[0] === 'added') {
