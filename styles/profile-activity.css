@@ -1652,3 +1652,62 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
   background: linear-gradient(90deg, transparent, #fff2 24%, #fff9 50%, #fff2 76%, transparent);
   filter: blur(.6px);
 }
+
+/* Compact profile shelves; the favorite editor keeps its two-row drag layout. */
+.favorites-row.favorites-display-rail,
+.ppProfilePlayingRail {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  padding: 3px 3px 7px;
+  margin-inline: -3px;
+}
+.favorites-display-rail .favorites-slot,
+.ppProfilePlayingRail .ppProfilePlayingTile {
+  flex: 0 0 clamp(68px, 24%, 94px);
+  max-inline-size: 94px;
+  min-inline-size: 0;
+  scroll-snap-align: start;
+}
+.ppProfilePlaying {
+  margin: 14px 0;
+}
+.profileview .ppProfilePlaying h3 {
+  margin-block: 0 7px;
+}
+.ppProfilePlayingRail .ppProfilePlayingTile {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 0 3px;
+  color: inherit;
+  text-align: left;
+}
+.ppProfilePlayingTile .pp654cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5/8;
+}
+.ppProfilePlayingTile > span:last-child {
+  font-size: .78rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ppProfilePlayingEmpty { margin: 0; }
+.ppProfilePlayingHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ppProfilePlayingEdit {
+  min-height: 34px;
+  font-size: .8rem;
+}

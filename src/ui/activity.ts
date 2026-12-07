@@ -6,6 +6,7 @@ import type { ActivityEvent } from '../domain/models.js';
 import type { ActivityPost } from '../domain/models.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
+import { deletedStatusKey, eventsKey } from '../services/activity-sync.js';
 import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
@@ -185,10 +186,7 @@ export function pp64update(
       q.onclick = (e) => {
         if ((e.target as HTMLElement).closest<HTMLElement>('[data-cancel]')) q.close();
         if ((e.target as HTMLElement).closest<HTMLElement>('[data-delete]')) {
-          writePref(
-            'playprint.activity.v1',
-            pp64events().filter((x) => x.gameId !== edit.gameId || x.time !== edit.time),
-          );
+          if (!deleteStatusEvent(edit)) return;
           q.close();
           render();
         }
@@ -359,6 +357,17 @@ function profileActivity() {
   return pp64renderGameLibrary(pp64current(), 'self-profile', true);
 }
 
+function deleteStatusEvent(event: ActivityEvent) {
+  const id = pp645id(event);
+  const remaining = pp64events().filter(row => pp645id(row) !== id);
+  const tombstones = readPref<string[]>(deletedStatusKey, []);
+  if (!writePref(deletedStatusKey, [...new Set([...tombstones, id])]) || !writePref(eventsKey, remaining)) {
+    alert('Could not save this deletion. Try again.');
+    return false;
+  }
+  return true;
+}
+
 function pp641event(id: string, t: number) {
   let x = pp64events().find((x) => x.gameId === id && x.time === t);
   if (!x) return;
@@ -379,10 +388,7 @@ function pp641event(id: string, t: number) {
     c.classList.add('pp64dialog');
     c.querySelector<HTMLElement>('[data-cancel]')!.onclick = () => c.close();
     c.querySelector<HTMLElement>('[data-delete]')!.onclick = () => {
-      writePref(
-        'playprint.activity.v1',
-        pp64events().filter((y) => y.gameId !== id || y.time !== t),
-      );
+      if (!deleteStatusEvent(x)) return;
       c.close();
       render();
     };

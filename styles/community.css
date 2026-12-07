@@ -1250,3 +1250,36 @@ html[data-theme='light'] .privacy-dialog {
     animation: none;
   }
 }
+
+/* The Home shelf is intentionally shallow: it leaves a first feed card in view. */
+.home-playing { margin: 0 0 .65rem; min-width: 0; }
+.home-playing h2, .home-feed-title { margin: .35rem 0 .5rem; font-size: 1.05rem; }
+.friends-playing-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(68px, 21vw, 96px);
+  gap: .55rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  padding: .2rem .3rem .35rem;
+}
+.friends-playing-rail > button {
+  display: grid; gap: .25rem; min-width: 0; padding: 0;
+  background: transparent; box-shadow: none; border: 0; color: inherit;
+  scroll-snap-align: start;
+}
+.friends-playing-rail .pp654cover { width: 100%; height: auto; aspect-ratio: 3/4; }
+.friends-playing-rail button > span { font-size: .76rem; white-space: nowrap; }
+.explore-community { margin-block: 1rem; min-width: 0; }
+.explore-community > summary { cursor: pointer; font-weight: 700; min-height: 44px; align-content: center; }
+.explore-review-controls { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .4rem 0; }
+.explore-review-controls button { min-height: 40px; width: auto; margin: 0; }
+.explore-review-controls button[aria-pressed="true"] {
+  border-color: var(--themeAccent, #00dcc3);
+  background: color-mix(in srgb, var(--themeAccent, #00dcc3) 16%, var(--card));
+}
+.explore-community .feed-new-wrap { position: static; }
+.pp651search:has(#pp651query:not(:placeholder-shown), [data-651tab="Users"].chosen) .explore-community { display: none; }
+.pp651search:has(#pp651query:not(:placeholder-shown)) #find-explore { display: none; }

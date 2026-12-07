@@ -14,6 +14,10 @@ import { pp656Card } from './feed.js';
 import { ico, pp64icons, pp64svg } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
+import { profilePlayingShelf } from './profile-playing.js';
+import { canShowProfilePlaying, sharedProfilePlaying } from '../domain/profile-playing.js';
+import { readActivityAudience } from '../services/activity-visibility.js';
+import { errorCode } from '../services/firebase-types.js';
 import { navigateBrowserBack, render } from './shell.js';
 import { v6cover, v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
@@ -120,28 +124,70 @@ function pp689LoadShared(state, name) {
     state.sharedRequests[name] = request;
     return request;
 }
-function pp689LoadStatusPreview(state) {
-    if (state.statusPreview)
+const statusPreviewLimit = 24;
+function pp689LoadStatusPreview(state, more = false) {
+    if (!pp689CanViewState(state, 'activity'))
+        return Promise.resolve([]);
+    if (state.statusPreview && (!more || !state.statusPreviewMore))
         return Promise.resolve(state.statusPreview);
     if (state.statusPreviewRequest)
         return state.statusPreviewRequest;
     state.statusPreviewLoading = true;
     state.statusPreviewError = false;
-    const audience = profileAudience(state, 'activity');
-    const query = audience === 'friends'
-        ? fs.query(fs.collection(fs.doc(db, 'apps', 'playprint', 'profileSections', state.id, 'sections', 'activity'), 'posts'), fs.orderBy('time', 'desc'), fs.limit(1))
-        : fs.query(publicFeed, fs.where('authorId', '==', state.id), fs.where('type', '==', 'status'), fs.orderBy('time', 'desc'), fs.limit(1));
-    const request = fs.getDocsFromServer(query).then(snapshot => {
-        state.statusPreview = snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }));
+    state.statusPreviewRestricted = false;
+    const viewer = scope;
+    const scrollLeft = more ? document.querySelector('.ppProfilePlayingRail')?.scrollLeft : undefined;
+    const mutual = () => socialState.following.has(state.id) && socialState.followers.has(state.id);
+    const request = (async () => {
+        // Verify current activity visibility before querying the public timeline or an archive.
+        const { audience, moving } = await readActivityAudience(fs, db, state.id, 'activity');
+        if (viewer !== scope || !canShowProfilePlaying(audience, mutual(), moving)) {
+            state.statusPreviewRestricted = true;
+            state.statusPreviewPosts = state.statusPreview = [];
+            state.statusPreviewMore = false;
+            return [];
+        }
+        const sameAudience = state.statusPreviewAudience === audience;
+        const cursor = more && sameAudience ? state.statusPreviewCursor : undefined;
+        const byTime = fs.orderBy('time', 'desc');
+        const limit = fs.limit(statusPreviewLimit);
+        const page = cursor ? [fs.startAfter(cursor), limit] : [limit];
+        const query = audience === 'friends'
+            ? fs.query(fs.collection(fs.doc(db, 'apps', 'playprint', 'profileSections', state.id, 'sections', 'activity'), 'posts'), byTime, ...page)
+            : fs.query(publicFeed, fs.where('authorId', '==', state.id), fs.where('type', '==', 'status'), byTime, ...page);
+        const snapshot = await fs.getDocsFromServer(query);
+        const posts = snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }))
+            .filter(post => post.authorId === state.id && post.type === 'status');
+        if (viewer !== scope || !pp689CanViewState(state, 'activity') || !canShowProfilePlaying(audience, mutual())) {
+            state.statusPreviewRestricted = true;
+            state.statusPreviewPosts = state.statusPreview = [];
+            state.statusPreviewMore = false;
+            return [];
+        }
+        state.statusPreviewAudience = audience;
+        state.statusPreviewCursor = snapshot.docs.at(-1);
+        state.statusPreviewMore = snapshot.size === statusPreviewLimit;
+        state.statusPreviewPosts = [...(cursor ? state.statusPreviewPosts || [] : []), ...posts];
+        state.statusPreview = sharedProfilePlaying(state.statusPreviewPosts, state.id, true);
         return state.statusPreview;
-    }).catch(error => {
+    })().catch(error => {
+        if (errorCode(error) === 'permission-denied') {
+            state.statusPreviewRestricted = true;
+            state.statusPreviewPosts = state.statusPreview = [];
+            state.statusPreviewMore = false;
+            return [];
+        }
         state.statusPreviewError = true;
         throw error;
     }).finally(() => {
         state.statusPreviewLoading = false;
         delete state.statusPreviewRequest;
-        if (pp689State === state && navigation.page === 'publicprofile' && !pp689Section)
+        if (pp689State === state && navigation.page === 'publicprofile' && !pp689Section) {
             render();
+            const rail = document.querySelector('.ppProfilePlayingRail');
+            if (rail && scrollLeft !== undefined)
+                rail.scrollLeft = scrollLeft;
+        }
     });
     state.statusPreviewRequest = request;
     return request;
@@ -337,15 +383,18 @@ function pp689Page() {
     const follow = id === scope ? '' : '<button class="pp651follow ' +
         (socialState.following.has(id) ? 'on' : '') + '" data-651follow="' + esc(id) + '">' +
         (socialState.following.has(id) ? 'Following' : 'Follow') + '</button>';
-    const statusEvents = (s.statusPreview || []).map(post => ({
-        gameId: post.gameId, time: post.time, name: post.name || '',
-        status: post.status || ({ 'Started playing': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || ''),
-    }));
-    const latestStatus = statusEvents.slice().sort((a, b) => b.time - a.time);
-    const currentStatus = latestStatus.find(post => post.status === 'Playing') || latestStatus.find(post => Date.now() - post.time < 172800000);
+    const showPlaying = pp689CanViewState(s, 'activity') && !s.statusPreviewRestricted;
+    const legacyStatus = showPlaying ? s.statusPreviewPosts?.[0] : undefined;
+    const headerStatus = legacyStatus ? {
+        gameId: legacyStatus.gameId, time: legacyStatus.time, name: legacyStatus.name || '',
+        status: legacyStatus.status || ({ 'Started playing': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[legacyStatus.action || ''] || ''),
+    } : undefined;
+    const currentStatus = headerStatus && (headerStatus.status === 'Playing' || Date.now() - headerStatus.time < 172800000) ? headerStatus : undefined;
     const statusCard = currentStatus ? `<button class="pp64status" data-656game="${esc(currentStatus.gameId)}" data-name="${esc(currentStatus.name)}">${pp64mark(currentStatus.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(currentStatus, true) || 'Currently playing')}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(currentStatus.gameId, currentStatus.name)}</strong></span></span></button>` : '';
-    const statusLoading = s.statusPreviewLoading ? '<p class="muted">Loading Currently Playing…</p>' : '';
+    const statusLoading = s.statusPreviewLoading && !s.statusPreview ? '<p class="muted">Loading Currently Playing…</p>' : '';
     const statusFailure = s.statusPreviewError ? `<p class="muted">Currently Playing is unavailable. ${pp689Retry('Current Play')}</p>` : '';
+    const more = s.statusPreviewMore ? '<button type="button" class="plain ppProfilePlayingEdit" data-689retry="More Current Play">Load more</button>' : '';
+    const playing = !showPlaying ? '' : profilePlayingShelf(s.statusPreview || [], s.statusPreviewLoading ? 'Loading currently playing…' : 'No games marked as playing yet.', more);
     const achievementShared = s.sharedBySection?.achievements;
     const achievementProgression = pp689CanViewState(s, 'achievements') && achievementShared?.status === 'available'
         ? getAchievementProgression(achievementShared.content.progression) : null;
@@ -356,7 +405,7 @@ function pp689Page() {
         '<div class="profileCounters"><div class="profileCounter" role="button" tabindex="0" data-689section="Reviews"><strong>' +
         esc(v.reviewCount || 0) + '</strong><span>Reviews</span></div>' +
         ['Following', 'Followers'].map((k, i) => '<div class="profileCounter" role="button" tabindex="0" data-651list="' + k + '" data-uid="' + esc(id) + '"><strong>' + (s.counts?.[i] ?? '…') + '</strong><span>' + k + '</span></div>').join('') +
-        '</div>' + sharedProfileNavigation(false) + favoriteView(v.favorites || [], false) + '</div>';
+        '</div>' + sharedProfileNavigation(false) + favoriteView(v.favorites || [], false) + playing + '</div>';
 }
 export function refreshVisibleProfile() {
     const state = pp689State;
@@ -546,6 +595,11 @@ export function attachPublicProfileActions() {
             const retry = b.dataset['689retry'];
             if (retry === 'Profile') {
                 void pp651Open(pp689State.id, true);
+                return;
+            }
+            if (retry === 'More Current Play') {
+                if (pp689State)
+                    void pp689LoadStatusPreview(pp689State, true).catch(() => { });
                 return;
             }
             if (retry === 'Current Play') {

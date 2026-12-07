@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.8 Clearer Achievement Descriptions
+## Current release: V6.12.9 Friends, Explore, and Profile Shelves
+
+- Home shows a short Friends are playing now shelf above the mixed Friends feed. Find is labeled Explore and remains the search destination; Explore's Community reviews section contains Popular and Global. Popular games remain distinct from review sorting.
+- Favorites and Currently Playing are scrollable on profiles, subject to the existing audience settings. Currently Playing reflects the latest known state per game.
+- Status deletions synchronize for the exact owner and status. New shared surfaces use only play updates created after the rollout change so legacy copies left by old deletes cannot reappear. Old play history and existing viewers are not bulk-modified. No access rules or account configuration changes.
+
+## Previous release: V6.12.8 Clearer Achievement Descriptions
 
 - Player-facing achievement descriptions are concise and consistently worded across the collection, medal detail, and celebrations. Unlock criteria, thresholds, XP, artwork, and the visibility of hidden or unverified medals are unchanged.
 
