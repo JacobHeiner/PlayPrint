@@ -545,9 +545,14 @@ export function attachFeedNotifications() {
     const status = d.querySelector<HTMLElement>('[data-657status]')!;
     let rows: NotificationRow[] = [];
     let markup = '';
-    let swipe: { id: string; pointer: number; x: number; y: number } | undefined;
-    let suppressClick = false;
+    let swipe: { row: HTMLElement; pointer: number; x: number; y: number; offset: number } | undefined;
+    let suppressTap: { id: string; until: number } | undefined;
+    let exit: { id: string; animation: Animation } | undefined;
+    const rowElements = () => [...list.querySelectorAll<HTMLElement>('[data-657row]')];
+    const wantsMotion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const translate = (x: number) => `translateX(${x}px)`;
     const draw = () => {
+      if (exit) return;
       rows = pendingNotifications(uid);
       const seen = notificationSeen();
       const nextMarkup = rows.map(row => {
@@ -585,34 +590,105 @@ export function attachFeedNotifications() {
       dismissNotifications(uid, ids);
       refreshNotifications();
     };
+    const settleExit = (animation: Animation, reflow: boolean) => {
+      if (exit?.animation !== animation) return;
+      const removedId = exit.id;
+      const positions = reflow && d.open && wantsMotion() ? new Map(
+        rowElements().filter(row => row.dataset['657row'] !== removedId)
+          .map(row => [row.dataset['657row'], row.getBoundingClientRect().top]),
+      ) : null;
+      exit = undefined;
+      animation.cancel();
+      if (!d.open) return;
+      draw();
+      if (positions) {
+        const shifts = rowElements().map(row => {
+          const before = positions.get(row.dataset['657row']);
+          return [row, before === undefined ? 0 : before - row.getBoundingClientRect().top] as const;
+        });
+        for (const [row, shift] of shifts) {
+          if (shift) row.animate(
+            [{ transform: `translateY(${shift}px)` }, { transform: 'none' }],
+            { duration: 155, easing: 'ease-out' },
+          );
+        }
+      }
+      status.textContent = 'Notification dismissed.';
+    };
+    const dismissRow = (id: string, direction = 0, offset = 0) => {
+      if (uid !== session.uid || exit?.id === id) return;
+      if (exit) settleExit(exit.animation, false);
+      const row = rowElements().find(el => el.dataset['657row'] === id);
+      if (!row) return;
+      if (!row.animate || !wantsMotion()) {
+        dismiss([id]);
+        status.textContent = 'Notification dismissed.';
+        return;
+      }
+      const to = direction * Math.max(row.offsetWidth + 24, Math.abs(offset) + 24);
+      const animation = row.animate([
+        { transform: translate(offset), opacity: 1 },
+        { transform: translate(to), opacity: 0 },
+      ], { duration: direction ? 165 : 125, easing: 'ease-out', fill: 'forwards' });
+      exit = { id, animation };
+      // Save immediately; defer only the list redraw while the row exits.
+      dismiss([id]);
+      animation.finished.then(() => settleExit(animation, true), () => settleExit(animation, false));
+    };
     notificationPanel = { uid, dialog: d, draw };
     draw();
     d.addEventListener('close', () => {
+      if (exit) settleExit(exit.animation, false);
       if (notificationPanel?.dialog === d) notificationPanel = undefined;
       if (trigger.isConnected) trigger.focus();
     });
+    const resetSwipe = (start: NonNullable<typeof swipe>) => {
+      start.row.style.transform = '';
+      if (start.offset && start.row.animate && wantsMotion()) {
+        start.row.animate([{ transform: translate(start.offset) }, { transform: 'none' }],
+          { duration: 130, easing: 'ease-out' });
+      }
+    };
     d.addEventListener('pointerdown', ev => {
       if (ev.pointerType !== 'touch' || !ev.isPrimary ||
           (ev.target as HTMLElement).closest('[data-657dismiss],[data-657followback]')) return;
       const row = (ev.target as HTMLElement).closest<HTMLElement>('[data-657row]');
-      if (!row) return;
-      swipe = { id: row.dataset['657row']!, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY };
+      if (!row || row.dataset['657row'] === exit?.id) return;
+      swipe = { row, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, offset: 0 };
+    });
+    d.addEventListener('pointermove', ev => {
+      const start = swipe;
+      if (start?.pointer !== ev.pointerId || !wantsMotion()) return;
+      const dx = ev.clientX - start.x;
+      const dy = ev.clientY - start.y;
+      start.offset = Math.abs(dx) >= 8 && Math.abs(dx) > Math.abs(dy) * 1.5 ? dx : 0;
+      start.row.style.transform = start.offset ? translate(start.offset) : '';
     });
     d.addEventListener('pointercancel', ev => {
-      if (swipe?.pointer === ev.pointerId) swipe = undefined;
+      if (swipe?.pointer !== ev.pointerId) return;
+      resetSwipe(swipe);
+      swipe = undefined;
     });
     d.addEventListener('pointerup', ev => {
       const start = swipe;
       if (start?.pointer !== ev.pointerId) return;
       swipe = undefined;
-      if (!isNotificationSwipe(ev.clientX - start.x, ev.clientY - start.y)) return;
-      suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 350);
-      dismiss([start.id]);
-      status.textContent = 'Notification dismissed.';
+      const dx = ev.clientX - start.x;
+      if (!start.row.isConnected || !isNotificationSwipe(dx, ev.clientY - start.y)) {
+        resetSwipe(start);
+        return;
+      }
+      const id = start.row.dataset['657row']!;
+      suppressTap = { id, until: Date.now() + 350 };
+      start.row.style.transform = '';
+      dismissRow(id, Math.sign(dx), start.offset);
+      // Prevent a synthesized click from opening the row after a swipe.
+      if (ev.cancelable) ev.preventDefault();
     });
     d.addEventListener('click', ev => {
-      if (suppressClick && ev.detail !== 0) {
+      const clickedRow = (ev.target as HTMLElement).closest<HTMLElement>('[data-657row]')?.dataset['657row'];
+      if (clickedRow && (clickedRow === exit?.id ||
+          (ev.detail !== 0 && clickedRow === suppressTap?.id && Date.now() < suppressTap.until))) {
         ev.stopPropagation();
         ev.preventDefault();
         return;
@@ -622,13 +698,13 @@ export function attachFeedNotifications() {
       if (!button) return;
       if (button.hasAttribute('data-close')) d.close();
       else if (button === clear) {
+        if (exit) settleExit(exit.animation, false);
         const count = rows.length;
         dismiss(rows.map(row => row.id));
         d.querySelector<HTMLElement>('[data-close]')?.focus();
         status.textContent = count ? 'Notifications cleared.' : '';
       } else if (button.dataset['657dismiss']) {
-        dismiss([button.dataset['657dismiss']]);
-        status.textContent = 'Notification dismissed.';
+        dismissRow(button.dataset['657dismiss']);
       } else if (button.dataset['657item']) {
         const row = rows.find(item => item.id === button.dataset['657item']);
         if (!row) return;

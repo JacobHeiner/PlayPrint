@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.6 Notification and DevNotes Improvements
+## Current release: V6.12.7 Smoother Notification Dismissal
+
+- Swiped notices follow the gesture and slide out. The Dismiss button fades the notice out and the remaining notices slide into place. The panel respects system reduced-motion settings; notification actions and persistence are unchanged.
+
+## Previous release: V6.12.6 Notification and DevNotes Improvements
 
 - The notification bell shows a red unread count and briefly rings for newly received activity. Review notifications open the exact saved review; follow notifications open the sender profile with a separate Follow back action.
 - Open, dismiss, swipe, or Clear all to remove notices from the panel without changing social activity. Dismissals are account-scoped on the current device. Review notifications reuse the existing bounded social evidence sync, not a new live or push subscription.

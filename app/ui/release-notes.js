@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.7', 'Smoother Notification Dismissal', [
+            'Swipe a notification off the panel, or tap Dismiss to fade it out as the list slides up.',
+        ]],
     ['6.12.6', 'Notification and DevNotes Improvements', [
             'See what is new at the bell and open the related review or profile from a notification.',
             'Dismiss notifications one at a time or clear the entire list without changing the original activity.',
