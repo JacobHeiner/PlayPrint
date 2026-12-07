@@ -475,7 +475,7 @@ function renderPage(anim = '') {
 }
 
 function shell() {
-  return `<div class="row">${brand}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} Dev</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Explore' : n}</button>`).join('')}</nav>`;
+  return `<div class="row">${brand}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} Dev</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Find' : n}</button>`).join('')}</nav>`;
 }
 
 export function profileCounters() {

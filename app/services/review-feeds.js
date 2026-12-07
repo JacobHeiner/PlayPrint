@@ -1,10 +1,8 @@
-import { isRolloutStatusPost } from './activity-sync.js';
 import { activitySectionRef } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 import { newest } from '../domain/feed-order.js';
 import { rankableReactions } from './review-popularity.js';
 export const popularActivitySampleSize = 30;
-export const isFriendFeedPost = (post) => post.type === 'review' || isRolloutStatusPost(post);
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 export function activityPost(doc) {
     return { ...doc.data(), postId: doc.id };
@@ -73,7 +71,7 @@ export class ReviewPager {
     }
     chronological(author) {
         const { fs } = this;
-        const filters = author ? [fs.where('authorId', '==', author), fs.where('type', 'in', ['review', 'status'])] : [];
+        const filters = author ? [fs.where('authorId', '==', author), fs.where('type', '==', 'review')] : [];
         return fs.query(this.activity, ...filters, fs.orderBy('time', 'desc'));
     }
     async primeFriends() {
@@ -84,10 +82,8 @@ export class ReviewPager {
             const { fs } = this;
             const streams = [new Cursor(fs, this.chronological(uid), 1)];
             if (this.followers.has(uid)) {
-                for (const section of ['reviews', 'activity']) {
-                    const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, section), 'posts');
-                    streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
-                }
+                const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, 'reviews'), 'posts');
+                streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
             }
             const candidates = await Promise.all(streams.map(async (cursor) => {
                 const post = await cursor.peek();
@@ -129,13 +125,8 @@ export class ReviewPager {
         return next[1];
     }
     async next() {
-        if (this.tab === 'Friends') {
-            while (true) {
-                const row = await this.friend();
-                if (!row || isFriendFeedPost(row))
-                    return row;
-            }
-        }
+        if (this.tab === 'Friends')
+            return this.friend();
         this.global ??= new Cursor(this.fs, this.chronological(), pageSize.Global);
         while (await this.global.peek()) {
             const row = activityPost(this.global.take());

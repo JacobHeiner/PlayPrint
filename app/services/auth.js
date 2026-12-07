@@ -4,7 +4,6 @@ import { startApplication } from '../application.js';
 import { pp680Prepare, pp680Write } from './account-sync.js';
 import { pp653Load } from '../ui/game-search.js';
 import { pp652FeedRender, pp652Schedule } from './community-feed.js';
-import { deletedStatusKey } from './activity-sync.js';
 import { pp651Init, pp651Refresh, pp651Schedule, pp651SearchRun, profileConnection } from './profiles.js';
 import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
@@ -73,7 +72,7 @@ export async function start(u) {
                     pp680Write(k, v, old);
                 if (old !== v && ['playprint.profile64', favoritesKey, 'playprint.reviews.v1'].includes(k))
                     pp651Schedule();
-                if (old !== v && ['playprint.deletedReviewIds', deletedStatusKey, 'playprint.reviews.v1', 'playprint.activity.v1'].includes(k))
+                if (old !== v && ['playprint.deletedReviewIds', 'playprint.reviews.v1', 'playprint.activity.v1'].includes(k))
                     pp652Schedule();
             }
             else {

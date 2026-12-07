@@ -65,7 +65,7 @@ function measure(now: number) {
   visible.clear();
   if (document.hidden) return;
   const feed = document.getElementById('pp652feed');
-  const bar = feed?.closest('.pp642home, .explore-community')?.querySelector<HTMLElement>('.pp642feedbar, .explore-review-controls') ?? null;
+  const bar = feed?.closest('.pp642home')?.querySelector<HTMLElement>('.pp642feedbar') ?? null;
   if (!feed || !bar) return;
   activeTab = feed.dataset.feedTab || '';
   if (observedBar !== bar) {

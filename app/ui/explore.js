@@ -62,7 +62,7 @@ export function explorePage() {
     const animate = entrance;
     entrance = false;
     return `<section class="profileview explore-page${animate ? ' explore-enter' : ''}" data-category="${category}" aria-labelledby="explore-title">
-    <button type="button" class="profileback" data-explore-back aria-label="Back to Explore">${ico('Back')}</button>
+    <button type="button" class="profileback" data-explore-back aria-label="Back to Find">${ico('Back')}</button>
     <header class="explore-heading">
       <div class="explore-emblem" aria-hidden="true">${svg(category)}
         ${category === 'music' ? '<svg class="explore-wave" viewBox="0 0 80 48"><path d="M1 24h11l5-8 5 17 6-28 7 38 6-24 5 12 5-7h28" stroke="currentColor" stroke-width="2" fill="none"/></svg>' : ''}

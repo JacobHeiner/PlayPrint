@@ -1,7 +1,6 @@
 import { pp645contrast } from '../domain/color.js';
 import type { ActivityEvent, JournalEntry } from '../domain/models.js';
 import { readPref, writePref } from '../services/preferences.js';
-import { sharedStatusIdPrefix, statusPostId } from '../services/activity-sync.js';
 import { navigation } from '../state/navigation.js';
 import { reviewSession } from '../state/review-session.js';
 import { pp645statusCard, pp64pick } from './activity.js';
@@ -118,12 +117,12 @@ let pp644touch: { x: number; y: number; id?: string } | null = null;
 
 export function pp645newId() {
   return (
-    sharedStatusIdPrefix + (globalThis.crypto?.randomUUID?.() || Date.now() + ':' + Math.random().toString(36).slice(2))
+    'status:' + (globalThis.crypto?.randomUUID?.() || Date.now() + ':' + Math.random().toString(36).slice(2))
   );
 }
 
 export function pp645id(x: { id?: string; gameId: string; time: number }) {
-  return statusPostId(x);
+  return x.id || 'status:' + x.gameId + ':' + x.time;
 }
 
 export function pp645entries(id: string) {

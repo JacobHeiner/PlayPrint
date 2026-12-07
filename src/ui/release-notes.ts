@@ -1,12 +1,6 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
-  ['6.12.9', 'Friends, Explore, and Profile Shelves', [
-    'See what friends are playing and read their reviews and new play updates on Home.',
-    'Search games and people in Explore, and find Popular and Global reviews under Community reviews.',
-    'Swipe through Favorites and Currently Playing on profiles when they’re shared.',
-    'Deleting a play update also removes it from the shared feed.',
-  ]],
   ['6.12.8', 'Clearer Achievement Descriptions', [
     'See what earns each achievement and how many you need for the next medal.',
   ]],

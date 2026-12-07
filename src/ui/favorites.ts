@@ -46,8 +46,7 @@ function artwork(favorite: Favorite) {
 
 function slotMarkup(favorite: FavoriteSlot, index: number, editing: boolean, owner: boolean) {
   if (!favorite) return `<div class="favorites-slot" data-favorite-position="${index}">
-    ${owner ? `<button type="button" class="favorites-cover favorites-empty" data-favorite-pick="${index}" aria-label="Add favorite to slot ${index + 1}">+</button>`
-      : '<span class="favorites-cover favorites-empty" aria-hidden="true"></span>'}</div>`;
+    <button class="favorites-cover favorites-empty" data-favorite-pick="${index}" aria-label="Add favorite to slot ${index + 1}">+</button></div>`;
   const id = esc(favoriteId(favorite));
   const name = esc(nameOf(favorite));
   return `<div class="favorites-slot" data-favorite-position="${index}">
@@ -97,12 +96,10 @@ function panelMarkup() {
 
 function showcase(ids: Favorite[], owner: boolean) {
   const editing = owner && draft !== null;
-  const railSlots = Array.from({ length: favoriteLimit }, (_, index) => ids[index] ?? null);
-  const slots = editing ? gridMarkup(draft!, true, owner)
-    : `<div class="favorites-row favorites-display-rail" role="region" aria-label="Favorite games" tabindex="0">${railSlots.map((favorite, index) => slotMarkup(favorite, index, false, owner)).join('')}</div>`;
   return `<header class="favorites-heading"><h3>All-Time Favorites</h3>
     ${owner && !editing && ids.length ? '<button class="favorites-pill" data-favorite-edit>Edit</button>' : ''}</header>
-    <div class="favorites-grid"><div class="favorites-slots">${slots}</div></div>
+    <div class="favorites-grid"><div class="favorites-slots">${editing || ids.length ? gridMarkup(editing ? draft! : ids, editing, owner)
+    : '<button class="favorites-empty favorites-start" data-favorite-edit aria-label="Add favorites">+</button>'}</div></div>
     ${editing ? `<div class="favorites-controls">${panelMarkup()}
       <button class="favorites-pill favorites-confirm" data-favorite-confirm>Confirm</button>
       <small class="favorites-error" role="status"></small></div>` : ''}`;
@@ -110,6 +107,7 @@ function showcase(ids: Favorite[], owner: boolean) {
 
 export function favoriteView(publicFavorites?: unknown, owner = true) {
   const favorites = owner ? savedFavorites() : normalizeFavorites(publicFavorites);
+  if (!owner && !favorites.length) return '';
   return `<section class="favorites-showcase" aria-label="All-Time Favorites" ${owner ? 'data-favorites-owner' : ''}
     ${owner && draft ? 'data-favorites-editing' : ''}>${showcase(favorites, owner)}</section>`;
 }
@@ -454,12 +452,8 @@ export function attachFavoritesEditor() {
         { transform: 'translateY(-2px) scale(1.04)', opacity: 1, offset: 0.75 },
         { transform: 'none' },
       ]);
-    } else if (data.favoritePick !== undefined) {
-      const slot = Number(data.favoritePick);
-      if (!Number.isInteger(slot) || slot < 0 || slot >= favoriteLimit) return;
-      if (!draft) open(section);
-      if (!draft) return;
-      picker = slot;
+    } else if (draft && data.favoritePick !== undefined) {
+      picker = Number(data.favoritePick);
       coverEditor = -1;
       refresh(section);
       section.querySelector<HTMLElement>('#favsearch')?.focus();
