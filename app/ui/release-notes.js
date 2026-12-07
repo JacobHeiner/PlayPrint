@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.8', 'Clearer Achievement Descriptions', [
+            'See what earns each achievement and how many you need for the next medal.',
+        ]],
     ['6.12.7', 'Smoother Notification Dismissal', [
             'Swipe a notification off the panel, or tap Dismiss to fade it out as the list slides up.',
         ]],

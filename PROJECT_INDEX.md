@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.7 Smoother Notification Dismissal
+## Current release: V6.12.8 Clearer Achievement Descriptions
+
+- Player-facing achievement descriptions are concise and consistently worded across the collection, medal detail, and celebrations. Unlock criteria, thresholds, XP, artwork, and the visibility of hidden or unverified medals are unchanged.
+
+## Previous release: V6.12.7 Smoother Notification Dismissal
 
 - Swiped notices follow the gesture and slide out. The Dismiss button fades the notice out and the remaining notices slide into place. The panel respects system reduced-motion settings; notification actions and persistence are unchanged.
 

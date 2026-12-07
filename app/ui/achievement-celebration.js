@@ -1,4 +1,5 @@
 import { achievementsById, achievementCatalog } from '../domain/achievement-catalog.js';
+import { achievementRequirementFor } from '../domain/achievement-presentation.js';
 import { achievementCelebrationArrivalDelay, achievementCelebrationCollectionDelay, achievementCelebrationGridLayout, achievementCelebrationGridSpec, achievementIndividualEntranceDurationMs, achievementIndividualEntranceTurnFrames, achievementIndividualHapticBuildup, achievementIndividualHapticCrackles, achievementIndividualHapticImpact, settleIndividualEntranceTransform, } from '../domain/achievement-celebration.js';
 import { claimAchievementCelebration, acknowledgeAchievementCelebration, subscribeAchievementCelebrations, } from '../services/achievement-store.js';
 import { achievementBadgeMarkup, achievementBadgeViewerMarkup, attachAchievementBadgeInteraction, openAchievementBadgeViewer } from './achievement-badge.js';
@@ -31,13 +32,6 @@ function eligible(record) {
     const retroactiveLaunchEnabled = pp635log[0]?.[0] === '7.0.0';
     return !record.acknowledgedAt && Array.isArray(record.unlocks) && record.unlocks.length > 0 &&
         (record.retroactive !== true || retroactiveLaunchEnabled);
-}
-function requirementFor(definition, tier) {
-    const milestone = tier ? definition.milestones?.[tier - 1] : undefined;
-    if (!milestone)
-        return definition.requirement;
-    const match = definition.requirement.match(/^(.+?)\.$/);
-    return `${match?.[1] || definition.requirement} (${milestone.count.toLocaleString()})`;
 }
 function rewardXP(record) {
     return record.rewards.reduce((sum, reward) => sum + (reward.source === 'achievement' || reward.source === 'collection' ? Math.max(0, reward.xp || 0) : 0), 0);
@@ -132,7 +126,7 @@ function createCelebrationMarkup(definition, tier, xp, preview = false) {
     <div class="ppCelebrationDetails">
       <h2 id="ppCelebrationTitle">${esc(definition.name)}</h2>
       ${tier ? `<strong class="ppCelebrationTier">${label}</strong>` : ''}
-      <p class="ppCelebrationRequirement">${esc(requirementFor(definition, tier))}</p>
+      <p class="ppCelebrationRequirement">${esc(achievementRequirementFor(definition, tier))}</p>
       ${xp > 0 ? `<p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>` : ''}
       <p class="ppBadgeInstruction">Drag the medal to inspect both sides</p>
       <div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button></div>
@@ -213,7 +207,7 @@ function inspectGroupedMedal(dialog, record, index, trigger) {
     const definition = achievementsById.get(unlock.achievementId);
     if (!definition || !dialog.open)
         return;
-    openAchievementBadgeViewer(definition, unlock.tier, requirementFor(definition, unlock.tier), undefined, () => {
+    openAchievementBadgeViewer(definition, unlock.tier, achievementRequirementFor(definition, unlock.tier), undefined, () => {
         if (dialog.open && trigger.isConnected)
             trigger.focus({ preventScroll: true });
     });

@@ -1,4 +1,5 @@
 import { achievementsById, achievementCatalog, type AchievementDefinition } from '../domain/achievement-catalog.js';
+import { achievementRequirementFor } from '../domain/achievement-presentation.js';
 import {
   achievementCelebrationArrivalDelay,
   achievementCelebrationCollectionDelay,
@@ -48,13 +49,6 @@ function eligible(record: AchievementCelebrationRecord) {
   const retroactiveLaunchEnabled = pp635log[0]?.[0] === '7.0.0';
   return !record.acknowledgedAt && Array.isArray(record.unlocks) && record.unlocks.length > 0 &&
     (record.retroactive !== true || retroactiveLaunchEnabled);
-}
-
-function requirementFor(definition: AchievementDefinition, tier?: number) {
-  const milestone = tier ? definition.milestones?.[tier - 1] : undefined;
-  if (!milestone) return definition.requirement;
-  const match = definition.requirement.match(/^(.+?)\.$/);
-  return `${match?.[1] || definition.requirement} (${milestone.count.toLocaleString()})`;
 }
 
 function rewardXP(record: AchievementCelebrationRecord) {
@@ -140,7 +134,7 @@ function createCelebrationMarkup(definition: AchievementDefinition, tier: number
     <div class="ppCelebrationDetails">
       <h2 id="ppCelebrationTitle">${esc(definition.name)}</h2>
       ${tier ? `<strong class="ppCelebrationTier">${label}</strong>` : ''}
-      <p class="ppCelebrationRequirement">${esc(requirementFor(definition, tier))}</p>
+      <p class="ppCelebrationRequirement">${esc(achievementRequirementFor(definition, tier))}</p>
       ${xp > 0 ? `<p class="ppCelebrationXP">+${xp.toLocaleString()} XP</p>` : ''}
       <p class="ppBadgeInstruction">Drag the medal to inspect both sides</p>
       <div class="ppBadgeControls"><button type="button" data-badge-front>Front</button><button type="button" data-badge-back>Back</button></div>
@@ -220,7 +214,7 @@ function inspectGroupedMedal(dialog: HTMLDialogElement, record: AchievementCeleb
   const unlock = record.unlocks[index];
   const definition = achievementsById.get(unlock.achievementId);
   if (!definition || !dialog.open) return;
-  openAchievementBadgeViewer(definition, unlock.tier, requirementFor(definition, unlock.tier), undefined, () => {
+  openAchievementBadgeViewer(definition, unlock.tier, achievementRequirementFor(definition, unlock.tier), undefined, () => {
     if (dialog.open && trigger.isConnected) trigger.focus({ preventScroll: true });
   });
 }

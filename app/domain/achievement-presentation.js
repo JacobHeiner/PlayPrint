@@ -34,34 +34,37 @@ function earnedTiers(state, id) {
 }
 function countRequirement(id, name, count) {
     const n = count.toLocaleString();
+    const many = count !== 1;
+    const distinctGames = many ? `${n} different games` : `${n} game`;
     const templates = {
-        'achievement-1': `Review ${n} unique ${count === 1 ? 'game' : 'games'}`,
-        'achievement-2': `Publish ${n} written ${count === 1 ? 'review' : 'reviews'}`,
-        'achievement-3': `React to ${n} unique ${count === 1 ? 'post' : 'posts'}`,
-        'achievement-4': `Receive ${n} unique ${count === 1 ? 'reaction' : 'reactions'}`,
-        'achievement-5': `Publish ${n} qualifying ${count === 1 ? 'comment' : 'comments'}`,
-        'achievement-6': `Receive ${n} qualifying ${count === 1 ? 'comment' : 'comments'}`,
-        'achievement-7': `Add ${n} unique ${count === 1 ? 'friend' : 'friends'}`,
-        'achievement-8': `Receive ${n} unique ${count === 1 ? 'follower' : 'followers'}`,
-        'achievement-9': `Review games across ${n} different ${count === 1 ? 'genre' : 'genres'}`,
-        'achievement-10': `Review games across ${n} different ${count === 1 ? 'platform' : 'platforms'}`,
-        'achievement-11': `Review games from ${n} different ${count === 1 ? 'release decade' : 'release decades'}`,
-        'achievement-12': `Review ${n} unique indie ${count === 1 ? 'game' : 'games'}`,
-        'achievement-13': `Review ${n} unique ${count === 1 ? 'game' : 'games'} released at least 20 years ago`,
-        'achievement-14': `Complete ${n} unique ${count === 1 ? 'game' : 'games'} previously added to the backlog`,
-        'achievement-15': `Add ${n} unique ${count === 1 ? 'game' : 'games'} to GameShelf`,
-        'achievement-16': `Mark ${n} unique ${count === 1 ? 'game' : 'games'} as completed`,
-        'achievement-17': `Add ${n} unique ${count === 1 ? 'game' : 'games'} to the backlog`,
-        'achievement-18': `Publish ${n} qualifying journal ${count === 1 ? 'entry' : 'entries'}`,
-        'achievement-19': `Create and save ${n} unique custom tier ${count === 1 ? 'list' : 'lists'}`,
+        'achievement-1': `Review ${distinctGames}`,
+        'achievement-2': `Publish ${n} written ${many ? 'reviews' : 'review'}`,
+        'achievement-3': `React to ${n} ${many ? 'different posts' : 'post'} from other players`,
+        'achievement-4': `Get ${n} ${many ? 'reactions' : 'reaction'} from other players`,
+        'achievement-5': `Leave ${n} ${many ? 'comments' : 'comment'} on other players’ posts`,
+        'achievement-6': `Get ${n} ${many ? 'comments' : 'comment'} on your posts`,
+        'achievement-7': `Make ${n} ${many ? 'friends' : 'friend'} by following each other`,
+        'achievement-8': `Gain ${n} ${many ? 'followers' : 'follower'}`,
+        'achievement-9': `Review games across ${n} ${many ? 'different genres' : 'genre'}`,
+        'achievement-10': `Review games across ${n} ${many ? 'different platforms' : 'platform'}`,
+        'achievement-11': `Review games released in ${n} ${many ? 'different decades' : 'decade'}`,
+        'achievement-12': `Review ${n} ${many ? 'different indie games' : 'indie game'}`,
+        'achievement-13': `Review ${distinctGames} released at least 20 years ago`,
+        'achievement-14': `Finish ${distinctGames} from your backlog`,
+        'achievement-15': `Add ${distinctGames} to your Game Shelf`,
+        'achievement-16': `Mark ${distinctGames} as complete`,
+        'achievement-17': `Add ${distinctGames} to your backlog`,
+        'achievement-18': `Write ${n} ${many ? 'journal entries' : 'journal entry'} about your games`,
+        'achievement-19': `Create and save ${n} ${many ? 'custom tier lists' : 'custom tier list'}`,
     };
     return templates[id] || `${name} ${n}`;
 }
-function earnedRequirement(id, tier) {
-    const definition = achievementsById.get(id);
-    if (tier === undefined || !definition.milestones)
-        return definition.requirement.replace(/\.$/, '');
-    return countRequirement(id, definition.name, definition.milestones[tier - 1].count);
+/** Shared player-facing text for both collection cards and celebrations. */
+export function achievementRequirementFor(definition, tier) {
+    const milestone = tier === undefined ? undefined : definition.milestones?.[tier - 1];
+    return milestone
+        ? countRequirement(definition.id, definition.name, milestone.count)
+        : definition.requirement.replace(/\.$/, '');
 }
 function rarityValue(rarity, key) {
     const item = rarity?.[key];
@@ -85,7 +88,7 @@ export function buildAchievementCards(state, filter, rarity = {}) {
                     kind: 'completed', achievementId: definition.id, ...(tier === undefined ? {} : { tier }),
                     name: definition.name, artworkPath: definition.artworkPath,
                     badgeShape: definition.badgeShape,
-                    requirement: earnedRequirement(definition.id, tier), completedAt: earned?.earnedAt, rarity: safeRarity,
+                    requirement: achievementRequirementFor(definition, tier), completedAt: earned?.earnedAt, rarity: safeRarity,
                 });
             }
             continue;
@@ -107,7 +110,7 @@ export function buildAchievementCards(state, filter, rarity = {}) {
                     key: `${definition.id}:tier:${tier ?? 1}`, kind: 'completed', achievementId: definition.id,
                     ...(tier === undefined ? {} : { tier }), name: definition.name, artworkPath: definition.artworkPath,
                     badgeShape: definition.badgeShape,
-                    requirement: earnedRequirement(definition.id, tier), completedAt: earned?.earnedAt,
+                    requirement: achievementRequirementFor(definition, tier), completedAt: earned?.earnedAt,
                     rarity: rarityValue(rarity, tier === undefined ? definition.id : `${definition.id}:tier:${tier}`),
                 });
         }
@@ -119,7 +122,7 @@ export function buildAchievementCards(state, filter, rarity = {}) {
                 name: definition.name,
                 ...(tiers.length ? { artworkPath: definition.artworkPath, earnedTier: tiers[tiers.length - 1] } : {}),
                 badgeShape: definition.badgeShape,
-                requirement: countRequirement(definition.id, definition.name, milestone.count),
+                requirement: achievementRequirementFor(definition, nextTierIndex + 1),
                 xp: milestone.xp, progress: Math.min(count, milestone.count), target: milestone.count,
                 remaining: Math.max(0, milestone.count - count),
             });

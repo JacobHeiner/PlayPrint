@@ -407,7 +407,7 @@ test('collection filters preserve every earned tier and hide undiscovered hidden
   }).state;
   const inProgress = buildAchievementCards(state, 'inProgress');
   const critic = inProgress.find(card => card.achievementId === 'achievement-1');
-  assert.equal(critic.requirement, 'Review 25 unique games');
+  assert.equal(critic.requirement, 'Review 25 different games');
   assert.equal(critic.progress, 18);
   assert.equal(critic.target, 25);
   assert.equal(critic.remaining, 7);
