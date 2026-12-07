@@ -63,6 +63,11 @@ function feedReviewKey() {
     return key || '';
 }
 let pushRoute = false;
+let replaceOverlayId;
+// Treat committing a dialog choice as the next screen, not a stop on Back.
+export function replaceBrowserOverlayOnNextRoute(dialog) {
+    replaceOverlayId = dialog.dataset.ppHistoryId;
+}
 export function pushNextBrowserRoute() {
     browserHistory.updateScroll();
     pushRoute = true;
@@ -101,10 +106,14 @@ function syncBrowserRoute() {
     const route = screenIdentity();
     const identity = overlays.length ? `${route}|overlay:${overlays.join('/')}` : route;
     const entry = { identity, data: browserRouteData(), overlays, scroll: window.scrollY };
-    if (browserHistory.started)
+    if (replaceOverlayId && browserHistory.currentEntry?.overlays.at(-1) === replaceOverlayId &&
+        !overlays.includes(replaceOverlayId))
+        browserHistory.replaceCurrent(entry);
+    else if (browserHistory.started)
         browserHistory.sync(entry, pushRoute);
     else
         browserHistory.start(entry);
+    replaceOverlayId = undefined;
     pushRoute = false;
 }
 function restoreBrowserRoute(entry) {

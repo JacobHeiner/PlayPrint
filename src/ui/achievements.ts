@@ -9,14 +9,16 @@ import { esc } from './dom.js';
 import { achievementBadgeMarkup, openAchievementBadgeViewer } from './achievement-badge.js';
 import { isAchievementExperienceEnabled } from '../domain/achievement-release.js';
 
-const filters: { id: AchievementFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
+type CollectionFilter = Exclude<AchievementFilter, 'all'>;
+const defaultCollectionFilter: CollectionFilter = 'inProgress';
+
+const filters: { id: CollectionFilter; label: string }[] = [
   { id: 'inProgress', label: 'In Progress' },
   { id: 'completed', label: 'Completed' },
 ];
 
-let ownFilter: AchievementFilter = 'all';
-const publicFilters = new Map<string, AchievementFilter>();
+let ownFilter: CollectionFilter = defaultCollectionFilter;
+const publicFilters = new Map<string, CollectionFilter>();
 let ownGallery = false;
 const publicGalleries = new Map<string, boolean>();
 const publicCollectionStates = new Map<string, AchievementAccountState>();
@@ -120,9 +122,15 @@ function renderCards(cards: ReturnType<typeof buildAchievementCards>[number][]) 
   return result.join('');
 }
 
+function collectionEmptyText(filter: CollectionFilter) {
+  return filter === 'inProgress'
+    ? 'No visible achievements are in progress right now.'
+    : 'Achievements you earn will be collected here.';
+}
+
 export function achievementCollectionMarkup(
   state: AchievementAccountState,
-  filter: AchievementFilter = 'all',
+  filter: CollectionFilter = defaultCollectionFilter,
   options: { publicId?: string; rarity?: PublicAchievementSnapshot['rarity']; gallery?: boolean } = {},
 ) {
   if (!isAchievementExperienceEnabled()) return '';
@@ -150,9 +158,7 @@ export function achievementCollectionMarkup(
     }).join('');
     return `<section class="ppAchievementCollection" data-achievement-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" data-current-filter="${filter}">${levelCard(state)}${galleryButton}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 achievements</strong></div><div class="ppAchievementMedalGallery" aria-label="Earned Medal Gallery">${tiles || '<p class="ppAchievementEmpty">Earn achievements to fill your Medal Gallery.</p>'}</div></section>`;
   }
-  const empty = filter === 'inProgress'
-    ? 'No visible achievements are in progress right now.'
-    : filter === 'completed' ? 'Achievements you earn will be collected here.' : 'Achievements will appear here as you play.';
+  const empty = collectionEmptyText(filter);
   return `<section class="ppAchievementCollection" data-achievement-owner="${options.publicId ? `public:${esc(options.publicId)}` : 'self'}" data-current-filter="${filter}">${levelCard(state)}${galleryButton}<div class="ppAchievementSummary"><span>Achievement Collection</span><strong>${count} / 59 achievements</strong></div>${publicOnly ? '' : `<div class="ppAchievementFilters" role="group" aria-label="Achievement filter">${filterButtons}</div>`}<div class="ppAchievementListViewport"><div class="ppAchievementList">${renderCards(cards) || `<p class="ppAchievementEmpty">${publicOnly ? 'No earned achievements to display.' : empty}</p>`}</div></div></section>`;
 }
 
@@ -177,7 +183,7 @@ export function sharedAchievementState(snapshot: PublicAchievementSnapshot | nul
 export function publicAchievementCollectionMarkup(uid: string, snapshot: PublicAchievementSnapshot | null) {
   if (!isAchievementExperienceEnabled()) return '';
   if (!snapshot) return '<p class="muted">Achievements are not available yet.</p>';
-  const filter = publicFilters.get(uid) || 'all';
+  const filter = publicFilters.get(uid) || 'completed';
   const state = sharedAchievementState(snapshot);
   // Profile owners can edit their shared section, so only a future trusted rarity source may supply this value.
   return state ? achievementCollectionMarkup(state, filter, { publicId: uid, gallery: publicGalleries.get(uid) || false }) : '<p class="muted">Achievements are not available yet.</p>';
@@ -217,11 +223,11 @@ export function attachAchievementActions(refresh: () => void, target: 'own' | 'p
     }
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-achievement-filter]');
     if (button) {
-      const value = button.dataset.achievementFilter as AchievementFilter;
+      const value = filters.find(filter => filter.id === button.dataset.achievementFilter)?.id;
+      if (!value) return;
       const owner = button.dataset.achievementFilterOwner || 'self';
-      if (!filters.some(filter => filter.id === value)) return;
       const panel = button.closest<HTMLElement>('.ppAchievementCollection');
-      const previous = (panel?.dataset.currentFilter || 'all') as AchievementFilter;
+      const previous = panel?.dataset.currentFilter || defaultCollectionFilter;
       if (previous === value) return;
       const state = owner === 'self' ? ownCollectionState || getCachedAchievementState() : publicCollectionStates.get(owner.slice('public:'.length));
       if (owner === 'self') ownFilter = value;
@@ -239,7 +245,7 @@ export function attachAchievementActions(refresh: () => void, target: 'own' | 'p
       filterTransitionAnimations.get(viewport)?.forEach(animation => animation.cancel());
       viewport.querySelector('.ppAchievementListOutgoing')?.remove();
       viewport.style.minHeight = '';
-      const indexOf = (filterId: AchievementFilter) => filters.findIndex(item => item.id === filterId);
+      const indexOf = (filterId: string) => filters.findIndex(item => item.id === filterId);
       const direction = indexOf(value) > indexOf(previous) ? 1 : -1;
       const outgoing = list.cloneNode(true) as HTMLElement;
       outgoing.classList.add('ppAchievementListOutgoing');
@@ -247,8 +253,7 @@ export function attachAchievementActions(refresh: () => void, target: 'own' | 'p
       outgoing.inert = true;
       viewport.append(outgoing);
       const cardsForFilter = buildAchievementCards(state, value);
-      const empty = value === 'inProgress' ? 'No visible achievements are in progress right now.'
-        : value === 'completed' ? 'Achievements you earn will be collected here.' : 'Achievements will appear here as you play.';
+      const empty = collectionEmptyText(value);
       list.innerHTML = renderCards(cardsForFilter) || `<p class="ppAchievementEmpty">${empty}</p>`;
       viewport.style.minHeight = `${Math.max(list.offsetHeight, outgoing.offsetHeight)}px`;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

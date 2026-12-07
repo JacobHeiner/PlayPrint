@@ -95,7 +95,7 @@ function pp64row(x: ActivityEvent, current = false) {
 
 export function pp64pick(callback: (id: string) => unknown, suggest = false) {
   let dlg = v61dialog(
-    `<h3>Select a game</h3><input placeholder="Search for a game..." id="pp64search"><div id="pp64results"></div><button data-close>Cancel</button>`,
+    `<h3>Select a game</h3><input placeholder="Search for a game..." id="pp64search"><div id="pp64results"></div><button class="ppStandaloneDismiss" data-close>Cancel</button>`,
   );
   dlg.classList.add('pp64dialog');
   let draw = () => {
@@ -363,7 +363,7 @@ function pp641event(id: string, t: number) {
   let x = pp64events().find((x) => x.gameId === id && x.time === t);
   if (!x) return;
   let q = v61dialog(
-    `<h3>${gameTitle(x.gameId, x.name)}</h3><p>${esc(pp64word(x))}</p><button data-edit>Edit Status</button><button data-delete style="color:#e45b60">Delete Status</button><button data-cancel>Cancel</button>`,
+    `<h3>${gameTitle(x.gameId, x.name)}</h3><p>${esc(pp64word(x))}</p><button data-edit>Edit Status</button><button data-delete style="color:#e45b60">Delete Status</button><button class="ppStandaloneDismiss" data-cancel>Cancel</button>`,
   );
   q.classList.add('pp64dialog');
   q.querySelector<HTMLElement>('[data-cancel]')!.onclick = () => q.close();

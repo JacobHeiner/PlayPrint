@@ -1,5 +1,6 @@
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
+import { profileCardStats } from '../domain/profile-card-stats.js';
 import { profileLink, profileQrSvg } from '../domain/profile-qr.js';
 import { score } from '../domain/scoring.js';
 import { readActivityAudience } from '../services/activity-visibility.js';
@@ -28,7 +29,7 @@ import { achievementCelebrationTesterMarkup } from './achievement-celebration.js
 import { profileCounters, render, sectionPage } from './shell.js';
 import { v624tipSetting, v625weightSetting, v6Rank, v6Shelf } from './tier-lists.js';
 import { achievementPageMarkup, attachAchievementActions, avatarProgressMarkup, ensureOwnAchievementState, levelIndicatorMarkup } from './achievements.js';
-import { getCachedAchievementState } from '../services/achievement-store.js';
+import { getCachedAchievementState, readAchievementState } from '../services/achievement-store.js';
 import { isAchievementExperienceEnabled } from '../domain/achievement-release.js';
 export function pp64profile() {
     return readPref('playprint.profile64', {
@@ -187,24 +188,20 @@ function ppQrInk(hex) {
 }
 async function ppProfileCard(uid) {
     const profile = pp64profile();
-    let statsPublic = false, achievementsPublic = false;
-    try {
-        const [reviews, statistics, achievements] = await Promise.all([
-            readActivityAudience(fs, db, uid, 'reviews'),
-            sectionAudience(fs, db, uid, 'statistics'),
-            sectionAudience(fs, db, uid, 'achievements'),
-        ]);
-        statsPublic = reviews.audience === 'public' && !reviews.moving && statistics === 'public';
-        achievementsPublic = achievements === 'public';
-    }
-    catch { /* Hide statistics when current visibility cannot be checked. */ }
-    const scored = reviewLibrary.library.map(review => score(review)).filter((value) => typeof value === 'number');
-    const average = scored.length ? (scored.reduce((sum, value) => sum + value, 0) / scored.length).toFixed(1) : 'N/A';
-    const stats = [
-        { value: statsPublic ? String(reviewLibrary.library.length) : 'Private', label: 'Total Reviews' },
-        { value: statsPublic ? average : 'Private', label: 'Average Review Score' },
-        { value: achievementsPublic ? '0' : 'Private', label: 'Achievements' },
-    ];
+    const [reviews, statistics, achievements] = await Promise.allSettled([
+        readActivityAudience(fs, db, uid, 'reviews'),
+        sectionAudience(fs, db, uid, 'statistics'),
+        sectionAudience(fs, db, uid, 'achievements'),
+    ]);
+    if (session.uid !== uid)
+        throw Error('Profile changed.');
+    const statsPublic = reviews.status === 'fulfilled' && reviews.value.audience === 'public' && !reviews.value.moving &&
+        statistics.status === 'fulfilled' && statistics.value === 'public';
+    const achievementsPublic = achievements.status === 'fulfilled' && achievements.value === 'public';
+    const state = achievementsPublic ? await readAchievementState().catch(() => null) : null;
+    if (session.uid !== uid)
+        throw Error('Profile changed.');
+    const stats = profileCardStats(reviewLibrary.library.map(review => score(review)), statsPublic, achievementsPublic, state);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1200;
     const ctx = canvas.getContext('2d');
@@ -235,15 +232,17 @@ async function ppProfileCard(uid) {
         ppProfileAsset('./assets/playprint-word-print.png'),
     ]);
     if (symbol && play && print) {
+        const scale = 1.65;
+        const gap = 6 * scale;
         const logo = [
             { image: ppProfileLogoPart(symbol, accent), width: 30, height: 39 },
             { image: ppProfileLogoPart(play, ink), width: 78, height: 37 },
             { image: ppProfileLogoPart(print, accent), width: 94, height: 34 },
         ];
-        let x = (1200 - (logo.reduce((sum, part) => sum + part.width, 0) + 12)) / 2;
+        let x = (1200 - (logo.reduce((sum, part) => sum + part.width * scale, 0) + gap * (logo.length - 1))) / 2;
         for (const part of logo) {
-            ctx.drawImage(part.image, x, 48 + (39 - part.height) / 2, part.width, part.height);
-            x += part.width + 6;
+            ctx.drawImage(part.image, x, 38 + (39 - part.height) * scale / 2, part.width * scale, part.height * scale);
+            x += part.width * scale + gap;
         }
     }
     const qrBlob = new Blob([profileQrSvg(ppProfileLink(uid), ppQrInk(accent))], { type: 'image/svg+xml' });
@@ -288,7 +287,7 @@ async function ppProfileCard(uid) {
     }
     ctx.restore();
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
+    ctx.textBaseline = 'middle';
     ctx.fillStyle = ink;
     const name = profile.name.trim() || session.defaultName || 'Player';
     let nameSize = 58;
@@ -297,11 +296,8 @@ async function ppProfileCard(uid) {
         nameSize -= 2;
         ctx.font = `700 ${nameSize}px system-ui, sans-serif`;
     }
-    ctx.fillText(name, 600, 850, 1020);
-    const username = '@' + name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 32);
-    ctx.fillStyle = muted;
-    ctx.font = '500 32px system-ui, sans-serif';
-    ctx.fillText(username, 600, 892, 1000);
+    ctx.fillText(name, 600, 870, 1020);
+    ctx.textBaseline = 'alphabetic';
     ctx.strokeStyle = light ? '#00000018' : '#ffffff20';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -341,7 +337,7 @@ function pp64shareProfile() {
     if (!uid)
         return;
     const link = ppProfileLink(uid);
-    const close = '<button class="ppCardClose" data-close aria-label="Close Share Profile">×</button>';
+    const close = '<button type="button" class="ppCardClose" data-close aria-label="Close Share Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18"/></svg></button>';
     const dialog = v61dialog(`<div class="ppCardDialogHead"><h3>Share Profile</h3>${close}</div><div class="ppCardPreview" aria-live="polite"><span>Preparing your profile card…</span></div><div class="ppCardActions"><button type="button" data-card-share aria-label="Share profile card" title="Share">${ppCardIcon('share')}</button><button type="button" data-card-link aria-label="Copy profile link" title="Copy link">${ppCardIcon('link')}</button><button type="button" data-card-download aria-label="Download profile card" title="Download">${ppCardIcon('download')}</button></div>`);
     dialog.classList.add('ppCardDialog');
     let blob = null;

@@ -2,6 +2,7 @@ import { rememberNotifications } from '../domain/notifications.js';
 const prefix = 'playprint.account.playprint-4fae8.';
 const keyFor = (uid) => `${prefix}${uid}.playprint.notifications.v1`;
 const keySuffix = '.playprint.notifications.v1';
+const maxPreviewReceipts = 1000;
 const subscribers = new Set();
 const memory = new Map();
 function isReceivedRow(row) {
@@ -19,6 +20,8 @@ export function localNotifications(uid) {
         return {
             received: Array.isArray(value?.received) ? value.received.filter(isReceivedRow) : [],
             dismissed: Array.isArray(value?.dismissed) ? value.dismissed.filter(id => typeof id === 'string') : [],
+            previewSince: typeof value?.previewSince === 'number' && Number.isFinite(value.previewSince) ? value.previewSince : undefined,
+            previewed: Array.isArray(value?.previewed) ? value.previewed.filter(row => row && typeof row.id === 'string' && Number.isFinite(row.time)).slice(0, maxPreviewReceipts) : undefined,
             legacyBefore: typeof value?.legacyBefore === 'number' && Number.isFinite(value.legacyBefore) ? value.legacyBefore : undefined,
         };
     }
@@ -53,6 +56,34 @@ export function saveReceivedNotifications(uid, batch) {
         }
         catch { /* Rendering must not interrupt the existing evidence drain. */ }
     }
+}
+/** A preview is separate from the read and dismissal state. */
+export function claimNotificationPreview(uid, rows) {
+    if (!uid || !rows.length)
+        return new Set();
+    const local = localNotifications(uid);
+    const since = local.previewSince ?? 0;
+    const persisted = local.previewed ?? [];
+    const known = new Set(persisted.map(row => row.id));
+    const novel = new Map(rows.filter(row => row.id && row.time >= since && !known.has(row.id))
+        .map(({ id, time }) => [id, { id, time }]));
+    if (novel.size) {
+        const receipts = [...persisted, ...novel.values()].sort((a, b) => b.time - a.time);
+        const evicted = receipts[maxPreviewReceipts];
+        // Keep the receipt window bounded without allowing older observations to replay.
+        const previewSince = evicted ? Math.max(since, evicted.time + 1) : since;
+        save(uid, { ...local, previewSince,
+            previewed: receipts.slice(0, maxPreviewReceipts).filter(row => row.time >= previewSince) });
+    }
+    return new Set(novel.keys());
+}
+export function notificationPreviewCutoff(uid, observedAt) {
+    const local = localNotifications(uid);
+    if (local.previewSince !== undefined)
+        return local.previewSince;
+    // First observation seeds existing history without a popup; subsequent sessions retain this boundary.
+    save(uid, { ...local, previewSince: observedAt });
+    return observedAt;
 }
 export function notificationLegacyCutoff(uid, startedAt) {
     const local = localNotifications(uid);

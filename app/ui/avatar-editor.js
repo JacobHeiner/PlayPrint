@@ -160,7 +160,7 @@ function swatchButtons() {
         .join('');
 }
 export function pp645imageMenu(p, save) {
-    let q = v61dialog(`<h3>Edit Image</h3>${p.image || p.savedImage ? '<button data-edit>Adjust Current Image</button>' : ''}<button data-upload>Upload New Image</button><input type="file" accept="image/*" hidden><button data-close>Cancel</button>`);
+    let q = v61dialog(`<h3>Edit Image</h3>${p.image || p.savedImage ? '<button data-edit>Adjust Current Image</button>' : ''}<button data-upload>Upload New Image</button><input type="file" accept="image/*" hidden><button class="ppStandaloneDismiss" data-close>Cancel</button>`);
     q.classList.add('pp64dialog', 'pp652image');
     let f = q.querySelector('input');
     q.querySelector('[data-upload]').onclick = () => f.click();

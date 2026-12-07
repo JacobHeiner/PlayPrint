@@ -37,3 +37,22 @@ export function reviewIdForNotification(uid, postId) {
 export function isNotificationSwipe(dx, dy) {
     return Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.5;
 }
+export function notificationPreviewCounts(rows) {
+    const counts = { reaction: 0, comment: 0, follow: 0 };
+    for (const row of new Map(rows.map(row => [row.id, row])).values())
+        counts[row.kind]++;
+    return counts;
+}
+export function notificationPreviewPosition(bell, size, viewport) {
+    const gap = 9, margin = 8;
+    const center = (bell.left + bell.right) / 2;
+    const right = viewport.left + viewport.width;
+    const bottom = viewport.top + viewport.height;
+    const minLeft = viewport.left + margin;
+    const left = Math.round(Math.max(minLeft, Math.min(center - size.width / 2, right - margin - size.width)));
+    const above = bell.bottom + gap + size.height > bottom - margin &&
+        bell.top - gap - size.height >= viewport.top + margin;
+    const idealTop = above ? bell.top - gap - size.height : bell.bottom + gap;
+    const top = Math.max(viewport.top + margin, Math.min(idealTop, bottom - margin - size.height));
+    return { left, top, notch: center - left, above };
+}

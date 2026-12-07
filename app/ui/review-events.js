@@ -12,7 +12,7 @@ import { cleanRich, root, safeLink } from './dom.js';
 import { journalState } from './journal.js';
 import { resetRankingsView } from './tier-lists.js';
 import { pp635log } from './release-notes.js';
-import { animate, arrival, autoTimer, bars, collapseMotion, commitOverall, complete, enterBonus, expActive, expDefault, expEnable, flyStar, journalView, move, next, pointLabels, pp639Choose, queueAdvance, rankPreview, refreshMini, refreshTools, reviewView, ringReveal, saveDraft, sync, update, } from './reviews.js';
+import { animate, arrival, autoTimer, bars, collapseMotion, commitOverall, complete, enterBonus, expActive, expDefault, expEnable, flyStar, journalView, move, next, pointLabels, beginSharedReview, queueAdvance, rankPreview, refreshMini, refreshTools, reviewView, ringReveal, saveDraft, sync, update, } from './reviews.js';
 import { prefPreview, priorityWheel, refreshAppearance, refreshPreferencePanel, settingsState, toggleThemeDisclosure, } from './settings.js';
 import { navigateBrowserBack, ppMissing, render } from './shell.js';
 import { refreshBonus, tierLists, v625back, v625stash } from './tier-lists.js';
@@ -163,33 +163,28 @@ export function attachReviewEventHandlers() {
             let n = b.dataset.pickgame ?? root.querySelector('#gamesearch').value.trim();
             if (!n)
                 return;
-            if (b.hasAttribute('data-customgame') && !gameFor(n) && community.addGame && !community.addingGame) {
-                community.addGame(n, () => {
-                    community.addingGame = true;
-                    try {
-                        b.click();
+            const existing = gameFor(n);
+            if (existing || !b.hasAttribute('data-customgame')) {
+                beginSharedReview({ name: existing?.name || n, id: existing?.id });
+            }
+            else {
+                beginSharedReview(async () => {
+                    if (community.addGame) {
+                        let added = false;
+                        await community.addGame(n, () => { added = true; });
+                        if (!added)
+                            return undefined;
+                        const saved = gameFor(n);
+                        if (saved)
+                            return saved;
                     }
-                    finally {
-                        community.addingGame = false;
-                    }
+                    const item = { id: 'custom:' + canonical(n), name: n };
+                    catalog.push(item);
+                    demoGames.push(n);
+                    writePref('playprint.customGames', catalog.filter(x => x.id.startsWith('custom:')));
+                    return item;
                 });
-                return;
             }
-            if (b.hasAttribute('data-customgame') && !gameFor(n)) {
-                let item = { id: 'custom:' + canonical(n), name: n };
-                catalog.push(item);
-                demoGames.push(n);
-                writePref('playprint.customGames', catalog.filter((x) => x.id.startsWith('custom:')));
-            }
-            reviewSession.d = blank();
-            reviewSession.d.name = gameFor(n)?.name || n;
-            reviewSession.d.gameId = gameFor(n)?.id;
-            reviewSession.stage = 'overall';
-            reviewSession.g = 0;
-            reviewSession.settings = false;
-            reviewSession.warning = false;
-            sync('enter');
-            pp639Choose();
             return;
         }
         if (b.dataset.expandreview !== undefined) {

@@ -1250,3 +1250,67 @@ html[data-theme='light'] .privacy-dialog {
     animation: none;
   }
 }
+
+/* Transient new-arrival summary; opening it does not change the inbox. */
+.pp657arrival {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  width: max-content;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #b82d3b;
+  color: #fff;
+  box-shadow: 0 3px 9px #0003;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.pp657arrival::before {
+  content: "";
+  position: absolute;
+  left: var(--pp657notch, 50%);
+  top: -5px;
+  width: 10px;
+  height: 6px;
+  background: inherit;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: translateX(-50%);
+}
+.pp657arrivalAbove::before {
+  top: auto;
+  bottom: -5px;
+  transform: translateX(-50%) rotate(180deg);
+}
+.pp657arrivalPart {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.pp657arrivalPart svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pp657arrivalLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pp657arrivalIcon {
+  display: inline-flex;
+}

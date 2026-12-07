@@ -102,3 +102,20 @@ test('explicitly opening a previously visited game creates a back entry for the 
   h.coordinator.pop(h.history.state);
   assert.equal(h.restored.at(-1).data.selectedReview, 'one');
 });
+
+test('committing a review type replaces the picker entry and Back restores the original route', () => {
+  const h = harness();
+  const saved = route('saved:review', { page: 'reviewdetail', selectedReview: 'saved-review' });
+  const game = route('game:one', { page: 'gameprofile', game: { id: 'game-one' } });
+  h.coordinator.start(saved);
+  h.coordinator.sync(game);
+  h.coordinator.sync(route('game:one|overlay:review-type', game.data, 0, ['review-type']));
+  h.coordinator.replaceCurrent(route('review:overall', { page: 'review', reviewStage: 'overall' }));
+  assert.equal(h.stack.length, 3);
+  assert.equal(h.coordinator.back(), true);
+  h.coordinator.pop(h.history.state);
+  assert.deepEqual(h.restored.at(-1).data, game.data);
+  assert.equal(h.coordinator.back(), true);
+  h.coordinator.pop(h.history.state);
+  assert.equal(h.restored.at(-1).data.selectedReview, 'saved-review');
+});

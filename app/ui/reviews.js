@@ -14,7 +14,7 @@ import { journalState, pp64entries } from './journal.js';
 import { savedFavorites } from '../services/preferences.js';
 import { favoriteId } from '../domain/favorites.js';
 import { prioritySliders, priorityWheel } from './settings.js';
-import { navigateBrowserBack, ppMissing, render, sectionPage } from './shell.js';
+import { navigateBrowserBack, ppMissing, render, replaceBrowserOverlayOnNextRoute, sectionPage } from './shell.js';
 import { tierLists, v624name, v624transition, v6newDraft } from './tier-lists.js';
 import { protectedReviewContent, spoilerReviewKey, spoilerWasRevealed } from './spoilers.js';
 export const reviewView = { displayed: null, previousPrimaryIndex: null, reviewScroll: 0 };
@@ -419,16 +419,7 @@ export function complete() {
     return ppMissingKeys().length === 0;
 }
 export function beginSharedReview(game) {
-    reviewSession.d = blank();
-    reviewSession.d.name = game.name;
-    reviewSession.d.gameId = game.id;
-    navigation.page = 'review';
-    reviewSession.stage = 'overall';
-    reviewSession.g = 0;
-    reviewSession.settings = false;
-    reviewSession.warning = false;
-    sync('enter');
-    pp639Choose();
+    pp639Choose(game);
 }
 function gameInput() {
     return `<input type="text" id="name" list="gamecatalog" placeholder="Search games or enter a title" autocomplete="off" value="${esc(reviewSession.d.name)}"><datalist id="gamecatalog">${catalog.map((x) => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>`;
@@ -825,32 +816,53 @@ export function expJump(i, j) {
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
 }
-export function pp639Choose() {
-    let q = v61dialog('<h3>How deep do you want to go?</h3><p>Choose how you would like to review this game.</p><button data-kind="quick">Quick Review</button><button data-kind="detail">Detailed Review</button>');
+function pp639Choose(game) {
+    const q = v61dialog('<h3>How deep do you want to go?</h3><p>Choose how you would like to review this game.</p><button type="button" data-kind="quick">Quick Review</button><button type="button" data-kind="detail">Detailed Review</button><button type="button" class="ppStandaloneDismiss" data-close>Never Mind</button>');
     q.classList.add('ppPopup', 'pp6310choose');
-    q.onclick = (e) => {
-        let kind = e.target.closest('[data-kind]')?.dataset.kind;
-        if (!kind)
+    let resolving = false;
+    q.onclick = async (event) => {
+        const button = event.target.closest('button');
+        if (!button || !q.open)
             return;
+        if (button.hasAttribute('data-close')) {
+            q.close();
+            return;
+        }
+        const kind = button.dataset.kind;
+        if (resolving || (kind !== 'quick' && kind !== 'detail'))
+            return;
+        resolving = true;
+        let target;
+        try {
+            target = typeof game === 'function' ? await game() : game;
+        }
+        finally {
+            resolving = false;
+        }
+        if (!target || !q.open)
+            return;
+        replaceBrowserOverlayOnNextRoute(q);
         q.close();
+        reviewSession.d = blank();
+        reviewSession.d.name = target.name;
+        reviewSession.d.gameId = target.id;
         reviewSession.d.reviewLayout = 'guided';
+        navigation.page = 'review';
+        reviewSession.stage = 'overall';
+        reviewSession.g = 0;
+        reviewSession.warning = false;
         if (kind === 'detail') {
             reviewSession.d.deep = true;
             reviewSession.d.expanded = [true, true, true];
             reviewSession.d.collapsed = [false, false, false];
             reviewSession.d.detailDefault = true;
             reviewSession.stage = 'group';
-            reviewSession.g = 0;
             if (expDefault())
                 expEnable();
         }
         reviewSession.settings = readPref('playprint.askWeights', false);
         sync('main');
     };
-    q.addEventListener('cancel', () => {
-        reviewSession.d.reviewLayout = 'guided';
-        sync();
-    });
 }
 function pp639Bonus() {
     let n = bonus(reviewSession.d);

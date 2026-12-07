@@ -604,7 +604,7 @@ function v61assign(id: string, b: HTMLElement) {
   let d = v61dialog(
     `<h3>${gameTitle(id, v6game(id).name)}</h3><p>Assign to tier</p><div class="v61choices">${Object.keys(v6colors)
       .map((t) => `<button data-t="${t}" style="background:${v6colors[t]}">${t}</button>`)
-      .join('')}</div>${assignedTier ? `<button class="v61returnUnassigned" data-return-unassigned>${v623svg('restart')}<span>Return to Unassigned</span></button>` : ''}<button data-close>Cancel</button>`,
+      .join('')}</div>${assignedTier ? `<button class="v61returnUnassigned" data-return-unassigned>${v623svg('restart')}<span>Return to Unassigned</span></button>` : ''}<button class="ppStandaloneDismiss" data-close>Cancel</button>`,
   );
   d.onclick = (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-return-unassigned],[data-close],[data-t]');
@@ -713,7 +713,7 @@ function v61menu(id: string) {
         `<h3>Choose cover</h3>${Object.values(x.tiers)
           .flat()
           .map((g, i) => `<button data-cover="${i}">${esc(v6game(g).name)}</button>`)
-          .join('')}<button data-close>Cancel</button>`,
+          .join('')}<button class="ppStandaloneDismiss" data-close>Cancel</button>`,
       );
       c.onclick = (e) => {
         if ((e.target as HTMLElement).dataset.cover !== undefined) {
@@ -1769,7 +1769,7 @@ export function loadTierListsAndAttachHandlers() {
       }
       if (a === 'import') {
         let dlg = v61dialog(
-          `<h3>Import from GameShelf</h3>${v6collections.map((c, i) => `<div class="row"><strong>${esc(c.name)}</strong><button data-browse="${i}">Select games</button><button data-all="${i}">Import all</button></div>`).join('') || '<p>No GameShelf collections yet.</p>'}<button data-close>Cancel</button>`,
+          `<h3>Import from GameShelf</h3>${v6collections.map((c, i) => `<div class="row"><strong>${esc(c.name)}</strong><button data-browse="${i}">Select games</button><button data-all="${i}">Import all</button></div>`).join('') || '<p>No GameShelf collections yet.</p>'}<button class="ppStandaloneDismiss" data-close>Cancel</button>`,
         );
         dlg.onclick = (e) => {
           let b = (e.target as HTMLElement).closest('button');
@@ -1934,7 +1934,7 @@ export function loadTierListsAndAttachHandlers() {
       }
       if (a === 'colmenu') {
         let q = v61dialog(
-          `<h3>${esc(c!.name)}</h3><button data-rename>Rename</button><button data-delete style="color:#dc2626">Delete Collection</button><button data-cancel>Cancel</button>`,
+          `<h3>${esc(c!.name)}</h3><button data-rename>Rename</button><button data-delete style="color:#dc2626">Delete Collection</button><button class="ppStandaloneDismiss" data-cancel>Cancel</button>`,
         );
         q.classList.add('pp64dialog', 'v624tip');
         q.onclick = (e) => {

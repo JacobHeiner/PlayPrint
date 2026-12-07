@@ -602,7 +602,7 @@ html:not([data-theme='light']) .pp64status strong {
   margin-bottom: 12px;
 }
 .ppCardDialogHead h3 { margin: 0; }
-.ppCardClose {
+.ppCardDialog .ppCardClose {
   width: 34px;
   height: 34px;
   flex: none;
@@ -611,8 +611,18 @@ html:not([data-theme='light']) .pp64status strong {
   border: 1px solid #8885;
   border-radius: 50%;
   background: transparent;
-  font-size: 23px;
-  line-height: 1;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+.ppCardClose svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 .ppCardPreview {
   width: min(100%, 340px);

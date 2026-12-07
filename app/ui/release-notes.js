@@ -1,5 +1,11 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.10', 'Interface Polish', [
+            'See a larger PlayPrint logo and the correct achievement count on your profile sharing card.',
+            'Open Achievements to In Progress, with Completed one tap away.',
+            'Dismiss the review type picker with Never Mind or the back gesture.',
+            'See a brief summary of new reactions, comments, and followers by the notification bell.',
+        ]],
     ['6.12.8', 'Clearer Achievement Descriptions', [
             'See what earns each achievement and how many you need for the next medal.',
         ]],

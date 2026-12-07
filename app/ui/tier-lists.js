@@ -496,7 +496,7 @@ function v61assign(id, b) {
     const assignedTier = Object.keys(v6colors).find(t => tierLists.v6draft?.tiers[t]?.includes(id));
     let d = v61dialog(`<h3>${gameTitle(id, v6game(id).name)}</h3><p>Assign to tier</p><div class="v61choices">${Object.keys(v6colors)
         .map((t) => `<button data-t="${t}" style="background:${v6colors[t]}">${t}</button>`)
-        .join('')}</div>${assignedTier ? `<button class="v61returnUnassigned" data-return-unassigned>${v623svg('restart')}<span>Return to Unassigned</span></button>` : ''}<button data-close>Cancel</button>`);
+        .join('')}</div>${assignedTier ? `<button class="v61returnUnassigned" data-return-unassigned>${v623svg('restart')}<span>Return to Unassigned</span></button>` : ''}<button class="ppStandaloneDismiss" data-close>Cancel</button>`);
     d.onclick = (e) => {
         const target = e.target.closest('[data-return-unassigned],[data-close],[data-t]');
         if (!target)
@@ -601,7 +601,7 @@ function v61menu(id) {
             let c = v61dialog(`<h3>Choose cover</h3>${Object.values(x.tiers)
                 .flat()
                 .map((g, i) => `<button data-cover="${i}">${esc(v6game(g).name)}</button>`)
-                .join('')}<button data-close>Cancel</button>`);
+                .join('')}<button class="ppStandaloneDismiss" data-close>Cancel</button>`);
             c.onclick = (e) => {
                 if (e.target.dataset.cover !== undefined) {
                     x.cover = Object.values(x.tiers).flat()[+e.target.dataset.cover];
@@ -1665,7 +1665,7 @@ export function loadTierListsAndAttachHandlers() {
             v6refresh();
         }
         if (a === 'import') {
-            let dlg = v61dialog(`<h3>Import from GameShelf</h3>${v6collections.map((c, i) => `<div class="row"><strong>${esc(c.name)}</strong><button data-browse="${i}">Select games</button><button data-all="${i}">Import all</button></div>`).join('') || '<p>No GameShelf collections yet.</p>'}<button data-close>Cancel</button>`);
+            let dlg = v61dialog(`<h3>Import from GameShelf</h3>${v6collections.map((c, i) => `<div class="row"><strong>${esc(c.name)}</strong><button data-browse="${i}">Select games</button><button data-all="${i}">Import all</button></div>`).join('') || '<p>No GameShelf collections yet.</p>'}<button class="ppStandaloneDismiss" data-close>Cancel</button>`);
             dlg.onclick = (e) => {
                 let b = e.target.closest('button');
                 if (!b)
@@ -1841,7 +1841,7 @@ export function loadTierListsAndAttachHandlers() {
             return;
         }
         if (a === 'colmenu') {
-            let q = v61dialog(`<h3>${esc(c.name)}</h3><button data-rename>Rename</button><button data-delete style="color:#dc2626">Delete Collection</button><button data-cancel>Cancel</button>`);
+            let q = v61dialog(`<h3>${esc(c.name)}</h3><button data-rename>Rename</button><button data-delete style="color:#dc2626">Delete Collection</button><button class="ppStandaloneDismiss" data-cancel>Cancel</button>`);
             q.classList.add('pp64dialog', 'v624tip');
             q.onclick = (e) => {
                 let b = e.target.closest('button');

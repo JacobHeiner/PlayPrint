@@ -16,8 +16,8 @@ import { pp645id } from './journal.js';
 import { pp64avatar, pp64profile, pp64word } from './profile.js';
 import { expandedReviews, fmt, lib, reviewDetails, registerReviewForSharing, ringReveal, scoreStyle, track, publishedWritten, } from './reviews.js';
 import { navigateBrowserBack, render } from './shell.js';
-import { collectNotifications, isNotificationSwipe, isUnreadNotification, reviewIdForNotification } from '../domain/notifications.js';
-import { dismissNotifications, localNotifications, notificationLegacyCutoff, subscribeNotifications } from '../services/notifications.js';
+import { collectNotifications, isNotificationSwipe, isUnreadNotification, notificationPreviewCounts, notificationPreviewPosition, reviewIdForNotification } from '../domain/notifications.js';
+import { claimNotificationPreview, dismissNotifications, localNotifications, notificationLegacyCutoff, notificationPreviewCutoff, subscribeNotifications } from '../services/notifications.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { pp651Open } from './public-profile.js';
 import { cartridgeLoading } from './cartridge-loading.js';
@@ -66,43 +66,159 @@ function unreadCount() {
 function notificationBellLabel(count) {
     return count ? `Notifications, ${count} unread` : 'Notifications';
 }
+let notificationRefreshFrame = 0;
+function refreshWhenBellIsMounted() {
+    if (!session.uid || notificationRefreshFrame)
+        return;
+    notificationRefreshFrame = window.requestAnimationFrame(() => {
+        notificationRefreshFrame = 0;
+        refreshNotifications();
+    });
+}
 export function notificationBellMarkup() {
     const count = unreadCount();
+    refreshWhenBellIsMounted();
     return `<button type="button" class="pp657bell" data-657bell aria-label="${notificationBellLabel(count)}" aria-haspopup="dialog"><svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 32Q15 27 15 17a9 9 0 0 1 18 0q0 10 5 15Z"/><path d="M20 36q4 7 8 0"/></svg><span class="pp657badge" data-657count aria-hidden="true"${count ? '' : ' hidden'}>${count > 99 ? '99+' : count || ''}</span></button>`;
 }
-export function refreshNotifications(ring = false) {
-    const n = unreadCount();
+const previewDuration = 3000;
+let notificationPreview;
+function hideNotificationPreview() {
+    notificationPreview?.cleanup();
+    notificationPreview = undefined;
+}
+function visibleNotificationBell() {
+    return [...document.querySelectorAll('[data-657bell]')]
+        .find(bell => Boolean(bell.offsetWidth && bell.offsetHeight));
+}
+function createNotificationPreview(uid) {
+    const element = document.createElement('div');
+    element.className = 'pp657arrival';
+    element.setAttribute('role', 'status');
+    element.setAttribute('aria-atomic', 'true');
+    element.style.visibility = 'hidden';
+    document.body.append(element);
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const place = () => {
+        frame = 0;
+        const bell = visibleNotificationBell();
+        const bounds = bell?.getBoundingClientRect();
+        const view = {
+            left: viewport?.offsetLeft ?? 0, top: viewport?.offsetTop ?? 0,
+            width: viewport?.width ?? document.documentElement.clientWidth,
+            height: viewport?.height ?? document.documentElement.clientHeight,
+        };
+        if (!bounds || bounds.bottom <= view.top || bounds.top >= view.top + view.height ||
+            bounds.right <= view.left || bounds.left >= view.left + view.width) {
+            element.style.visibility = 'hidden';
+            return;
+        }
+        element.style.maxWidth = `${Math.max(0, view.width - 16)}px`;
+        const { offsetWidth: width, offsetHeight: height } = element;
+        const { left, top, notch, above } = notificationPreviewPosition(bounds, { width, height }, view);
+        element.style.left = `${left}px`;
+        element.style.top = `${top}px`;
+        element.style.setProperty('--pp657notch', `${notch}px`);
+        element.classList.toggle('pp657arrivalAbove', above);
+        element.style.visibility = 'visible';
+    };
+    const schedule = () => {
+        if (!frame)
+            frame = window.requestAnimationFrame(place);
+    };
+    const observer = new MutationObserver(schedule);
+    const app = document.getElementById('app');
+    if (app)
+        observer.observe(app, { childList: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, true);
+    viewport?.addEventListener('resize', schedule);
+    viewport?.addEventListener('scroll', schedule);
+    const state = {
+        uid, rows: new Map(), element, reposition: schedule,
+        cleanup: () => {
+            window.clearTimeout(state.timer);
+            if (frame)
+                window.cancelAnimationFrame(frame);
+            observer.disconnect();
+            window.removeEventListener('resize', schedule);
+            window.removeEventListener('scroll', schedule, true);
+            viewport?.removeEventListener('resize', schedule);
+            viewport?.removeEventListener('scroll', schedule);
+            element.remove();
+        },
+    };
+    schedule();
+    return state;
+}
+function showNotificationPreview(uid, arrivals) {
+    const bell = visibleNotificationBell();
+    if (!bell)
+        return;
+    if (notificationPreview?.uid !== uid)
+        hideNotificationPreview();
+    const preview = notificationPreview ??= createNotificationPreview(uid);
+    for (const row of arrivals)
+        preview.rows.set(row.id, row);
+    const counts = notificationPreviewCounts([...preview.rows.values()]);
+    const entries = [
+        [counts.reaction, 'reaction', pp64svg('M12 20 4.8 13A4.7 4.7 0 1 1 12 7a4.7 4.7 0 1 1 7.2 6Z')],
+        [counts.comment, 'comment', commentIcon()],
+        [counts.follow, 'new follower', pp64svg('M13 7a3.5 3.5 0 1 1 -7 0 3.5 3.5 0 0 1 7 0ZM3 20v-2a6.5 6.5 0 0 1 13 0v2M19 6v8m-4-4h8')],
+    ];
+    preview.element.innerHTML = entries.filter(([count]) => count > 0).map(([count, label, icon]) => `<span class="pp657arrivalPart"><span class="pp657arrivalIcon" aria-hidden="true">${icon}</span><span aria-hidden="true">${count}</span><span class="pp657arrivalLabel">${count} ${label}${count === 1 ? '' : 's'}</span></span>`).join(' ');
+    // Force a position update if the merged summary grows wider.
+    preview.reposition();
+    window.clearTimeout(preview.timer);
+    preview.timer = window.setTimeout(hideNotificationPreview, previewDuration);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const icon = bell.querySelector('svg');
+        icon?.getAnimations?.().forEach(animation => animation.cancel());
+        icon?.animate?.([
+            { transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-4px) rotate(12deg)' },
+            { transform: 'translateY(0) rotate(-9deg)' }, { transform: 'translateY(-2px) rotate(5deg)' },
+            { transform: 'translateY(0) rotate(0)' },
+        ], { duration: 460, easing: 'ease-out' });
+    }
+}
+export function refreshNotifications() {
+    const uid = session.uid;
+    const seen = notificationSeen();
+    const eligible = pendingNotifications().filter(row => isUnreadNotification(row, seen));
+    const n = eligible.length;
+    const since = uid && !session.guest ? notificationPreviewCutoff(uid, notificationPageOpened) : Number.POSITIVE_INFINITY;
     document.querySelectorAll('[data-657bell]').forEach(bell => {
         const badge = bell.querySelector('[data-657count]');
         bell.setAttribute('aria-label', notificationBellLabel(n));
         badge.textContent = n > 99 ? '99+' : n ? String(n) : '';
         badge.hidden = !n;
-        if (ring && n && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            const icon = bell.querySelector('svg');
-            if (icon?.animate)
-                icon.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(16deg)' }, { transform: 'rotate(-13deg)' },
-                    { transform: 'rotate(8deg)' }, { transform: 'rotate(0)' }], { duration: 470 });
-        }
     });
+    const isPanelOpen = Boolean(notificationPanel?.dialog.open && notificationPanel.uid === uid);
+    if (notificationPreview && (notificationPreview.uid !== uid || !n || isPanelOpen))
+        hideNotificationPreview();
     if (notificationPanel?.dialog.open) {
-        if (notificationPanel.uid === session.uid)
+        if (notificationPanel.uid === uid)
             notificationPanel.draw();
         else
             notificationPanel.dialog.close();
     }
+    // A hidden tab or a screen without a bell must not consume arrivals before they can be presented.
+    if (!uid || session.guest || document.hidden || !n || (!isPanelOpen && !visibleNotificationBell()))
+        return;
+    const candidates = eligible.filter(row => row.time >= since);
+    const claimed = claimNotificationPreview(uid, candidates);
+    const novel = candidates.filter(row => claimed.has(row.id));
+    // An open panel already presents the incoming rows; don't show them again on close.
+    if (!isPanelOpen && novel.length)
+        showNotificationPreview(uid, novel);
 }
 export function replaceFollowNotifications(uid, rows) {
     if (!uid || session.uid !== uid)
         return;
-    const previous = followSnapshot?.uid === uid ? new Set(followSnapshot.rows.map(row => row.id)) : null;
-    const seen = notificationSeen();
     const before = notificationLegacyCutoff(uid, notificationPageOpened);
     rows = rows.filter(row => row.from && row.from !== uid).map(row => row.time < before ? row : { ...row, legacySeenId: undefined });
-    const dismissed = new Set(localNotifications(uid).dismissed);
-    const ring = previous !== null && rows.some(row => !previous.has(row.id) && row.time >= notificationPageOpened &&
-        !dismissed.has(row.id) && isUnreadNotification(row, seen));
     followSnapshot = { uid, rows };
-    refreshNotifications(ring);
+    refreshNotifications();
 }
 let pp665Return = 'home';
 export function pp667Breakdown(x) {
@@ -425,11 +541,16 @@ function openNotificationReview(post) {
     ringReveal();
 }
 export function attachFeedNotifications() {
-    subscribeNotifications((uid, added) => {
-        if (uid !== session.uid)
-            return;
-        // Existing evidence fetched during the initial load is not a new arrival.
-        refreshNotifications(added.some(row => row.time >= notificationPageOpened));
+    subscribeNotifications(uid => {
+        if (uid === session.uid)
+            refreshNotifications();
+    });
+    window.addEventListener('focus', refreshNotifications);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden)
+            hideNotificationPreview();
+        else
+            refreshNotifications();
     });
     document.addEventListener('click', e => {
         const trigger = e.target.closest('[data-657bell]');
@@ -444,6 +565,7 @@ export function attachFeedNotifications() {
         }
         if (notificationPanel?.dialog.open)
             return;
+        hideNotificationPreview();
         const d = v61dialog('<div class="pp657head"><h3 id="pp657title">Notifications</h3><button type="button" class="plain" data-657clear>Clear all</button></div>' +
             '<div data-657list></div><p class="muted" role="status" data-657status></p><button type="button" class="plain" data-close>Back</button>');
         d.classList.add('pp657notice');
@@ -546,7 +668,7 @@ export function attachFeedNotifications() {
             animation.finished.then(() => settleExit(animation, true), () => settleExit(animation, false));
         };
         notificationPanel = { uid, dialog: d, draw };
-        draw();
+        refreshNotifications();
         d.addEventListener('close', () => {
             if (exit)
                 settleExit(exit.animation, false);

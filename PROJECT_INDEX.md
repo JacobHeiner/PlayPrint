@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.8 Clearer Achievement Descriptions
+## Current release: V6.12.10 V7 Interface Polish
+
+- V7 Phase 1 refines the existing profile share card, achievement filters, review-type picker, standalone popup cancel actions, and notification arrivals. This release does not activate the official V7 launch.
+- Recovery baseline: V6.12.8, commit `70c533129042c1547f489c4a23356b7e23446a59`, verified against the original V6.12.8 app tree after the rejected V6.12.9 was reverted. The V6.12.9 redesign is not reused.
+
+## Previous release: V6.12.8 Clearer Achievement Descriptions
 
 - Player-facing achievement descriptions are concise and consistently worded across the collection, medal detail, and celebrations. Unlock criteria, thresholds, XP, artwork, and the visibility of hidden or unverified medals are unchanged.
 
