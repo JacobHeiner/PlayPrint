@@ -38,13 +38,13 @@ function artwork(favorite) {
         ? `<span class="pp654cover"><span>${esc(name)}</span><img data-favorite-custom src="${esc(cover)}" alt="" referrerpolicy="no-referrer" draggable="false"></span>`
         : pp654Cover(favoriteId(favorite), name);
 }
-function slotMarkup(favorite, index, editing, owner) {
+function slotMarkup(favorite, index, editing, owner, rail = false) {
     if (!favorite)
         return `<div class="favorites-slot" data-favorite-position="${index}">
     <button class="favorites-cover favorites-empty" data-favorite-pick="${index}" aria-label="Add favorite to slot ${index + 1}">+</button></div>`;
     const id = esc(favoriteId(favorite));
     const name = esc(nameOf(favorite));
-    return `<div class="favorites-slot" data-favorite-position="${index}">
+    return `<div class="favorites-slot${rail ? ' ppProfileShelfItem' : ''}" data-favorite-position="${index}">
     <button class="favorites-cover" data-favorite-id="${id}"
       ${editing ? `data-favorite-hold="drag" data-favorite-cover="${index}" aria-label="Cover options for ${name}" title="Hold to reorder, or use the arrow keys"`
         : `data-656game="${id}" data-name="${name}" aria-label="Open ${name}" data-favorite-hold="${owner ? 'edit' : 'view'}"`}>
@@ -56,6 +56,10 @@ function gridMarkup(slots, editing, owner) {
     return [slots.slice(0, 4), slots.slice(4)].map((row, i) => row.length
         ? `<div class="favorites-row">${row.map((favorite, j) => slotMarkup(favorite, i * 4 + j, editing, owner)).join('')}</div>`
         : '').join('');
+}
+function browseMarkup(favorites, owner) {
+    return `<div class="ppProfileShelfRail" role="group" aria-label="Browse favorite games"${favorites.length > 4 ? ' tabindex="0"' : ''}>
+    ${favorites.map((favorite, index) => slotMarkup(favorite, index, false, owner, true)).join('')}</div>`;
 }
 function pickerResults(games) {
     const available = games.filter(game => draft && !hasGame(draft, game));
@@ -89,8 +93,9 @@ function showcase(ids, owner) {
     const editing = owner && draft !== null;
     return `<header class="favorites-heading"><h3>All-Time Favorites</h3>
     ${owner && !editing && ids.length ? '<button class="favorites-pill" data-favorite-edit>Edit</button>' : ''}</header>
-    <div class="favorites-grid"><div class="favorites-slots">${editing || ids.length ? gridMarkup(editing ? draft : ids, editing, owner)
-        : '<button class="favorites-empty favorites-start" data-favorite-edit aria-label="Add favorites">+</button>'}</div></div>
+    <div class="favorites-grid">${editing ? `<div class="favorites-slots">${gridMarkup(draft, true, owner)}</div>`
+        : ids.length ? browseMarkup(ids, owner)
+            : '<button class="favorites-empty favorites-start" data-favorite-edit aria-label="Add favorites">+</button>'}</div>
     ${editing ? `<div class="favorites-controls">${panelMarkup()}
       <button class="favorites-pill favorites-confirm" data-favorite-confirm>Confirm</button>
       <small class="favorites-error" role="status"></small></div>` : ''}`;
@@ -257,6 +262,33 @@ function removeFavorite(section, slot) {
 export function attachFavoritesEditor() {
     let hold;
     let consumeClick = false;
+    let shelfPress;
+    let shelfSwipe;
+    // Keep native two-axis scrolling and guard the game button against a swipe's trailing click.
+    // This applies to either read-only browsing shelf, not the existing favorites editor grid.
+    const trackShelfGesture = (event) => {
+        const press = shelfPress;
+        if (!press || press.pointer !== event.pointerId)
+            return;
+        const dx = Math.abs(event.clientX - press.x);
+        const dy = Math.abs(event.clientY - press.y);
+        if ((dx > 9 && dx > dy) || press.rail.scrollLeft !== press.scroll || event.type === 'pointercancel')
+            shelfSwipe = press.rail;
+        if (event.type !== 'pointermove')
+            shelfPress = undefined;
+    };
+    document.addEventListener('pointerdown', event => {
+        consumeClick = false;
+        if (!event.isPrimary || event.button !== 0)
+            return;
+        shelfSwipe = undefined;
+        const rail = event.target.closest('.ppProfileShelfRail');
+        shelfPress = rail ? {
+            rail, pointer: event.pointerId, x: event.clientX, y: event.clientY, scroll: rail.scrollLeft,
+        } : undefined;
+    }, true);
+    for (const type of ['pointermove', 'pointerup', 'pointercancel'])
+        document.addEventListener(type, trackShelfGesture, { capture: true, passive: true });
     function drawDrag(active, target) {
         const drag = active.drag;
         const { preview } = drag;
@@ -357,7 +389,6 @@ export function attachFavoritesEditor() {
             }, 390) };
         hold = active;
     });
-    document.addEventListener('pointerdown', () => { consumeClick = false; }, true);
     function moveDrag(active, x, y) {
         const drag = active.drag;
         drag.ghost.style.transform = `translate3d(${x - drag.offsetX}px,${y - drag.offsetY}px,0)`;
@@ -398,8 +429,10 @@ export function attachFavoritesEditor() {
                 event.preventDefault();
         });
     document.addEventListener('click', event => {
-        if (consumeClick && event.detail !== 0) {
+        const clickedRail = event.target.closest('.ppProfileShelfRail');
+        if (event.detail !== 0 && (consumeClick || (shelfSwipe && clickedRail === shelfSwipe))) {
             consumeClick = false;
+            shelfSwipe = undefined;
             event.preventDefault();
             event.stopImmediatePropagation();
             return;

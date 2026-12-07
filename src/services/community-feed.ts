@@ -1,7 +1,8 @@
 import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal, readActivityAudience, readProtectedActivity } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
-import { applyActivityChange, deletedKey, eventsKey, receiptKey, reviewsKey } from './activity-sync.js';
+import { applyActivityChange, removePublishedStatus, deletedKey, deletedStatusKey, eventsKey,
+  receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { additionalFriendReviews, filterUnseenAdditionalReviews, friendsOrder, globalRecentReviews, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
@@ -576,8 +577,9 @@ async function pp652Publish() {
       iconColor: profile.iconColor || '#ffffff',
       ringColor: profile.ringColor || profile.color || '#8265bd',
     };
-    const sources = new Map([reviewsKey, eventsKey, deletedKey].map(key => [key, session.storage?.read(key) ?? null]));
+    const sources = new Map([reviewsKey, eventsKey, deletedKey, deletedStatusKey].map(key => [key, session.storage?.read(key) ?? null]));
     const deleted = new Set(readPref<string[]>(deletedKey, []));
+    const removedStatuses = new Set(readPref<string[]>(deletedStatusKey, []));
     const rows = [
       ...readPref<SavedReview[]>(reviewsKey, []).filter(x =>
         x?.id && typeof x.name === 'string' && Array.isArray(x.weights) && Array.isArray(x.details) &&
@@ -587,13 +589,17 @@ async function pp652Publish() {
         ...(x.containsSpoilers === true ? { containsSpoilers: true } : {}),
         action: 'posted a review', gameId: gameKey(x), breakdown: pp667Breakdown(x),
       })),
-      ...pp64events().map(x => ({
+      ...pp64events().filter(x => !removedStatuses.has(pp645id(x))).map(x => ({
         id: pp645id(x), source: eventsKey, type: 'status',
         name: x.name, time: x.time, score: 0, note: x.note,
         action: pp64word(x), gameId: x.gameId,
       })),
       ...[...deleted].map(id => ({
         id: 'review:' + id, source: deletedKey, type: 'delete',
+        name: '', time: 0, score: 0, note: '', action: '', gameId: '',
+      })),
+      ...[...removedStatuses].map(id => ({
+        id, source: deletedStatusKey, type: 'delete',
         name: '', time: 0, score: 0, note: '', action: '', gameId: '',
       })),
     ];
@@ -611,6 +617,7 @@ async function pp652Publish() {
       return { id, source, payload: JSON.parse(serialized), signature };
     }));
     const confirmed = new Map<string, { source: string; signature: string }>();
+    const removedNow: string[] = [];
     for (const { id, source, payload, signature } of jobs) {
       if (auth.currentUser?.uid !== uid) break;
       if (receipts.get(id) === signature) continue;
@@ -625,21 +632,28 @@ async function pp652Publish() {
       }
       const postId = encodeURIComponent(uid + ':' + id);
       const ref = fs.doc(publicFeed, postId);
-      const section = source === eventsKey ? 'activity' : 'reviews';
+      const deletingStatus = source === deletedStatusKey;
+      const section = deletingStatus || source === eventsKey ? 'activity' : 'reviews';
       const settings = activitySectionRef(fs, db, uid, section);
       try {
-        const saved = await fs.runTransaction(db, transaction => applyActivityChange(transaction, {
+        const saved = await fs.runTransaction(db, transaction => deletingStatus ? removePublishedStatus(transaction, {
+          authorId: uid, id, intent: preference(deletedStatusKey), events: preference(eventsKey), publicCopy: ref,
+          ...(visibilityEnabled ? { protected: { settings, copy: fs.doc(settings, 'posts', postId) } } : {}),
+          timestamp: () => fs.serverTimestamp(), identify: entry => savedActivityStatusId(entry, gameKey),
+        }) : applyActivityChange(transaction, {
           post: ref, source: preference(source), expectedSource: sources.get(source) ?? null,
           ...(visibilityEnabled ? { visibility: {
             settings, archive: fs.doc(settings, 'posts', postId),
             marker: fs.doc(db, 'apps', 'playprint', 'activityVisibility', postId),
           } } : {}),
           ...(source === reviewsKey ? { tombstones: preference(deletedKey), reviewId: id.slice('review:'.length) } : {}),
+          ...(source === eventsKey ? { statusGuard: { tombstones: preference(deletedStatusKey), id } } : {}),
           ...(source === deletedKey ? {} : { payload: { ...base, ...payload } }),
         }));
         if (!saved) continue; // Private sync will schedule publishing when the source is confirmed.
         confirmed.set(id, { source, signature });
         if (source === deletedKey) removeCachedPost(postId);
+        if (deletingStatus) removedNow.push(id);
       } catch (error) {
         const code = errorCode(error) || 'unknown';
         if (code === 'permission-denied') blocked.set(id, signature);
@@ -648,7 +662,8 @@ async function pp652Publish() {
       }
     }
     if (auth.currentUser?.uid === uid && confirmed.size) {
-      invalidateGameReviews();
+      if (removedNow.length) refreshOwnStatusDeletions(uid, removedNow, false);
+      else invalidateGameReviews();
       for (const [activityId, item] of confirmed) {
         if (item.source !== reviewsKey) continue;
         const review = reviewLibrary.library.find(row => row.id === activityId.slice('review:'.length));
@@ -739,6 +754,21 @@ function removeCachedPost(id: string) {
   recentActivity = recentActivity.filter(row => row.postId !== id);
   for (const cache of caches.values()) cache.rows.delete(id);
   pp652FeedRender();
+}
+
+export function refreshOwnStatusDeletions(uid: string, ids: string[], refreshView = true) {
+  if (uid !== scope || !ids.length) return;
+  const deletedPosts = new Set(ids.map(id => encodeURIComponent(uid + ':' + id)));
+  feedRows = feedRows.filter(row => !deletedPosts.has(row.postId || ''));
+  recentActivity = recentActivity.filter(row => !deletedPosts.has(row.postId || ''));
+  for (const id of deletedPosts) {
+    arrivals.delete(id);
+    for (const cache of caches.values()) cache.rows.delete(id);
+  }
+  invalidateGameReviews();
+  if (!refreshView) return;
+  if (navigation.page === 'gameprofile') void pp654Community();
+  if (navigation.page === 'profile' || navigation.page === 'section') render();
 }
 
 let discoveryRefresh = 0;

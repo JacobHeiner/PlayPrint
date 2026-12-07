@@ -1,7 +1,40 @@
 export const reviewsKey = 'playprint.reviews.v1';
 export const eventsKey = 'playprint.activity.v1';
 export const deletedKey = 'playprint.deletedReviewIds';
+export const deletedStatusKey = 'playprint.deletedStatusIds';
 export const receiptKey = 'playprint.activityReceipts.v1';
+const deletionAwareStatusPrefix = 'status:v7-delete-aware:';
+export const activityStatusId = (entry) => entry.id || 'status:' + entry.gameId + ':' + entry.time;
+export const savedActivityStatusId = (entry, gameIdFor) => activityStatusId({ ...entry, gameId: entry.gameId || (!entry.id && typeof entry.name === 'string' ? gameIdFor(entry) : '') });
+export function omitDeletedActivityStatuses(raw, ids, identify) {
+    if (!ids.size || raw === null)
+        return raw;
+    const rows = JSON.parse(raw);
+    if (!Array.isArray(rows))
+        throw new Error('Invalid saved play activity');
+    const remaining = rows.filter((row) => !row || typeof row !== 'object' || !ids.has(identify(row)));
+    return remaining.length === rows.length ? raw : JSON.stringify(remaining);
+}
+export function createDeletionAwareStatusId() {
+    return deletionAwareStatusPrefix +
+        (globalThis.crypto?.randomUUID?.() || Date.now() + ':' + Math.random().toString(36).slice(2));
+}
+// An app-level cutover in the document ID, not a timestamp or authorization check.
+// Existing published status IDs are unchanged, including any undetectable old orphans.
+export function isDeletionAwareStatusPost(post) {
+    if (post.type !== 'status' || !post.postId || !post.authorId)
+        return false;
+    const start = encodeURIComponent(post.authorId + ':' + deletionAwareStatusPrefix);
+    return post.postId.startsWith(start) && post.postId.length > start.length;
+}
+function containsId(raw, id) {
+    if (typeof raw !== 'string')
+        return false;
+    const values = JSON.parse(raw);
+    if (!Array.isArray(values))
+        throw new Error('Invalid activity deletions');
+    return values.includes(id);
+}
 export function invalidateActivityReceipts(receipts, key, before, after) {
     if ((key !== reviewsKey && key !== eventsKey) || before === after)
         return false;
@@ -61,6 +94,11 @@ export async function applyActivityChange(transaction, change) {
         if (ids.includes(change.reviewId))
             return false;
     }
+    if (change.statusGuard) {
+        const { tombstones, id } = change.statusGuard;
+        if (containsId((await transaction.get(tombstones)).data()?.value, id))
+            return false;
+    }
     const visibility = change.visibility;
     const settings = visibility ? (await transaction.get(visibility.settings)).data() : undefined;
     if (settings?.content?.moving)
@@ -80,6 +118,32 @@ export async function applyActivityChange(transaction, change) {
             });
         }
         transaction.set(target, change.payload);
+    }
+    return true;
+}
+export async function removePublishedStatus(transaction, request) {
+    const intent = await transaction.get(request.intent);
+    if (!containsId(intent.data()?.value, request.id))
+        return false;
+    if (request.protected) {
+        const settings = await transaction.get(request.protected.settings);
+        if (settings.data()?.content?.moving)
+            return false;
+    }
+    const events = await transaction.get(request.events);
+    const value = events.data()?.value ?? null;
+    const remaining = omitDeletedActivityStatuses(value, new Set([request.id]), request.identify);
+    const refs = request.protected ? [request.publicCopy, request.protected.copy] : [request.publicCopy];
+    const copies = await Promise.all(refs.map(ref => transaction.get(ref)));
+    // Delete the exact source entry alongside its copies so stale clients cannot publish it again.
+    if (remaining !== value)
+        transaction.set(request.events, {
+            ...events.data(), value: remaining, updatedAt: request.timestamp(),
+        });
+    for (const [i, ref] of refs.entries()) {
+        const copy = copies[i].data();
+        if (copy?.type === 'status' && copy.authorId === request.authorId)
+            transaction.delete(ref);
     }
     return true;
 }

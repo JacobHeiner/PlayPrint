@@ -4,6 +4,7 @@ import { profileCardStats } from '../domain/profile-card-stats.js';
 import { profileLink, profileQrSvg } from '../domain/profile-qr.js';
 import { score } from '../domain/scoring.js';
 import { readActivityAudience } from '../services/activity-visibility.js';
+import { activityStatusId, deletedStatusKey } from '../services/activity-sync.js';
 import { fs, db } from '../services/profiles.js';
 import { sectionAudience } from '../services/profile-sections.js';
 import { gameKey } from '../services/catalog.js';
@@ -24,6 +25,8 @@ import { pp645icon, pp645imageMenu } from './avatar-editor.js';
 import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
+import { currentlyPlayingShelf } from './currently-playing.js';
+import { currentlyPlayingGames } from '../domain/currently-playing.js';
 import { appearance, preferencesPanel, themeAccent } from './settings.js';
 import { achievementCelebrationTesterMarkup } from './achievement-celebration.js';
 import { profileCounters, render, sectionPage } from './shell.js';
@@ -419,12 +422,14 @@ function pp64qrIcon() {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2m2 2v3h-3m-4 0h-2v-2m-3-5h2m3 4v3"/><path d="M5.5 5.5h2v2h-2zM16.5 5.5h2v2h-2zM5.5 16.5h2v2h-2z"/></svg>';
 }
 export function pp64events() {
+    const deleted = new Set(readPref(deletedStatusKey, []));
     return readPref('playprint.activity.v1', [])
         .map((x) => ({
         ...x,
         gameId: x.gameId || gameKey(x),
         status: { 'Currently Playing': 'Playing', 'Recently Completed': 'Completed' }[x.status] || x.status,
     }))
+        .filter(event => !deleted.has(activityStatusId(event)))
         .sort((a, b) => b.time - a.time);
 }
 export function pp64current() {
@@ -464,8 +469,8 @@ export function sharedProfileHeader(name, bio, avatar, controls = '') {
     return `<div class="row ppSharedProfileHeader" style="justify-content:flex-start;gap:14px">${avatar}<div><h2 style="font-size:22px">${esc(name)}</h2><div class="pp643bio">${esc(bio)}</div></div>${controls}</div>`;
 }
 export function sharedProfileNavigation(owner) {
-    const items = ['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', ...(isAchievementExperienceEnabled() ? ['Achievements'] : [])];
-    return `<div class="profilegrid">${items.map((item) => `<button ${owner ? `data-section="${item}"` : `data-689section="${item}"`}>${ico(item === 'Game Shelf' ? 'Collections' : item)}${item}</button>`).join('')}</div>`;
+    const items = ['Reviews', 'Play Activity', 'Rankings', 'Backlog', 'Game Shelf', 'Statistics', 'Playprint', ...(isAchievementExperienceEnabled() ? ['Achievements'] : [])];
+    return `<div class="profilegrid ppProfileSectionGrid">${items.map((item) => `<button ${owner ? `data-section="${item}"` : `data-689section="${item}"`}>${ico(item === 'Game Shelf' ? 'Collections' : item)}${item === 'Playprint' ? 'PlayPrint' : item}</button>`).join('')}</div>`;
 }
 let pp688Animations;
 let pp688Resize;
@@ -611,8 +616,7 @@ export function profilePage() {
         return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
     const progression = getCachedAchievementState();
     const xp = session.uid ? progression?.lifetimeXP : undefined;
-    const profileSections = ['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', ...(isAchievementExperienceEnabled() ? ['Achievements'] : [])];
-    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${profileSections.map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div>${favoriteView()}</div>`;
+    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(currentlyPlayingGames(pp64events()))}</div>`;
 }
 export function observeProfileStatus() {
     pp688Animations = new Map();
@@ -629,6 +633,13 @@ export function observeProfileStatus() {
 export function attachProfileHandlers() {
     document.addEventListener('click', pp64click, true);
     attachAchievementActions(render);
+    document.addEventListener('click', event => {
+        const tile = event.target.closest('[data-currently-playing-open]');
+        if (!tile || navigation.page !== 'profile')
+            return;
+        // The shared shelf drag guard runs in capture; only taps and keyboard activations reach this route.
+        tile.closest('.profileview')?.querySelector('.profilegrid [data-section="Play Activity"]')?.click();
+    });
     document.addEventListener('click', event => {
         if (!event.target.closest('[data-privacy-info]'))
             return;

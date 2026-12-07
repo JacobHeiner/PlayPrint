@@ -1,11 +1,11 @@
 import { backlogKey, collectionSections, visibilitySections, profileSections, syncProfileSection } from './profile-sections.js';
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
-import { pp660Restore } from './catalog.js';
+import { gameKey, pp660Restore } from './catalog.js';
 import { errorCode } from './firebase-types.js';
 import { favoritesKey } from './preferences.js';
 import { auth } from './auth.js';
-import { deletedKey, eventsKey, invalidateActivityReceipts, receiptKey, reviewsKey } from './activity-sync.js';
-import { pp652Schedule } from './community-feed.js';
+import { deletedKey, deletedStatusKey, eventsKey, invalidateActivityReceipts, omitDeletedActivityStatuses, receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
+import { pp652Schedule, refreshOwnStatusDeletions } from './community-feed.js';
 import { achievementPreferenceKeys, achievementSignalsForPreferenceChange, achievementTimedEligibilitySignals } from '../domain/achievement-activity.js';
 import { initializeAchievementStore, recordAchievementActivity, recordLegacyAchievementAward, runAchievementMigration } from './achievement-store.js';
 import { isAchievementMigrationDataRestored } from '../domain/achievement-migration.js';
@@ -21,8 +21,10 @@ let pp680Uid;
 let pp680RestoredUid = '';
 let pp680OnlineListenerAdded = false;
 let pp680CatalogUnsubscribe = null;
+let pp680StatusDeletionsUnsubscribe = null;
 const pp680RestorationBase = new Map();
-const activityKeys = new Set([deletedKey, reviewsKey, eventsKey]);
+const activityKeys = new Set([deletedKey, deletedStatusKey, reviewsKey, eventsKey]);
+const joinedIdPreferences = new Set(['playprint.seenTips', deletedKey, deletedStatusKey]);
 const sharingDenied = new Set();
 const denied = new Map();
 const failed = new Set();
@@ -171,7 +173,7 @@ export async function pp680Prepare(u) {
                         pp680Pending.set(k, merged);
                     continue;
                 }
-                if (k === 'playprint.seenTips' || k === deletedKey || k === IGDB_CATALOG_KEY) {
+                if (joinedIdPreferences.has(k) || k === IGDB_CATALOG_KEY) {
                     const merged = k === IGDB_CATALOG_KEY ? mergeCatalogPreferences(v, local) : pp681Merge(v, local);
                     localStorage.setItem(pp680Local(k), merged);
                     localStorage.setItem(pp680Local(k) + '.syncBase', v);
@@ -252,6 +254,24 @@ export async function pp680Prepare(u) {
             retryOrResume(); });
     }
     pp680CatalogUnsubscribe?.();
+    pp680StatusDeletionsUnsubscribe?.();
+    pp680StatusDeletionsUnsubscribe = pp680FS.onSnapshot(pp680Ref(deletedStatusKey), snap => {
+        if (pp680Uid !== u.uid || auth.currentUser?.uid !== u.uid)
+            return;
+        const remote = snap.data()?.value;
+        if (typeof remote !== 'string')
+            return;
+        const key = pp680Local(deletedStatusKey);
+        const local = localStorage.getItem(key);
+        const merged = pp681Merge(local, remote);
+        if (local === merged)
+            return;
+        localStorage.setItem(key, merged);
+        const known = new Set(JSON.parse(pp681Merge(null, local)));
+        const added = JSON.parse(merged).filter(id => !known.has(id));
+        refreshOwnStatusDeletions(u.uid, added);
+        pp652Schedule();
+    }, error => console.warn('Status deletion sync', errorCode(error)));
     pp680CatalogUnsubscribe = pp680FS.onSnapshot(pp680Ref(IGDB_CATALOG_KEY), snap => {
         const value = snap.data()?.value;
         if (typeof value !== 'string')
@@ -355,7 +375,7 @@ async function pp680Flush(k) {
             const ref = pp680Ref(k), d = await t.get(ref), current = d.exists() ? d.data().value : null;
             if (k === IGDB_CATALOG_KEY)
                 v = mergeCatalogPreferences(current, requested);
-            else if (k === 'playprint.seenTips' || k === deletedKey)
+            else if (joinedIdPreferences.has(k))
                 v = pp681Merge(current, requested);
             else if (k === 'playprint.backlogHistory.v1')
                 v = pp680MergeBacklogHistory(current, requested);
@@ -363,6 +383,17 @@ async function pp680Flush(k) {
                 v = pp680MergeStatusHistory(current, requested);
             else if (k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts')
                 v = pp680MergeTierLists(base || null, requested, current);
+            else if (k === eventsKey) {
+                const tombstones = await t.get(pp680Ref(deletedStatusKey));
+                const ids = new Set(JSON.parse(pp681Merge(null, tombstones.data()?.value ?? null)));
+                const withoutDeleted = (value) => omitDeletedActivityStatuses(value, ids, entry => savedActivityStatusId(entry, gameKey));
+                v = withoutDeleted(requested);
+                // The deletion worker may have already removed a tombstoned row on another
+                // device. Treat that as equivalent, but still detect unrelated cloud edits.
+                const live = withoutDeleted(current);
+                if (live !== withoutDeleted(base ?? null) && live !== v)
+                    throw Error('Cloud conflict');
+            }
             else if (current !== base && current !== v)
                 throw Error('Cloud conflict');
             if (k === IGDB_CATALOG_KEY && new TextEncoder().encode(v).length > 850000)
@@ -374,7 +405,8 @@ async function pp680Flush(k) {
         localStorage.setItem(pp680Local(k) + '.syncBase', v);
         if (pp680Pending.get(k) === requested) {
             pp680Pending.delete(k);
-            if (k === 'playprint.seenTips' || k === deletedKey || k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts' || k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1')
+            if (joinedIdPreferences.has(k) || (k === eventsKey && v !== requested) ||
+                k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts' || k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1')
                 localStorage.setItem(pp680Local(k), v);
         }
     }
@@ -513,6 +545,7 @@ export function initializePreferenceSync() {
         'playprint.collections.v6',
         'playprint.customGames',
         deletedKey,
+        deletedStatusKey,
         'playprint.draft.v1',
         favoritesKey,
         'playprint.journal.v1',

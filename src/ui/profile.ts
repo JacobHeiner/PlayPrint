@@ -6,6 +6,7 @@ import { profileCardStats } from '../domain/profile-card-stats.js';
 import { profileLink, profileQrSvg } from '../domain/profile-qr.js';
 import { score } from '../domain/scoring.js';
 import { readActivityAudience } from '../services/activity-visibility.js';
+import { activityStatusId, deletedStatusKey } from '../services/activity-sync.js';
 import { fs, db } from '../services/profiles.js';
 import { sectionAudience } from '../services/profile-sections.js';
 import { gameKey } from '../services/catalog.js';
@@ -26,6 +27,8 @@ import { pp645icon, pp645imageMenu } from './avatar-editor.js';
 import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
+import { currentlyPlayingShelf } from './currently-playing.js';
+import { currentlyPlayingGames } from '../domain/currently-playing.js';
 import { appearance, preferencesPanel, themeAccent } from './settings.js';
 import { achievementCelebrationTesterMarkup } from './achievement-celebration.js';
 import { profileCounters, render, sectionPage } from './shell.js';
@@ -422,12 +425,14 @@ function pp64qrIcon() {
 }
 
 export function pp64events() {
+  const deleted = new Set(readPref<string[]>(deletedStatusKey, []));
   return readPref<ActivityEvent[]>('playprint.activity.v1', [])
     .map((x) => ({
       ...x,
       gameId: x.gameId || gameKey(x),
       status: { 'Currently Playing': 'Playing', 'Recently Completed': 'Completed' }[x.status] || x.status,
     }))
+    .filter(event => !deleted.has(activityStatusId(event)))
     .sort((a, b) => b.time - a.time);
 }
 
@@ -480,8 +485,8 @@ export function sharedProfileHeader(name: string, bio: string, avatar: string, c
 }
 
 export function sharedProfileNavigation(owner: boolean) {
-  const items = ['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', ...(isAchievementExperienceEnabled() ? ['Achievements'] : [])];
-  return `<div class="profilegrid">${items.map((item) => `<button ${owner ? `data-section="${item}"` : `data-689section="${item}"`}>${ico(item === 'Game Shelf' ? 'Collections' : item)}${item}</button>`).join('')}</div>`;
+  const items = ['Reviews', 'Play Activity', 'Rankings', 'Backlog', 'Game Shelf', 'Statistics', 'Playprint', ...(isAchievementExperienceEnabled() ? ['Achievements'] : [])];
+  return `<div class="profilegrid ppProfileSectionGrid">${items.map((item) => `<button ${owner ? `data-section="${item}"` : `data-689section="${item}"`}>${ico(item === 'Game Shelf' ? 'Collections' : item)}${item === 'Playprint' ? 'PlayPrint' : item}</button>`).join('')}</div>`;
 }
 
 let pp688Animations: Map<HTMLElement, Animation>;
@@ -637,8 +642,7 @@ export function profilePage() {
     return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
   const progression = getCachedAchievementState();
   const xp = session.uid ? progression?.lifetimeXP : undefined;
-  const profileSections = ['Reviews', 'Rankings', 'Statistics', 'Playprint', 'Backlog', 'Play Activity', 'Game Shelf', ...(isAchievementExperienceEnabled() ? ['Achievements'] : [])];
-  return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}<div class="profilegrid">${profileSections.map((n) => `<button data-section="${n}">${ico(n === 'Game Shelf' ? 'Collections' : n)}${n}</button>`).join('')}</div>${favoriteView()}</div>`;
+  return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(currentlyPlayingGames(pp64events()))}</div>`;
 }
 
 export function observeProfileStatus() {
@@ -655,6 +659,12 @@ export function observeProfileStatus() {
 export function attachProfileHandlers() {
   document.addEventListener('click', pp64click, true);
   attachAchievementActions(render);
+  document.addEventListener('click', event => {
+    const tile = (event.target as Element).closest<HTMLButtonElement>('[data-currently-playing-open]');
+    if (!tile || navigation.page !== 'profile') return;
+    // The shared shelf drag guard runs in capture; only taps and keyboard activations reach this route.
+    tile.closest('.profileview')?.querySelector<HTMLButtonElement>('.profilegrid [data-section="Play Activity"]')?.click();
+  });
   document.addEventListener('click', event => {
     if (!(event.target as Element).closest('[data-privacy-info]')) return;
     void openPrivacy();

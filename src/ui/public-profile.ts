@@ -15,6 +15,10 @@ import { pp656Card } from './feed.js';
 import { ico, pp64icons, pp64svg } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
+import { currentlyPlayingShelf } from './currently-playing.js';
+import { currentlyPlayingGames } from '../domain/currently-playing.js';
+import { isDeletionAwareStatusPost } from '../services/activity-sync.js';
+import { loadProfileStatusPage, type ProfileStatusPage } from '../services/currently-playing-cursor.js';
 import { navigateBrowserBack, render } from './shell.js';
 import { v6cover, v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
@@ -31,6 +35,9 @@ let pp689State: {
   postErrors?: Set<'review' | 'status'>;
   postRequests?: Partial<Record<'review' | 'status', Promise<ActivityPost[]>>>;
   statusPreview?: ActivityPost[];
+  statusPage?: ProfileStatusPage;
+  statusViewer?: string | null;
+  statusPreviewRestricted?: boolean;
   statusPreviewLoading?: boolean;
   statusPreviewError?: boolean;
   statusPreviewRequest?: Promise<ActivityPost[]>;
@@ -146,25 +153,64 @@ function pp689LoadShared(state: NonNullable<typeof pp689State>, name: ProfileSec
   return request;
 }
 
-function pp689LoadStatusPreview(state: NonNullable<typeof pp689State>): Promise<ActivityPost[]> {
-  if (state.statusPreview) return Promise.resolve(state.statusPreview);
+function pp689ClearStatusPreview(state: NonNullable<typeof pp689State>) {
+  delete state.statusPreview;
+  delete state.statusPage;
+  delete state.statusViewer;
+  delete state.statusPreviewRequest;
+  state.statusPreviewRestricted = false;
+  state.statusPreviewError = false;
+  state.statusPreviewLoading = false;
+}
+
+function pp689StatusVisible(state: NonNullable<typeof pp689State>) {
+  return pp689CanViewState(state, 'activity') && !state.statusPreviewRestricted &&
+    (!state.statusPage || (state.statusViewer === scope && pp689CanView(state.statusPage.audience, state.id)));
+}
+
+function pp689LoadStatusPreview(state: NonNullable<typeof pp689State>, more = false): Promise<ActivityPost[]> {
+  if (!pp689CanViewState(state, 'activity')) {
+    pp689ClearStatusPreview(state);
+    return Promise.resolve([]);
+  }
   if (state.statusPreviewRequest) return state.statusPreviewRequest;
+  if ((!more && state.statusPreview) || (more && state.statusPage && !state.statusPage.more))
+    return Promise.resolve(state.statusPreview || []);
+  const prior = more ? state.statusPage : undefined;
+  const viewer = scope;
+  const canView = (audience: 'public' | 'friends') => pp689State === state && scope === viewer &&
+    pp689CanViewState(state, 'activity') && pp689CanView(audience, state.id);
   state.statusPreviewLoading = true;
   state.statusPreviewError = false;
-  const audience = profileAudience(state, 'activity');
-  const query = audience === 'friends'
-    ? fs.query(fs.collection(fs.doc(db, 'apps', 'playprint', 'profileSections', state.id, 'sections', 'activity'), 'posts'), fs.orderBy('time', 'desc'), fs.limit(1))
-    : fs.query(publicFeed, fs.where('authorId', '==', state.id), fs.where('type', '==', 'status'), fs.orderBy('time', 'desc'), fs.limit(1));
-  const request = fs.getDocsFromServer(query).then(snapshot => {
-    state.statusPreview = snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }) as ActivityPost);
+  const request = loadProfileStatusPage(fs, db, publicFeed, state.id, canView, prior).then(page => {
+    if (state.statusPreviewRequest !== request) return [];
+    state.statusPreviewRestricted = !page;
+    state.statusPage = page || undefined;
+    state.statusViewer = page ? viewer : undefined;
+    // The existing header continues to show only the newest status, independent of the shelf.
+    state.statusPreview = page?.rows.slice(0, 1) || [];
     return state.statusPreview;
   }).catch(error => {
-    state.statusPreviewError = true;
+    if (state.statusPreviewRequest === request) {
+      delete state.statusPreview;
+      delete state.statusPage;
+      delete state.statusViewer;
+      state.statusPreviewError = true;
+    }
     throw error;
   }).finally(() => {
+    if (state.statusPreviewRequest !== request) return;
     state.statusPreviewLoading = false;
     delete state.statusPreviewRequest;
-    if (pp689State === state && navigation.page === 'publicprofile' && !pp689Section) render();
+    if (pp689State === state && navigation.page === 'publicprofile' && !pp689Section) {
+      const selector = '.ppProfilePlayingShelf .ppProfileShelfRail';
+      const scroll = document.querySelector<HTMLElement>(selector)?.scrollLeft || 0;
+      const focused = document.activeElement?.hasAttribute('data-currently-playing-more');
+      render();
+      const rail = document.querySelector<HTMLElement>(selector);
+      if (rail) rail.scrollLeft = scroll;
+      if (focused) (document.querySelector<HTMLElement>('[data-currently-playing-more]') || rail)?.focus({ preventScroll: true });
+    }
   });
   state.statusPreviewRequest = request;
   return request;
@@ -353,15 +399,20 @@ function pp689Page() {
   const follow = id === scope ? '' : '<button class="pp651follow ' +
     (socialState.following.has(id) ? 'on' : '') + '" data-651follow="' + esc(id) + '">' +
     (socialState.following.has(id) ? 'Following' : 'Follow') + '</button>';
-  const statusEvents = (s.statusPreview || []).map(post => ({
+  const statusVisible = pp689StatusVisible(s);
+  const statusEvents = (statusVisible ? s.statusPreview || [] : []).map(post => ({
     gameId: post.gameId, time: post.time, name: post.name || '',
     status: post.status || ({ 'Started playing': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || ''),
   }));
   const latestStatus = statusEvents.slice().sort((a, b) => b.time - a.time);
   const currentStatus = latestStatus.find(post => post.status === 'Playing') || latestStatus.find(post => Date.now() - post.time < 172800000);
   const statusCard = currentStatus ? `<button class="pp64status" data-656game="${esc(currentStatus.gameId)}" data-name="${esc(currentStatus.name)}">${pp64mark(currentStatus.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(currentStatus, true) || 'Currently playing')}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(currentStatus.gameId, currentStatus.name)}</strong></span></span></button>` : '';
-  const statusLoading = s.statusPreviewLoading ? '<p class="muted">Loading Currently Playing…</p>' : '';
-  const statusFailure = s.statusPreviewError ? `<p class="muted">Currently Playing is unavailable. ${pp689Retry('Current Play')}</p>` : '';
+  const statusLoading = statusVisible && s.statusPreviewLoading && !s.statusPreview ? '<p class="muted">Loading Currently Playing…</p>' : '';
+  const statusFailure = statusVisible && s.statusPreviewError && !s.statusPreview ? `<p class="muted">Currently Playing is unavailable. ${pp689Retry('Current Play')}</p>` : '';
+  const playingShelf = statusVisible ? currentlyPlayingShelf(
+    currentlyPlayingGames(s.statusPage?.rows || [], isDeletionAwareStatusPost),
+    { more: s.statusPage?.more, loading: s.statusPreviewLoading, error: s.statusPreviewError },
+  ) : '';
   const achievementShared = s.sharedBySection?.achievements;
   const achievementProgression = pp689CanViewState(s, 'achievements') && achievementShared?.status === 'available'
     ? getAchievementProgression(achievementShared.content.progression) : null;
@@ -372,18 +423,18 @@ function pp689Page() {
     '<div class="profileCounters"><div class="profileCounter" role="button" tabindex="0" data-689section="Reviews"><strong>' +
     esc(v.reviewCount || 0) + '</strong><span>Reviews</span></div>' +
     ['Following', 'Followers'].map((k, i) => '<div class="profileCounter" role="button" tabindex="0" data-651list="' + k + '" data-uid="' + esc(id) + '"><strong>' + (s.counts?.[i] ?? '…') + '</strong><span>' + k + '</span></div>').join('') +
-    '</div>' + sharedProfileNavigation(false) + favoriteView(v.favorites || [], false) + '</div>';
+    '</div>' + sharedProfileNavigation(false) + favoriteView(v.favorites || [], false) + playingShelf + '</div>';
 }
 
 export function refreshVisibleProfile() {
   const state = pp689State;
-  if (navigation.page !== 'publicprofile' || !state || !state.v || !pp689CanViewState(state, 'activity') || Date.now() - lastStatusRefresh < 15000) return;
-  lastStatusRefresh = Date.now();
-  delete state.statusPreview;
-  void pp689LoadStatusPreview(state).catch(() => {});
+  if (navigation.page !== 'publicprofile' || !state || !state.v) return;
+  pp689ClearStatusPreview(state);
+  if (!pp689Section) {
+    if (pp689CanViewState(state, 'activity')) void pp689LoadStatusPreview(state).catch(() => {});
+    render();
+  }
 }
-
-let lastStatusRefresh = 0;
 
 export async function pp651Open(id: string, refresh = false) {
   if (!db) return;
@@ -394,6 +445,7 @@ export async function pp651Open(id: string, refresh = false) {
     ? { ...pp689State!, error: undefined, v: pp689State!.v, counts: pp689State!.counts }
     : { id };
   const state = pp689State;
+  pp689ClearStatusPreview(state);
   if (!refresh) {
     pp689Section = '';
     pp689ActivityTab = 'Activity';
@@ -455,7 +507,8 @@ export function restorePublicProfileHistory(key: string) {
     } else selectSharedRank('tier', 'library');
   }
   if (sameProfile) {
-    render();
+    if (!pp689Section) refreshVisibleProfile();
+    else render();
     return;
   }
   const opening = pp651Open(id);
@@ -499,6 +552,25 @@ function pp689LoadSection(state: NonNullable<typeof pp689State>, section: string
 export function attachPublicProfileActions() {
   community.publicProfile = pp689Page;
   attachAchievementActions(render, 'public');
+  window.addEventListener('focus', () => {
+    const state = pp689State;
+    if (navigation.page === 'publicprofile' && !pp689Section && state?.v && !state.statusPreviewRequest)
+      refreshVisibleProfile();
+  });
+  document.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-currently-playing-open],[data-currently-playing-more]');
+    const state = pp689State;
+    if (!button || !state || navigation.page !== 'publicprofile' || pp689Section || !pp689StatusVisible(state)) return;
+    if (button.hasAttribute('data-currently-playing-more')) {
+      if (!state.statusPreviewLoading) {
+        button.textContent = 'Loading…';
+        button.setAttribute('aria-busy', 'true');
+        void pp689LoadStatusPreview(state, true).catch(() => {});
+      }
+      return;
+    }
+    button.closest('.profileview')?.querySelector<HTMLButtonElement>('.profilegrid [data-689section="Play Activity"]')?.click();
+  });
   document.addEventListener(
     'click',
     (e) => {
@@ -534,8 +606,8 @@ export function attachPublicProfileActions() {
         const retry = b.dataset['689retry']!;
         if (retry === 'Profile') { void pp651Open(pp689State!.id, true); return; }
         if (retry === 'Current Play') {
-          if (pp689State) {
-            delete pp689State.statusPreview;
+          if (pp689State && pp689CanViewState(pp689State, 'activity')) {
+            pp689ClearStatusPreview(pp689State);
             void pp689LoadStatusPreview(pp689State).catch(() => {});
           }
           render();

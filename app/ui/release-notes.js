@@ -1,5 +1,11 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.11', 'Profile Navigation and Carousels', [
+            'Find the same profile sections in a new order.',
+            'Swipe through up to eight All-Time Favorites without changing how you edit them.',
+            'See games that are currently being played and open the player’s Play Activity from the carousel.',
+            'Deleting a play status also removes its shared copy.',
+        ]],
     ['6.12.10', 'Interface Polish', [
             'See a larger PlayPrint logo and the correct achievement count on your profile sharing card.',
             'Open Achievements to In Progress, with Completed one tap away.',

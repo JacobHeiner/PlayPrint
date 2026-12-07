@@ -1,6 +1,8 @@
 import { gameTitle } from './game-artwork.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
+import { deletedStatusKey, eventsKey, savedActivityStatusId } from '../services/activity-sync.js';
+import { gameKey } from '../services/catalog.js';
 import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
@@ -156,7 +158,8 @@ export function pp64update(id, edit = null, initial = null) {
                 if (e.target.closest('[data-cancel]'))
                     q.close();
                 if (e.target.closest('[data-delete]')) {
-                    writePref('playprint.activity.v1', pp64events().filter((x) => x.gameId !== edit.gameId || x.time !== edit.time));
+                    if (!removeOwnStatus(edit))
+                        return;
                     q.close();
                     render();
                 }
@@ -298,6 +301,19 @@ export function profileStatus() {
 function profileActivity() {
     return pp64renderGameLibrary(pp64current(), 'self-profile', true);
 }
+function removeOwnStatus(event) {
+    const id = pp645id(event);
+    const retained = readPref(eventsKey, []).filter(entry => savedActivityStatusId(entry, gameKey) !== id);
+    const pending = readPref(deletedStatusKey, []);
+    if (!writePref(deletedStatusKey, [...new Set([...pending, id])])) {
+        alert('Could not save this deletion. Try again.');
+        return false;
+    }
+    // Once the durable intent is stored, sync can complete the same exact deletion
+    // even if this local cleanup is interrupted.
+    writePref(eventsKey, retained);
+    return true;
+}
 function pp641event(id, t) {
     let x = pp64events().find((x) => x.gameId === id && x.time === t);
     if (!x)
@@ -315,7 +331,8 @@ function pp641event(id, t) {
         c.classList.add('pp64dialog');
         c.querySelector('[data-cancel]').onclick = () => c.close();
         c.querySelector('[data-delete]').onclick = () => {
-            writePref('playprint.activity.v1', pp64events().filter((y) => y.gameId !== id || y.time !== t));
+            if (!removeOwnStatus(x))
+                return;
             c.close();
             render();
         };

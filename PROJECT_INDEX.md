@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.10 V7 Interface Polish
+## Current release: V6.12.11 V7 Profile Improvements
+
+- V7 Phase 2 reorders the existing profile buttons, presents up to eight Favorites in their original section as a carousel, and adds a Currently Playing carousel immediately beneath it. Both profiles use the same section order, with existing privacy and owner controls. Currently Playing opens the displayed profile's Play Activity.
+- Shared status deletion was brought forward as an approved dependency. The new visitor shelf only uses verifiable shared play updates; previously shared records are not backfilled or recreated. No rules changes or bulk account data cleanup.
+- Recovery baseline: verified V6.12.10 at `8727b15bedd6cf7e04938da5066e10454446bad7`. This release was developed from that baseline, not the rolled-back V6.12.9 redesign.
+
+## Previous release: V6.12.10 V7 Interface Polish
 
 - V7 Phase 1 refines the existing profile share card, achievement filters, review-type picker, standalone popup cancel actions, and notification arrivals. This release does not activate the official V7 launch.
 - Recovery baseline: V6.12.8, commit `70c533129042c1547f489c4a23356b7e23446a59`, verified against the original V6.12.8 app tree after the rejected V6.12.9 was reverted. The V6.12.9 redesign is not reused.

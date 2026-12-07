@@ -1,5 +1,6 @@
 import { pp645contrast } from '../domain/color.js';
 import { readPref, writePref } from '../services/preferences.js';
+import { activityStatusId, createDeletionAwareStatusId } from '../services/activity-sync.js';
 import { navigation } from '../state/navigation.js';
 import { reviewSession } from '../state/review-session.js';
 import { pp645statusCard, pp64pick } from './activity.js';
@@ -107,10 +108,10 @@ function pp644step(id, delta) {
 }
 let pp644touch = null;
 export function pp645newId() {
-    return ('status:' + (globalThis.crypto?.randomUUID?.() || Date.now() + ':' + Math.random().toString(36).slice(2)));
+    return createDeletionAwareStatusId();
 }
 export function pp645id(x) {
-    return x.id || 'status:' + x.gameId + ':' + x.time;
+    return activityStatusId(x);
 }
 export function pp645entries(id) {
     return [
