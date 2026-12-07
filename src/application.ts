@@ -58,7 +58,7 @@ export function startApplication() {
   loadTierListsAndAttachHandlers();
   attachExpandedReview();
   loadTierDraftsAndAttachHandlers();
-  attachShellHandlers();
+  attachShellHandlers(true);
   observeArtworkScreen();
   attachFloatingTierActions();
   attachReviewHistory();

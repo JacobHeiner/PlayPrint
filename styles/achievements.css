@@ -138,7 +138,7 @@
 .ppAchievementSummary strong { font-size: 12px; }
 .ppAchievementFilters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   margin-bottom: 14px;
@@ -147,6 +147,9 @@
   background: #8881;
 }
 .ppAchievementFilters button {
+  display: grid;
+  place-items: center;
+  text-align: center;
   min-height: 37px;
   padding: 7px 8px;
   border: 0;

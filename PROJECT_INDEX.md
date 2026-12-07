@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.12.11 V7 Profile Improvements
+## Current release: V6.12.12 V7 Loading and Reliability
+
+- The existing startup cartridge stays mounted until the initial account and page readiness checks settle or show a bounded fallback. Feed pagination uses a nonblocking miniature with the same cartridge design; both loader sizes use the official PlayPrint symbol.
+- Friend Activity overlaps existing permission, player and status reads within bounded groups. The approved Achievement filter alignment follow-up keeps the two existing tabs and fills the available bar.
+- The reported iPhone top-edge artifact could not be reproduced. No Safari or safe-area styling was changed speculatively. Follow-up evidence: an uncropped screen capture at rest and on scroll, with the exact screen, iOS version, and Safari versus installed-app mode.
+- Recovery baseline: verified V6.12.11 commit `2c9a8cb2fce7b1e32c0827b15e6e958b571268e5`.
+
+## Previous release: V6.12.11 V7 Profile Improvements
 
 - V7 Phase 2 reorders the existing profile buttons, presents up to eight Favorites in their original section as a carousel, and adds a Currently Playing carousel immediately beneath it. Both profiles use the same section order, with existing privacy and owner controls. Currently Playing opens the displayed profile's Play Activity.
 - Shared status deletion was brought forward as an approved dependency. The new visitor shelf only uses verifiable shared play updates; previously shared records are not backfilled or recreated. No rules changes or bulk account data cleanup.

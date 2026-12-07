@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { emptyAchievementState } from '../app/domain/achievement-engine.js';
 
 let achievementClick;
@@ -78,4 +79,16 @@ test('public achievement collection still displays only earned medals and no fil
   assert.match(html, /data-current-filter="completed"/);
   assert.match(html, /Flawless/);
   assert.doesNotMatch(html, /data-achievement-filter=|The Critic|Nice Try|The Founding Few/);
+});
+
+
+test('the two achievement tabs fill equal tracks and center their labels', () => {
+  const css = readFileSync(new URL('../styles/achievements.css', import.meta.url), 'utf8');
+  const bar = css.match(/\.ppAchievementFilters\s*\{([^}]*)\}/)?.[1] || '';
+  const button = css.match(/\.ppAchievementFilters button\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(bar, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(button, /display:\s*grid;/);
+  assert.match(button, /place-items:\s*center;/);
+  assert.match(button, /text-align:\s*center;/);
+  assert.match(button, /min-height:\s*37px;/);
 });

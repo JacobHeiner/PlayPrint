@@ -521,7 +521,7 @@ export async function ppDrawBrand(ctx, w, y, scale, load) {
         ctx.drawImage(c, (w - r.width * scale) / 2 + (a.x + (a.w - iw) / 2) * scale, y + (a.y + (a.h - ih) / 2) * scale, iw * scale, ih * scale);
     }
 }
-function ppWelcome() {
+export function showVersionWelcome() {
     if (session.guest || settingsState.onboarding)
         return;
     let version = pp635log[0][0];
@@ -553,11 +553,12 @@ function ppKeyboard() {
     if (innerHeight - v.height > 80 && (r.bottom > v.offsetTop + v.height - 24 || r.top < v.offsetTop))
         a.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
-export function attachShellHandlers() {
+export function attachShellHandlers(deferWelcome = false) {
     installBrowserHistory();
     attachExploreHandlers();
     attachFeedbackHandler();
     window.visualViewport?.addEventListener('resize', ppKeyboard);
     document.addEventListener('focusin', () => setTimeout(ppKeyboard, 100));
-    setTimeout(ppWelcome, 50);
+    if (!deferWelcome)
+        setTimeout(showVersionWelcome, 50);
 }

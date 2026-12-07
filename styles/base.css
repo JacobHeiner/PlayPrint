@@ -95,8 +95,9 @@
 }
 .pp6112loader {
   display: flex;
-  width: min(340px, 100%);
-  height: 310px;
+  inline-size: min(340px, 100%);
+  aspect-ratio: 340 / 310;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   flex: none;
@@ -107,10 +108,40 @@
 }
 .pp6112loader svg {
   display: block;
-  width: 340px;
-  max-width: 100%;
-  height: 100%;
+  inline-size: 100%;
+  block-size: auto;
   overflow: visible;
+}
+.pp6112mini {
+  position: absolute;
+  inset-inline-end: max(12px, env(safe-area-inset-right, 0px));
+  inset-block-end: calc(100% + 62px);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 5px 9px 7px;
+  box-sizing: border-box;
+  border: 1px solid #8885;
+  border-radius: 12px;
+  background: inherit;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  pointer-events: none;
+  user-select: none;
+}
+.shellnav .pp6112mini svg {
+  display: block;
+  width: 60px;
+  height: 48px;
+  margin: 0;
+  fill: initial;
+  stroke: none;
+}
+html:not(.pp650ready) .pp6112mini {
+  display: none;
 }
 .pp6112sr {
   position: absolute;

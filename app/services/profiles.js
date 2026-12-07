@@ -261,21 +261,26 @@ export async function pp651Init() {
         if (scope) {
             const graphUid = scope;
             let notificationRevision = 0;
-            const ref = fs.doc(profiles, graphUid), remote = await fs.getDoc(ref);
-            if (remote.exists() && !readPref('playprint.profile64', null)) {
-                const p = remote.data();
-                writePref('playprint.profile64', {
-                    name: p.displayName,
-                    bio: p.bio,
-                    icon: p.icon,
-                    color: p.color,
-                    iconColor: p.iconColor,
-                    ringColor: p.ringColor,
-                    image: p.avatarUrl,
-                });
-                lastPublic = '';
-            }
-            pp651Schedule();
+            // Avatar/profile recovery is optional for the initial feed. Do not hold
+            // the first follow snapshots or the linked profile behind another page's read.
+            void fs.getDoc(fs.doc(profiles, graphUid)).then(remote => {
+                if (scope !== graphUid)
+                    return;
+                if (remote.exists() && !readPref('playprint.profile64', null)) {
+                    const p = remote.data();
+                    writePref('playprint.profile64', {
+                        name: p.displayName,
+                        bio: p.bio,
+                        icon: p.icon,
+                        color: p.color,
+                        iconColor: p.iconColor,
+                        ringColor: p.ringColor,
+                        image: p.avatarUrl,
+                    });
+                    lastPublic = '';
+                }
+                pp651Schedule();
+            }).catch(error => console.warn('Unable to restore public profile details', error));
             fs.onSnapshot(fs.query(edges, fs.where('from', '==', graphUid)), (s) => {
                 if (scope !== graphUid)
                     return;
@@ -355,6 +360,9 @@ export function loadPublicProfile(uid, fresh = false) {
 const avatarRefreshes = new Set();
 export function pp652SearchSafe() {
     pp651SearchRun();
+}
+export function isInitialFollowGraphSettled() {
+    return followingGraphReady && followerGraphReady;
 }
 export function initializeFollowGraph() {
     socialState = community.followGraph = { following: new Set(), followers: new Set() };

@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.12', 'Smoother Loading and Friend Activity', [
+            'Start PlayPrint with one loading sequence, with a retry option when a connection stalls.',
+            'See the PlayPrint logo on loading cartridges and a small indicator when more feed items are loading.',
+            'Load Friend Activity sooner and see evenly spaced In Progress and Completed tabs.',
+        ]],
     ['6.12.11', 'Profile Navigation and Carousels', [
             'Find the same profile sections in a new order.',
             'Swipe through up to eight All-Time Favorites without changing how you edit them.',

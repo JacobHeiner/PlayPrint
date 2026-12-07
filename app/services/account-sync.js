@@ -138,8 +138,8 @@ function pp680MergeStatusHistory(leftRaw, rightRaw) {
             merged.set(row.id, row);
     return JSON.stringify([...merged.values()].sort((a, b) => (a.time || 0) - (b.time || 0) || a.id.localeCompare(b.id)));
 }
-export async function pp680Prepare(u) {
-    if (!u)
+export async function pp680Prepare(u, signal) {
+    if (!u || signal?.aborted)
         return;
     if (pp680Uid !== u.uid) {
         pp680RestoredUid = '';
@@ -149,10 +149,13 @@ export async function pp680Prepare(u) {
     }
     pp680Uid = u.uid;
     try {
-        pp680FS = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+        const firestore = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+        if (signal?.aborted || auth.currentUser?.uid !== u.uid || pp680Uid !== u.uid)
+            return;
+        pp680FS = firestore;
         pp680DB = pp680FS.getFirestore(auth.app);
         const snap = await pp680FS.getDocsFromServer(pp680FS.collection(pp680DB, 'apps', 'playprint', 'users', u.uid, 'preferences'));
-        if (auth.currentUser?.uid !== u.uid || pp680Uid !== u.uid)
+        if (signal?.aborted || auth.currentUser?.uid !== u.uid || pp680Uid !== u.uid)
             return;
         pp680RestorationBase.clear();
         for (const k of pp680Keys)
@@ -215,6 +218,8 @@ export async function pp680Prepare(u) {
         pp680RestoredUid = u.uid;
     }
     catch (error) {
+        if (signal?.aborted || auth.currentUser?.uid !== u.uid || pp680Uid !== u.uid)
+            return;
         console.warn('Account sync startup', errorCode(error));
         // The last confirmed value still guards every pending write after reconnect.
         for (const key of pp680Keys) {

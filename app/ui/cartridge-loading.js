@@ -1,16 +1,17 @@
 import { esc } from './dom.js';
 let instance = 0;
-/** The approved V3 cartridge animation, kept as inline SVG for offline use. */
-export function cartridgeLoading(label = 'Loading') {
+/** Both loading sizes use the same approved V3 cartridge artwork and keyframes. */
+export function cartridgeLoading(label = 'Loading', size = 'standard') {
+    const mini = size === 'mini';
     const id = 'pp6112-' + ++instance;
     const clip = id + '-slot';
     const shell = id + '-shell';
     const cart = id + '-cart';
     const keyframes = id.replace(/-/g, '');
     const phaseStart = '-3.45s';
-    return `<div class="pp6112loader" role="status" aria-label="${esc(label)}">
-<span class="pp6112sr">${esc(label)}</span>
-<svg viewBox="0 0 340 290" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="--pp6112-phase-start:${phaseStart}">
+    return `<div class="${mini ? 'pp6112mini' : 'pp6112loader'}" role="status"${mini ? '' : ' aria-label="' + esc(label) + '"'}>
+${mini ? '' : '<span class="pp6112sr">' + esc(label) + '</span>'}
+<svg viewBox="${mini ? '24 24 292 234' : '0 0 340 290'}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="--pp6112-phase-start:${phaseStart}">
 <style>
 .${keyframes}cart{animation:${keyframes}cart 4.6s infinite;animation-delay:var(--pp6112-phase-start);transform-origin:170px 110px}
 .${keyframes}machine{animation:${keyframes}machine 4.6s infinite;animation-delay:var(--pp6112-phase-start);transform-origin:170px 220px}
@@ -26,7 +27,7 @@ export function cartridgeLoading(label = 'Loading') {
 @keyframes ${keyframes}puffA{0%,48%{opacity:0;transform:translate(0,0) scale(.25)}52%{opacity:.8}65%{opacity:0;transform:translate(27px,-37px) rotate(100deg) scale(1.5)}100%{opacity:0}}
 @keyframes ${keyframes}puffB{0%,54%{opacity:0;transform:translate(0,0) scale(.2)}58%{opacity:.7}70%{opacity:0;transform:translate(36px,22px) rotate(-100deg) scale(1.4)}100%{opacity:0}}
 @keyframes ${keyframes}led{0%,18%,94%,100%{fill:#78b5ff}24%,88%{fill:#344255}91%{fill:#d4eaff}}
-@media(prefers-reduced-motion:reduce){.${keyframes}cart{animation:none;transform:translateY(68px)}.${keyframes}machine,.${keyframes}puffA,.${keyframes}puffB,.${keyframes}gust{animation:none;opacity:0}.${keyframes}led{animation:none;fill:#78b5ff}}
+@media(prefers-reduced-motion:reduce){.${keyframes}cart{animation:none;transform:translateY(68px)}.${keyframes}machine{animation:none}.${keyframes}puffA,.${keyframes}puffB,.${keyframes}gust{animation:none;opacity:0}.${keyframes}led{animation:none;fill:#78b5ff}}
 </style>
 <defs>
 <linearGradient id="${shell}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c5ced9"/><stop offset="1" stop-color="#8e9cad"/></linearGradient>
@@ -45,7 +46,7 @@ export function cartridgeLoading(label = 'Loading') {
 <g clip-path="url(#${clip})"><g class="${keyframes}cart">
 <rect x="129" y="77" width="82" height="69" rx="7" fill="url(#${cart})" stroke="#8492a5" stroke-width="2"/>
 <rect x="137" y="86" width="66" height="37" rx="4" fill="#426fae"/>
-<path d="M160 94V115L180 104Z" fill="#e4efff"/>
+<image href="./assets/playprint-symbol.png" x="159" y="90" width="22" height="29" preserveAspectRatio="xMidYMid meet"/>
 <path d="M135 131H205V144H135Z" fill="#8492a5"/>
 <path d="M141 138H199" stroke="#e2b56d" stroke-width="5" stroke-dasharray="3 3"/><path d="M138 128H202" stroke="#728196" stroke-width="1.5"/>
 </g></g>
@@ -61,12 +62,14 @@ export function cartridgeLoading(label = 'Loading') {
 </g>
 <g class="${keyframes}puffA" fill="#d5e3ef"><path d="M141 63C132 63 130 53 138 50C136 40 150 36 155 44C166 39 174 51 167 57C169 66 154 71 149 64Z"/></g>
 <g class="${keyframes}puffB" fill="#b4c7d9"><path d="M141 111C134 111 132 103 139 100C137 92 148 89 153 96C162 93 169 104 161 108C160 116 148 119 144 111Z"/></g>
-<text x="170" y="267" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="4" font-family="sans-serif" fill="#91a0b6">LOADING</text>
-</svg></div>`;
+${mini ? '' : '<text x="170" y="267" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="4" font-family="sans-serif" fill="#91a0b6">LOADING</text>'}
+</svg>${mini ? '<span>' + esc(label) + '</span>' : ''}</div>`;
 }
 /** Keep a still image of the loader for its short fade after its live SVG is removed. */
 export function prepareLoadingExit(active, rect = active.getBoundingClientRect()) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        !rect.width || !rect.height ||
+        (!document.documentElement.classList.contains('pp650ready') && !active.closest('#pp650screen')))
         return () => { };
     const snapshot = active.cloneNode(true);
     snapshot.classList.add('pp6112loader-exit');

@@ -21,6 +21,7 @@ import {
   db,
   fs,
   pp651Refresh,
+  isInitialFollowGraphSettled,
   pp651SearchRun,
   profileConnection,
   publicDisplayName,
@@ -217,6 +218,35 @@ interface FeedCache {
 }
 
 const caches = new Map<FeedTab, FeedCache>();
+let initialFeedFallback: FeedTab | null = null;
+let initialFeedRetriedAt = -Infinity;
+const initialFeedWaiters = new Set<() => void>();
+
+function waitingForInitialFriends(tab: FeedTab) {
+  return tab === 'Friends' && !!scope && initialFeedWaiters.size > 0 && !isInitialFollowGraphSettled();
+}
+
+export function waitForInitialHomeFeed(signal: AbortSignal): Promise<void> {
+  return new Promise(resolve => {
+    if (signal.aborted) { resolve(); return; }
+    const finish = () => {
+      initialFeedWaiters.delete(finish);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    initialFeedWaiters.add(finish);
+    signal.addEventListener('abort', finish, { once: true });
+    if (publicFeed) pp652FeedRender();
+  });
+}
+
+const feedUnavailable = '<p class="muted" role="alert">Couldn’t connect to the community.</p><button type="button" data-feed-page>Try again</button>';
+
+export function settleInitialHomeFeedFailure() {
+  initialFeedRetriedAt = -Infinity;
+  initialFeedFallback = pp655Tab as FeedTab;
+  pp652FeedRender();
+}
 const arrivals = new Map<string, ActivityPost>();
 let recentActivity: ActivityPost[] = [];
 const accepted = new Map<FeedTab, Set<string>>();
@@ -267,6 +297,23 @@ function paintReviewButton(tab: FeedTab, cache: FeedCache) {
   if (count) button.textContent = count + (count === 1 ? ' new review available' : ' new reviews available');
 }
 
+/** A single passive status in the existing navigation dock, only beyond the first feed page. */
+let feedPageIndicator: Element | null = null;
+function paintFeedPageLoading() {
+  const cache = caches.get(pp655Tab as FeedTab);
+  if (navigation.page !== 'home' || !cache?.loaded || !cache.loading ||
+      !document.getElementById('pp652feed')) {
+    feedPageIndicator?.remove();
+    feedPageIndicator = null;
+    return;
+  }
+  if (feedPageIndicator?.isConnected) return;
+  const nav = document.querySelector<HTMLElement>('#app > .shellnav');
+  if (!nav) return;
+  nav.insertAdjacentHTML('beforeend', cartridgeLoading('Loading feed...', 'mini'));
+  feedPageIndicator = nav.lastElementChild;
+}
+
 async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
   if (!publicFeed || cache.loading || !cache.more) return;
   if (!navigator.onLine) {
@@ -278,7 +325,10 @@ async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
   }
   cache.loading = true;
   cache.error = false;
-  if (pp655Tab === tab) paintReviewButton(tab, cache);
+  if (pp655Tab === tab) {
+    paintReviewButton(tab, cache);
+    paintFeedPageLoading();
+  }
   try {
     cache.more = await cache.pager.page(cache.rows, row => {
       if (arrivals.has(row.postId!) && !accepted.get(tab)?.has(row.postId!)) {
@@ -293,6 +343,7 @@ async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
     if (tab === 'Friends') watchDiscoveryActivity();
   } finally {
     cache.loading = false;
+    paintFeedPageLoading();
     if (pp655Tab === tab && caches.get(tab) === cache) pp652FeedRender();
   }
 }
@@ -351,9 +402,19 @@ function recentReviewCards(tab: FeedTab, available: Map<string, ActivityPost[]>)
 
 export function pp652FeedRender() {
   const el = document.querySelector<HTMLElement>('#pp652feed');
-  if (!el || !publicFeed) return;
+  if (!el) return;
   const tab = pp655Tab as FeedTab;
+  if (!publicFeed) {
+    if (initialFeedFallback === tab && el.dataset.feedMarkup !== feedUnavailable) {
+      replaceLoadingContent(el, feedUnavailable);
+      el.dataset.feedMarkup = feedUnavailable;
+    }
+    return;
+  }
   const cache = cacheFor(tab);
+  const awaitingFriends = waitingForInitialFriends(tab);
+  if (cache.loaded && !awaitingFriends && initialFeedFallback === tab) initialFeedFallback = null;
+  const showError = cache.error || initialFeedFallback === tab;
   el.dataset.feedTab = tab;
   const rows = [...cache.rows.values()];
   const divider = '<hr class="feed-divider">';
@@ -391,20 +452,20 @@ export function pp652FeedRender() {
   const sortButton = tab === 'Popular' ?
     '<button type="button" class="plain popular-sort-button" data-popular-sort aria-haspopup="dialog">' +
     pp633Icon(activeSort.icon) + '<span>Sort: ' + esc(activeSort.label) + '</span></button>' : '';
-  const empty = cards || (!cache.loaded && !cache.error
+  const empty = cards || (!cache.loaded && !showError
     ? cartridgeLoading('Loading community reviews')
-    : cache.error
+    : showError
       ? '<p class="muted" role="alert">Couldn’t connect to the community.</p>'
       : '<p class="muted">' + message + '</p>');
   const html = sortButton + empty +
-    (cache.error ? '<button data-feed-page>Try again</button>' :
+    (showError ? '<button type="button" data-feed-page>Try again</button>' :
       cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more reviews</button>' : '');
   if (el.dataset.feedMarkup !== html) {
     replaceLoadingContent(el, html);
     el.dataset.feedMarkup = html;
     contentObserver?.disconnect();
     const sentinel = el.querySelector('[data-feed-page]');
-    if (sentinel && !cache.error) {
+    if (sentinel && !showError) {
       contentObserver ??= new IntersectionObserver(entries => {
         for (const entry of entries) {
           if (entry.isIntersecting && entry.target.isConnected && !applying.has(pp655Tab as FeedTab)) {
@@ -417,8 +478,11 @@ export function pp652FeedRender() {
     }
   }
   paintReviewButton(tab, cache);
+  paintFeedPageLoading();
   pp651Refresh();
-  if (!cache.loaded && !cache.error) void loadFeedPage(tab, cache);
+  if (!awaitingFriends && (cache.loaded || cache.error))
+    for (const finish of initialFeedWaiters) finish();
+  if (!awaitingFriends && !cache.loaded && !cache.error) void loadFeedPage(tab, cache);
 }
 
 function watchNewReviews() {
@@ -840,6 +904,7 @@ export function pp652Init() {
       reactionFrame = requestAnimationFrame(() => {
         reactionFrame = 0;
         pp672Watch();
+        paintFeedPageLoading();
       });
   }).observe(document.body, { childList: true, subtree: true });
   pp672Watch();
@@ -899,7 +964,21 @@ export function attachFeedSyncAndDelete() {
     if (target.closest('[data-feed-new]')) void applyNewReviews();
     if (target.closest('[data-feed-page]')) {
       const tab = pp655Tab as FeedTab;
-      void loadFeedPage(tab, cacheFor(tab));
+      if (!publicFeed) {
+        // Re-run the connection if the SDK never became available. No saved state is cleared.
+        location.reload();
+      } else {
+        let cache = cacheFor(tab);
+        if (initialFeedFallback === tab && cache.loading && !cache.loaded) {
+          // The first SDK request may still be unresolved after the startup
+          // deadline. Retry with a fresh cursor; a stale response stays isolated.
+          if (Date.now() - initialFeedRetriedAt < 6_000) return;
+          initialFeedRetriedAt = Date.now();
+          caches.delete(tab);
+          cache = cacheFor(tab);
+        }
+        void loadFeedPage(tab, cache);
+      }
     }
   });
   document.addEventListener(

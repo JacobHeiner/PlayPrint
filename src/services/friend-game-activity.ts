@@ -1,5 +1,6 @@
 import type { ActivityPost, PublicPlayerProfile } from '../domain/models.js';
-import { selectFriendGameActivity, type FriendGameActivityPost } from '../domain/friend-game-activity.js';
+import type { FriendGameActivityPost } from '../domain/friend-game-activity.js';
+import { friendGameActivityEvidence } from './friend-game-activity-loader.js';
 import { scope } from './auth.js';
 import { errorCode } from './firebase-types.js';
 import { db, fs, loadPublicProfile, pp651Avatar, socialState } from './profiles.js';
@@ -13,7 +14,7 @@ export interface FriendGameActivity {
   avatar: string;
 }
 
-const cache = new Map<string, Promise<FriendGameActivity[]>>();
+const inFlight = new WeakMap<ActivityPost[], Map<string, Promise<FriendGameActivity[]>>>();
 const chunks = <T>(values: T[], size: number) => Array.from({ length: Math.ceil(values.length / size) }, (_, i) => values.slice(i * size, (i + 1) * size));
 
 function profileSnapshot(post: ActivityPost): PublicPlayerProfile {
@@ -30,86 +31,62 @@ export function loadFriendGameActivity(gameIds: string[], publicPosts: ActivityP
   if (!scope || !db || !fs || !gameIds.length || !socialState?.following || !socialState.followers) {
     return Promise.resolve([]);
   }
-  const friends = [...socialState.following].filter(uid => uid !== scope && socialState.followers.has(uid)).sort();
+  const viewer = scope;
+  const isCurrentFriend = (uid: string) => scope === viewer &&
+    socialState.following.has(uid) && socialState.followers.has(uid);
+  const friends = [...socialState.following].filter(uid => uid !== viewer && isCurrentFriend(uid)).sort();
   if (!friends.length) return Promise.resolve([]);
-  const key = scope + ':' + [...new Set(gameIds)].sort().join(',') + ':' + friends.join(',');
+  // A newer public snapshot must not inherit an in-flight request fed by older posts.
+  const key = JSON.stringify([viewer, [...new Set(gameIds)].sort(), friends]);
+  let cache = inFlight.get(publicPosts);
+  if (!cache) inFlight.set(publicPosts, cache = new Map());
   const existing = cache.get(key);
   if (existing) return existing;
-
-  const promise = (async () => {
-    const profiles = new Map<string, PublicPlayerProfile>();
-    for (const group of chunks(friends, 12)) {
-      await Promise.all(group.map(async uid => {
+  const promise = friendGameActivityEvidence(friends, gameIds, publicPosts, {
+    isCurrentFriend,
+    readProfile: async uid => {
+      try { return await loadPublicProfile(uid); }
+      catch (error) { console.warn('Friend game activity profile', errorCode(error)); return null; }
+    },
+    readAudience: async uid => {
+      try {
+        const { audience, moving } = await readActivityAudience(fs, db, uid, 'activity');
+        return !moving && audience !== 'private' ? audience : null;
+      } catch (error) {
+        if (errorCode(error) !== 'permission-denied') console.warn('Friend game activity visibility', errorCode(error));
+        return null;
+      }
+    },
+    readArchive: async (uid, ids) => {
+      const rows: ActivityPost[] = [];
+      const archive = fs.collection(activitySectionRef(fs, db, uid, 'activity'), 'posts');
+      for (const group of chunks(ids, 30)) {
+        if (!isCurrentFriend(uid)) break;
         try {
-          const profile = await loadPublicProfile(uid);
-          if (profile) profiles.set(uid, profile);
+          const snapshot = await fs.getDocsFromServer(fs.query(archive, fs.where('gameId', 'in', group)));
+          rows.push(...snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }) as ActivityPost));
         } catch (error) {
-          console.warn('Friend game activity profile', errorCode(error));
+          if (errorCode(error) !== 'permission-denied') console.warn('Friend game activity unavailable', errorCode(error));
         }
-      }));
-    }
-
-    const friendSet = new Set(friends);
-    const publicStatusAuthors = [...new Set(publicPosts
-      .filter(post => post.type === 'status' && post.authorId && friendSet.has(post.authorId) &&
-        profiles.get(post.authorId)?.visibility?.activity !== 'private')
-      .map(post => post.authorId!))];
-    const archiveCandidates = friends.filter(uid => profiles.get(uid)?.visibility?.activity === 'friends');
-    const audienceCandidates = [...new Set([...publicStatusAuthors, ...archiveCandidates])];
-    const currentAudiences = new Map<string, 'public' | 'friends'>();
-    for (const group of chunks(audienceCandidates, 12)) {
-      await Promise.all(group.map(async uid => {
-        try {
-          const { audience, moving } = await readActivityAudience(fs, db, uid, 'activity');
-          if (!moving && audience !== 'private') currentAudiences.set(uid, audience);
-        } catch (error) {
-          // A private or unreadable activity section is not eligible for display.
-          if (errorCode(error) !== 'permission-denied') console.warn('Friend game activity visibility', errorCode(error));
-        }
-      }));
-    }
-
-    const protectedPosts: ActivityPost[] = [];
-    const privateActivityFriends = archiveCandidates.filter(uid => currentAudiences.get(uid) === 'friends');
-    for (const group of chunks(privateActivityFriends, 8)) {
-      await Promise.all(group.map(async uid => {
-        const archive = fs.collection(activitySectionRef(fs, db, uid, 'activity'), 'posts');
-        for (const ids of chunks([...new Set(gameIds)], 30)) {
-          try {
-            const snapshot = await fs.getDocsFromServer(fs.query(archive, fs.where('gameId', 'in', ids)));
-            protectedPosts.push(...snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }) as ActivityPost));
-          } catch (error) {
-            // Rules remain authoritative; private or otherwise inaccessible posts are omitted.
-            console.warn('Friend game activity unavailable', errorCode(error));
-          }
-        }
-      }));
-    }
-
-    const visiblePublicPosts = publicPosts.filter(post => post.authorId &&
-      ['public', 'friends'].includes(currentAudiences.get(post.authorId) || ''));
-    const selected = selectFriendGameActivity(
-      [...visiblePublicPosts, ...protectedPosts], friendSet, new Set(gameIds),
-    );
-    return selected.map(post => {
-      const profile = profiles.get(post.authorId!) || profileSnapshot(post);
-      return {
-        uid: post.authorId!,
-        name: profile.displayName || post.displayName || 'Player',
-        status: post.status,
-        ...(Number.isFinite(post.time) && post.time > 0 ? { time: post.time } : {}),
-        avatar: pp651Avatar(profile),
-      };
-    });
-  })();
+      }
+      return rows;
+    },
+  }).then(({ posts, profiles }) => posts.filter(post => isCurrentFriend(post.authorId!)).map(post => {
+    const profile = profiles.get(post.authorId!) || profileSnapshot(post);
+    return {
+      uid: post.authorId!,
+      name: profile.displayName || post.displayName || 'Player',
+      status: post.status,
+      ...(Number.isFinite(post.time) && post.time > 0 ? { time: post.time } : {}),
+      avatar: pp651Avatar(profile),
+    };
+  }));
   cache.set(key, promise);
-  void promise.then(() => {
-    // Only deduplicate concurrent loads. Recheck server-side audience on every
-    // later page visit so a recent privacy change cannot be masked by a result cache.
+  const clear = () => {
     if (cache.get(key) === promise) cache.delete(key);
-  }, () => {
-    if (cache.get(key) === promise) cache.delete(key);
-  });
+  };
+  // Deduplicate concurrent work only. Always recheck current audiences on a later page visit.
+  void promise.then(clear, clear);
   if (cache.size > 60) cache.delete(cache.keys().next().value!);
   return promise;
 }

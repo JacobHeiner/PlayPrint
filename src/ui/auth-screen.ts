@@ -32,6 +32,10 @@ function message(e: unknown) {
 }
 
 export function show(m = 'welcome', notice = '') {
+  if (started && session.guest && auth?.currentUser) {
+    showConnectionFailure('Your account connection is available again. Retry to open your account.');
+    return;
+  }
   authState.mode = m;
   screen.hidden = false;
   screen.classList.remove('pp650leaving');
@@ -79,32 +83,53 @@ export function show(m = 'welcome', notice = '') {
       .forEach((b) => (b.disabled = true));
 }
 
+export function showStartupScreen() {
+  authState.mode = 'startup';
+  screen.hidden = false;
+  screen.classList.remove('pp650leaving');
+  document.querySelector<HTMLElement>('#app')!.inert = true;
+  // Keep a single mounted animation when connection hands off to account and page loading.
+  if (!screen.querySelector('.pp650checking .pp6112loader'))
+    screen.innerHTML = '<div class="pp650wrap pp650checking">' + cartridgeLoading('Starting PlayPrint') + '</div>';
+}
+
 export function mountAuthScreen() {
   screen = document.createElement('div');
   screen.id = 'pp650screen';
-  screen.innerHTML = '<div class="pp650wrap pp650checking">' + cartridgeLoading('Connecting to PlayPrint') + '</div>';
   document.body.append(screen);
+  showStartupScreen();
 }
 
-export function hideAuthScreen() {
+export function hideAuthScreen(afterHide?: () => void) {
   screen.classList.add('pp650leaving');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     screen.hidden = true;
+    afterHide?.();
     return;
   }
-  screen.addEventListener('transitionend', () => { screen.hidden = true; }, { once: true });
+  let finished = false;
+  const finish = (event?: TransitionEvent) => {
+    if (event && (event.target !== screen || event.propertyName !== 'opacity')) return;
+    if (finished) return;
+    finished = true;
+    screen.removeEventListener('transitionend', finish);
+    if (screen.classList.contains('pp650leaving')) {
+      screen.hidden = true;
+      afterHide?.();
+    }
+  };
+  screen.addEventListener('transitionend', finish);
+  setTimeout(finish, 250);
 }
 
-export function showConnectionFailure(messageText: string) {
+export function showConnectionFailure(messageText: string, allowGuest = true) {
   authState.mode = 'connection-error';
   screen.hidden = false;
   screen.classList.remove('pp650leaving');
   document.querySelector<HTMLElement>('#app')!.inert = true;
-  screen.innerHTML = '<div class="pp650wrap pp650checking">' +
-    cartridgeLoading('Connecting to PlayPrint') +
-    '<p class="pp650connectionError" role="alert">' + messageText + '</p>' +
+  screen.innerHTML = '<div class="pp650wrap pp650checking"><p class="pp650connectionError" role="alert">' + messageText + '</p>' +
     '<button type="button" data-650retry>Retry connection</button>' +
-    '<button type="button" class="pp650link" data-auth="guest">Continue as Guest</button></div>';
+    (allowGuest ? '<button type="button" class="pp650link" data-auth="guest">Continue as Guest</button>' : '') + '</div>';
 }
 
 export function attachAuthActions() {
@@ -163,6 +188,7 @@ export function attachAuthActions() {
         b.hasAttribute('data-sign') ||
         b.hasAttribute('data-browse') ||
         b.hasAttribute('data-652gameview') ||
+        b.matches('[data-feed-page], [data-689retry]') ||
         b.matches('[data-explore], [data-explore-back], [data-explore-more], [data-explore-game]') ||
         (b.dataset['654action'] === 'back' || b.dataset['654action'] === 'personal-score') ||
         b.hasAttribute('data-651open') ||

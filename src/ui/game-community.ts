@@ -117,6 +117,8 @@ export async function pp654Community() {
   el.dataset.loaded = '1';
   const key = communityViewKey(game.id);
   const epoch = ++pp654Epoch;
+  const friendSection = document.getElementById('pp654friendActivity');
+  if (friendSection) friendSection.innerHTML = '';
   visibleReviews = null;
   history = [];
   gameIds = undefined;
@@ -136,9 +138,10 @@ export async function pp654Community() {
     if (epoch !== pp654Epoch || !el.isConnected) return;
     gameIds = ids;
     void loadFriendGameActivity(ids, statusPosts).then(rows => {
-      if (epoch !== pp654Epoch || !el.isConnected) return;
-      const section = document.getElementById('pp654friendActivity');
-      if (section) section.innerHTML = friendActivitySection(rows);
+      if (epoch !== pp654Epoch || !el.isConnected || !friendSection?.isConnected ||
+          navigation.page !== 'gameprofile' || communityViewKey(navigation.pp654Game?.id || '') !== key) return;
+      friendSection.innerHTML = friendActivitySection(rows.filter(row =>
+        socialState.following.has(row.uid) && socialState.followers.has(row.uid)));
     }).catch(error => console.warn('Friend game activity unavailable', error));
     const mine = gameReviewsFor(game, reviewLibrary.library, ids);
     if (scope) {

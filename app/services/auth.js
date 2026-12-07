@@ -3,15 +3,16 @@ import { root } from '../ui/dom.js';
 import { startApplication } from '../application.js';
 import { pp680Prepare, pp680Write } from './account-sync.js';
 import { pp653Load } from '../ui/game-search.js';
-import { pp652FeedRender, pp652Schedule } from './community-feed.js';
+import { pp652FeedRender, pp652Schedule, waitForInitialHomeFeed, settleInitialHomeFeedFailure } from './community-feed.js';
 import { pp651Init, pp651Refresh, pp651Schedule, pp651SearchRun, profileConnection } from './profiles.js';
 import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { profileUidFromSearch } from '../domain/profile-qr.js';
-import { hideAuthScreen, screen, show, showConnectionFailure } from '../ui/auth-screen.js';
+import { hideAuthScreen, screen, show, showStartupScreen, showConnectionFailure } from '../ui/auth-screen.js';
 import { pp654Community } from '../ui/game-community.js';
-import { hasRestoredBrowserRoute, render } from '../ui/shell.js';
+import { hasRestoredBrowserRoute, render, showVersionWelcome } from '../ui/shell.js';
+import { startupDeadline } from '../state/startup.js';
 export const authState = {};
 export let auth;
 export let api;
@@ -19,6 +20,11 @@ export let user = null;
 export let started = false;
 export let scope = null;
 let guestMemory;
+const accountStartupMs = 10_000;
+const initialPageMs = 6_000;
+let starting = null;
+let connectionExpired = false;
+const connectionMessage = 'Unable to connect. Check your internet connection and try again.';
 const config = {
     apiKey: 'AIzaSyAhTPZ_PJecOaGekQymBG_WfSmqYbuYQBA',
     authDomain: 'playprint-4fae8.firebaseapp.com',
@@ -48,10 +54,21 @@ export function sessionSet(v) {
     catch { }
 }
 export async function start(u) {
-    if (started)
+    if (started || (starting && starting.uid === (u?.uid || null)))
         return;
+    starting?.attempt.abort();
+    const attempt = new AbortController();
+    starting = { uid: u?.uid || null, attempt };
+    showStartupScreen();
+    const restored = await startupDeadline(signal => pp680Prepare(u, signal), accountStartupMs, attempt.signal);
+    if (starting?.attempt !== attempt || restored.state === 'cancelled')
+        return;
+    starting = null;
+    if (restored.state !== 'ready') {
+        showConnectionFailure('Could not finish loading your account. Retry to continue with your saved data.', false);
+        return;
+    }
     started = true;
-    await pp680Prepare(u);
     user = u;
     scope = u?.uid || null;
     session.uid = scope;
@@ -85,17 +102,14 @@ export async function start(u) {
     };
     startApplication();
     const validSharedProfile = profileUidFromSearch(location.search);
-    if (validSharedProfile) {
+    if (validSharedProfile && !hasRestoredBrowserRoute()) {
         navigation.page = 'publicprofile';
         navigation.routeKey = `user:${validSharedProfile}`;
     }
     else if (!hasRestoredBrowserRoute())
         navigation.page = 'home';
     render();
-    document.documentElement.classList.add('pp650ready');
-    root.inert = false;
-    hideAuthScreen();
-    pp653Load();
+    const initialPage = navigation.page;
     new MutationObserver(() => {
         const el = document.querySelector('#pp651results');
         if (el && !el.dataset.loaded) {
@@ -114,10 +128,36 @@ export async function start(u) {
             void pp654Community();
         }
     }).observe(root, { childList: true });
-    void pp651Init().then(() => {
-        if (validSharedProfile)
-            return import('../ui/public-profile.js').then(({ pp651Open }) => pp651Open(validSharedProfile));
-    }).catch(() => { });
+    // Start optional services in the background; only the first route's useful content
+    // gets a bounded part of the startup budget, while the same cartridge remains mounted.
+    const communityReady = (!auth && !u) ? Promise.resolve() : pp651Init();
+    if (initialPage === 'home' && root.querySelector('#pp652feed')) {
+        if (!auth && !u)
+            settleInitialHomeFeedFailure();
+        else {
+            const result = await startupDeadline(waitForInitialHomeFeed, initialPageMs);
+            if (result.state !== 'ready')
+                settleInitialHomeFeedFailure();
+        }
+    }
+    else if (initialPage === 'publicprofile' && !root.classList.contains('pp663onboarding')) {
+        const id = navigation.routeKey.slice(5).split('/')[0] || validSharedProfile;
+        if (id) {
+            const publicProfile = await import('../ui/public-profile.js');
+            const result = await startupDeadline(async (signal) => {
+                await communityReady;
+                if (signal.aborted)
+                    return false;
+                return publicProfile.loadInitialPublicProfile(id, navigation.routeKey);
+            }, initialPageMs);
+            if (result.state !== 'ready' || !result.value)
+                publicProfile.showInitialProfileFailure(id);
+        }
+    }
+    document.documentElement.classList.add('pp650ready');
+    root.inert = false;
+    hideAuthScreen(showVersionWelcome);
+    pp653Load();
 }
 export function guest() {
     sessionSet(true);
@@ -150,39 +190,73 @@ export function gate(title) {
 export function initializeAuthState() {
     authState.mode = 'welcome';
     authState.pending = false;
+    connectionExpired = false;
     guestMemory = new Map();
 }
 export async function connectFirebaseAuth() {
-    try {
+    const result = await startupDeadline(async (signal) => {
         const [app, a] = await Promise.all([
             import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
             import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
         ]);
+        if (signal.aborted)
+            return;
+        const instance = a.getAuth(app.initializeApp(config));
+        await a.setPersistence(instance, a.browserLocalPersistence);
+        if (signal.aborted)
+            return;
         api = a;
-        auth = a.getAuth(app.initializeApp(config));
-        await a.setPersistence(auth, a.browserLocalPersistence);
-        a.onAuthStateChanged(auth, (u) => {
-            if (started) {
-                if ((u?.uid || null) !== scope) {
-                    sessionSet(false);
-                    location.reload();
+        auth = instance;
+        await new Promise((resolve, reject) => {
+            let first = true;
+            const unsubscribe = a.onAuthStateChanged(auth, (u) => {
+                if (first) {
+                    first = false;
+                    if (signal.aborted || connectionExpired)
+                        return;
+                    resolve();
                 }
-                return;
-            }
-            if (u) {
-                sessionSet(false);
-                start(u);
-            }
-            else if (sessionGet())
-                guest();
-            else if (profileUidFromSearch(location.search))
-                guest();
-            else
-                show();
-        }, () => showConnectionFailure('Unable to connect. Check your internet connection and try again.'));
-    }
-    catch (e) {
-        console.warn('PlayPrint connection unavailable', e);
-        showConnectionFailure('Unable to connect. Check your internet connection and try again.');
-    }
+                if (started || starting) {
+                    const activeUid = started ? scope : starting?.uid;
+                    if ((u?.uid || null) !== activeUid) {
+                        if (starting) {
+                            starting.attempt.abort();
+                            starting = null;
+                            if (u)
+                                void start(u);
+                            else
+                                show();
+                        }
+                        else {
+                            sessionSet(false);
+                            location.reload();
+                        }
+                    }
+                    return;
+                }
+                if (u) {
+                    sessionSet(false);
+                    void start(u);
+                }
+                else if (sessionGet() || profileUidFromSearch(location.search))
+                    guest();
+                else
+                    show();
+            }, error => {
+                if (first)
+                    reject(error);
+            });
+            if (signal.aborted)
+                unsubscribe();
+            // If the first state times out, ignore that delayed callback but keep observing
+            // a later explicit sign-in from Guest mode.
+        });
+    }, accountStartupMs);
+    if (result.state === 'ready')
+        return;
+    connectionExpired = true;
+    if (result.state === 'failed')
+        console.warn('PlayPrint connection unavailable', result.error);
+    if (!started && !starting)
+        showConnectionFailure(connectionMessage);
 }

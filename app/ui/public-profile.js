@@ -478,6 +478,28 @@ export async function pp651Open(id, refresh = false) {
         }
     }
 }
+export async function loadInitialPublicProfile(id, routeKey) {
+    if (!db)
+        return false;
+    if (routeKey.includes('/')) {
+        // A restored section has its own route/tab state. Keep it instead of
+        // replacing it with the profile overview during bootstrap.
+        await restorePublicProfileHistory(routeKey);
+        return pp689State?.id === id && !!(pp689State.v || pp689State.error);
+    }
+    await pp651Open(id);
+    return pp689State?.id === id && !!(pp689State.v || pp689State.error);
+}
+export function showInitialProfileFailure(id) {
+    if (navigation.page !== 'publicprofile')
+        return;
+    if (pp689State?.id !== id)
+        pp689State = { id };
+    if (!pp689State.v) {
+        pp689State.error = 'Unable to load profile.';
+        render();
+    }
+}
 export function restorePublicProfileHistory(key) {
     const path = key.startsWith('user:') ? key.slice('user:'.length).split('/') : [];
     const id = path[0] || '';
@@ -526,9 +548,9 @@ export function restorePublicProfileHistory(key) {
             selectSharedRank('tier', 'library');
     }
     render();
-    void opening.then(() => {
+    return opening.then(() => {
         if (pp689State?.id === id && pp689Section)
-            pp689LoadSection(pp689State, pp689Section);
+            return pp689LoadSection(pp689State, pp689Section);
     });
 }
 function pp689LoadSection(state, section) {
@@ -556,7 +578,7 @@ function pp689LoadSection(state, section) {
         jobs.push(pp689LoadShared(state, sharedName));
     if (section === 'Backlog' && pp689CanViewState(state, 'activity'))
         jobs.push(pp689LoadPosts(state, 'status'));
-    void Promise.allSettled(jobs).then(() => {
+    return Promise.allSettled(jobs).then(() => {
         if (pp689State === state && navigation.page === 'publicprofile' && pp689Section === section)
             render();
     });
@@ -616,7 +638,10 @@ export function attachPublicProfileActions() {
         if (b.hasAttribute('data-689retry')) {
             const retry = b.dataset['689retry'];
             if (retry === 'Profile') {
-                void pp651Open(pp689State.id, true);
+                if (!db)
+                    location.reload();
+                else
+                    void pp651Open(pp689State.id, true);
                 return;
             }
             if (retry === 'Current Play') {

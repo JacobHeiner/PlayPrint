@@ -23,3 +23,25 @@ test('each cartridge loader instance keeps distinct SVG animation identifiers', 
   assert.ok(secondClip);
   assert.notEqual(firstClip, secondClip);
 });
+
+test('both cartridge sizes use the official symbol and keep the machine visible when motion is reduced', () => {
+  const standard = cartridgeLoading('Loading community reviews');
+  const mini = cartridgeLoading('Loading feed...', 'mini');
+  for (const html of [standard, mini]) {
+    assert.match(html, /<image href="\.\/assets\/playprint-symbol\.png"/);
+    assert.doesNotMatch(html, /M160 94V115L180 104Z/);
+    assert.match(html, /@media\(prefers-reduced-motion:reduce\).*machine\{animation:none\}/);
+    assert.match(html, /--pp6112-phase-start:-3\.45s/);
+  }
+  assert.match(mini, /class="pp6112mini" role="status"/);
+  assert.match(mini, /<span>Loading feed\.\.\.<\/span>/);
+  assert.doesNotMatch(mini, /<text\b|class="pp6112loader"/);
+});
+
+test('exit fades never surface a hidden startup prepaint', async () => {
+  const { prepareLoadingExit } = await import('../app/ui/cartridge-loading.js');
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.document.documentElement = { classList: { contains: () => false } };
+  const prepaint = { closest: () => null, cloneNode: () => assert.fail('hidden loader was cloned') };
+  prepareLoadingExit(prepaint, { width: 340, height: 310 })();
+});

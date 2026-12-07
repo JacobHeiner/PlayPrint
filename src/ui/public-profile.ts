@@ -491,6 +491,27 @@ export async function pp651Open(id: string, refresh = false) {
   }
 }
 
+export async function loadInitialPublicProfile(id: string, routeKey: string) {
+  if (!db) return false;
+  if (routeKey.includes('/')) {
+    // A restored section has its own route/tab state. Keep it instead of
+    // replacing it with the profile overview during bootstrap.
+    await restorePublicProfileHistory(routeKey);
+    return pp689State?.id === id && !!(pp689State.v || pp689State.error);
+  }
+  await pp651Open(id);
+  return pp689State?.id === id && !!(pp689State.v || pp689State.error);
+}
+
+export function showInitialProfileFailure(id: string) {
+  if (navigation.page !== 'publicprofile') return;
+  if (pp689State?.id !== id) pp689State = { id };
+  if (!pp689State.v) {
+    pp689State.error = 'Unable to load profile.';
+    render();
+  }
+}
+
 export function restorePublicProfileHistory(key: string) {
   const path = key.startsWith('user:') ? key.slice('user:'.length).split('/') : [];
   const id = path[0] || '';
@@ -523,8 +544,8 @@ export function restorePublicProfileHistory(key: string) {
     } else selectSharedRank('tier', 'library');
   }
   render();
-  void opening.then(() => {
-    if (pp689State?.id === id && pp689Section) pp689LoadSection(pp689State, pp689Section);
+  return opening.then(() => {
+    if (pp689State?.id === id && pp689Section) return pp689LoadSection(pp689State, pp689Section);
   });
 }
 
@@ -544,7 +565,7 @@ function pp689LoadSection(state: NonNullable<typeof pp689State>, section: string
   const sharedName = collectionSections.find(name => profileSections[name].label === section);
   if (sharedName && pp689CanViewState(state, sharedName)) jobs.push(pp689LoadShared(state, sharedName));
   if (section === 'Backlog' && pp689CanViewState(state, 'activity')) jobs.push(pp689LoadPosts(state, 'status'));
-  void Promise.allSettled(jobs).then(() => {
+  return Promise.allSettled(jobs).then(() => {
     if (pp689State === state && navigation.page === 'publicprofile' && pp689Section === section) render();
   });
 }
@@ -604,7 +625,11 @@ export function attachPublicProfileActions() {
       }
       if (b.hasAttribute('data-689retry')) {
         const retry = b.dataset['689retry']!;
-        if (retry === 'Profile') { void pp651Open(pp689State!.id, true); return; }
+        if (retry === 'Profile') {
+          if (!db) location.reload();
+          else void pp651Open(pp689State!.id, true);
+          return;
+        }
         if (retry === 'Current Play') {
           if (pp689State && pp689CanViewState(pp689State, 'activity')) {
             pp689ClearStatusPreview(pp689State);
