@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.5 Intelligent Game Search and Edition Discovery
+## Current release: V6.12.6 Notification and DevNotes Improvements
+
+- The notification bell shows a red unread count and briefly rings for newly received activity. Review notifications open the exact saved review; follow notifications open the sender profile with a separate Follow back action.
+- Open, dismiss, swipe, or Clear all to remove notices from the panel without changing social activity. Dismissals are account-scoped on the current device. Review notifications reuse the existing bounded social evidence sync, not a new live or push subscription.
+- DevNotes expands into a scrollable panel anchored to the version button without moving the page beneath it.
+
+## Previous release: V6.12.5 Intelligent Game Search and Edition Discovery
 
 - Search uses edition terms, release years, platforms, and available alternate titles to rank matching games without removing other relevant editions. Result selection retains the exact game ID and uses existing bounded search requests and caching. Metadata limits and validation: `docs/GAME_SEARCH_EDITION_DISCOVERY_V6.12.5.md`.
 

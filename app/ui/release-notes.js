@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.6', 'Notification and DevNotes Improvements', [
+            'See what is new at the bell and open the related review or profile from a notification.',
+            'Dismiss notifications one at a time or clear the entire list without changing the original activity.',
+            'Open DevNotes without losing your place on the page.',
+        ]],
     ['6.12.5', 'Find the Right Game Edition', [
             'Find games with edition terms, release years, platform names, and alternate titles.',
             'Rank editions by the details you searched for while keeping other matches available.',
@@ -873,15 +878,26 @@ export function attachReleaseNotes() {
         let b = e.target.closest('.pp635version');
         if (!b)
             return;
-        let panel = b.parentElement.nextElementSibling;
-        if (!panel?.classList.contains('pp635notes'))
+        const header = b.parentElement;
+        if (!header)
             return;
-        let open = panel.hidden;
+        let panel = header.querySelector(':scope > .pp635notes');
+        if (!panel) {
+            const adjacent = header.nextElementSibling;
+            if (!adjacent?.classList.contains('pp635notes'))
+                return;
+            panel = adjacent;
+            // Keep the disclosure out of document flow so it cannot move the
+            // page or change its scroll anchor when the full history expands.
+            header.classList.add('pp635notesAnchor');
+            header.append(panel);
+        }
+        const open = panel.hidden;
         panel.hidden = !open;
         b.setAttribute('aria-expanded', String(open));
         if (open && !panel.innerHTML) {
             let entry = (v) => `<article><strong>V${esc(v[0])} · ${esc(v[1])}</strong><ul>${v[2].map((t) => `<li>${esc(t)}</li>`).join('')}</ul></article>`;
-            panel.innerHTML = `<strong>What's new in V${esc(pp635log[0][0])}</strong><ul>${pp635log[0][2].map((t, i) => `<li>${esc(t)}</li>`).join('')}</ul><details><summary>See full version history</summary>${pp635log.slice(1).map(entry).join('')}</details>`;
+            panel.innerHTML = `<strong>What's new in V${esc(pp635log[0][0])}</strong><ul>${pp635log[0][2].map((t) => `<li>${esc(t)}</li>`).join('')}</ul><details><summary>See full version history</summary>${pp635log.slice(1).map(entry).join('')}</details>`;
         }
     });
 }

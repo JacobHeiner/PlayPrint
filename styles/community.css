@@ -1177,3 +1177,73 @@ html[data-theme='light'] .privacy-dialog {
     transition: none;
   }
 }
+
+/* Notification bell and device-local inbox actions. */
+.pp657bell {
+  position: relative;
+}
+.pp657bell svg {
+  transform-origin: center 34%;
+}
+.pp657badge:not([hidden]) {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding-inline: 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--pp631dialog, #161b22);
+  border-radius: 999px;
+  background: #b82d3b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.pp657head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pp657head h3 {
+  margin-block: 0;
+}
+.pp657row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-block: 6px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+}
+.pp657notice [data-657item] {
+  margin: 0;
+  touch-action: pan-y pinch-zoom;
+  overflow-wrap: anywhere;
+}
+.pp657actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.pp657actions button {
+  min-height: 34px;
+}
+.pp657notice [data-657status]:empty {
+  margin: 0;
+}
+.pp657notice [data-close] {
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp657notice {
+    animation: none;
+  }
+}

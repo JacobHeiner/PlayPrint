@@ -10,7 +10,7 @@ import { community, session } from './runtime.js';
 import { combined, reviewLibrary } from '../state/review-library.js';
 import { pp63DNA, pp63Geometry, pp63History } from '../ui/artwork.js';
 import { esc, v61dialog } from '../ui/dom.js';
-import { feedView, pp657Bell } from '../ui/feed.js';
+import { refreshNotifications, replaceFollowNotifications } from '../ui/feed.js';
 import { pp64avatar, pp64profile } from '../ui/profile.js';
 import { pp651Open } from '../ui/public-profile.js';
 import { savedFavorites } from './preferences.js';
@@ -250,11 +250,12 @@ async function pp651List(id: string, kind: string) {
 }
 
 export function pp651Refresh() {
-  pp657Bell();
-  document.querySelectorAll<HTMLElement>('[data-651follow]').forEach((b) => {
+  refreshNotifications();
+  document.querySelectorAll<HTMLButtonElement>('[data-651follow]').forEach((b) => {
     const on = socialState.following.has(b.dataset['651follow']!);
     b.classList.toggle('on', on);
-    b.textContent = on ? 'Following' : 'Follow';
+    if (b.hasAttribute('data-657followback') && on) b.disabled = true;
+    b.textContent = on ? 'Following' : b.hasAttribute('data-657followback') ? 'Follow back' : 'Follow';
   });
   document
     .querySelectorAll<HTMLElement>('#app [data-651list]:not(.pp689public [data-651list])')
@@ -274,6 +275,7 @@ export async function pp651Init() {
     pp652Init();
     if (scope) {
       const graphUid = scope;
+      let notificationRevision = 0;
       const ref = fs.doc(profiles, graphUid),
         remote = await fs.getDoc(ref);
       if (remote.exists() && !readPref('playprint.profile64', null)) {
@@ -318,21 +320,26 @@ export async function pp651Init() {
           followerGraphReady = true;
           trackMutualFriends();
           pp652FeedRender();
+          const revision = ++notificationRevision;
           Promise.all(
             s.docs.map(async (x) => {
-              let v = x.data(),
-                p = await loadPublicProfile(v.from);
+              const v = x.data();
+              const p = await loadPublicProfile(v.from).catch(() => null);
+              const time = v.createdAt?.toMillis() || 0;
+              const legacySeenId = 'follow:' + x.id;
               return {
-                id: 'follow:' + x.id,
+                id: legacySeenId + ':' + time,
+                legacySeenId,
+                kind: 'follow' as const,
+                from: v.from as string,
                 name: p?.displayName || 'Player',
-                message: 'followed you',
-                time: v.createdAt?.toMillis() || 0,
+                time,
               };
             }),
           )
             .then((rows) => {
-              feedView.pp657Notifications = rows.sort((a, b) => b.time - a.time);
-              pp657Bell();
+              if (scope !== graphUid || revision !== notificationRevision) return;
+              replaceFollowNotifications(graphUid, rows);
             })
             .catch(() => {});
           pp651Refresh();
@@ -441,7 +448,7 @@ export function attachSocialSearchAndFollowing() {
       if (!db) return;
       const actorUid = scope;
       const id = b.dataset['651follow'];
-      if (id === actorUid) return;
+      if (id === actorUid || (b.hasAttribute('data-657followback') && socialState.following.has(id!))) return;
       b.disabled = true;
       try {
         const ref = fs.doc(edges, actorUid + '_' + id);
@@ -467,7 +474,7 @@ export function attachSocialSearchAndFollowing() {
       } catch (e) {
         alert('Unable to update following. Check your connection and Firestore rules.');
       } finally {
-        b.disabled = false;
+        b.disabled = b.hasAttribute('data-657followback') && scope === actorUid && socialState.following.has(id!);
       }
     },
     true,

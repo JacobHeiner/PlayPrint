@@ -507,9 +507,19 @@ html[data-theme='light'] .v626cancel {
 .pp635version:active {
   transform: scale(0.94);
 }
+.pp635notesAnchor {
+  position: relative;
+}
 .pp635notes {
-  margin: 8px 0 12px auto;
-  max-width: 420px;
+  position: absolute;
+  z-index: 45;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  width: min(420px, 100%);
+  max-block-size: min(32rem, max(7rem, calc(100dvh - 10rem - env(safe-area-inset-bottom, 0px))));
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 14px;
   border: 1px solid #8885;
   border-radius: 14px;

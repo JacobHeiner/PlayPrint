@@ -10,6 +10,8 @@ import {
 import { buildPublicAchievementSnapshot } from '../domain/achievement-presentation.js';
 import { achievementsById, achievementsByProgressKey } from '../domain/achievement-catalog.js';
 import { isLegacyAchievementEligible, type LegacyAchievementId } from '../domain/achievement-release.js';
+import type { NotificationRow } from '../domain/notifications.js';
+import { saveReceivedNotifications } from './notifications.js';
 import { incomingCommentSignals, incomingReactionSignals } from '../domain/social-achievements.js';
 
 interface AchievementContext {
@@ -321,6 +323,7 @@ export function flushSocialAchievementEvidence() {
     for (const group of [...groups.values()].slice(0, 5)) {
       if (context?.uid !== ctx.uid) return;
       try {
+        const notices: NotificationRow[] = [];
         for (const document of group.documents) {
           const row = document.data();
           if (row.recipientUid !== ctx.uid || typeof row.actorUid !== 'string' || !row.actorUid) continue;
@@ -335,6 +338,14 @@ export function flushSocialAchievementEvidence() {
             signals = incomingCommentSignals(ctx.uid, row.postId, [{
               id: `${row.collectionName}:${row.commentId}`, authorId: row.actorUid, text: row.text,
             }], timestamp);
+          }
+          if (row.postType === 'review' && row.actorUid !== ctx.uid &&
+              ((row.kind === 'reaction' && typeof row.reaction === 'string' && row.reaction) ||
+               (row.kind === 'comment' && typeof row.commentId === 'string' && typeof row.text === 'string' &&
+                 (row.collectionName === 'comments' || row.collectionName === 'commentReplies')))) {
+            notices.push({ id: 'review-event:' + document.id, kind: row.kind,
+              from: row.actorUid, time: timestamp, postId: group.postId,
+              ...(row.kind === 'reaction' && row.reaction === 'like' ? { like: true } : {}) });
           }
           for (const signal of signals) await commitSignal(ctx, signal);
         }
@@ -364,6 +375,8 @@ export function flushSocialAchievementEvidence() {
             }))), Date.now()).filter(signal => signal.unlock));
         }
         for (const signal of thresholdSignals) await commitSignal(ctx, signal);
+        // Reuse the authenticated, bounded inbox; retain only notification metadata locally.
+        saveReceivedNotifications(ctx.uid, notices);
         for (const document of group.documents) await ctx.fs.deleteDoc(document.ref);
       } catch {
         return;

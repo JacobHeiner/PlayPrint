@@ -8,17 +8,6 @@ interface LocalEngagement {
   comments: LocalComment[];
 }
 
-interface FeedNotification {
-  id: string;
-  from?: string;
-  type?: string;
-  text?: string;
-  time: number;
-  name: string;
-  message: string;
-  post?: ActivityPost;
-}
-
 import type { ActivityPost, SavedReview, SharedBreakdown } from '../domain/models.js';
 import type { ReviewDraft } from '../domain/models.js';
 import {
@@ -60,9 +49,12 @@ import {
   publishedWritten,
 } from './reviews.js';
 import { navigateBrowserBack, render } from './shell.js';
+import { collectNotifications, isNotificationSwipe, isUnreadNotification, reviewIdForNotification,
+  type NotificationRow } from '../domain/notifications.js';
+import { dismissNotifications, localNotifications, notificationLegacyCutoff, subscribeNotifications } from '../services/notifications.js';
+import { reviewLibrary } from '../state/review-library.js';
+import { pp651Open } from './public-profile.js';
 import { cartridgeLoading } from './cartridge-loading.js';
-
-export const feedView = {} as { pp657Notifications: FeedNotification[] };
 
 function val(key: string, review: ReviewDraft = reviewSession.d) {
   return reviewRating(key, review);
@@ -91,12 +83,68 @@ export function pp679History(x: SavedReview, expanded = expandedReviews.has(x.id
   return pp679Extras(x.id, true);
 }
 
-export function pp657Bell() {
-  let seen = readPref<string[]>('playprint.notificationSeen', []),
-    n = feedView.pp657Notifications.filter((x) => !seen.includes(x.id)).length;
-  document
-    .querySelectorAll<HTMLElement>('[data-657count]')
-    .forEach((e) => (e.textContent = n ? String(Math.min(n, 99)) : ''));
+let followSnapshot: { uid: string; rows: NotificationRow[] } | undefined;
+let notificationPanel: { uid: string; dialog: HTMLDialogElement; draw: () => void } | undefined;
+const notificationPageOpened = Date.now();
+
+function notificationSeen() {
+  const seen = readPref<unknown>('playprint.notificationSeen', []);
+  return new Set<string>(Array.isArray(seen) ? seen.filter(id => typeof id === 'string') : []);
+}
+
+function pendingNotifications(uid = session.uid || '') {
+  if (!uid) return [];
+  const state = localNotifications(uid);
+  return collectNotifications(followSnapshot?.uid === uid ? followSnapshot.rows : [],
+    state.received, new Set(state.dismissed));
+}
+
+function unreadCount() {
+  const seen = notificationSeen();
+  return pendingNotifications().filter(row => isUnreadNotification(row, seen)).length;
+}
+
+function notificationBellLabel(count: number) {
+  return count ? `Notifications, ${count} unread` : 'Notifications';
+}
+
+export function notificationBellMarkup() {
+  const count = unreadCount();
+  return `<button type="button" class="pp657bell" data-657bell aria-label="${notificationBellLabel(count)}" aria-haspopup="dialog"><svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 32Q15 27 15 17a9 9 0 0 1 18 0q0 10 5 15Z"/><path d="M20 36q4 7 8 0"/></svg><span class="pp657badge" data-657count aria-hidden="true"${count ? '' : ' hidden'}>${count > 99 ? '99+' : count || ''}</span></button>`;
+}
+
+export function refreshNotifications(ring = false) {
+  const n = unreadCount();
+  document.querySelectorAll<HTMLButtonElement>('[data-657bell]').forEach(bell => {
+    const badge = bell.querySelector<HTMLElement>('[data-657count]')!;
+    bell.setAttribute('aria-label', notificationBellLabel(n));
+    badge.textContent = n > 99 ? '99+' : n ? String(n) : '';
+    badge.hidden = !n;
+    if (ring && n && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const icon = bell.querySelector('svg');
+      if (icon?.animate) icon.animate(
+        [{ transform: 'rotate(0)' }, { transform: 'rotate(16deg)' }, { transform: 'rotate(-13deg)' },
+          { transform: 'rotate(8deg)' }, { transform: 'rotate(0)' }], { duration: 470 });
+    }
+  });
+  if (notificationPanel?.dialog.open) {
+    if (notificationPanel.uid === session.uid) notificationPanel.draw();
+    else notificationPanel.dialog.close();
+  }
+}
+
+export function replaceFollowNotifications(uid: string, rows: NotificationRow[]) {
+  if (!uid || session.uid !== uid) return;
+  const previous = followSnapshot?.uid === uid ? new Set(followSnapshot.rows.map(row => row.id)) : null;
+  const seen = notificationSeen();
+  const before = notificationLegacyCutoff(uid, notificationPageOpened);
+  rows = rows.filter(row => row.from && row.from !== uid).map(row =>
+    row.time < before ? row : { ...row, legacySeenId: undefined });
+  const dismissed = new Set(localNotifications(uid).dismissed);
+  const ring = previous !== null && rows.some(row => !previous.has(row.id) && row.time >= notificationPageOpened &&
+    !dismissed.has(row.id) && isUnreadNotification(row, seen));
+  followSnapshot = { uid, rows };
+  refreshNotifications(ring);
 }
 
 let pp665Return: Page = 'home';
@@ -440,71 +488,168 @@ export function pp645comments(id: string) {
   });
 }
 
+function notificationName(row: NotificationRow) {
+  return row.name || publicDisplayName({ authorId: row.from, displayName: 'Someone' });
+}
+
+function notificationMessage(row: NotificationRow) {
+  return row.kind === 'follow' ? 'followed you' :
+    row.kind === 'comment' ? 'commented on your review' : row.like ? 'liked your review' : 'reacted to your review';
+}
+
+function resolveNotificationReview(uid: string, row: NotificationRow): ActivityPost | null {
+  const id = reviewIdForNotification(uid, row.postId || '');
+  const review = id && reviewLibrary.library.find(entry => entry.id === id);
+  return review ? {
+    ...review, type: 'review', authorId: uid, local: true, gameId: gameKey(review),
+    postId: row.postId, time: review.saved, displayName: pp64profile().name, score: score(review),
+  } : null;
+}
+
+function openNotificationReview(post: ActivityPost) {
+  pp665Return = navigation.page;
+  activityView.pp656Scroll = window.scrollY;
+  activityView.pp656Selected = post;
+  navigation.page = 'feedreview';
+  render();
+  window.scrollTo(0, 0);
+  pp643slide();
+  ringReveal();
+}
+
 export function attachFeedNotifications() {
-  feedView.pp657Notifications = [];
-  document.addEventListener(
-    'click',
-    (e) => {
-      if (!(e.target as HTMLElement).closest<HTMLElement>('[data-657bell]')) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (session.guest) {
-        community.requireAccount?.();
+  subscribeNotifications((uid, added) => {
+    if (uid !== session.uid) return;
+    // Existing evidence fetched during the initial load is not a new arrival.
+    refreshNotifications(added.some(row => row.time >= notificationPageOpened));
+  });
+  document.addEventListener('click', e => {
+    const trigger = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-657bell]');
+    if (!trigger) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const uid = session.uid;
+    if (session.guest || !uid) {
+      community.requireAccount?.();
+      return;
+    }
+    if (notificationPanel?.dialog.open) return;
+    const d = v61dialog(
+      '<div class="pp657head"><h3 id="pp657title">Notifications</h3><button type="button" class="plain" data-657clear>Clear all</button></div>' +
+      '<div data-657list></div><p class="muted" role="status" data-657status></p><button type="button" class="plain" data-close>Back</button>',
+    );
+    d.classList.add('pp657notice');
+    d.setAttribute('aria-labelledby', 'pp657title');
+    const list = d.querySelector<HTMLElement>('[data-657list]')!;
+    const clear = d.querySelector<HTMLButtonElement>('[data-657clear]')!;
+    const status = d.querySelector<HTMLElement>('[data-657status]')!;
+    let rows: NotificationRow[] = [];
+    let markup = '';
+    let swipe: { id: string; pointer: number; x: number; y: number } | undefined;
+    let suppressClick = false;
+    const draw = () => {
+      rows = pendingNotifications(uid);
+      const seen = notificationSeen();
+      const nextMarkup = rows.map(row => {
+        const name = esc(notificationName(row));
+        const msg = notificationMessage(row);
+        const key = esc(row.id);
+        const from = esc(row.from);
+        const unread = isUnreadNotification(row, seen);
+        const followBack = row.kind === 'follow' && row.from && row.from !== uid &&
+          !community.followGraph?.following.has(row.from);
+        return `<div class="pp657row" data-657row="${key}">
+          <button type="button" data-657item="${key}"><strong>${name}</strong> ${msg}${unread ? ' <span aria-label="Unread">●</span>' : ''}</button>
+          <div class="pp657actions">
+            ${followBack ? `<button type="button" class="pp651follow" data-651follow="${from}" data-657followback>Follow back</button>` : ''}
+            <button type="button" class="plain" data-657dismiss="${key}" aria-label="Dismiss notification: ${name} ${msg}">Dismiss</button>
+          </div>
+        </div>`;
+      }).join('') || '<p class="muted">No notifications.</p>';
+      if (nextMarkup !== markup) {
+        const active = document.activeElement;
+        const focusedRow = active?.closest<HTMLElement>('[data-657row]')?.dataset['657row'];
+        const action = active?.hasAttribute('data-657dismiss') ? '[data-657dismiss]' :
+          active?.hasAttribute('data-657followback') ? '[data-657followback]' : '[data-657item]';
+        const index = [...list.children].indexOf(active?.closest('[data-657row]') as Element);
+        list.innerHTML = markup = nextMarkup;
+        if (focusedRow) {
+          const restored = [...list.children].find(row => (row as HTMLElement).dataset['657row'] === focusedRow);
+          const fallback = list.children[Math.max(0, Math.min(index, list.children.length - 1))]?.querySelector<HTMLElement>('[data-657item]');
+          (restored?.querySelector<HTMLElement>(action) || fallback || d.querySelector<HTMLElement>('[data-close]'))?.focus();
+        }
+      }
+      clear.disabled = !rows.length;
+    };
+    const dismiss = (ids: string[]) => {
+      dismissNotifications(uid, ids);
+      refreshNotifications();
+    };
+    notificationPanel = { uid, dialog: d, draw };
+    draw();
+    d.addEventListener('close', () => {
+      if (notificationPanel?.dialog === d) notificationPanel = undefined;
+      if (trigger.isConnected) trigger.focus();
+    });
+    d.addEventListener('pointerdown', ev => {
+      if (ev.pointerType !== 'touch' || !ev.isPrimary ||
+          (ev.target as HTMLElement).closest('[data-657dismiss],[data-657followback]')) return;
+      const row = (ev.target as HTMLElement).closest<HTMLElement>('[data-657row]');
+      if (!row) return;
+      swipe = { id: row.dataset['657row']!, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    });
+    d.addEventListener('pointercancel', ev => {
+      if (swipe?.pointer === ev.pointerId) swipe = undefined;
+    });
+    d.addEventListener('pointerup', ev => {
+      const start = swipe;
+      if (start?.pointer !== ev.pointerId) return;
+      swipe = undefined;
+      if (!isNotificationSwipe(ev.clientX - start.x, ev.clientY - start.y)) return;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 350);
+      dismiss([start.id]);
+      status.textContent = 'Notification dismissed.';
+    });
+    d.addEventListener('click', ev => {
+      if (suppressClick && ev.detail !== 0) {
+        ev.stopPropagation();
+        ev.preventDefault();
         return;
       }
-      let d = v61dialog(
-        '<h3>Notifications</h3><button data-657read>Mark all as read</button><div data-657list></div><button data-close>Back</button>',
-      );
-      d.classList.add('pp657notice');
-      let draw = () => {
-        let seen = readPref<string[]>('playprint.notificationSeen', []);
-        d.querySelector<HTMLElement>('[data-657list]')!.innerHTML =
-          feedView.pp657Notifications
-            .map(
-              (n, i) =>
-                '<button data-657item="' +
-                i +
-                '"><strong>' +
-                esc(n.name) +
-                '</strong> ' +
-                esc(n.message) +
-                (seen.includes(n.id) ? '' : ' <span>●</span>') +
-                '</button>',
-            )
-            .join('') || '<p>No notifications yet.</p>';
-        pp657Bell();
-      };
-      draw();
-      d.onclick = (ev) => {
-        let b = (ev.target as HTMLElement).closest('button');
-        if (!b) return;
-        if (b.hasAttribute('data-close')) d.close();
-        if (b.hasAttribute('data-657read')) {
-          writePref(
-            'playprint.notificationSeen',
-            feedView.pp657Notifications.map((n) => n.id),
-          );
-          draw();
-        }
-        if (b.hasAttribute('data-657item')) {
-          let n = feedView.pp657Notifications[+b.dataset['657item']!];
-          writePref('playprint.notificationSeen', [
-            ...new Set([...readPref<string[]>('playprint.notificationSeen', []), n.id]),
-          ]);
+      if (uid !== session.uid) { d.close(); return; }
+      const button = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!button) return;
+      if (button.hasAttribute('data-close')) d.close();
+      else if (button === clear) {
+        const count = rows.length;
+        dismiss(rows.map(row => row.id));
+        d.querySelector<HTMLElement>('[data-close]')?.focus();
+        status.textContent = count ? 'Notifications cleared.' : '';
+      } else if (button.dataset['657dismiss']) {
+        dismiss([button.dataset['657dismiss']]);
+        status.textContent = 'Notification dismissed.';
+      } else if (button.dataset['657item']) {
+        const row = rows.find(item => item.id === button.dataset['657item']);
+        if (!row) return;
+        if (row.kind === 'follow' && row.from) {
           d.close();
-          pp657Bell();
-          if (n.post) {
-            activityView.pp656Selected = n.post;
-            activityView.pp656Scroll = window.scrollY;
-            navigation.page = 'feedreview';
-            render();
-            pp643slide();
-          }
+          dismiss([row.id]);
+          void pp651Open(row.from);
+          return;
         }
-      };
-    },
-    true,
-  );
+        const post = resolveNotificationReview(uid, row);
+        if (post) {
+          d.close();
+          dismiss([row.id]);
+          openNotificationReview(post);
+        } else {
+          dismiss([row.id]);
+          status.textContent = 'This review is no longer available on this device.';
+        }
+      }
+    });
+  }, true);
   observeFeedHighlights();
 }
 
