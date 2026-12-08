@@ -9,6 +9,42 @@ export function sameGameTitle(a: string, b: string) {
   return title !== '' && title === normalizeSearch(shortTitle(b));
 }
 
+// Creator-confirmed historical review correction. This is a read-side review
+// association, not a general catalog alias. Do not use it for achievements,
+// status history, writes, or interaction IDs.
+const ocarinaReviewCorrection = {
+  legacy: 'game-01',
+  target: 'igdb:405460',
+  title: 'the legend of zelda ocarina of time',
+  cutoff: Date.parse('2026-12-08T06:35:23.943Z'),
+} as const;
+
+type HistoricalReview = { gameId?: string; name?: string; time?: number; saved?: number; type?: string };
+
+export function correctedReviewDisplayGameId(review: HistoricalReview): string | undefined {
+  const time = review.time ?? review.saved;
+  return (review.type === undefined || review.type === 'review') &&
+    review.gameId === ocarinaReviewCorrection.legacy && typeof review.name === 'string' &&
+    normalizeSearch(review.name) === ocarinaReviewCorrection.title &&
+    typeof time === 'number' && Number.isFinite(time) && time > 0 && time <= ocarinaReviewCorrection.cutoff
+    ? ocarinaReviewCorrection.target : undefined;
+}
+
+function isOcarinaCorrectionDestination(game: Game) {
+  return game.id === ocarinaReviewCorrection.target;
+}
+
+export function correctedReviewSourceIds(target: Game): readonly string[] {
+  return isOcarinaCorrectionDestination(target) ? [ocarinaReviewCorrection.legacy] : [];
+}
+
+/** For other games, undefined delegates to the pre-existing associations. */
+export function historicalReviewDisplayDecision(review: HistoricalReview, target: Game): boolean | undefined {
+  const corrected = correctedReviewDisplayGameId(review);
+  if (corrected) return corrected === target.id;
+  if (isOcarinaCorrectionDestination(target)) return review.gameId === target.id;
+}
+
 export function reviewGameIds(game: Game, catalog: readonly Game[], canonical: (name: string) => string) {
   const matches = catalog.filter(candidate => sameGameTitle(candidate.name, game.name));
   const authoritative = new Set(matches.filter(candidate => candidate.id.startsWith('igdb:')).map(candidate => candidate.id));

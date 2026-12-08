@@ -268,3 +268,29 @@ test('slow review reaction counts do not block the friend sample; failures are n
   assert.deepEqual(rails.friends.map(game => game.id), ['igdb:101']);
   assert.equal(rails.unavailable, false);
 });
+
+test('authorized legacy Ocarina reviews rank the exact remake without rewriting posts or changing activity', async () => {
+  loadGameCatalog();
+  const title = 'The Legend of Zelda: Ocarina of Time';
+  const publicReview = Object.freeze(review('public-friend', 'game-01', now - 3, { name: title }));
+  const protectedReview = Object.freeze(review('mutual-friend', 'game-01', now - 4, { name: title }));
+  const base = 'apps/playprint/profileSections/';
+  const archive = base + 'mutual-friend/sections/reviews';
+  const data = fixture({
+    publicRows: [publicReview, status('public-friend', 'game-01', now - 6, { name: title }),
+      review('public-friend', 'igdb:1029', now - 1, { name: title }),
+      review('public-friend', 'igdb:1039', now - 2, { name: title + ' 3D' })],
+    archives: { [archive + '/posts']: [protectedReview] },
+    audiences: { [archive]: [{ audience: 'friends' }] },
+  });
+  const friends = ['mutual-friend','public-friend'];
+  const result = await loadExploreDiscovery(data.fs, data.feed, {
+    active: () => true, viewer: 'viewer', friends, relation: uid => uid === 'mutual-friend' ? 'mutual' : 'followed',
+  }, now);
+  assert.deepEqual(result.friends.map(({ id, weight }) => [id, weight]).sort(), [
+    ['game-01', 2], ['igdb:1029', 4], ['igdb:1039', 4], ['igdb:405460', 8],
+  ]);
+  assert.equal(publicReview.gameId, 'game-01');
+  assert.equal(protectedReview.gameId, 'game-01');
+  assert.ok(data.reads.filter(read => read.count).some(({ count }) => count.path === 'feed/' + publicReview.postId + '/reactions'));
+});

@@ -134,7 +134,7 @@ export async function pp654Community() {
         support.textContent = '\u00a0';
     replaceLoadingContent(el, cartridgeLoading('Loading community reviews'));
     try {
-        const { ids, evidenceIds, metadataGame, posts: all, statusPosts } = await reviewsForGame(game, true);
+        const { ids, evidenceIds, evidencePosts, metadataGame, posts: all, statusPosts } = await reviewsForGame(game, true);
         if (epoch !== pp654Epoch || !el.isConnected)
             return;
         gameIds = ids;
@@ -148,9 +148,7 @@ export async function pp654Community() {
         if (scope) {
             const achievementUid = scope;
             const mutualFriends = new Set([...socialState.following].filter(uid => uid !== scope && socialState.followers.has(uid)));
-            // A newly verified display alias must not award credit on different evidence.
-            const eligibleIds = new Set(evidenceIds);
-            const evidencePosts = all.filter(post => eligibleIds.has(post.gameId));
+            // Display-only corrections do not enter the pre-existing award evidence.
             const evidenceMine = gameReviewsFor(game, reviewLibrary.library, evidenceIds, false);
             for (const review of evidenceMine) {
                 const personalScore = score(review);

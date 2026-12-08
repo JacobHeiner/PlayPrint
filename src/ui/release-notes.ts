@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.28', 'Ocarina of Time remake reviews', [
+    'Existing Ocarina of Time reviews that were missing their edition now open the Nintendo Switch 2 remake. Review scores, comments, and reactions are unchanged.',
+  ]],
   ['6.12.27', 'Steadier loading on Home and Explore', [
     'The Friends Are Playing and Popular shelves keep their place while game covers load, so the content below does not jump down.',
   ]],

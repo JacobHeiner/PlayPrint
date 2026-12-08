@@ -1,3 +1,4 @@
+import { correctedReviewDisplayGameId } from '../domain/game-reviews.js';
 import { db, fs, publicDisplayName } from '../services/profiles.js';
 import { readOwnedSharedStatus } from '../services/status-interactions.js';
 import { highlightReview, observeFeedHighlights } from './feed-highlights.js';
@@ -379,7 +380,8 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
     author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
     name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(publicDisplayName(x)),
     note = x.type === 'review' ? publishedWritten({ ...x, id: id! }) : esc(x.note || ''),
-    game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
+    gameId = correctedReviewDisplayGameId(x) ?? gameKey({ gameId: x.gameId, name: x.name || '' }),
+    game = esc(gameId);
   const status = homeStatus && x.type === 'status' ? friendGameStatus(x) : null;
   const statusIcon = status ? pp64mark(status === 'Stopped' ? 'Dropped' : status) : '';
   const allowSocial = x.type !== 'status' || x.local || x.feedShared !== false;
@@ -412,11 +414,11 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
     '" data-name="' +
     esc(x.name) +
     '">' +
-    pp654Cover(gameKey({ gameId: x.gameId, name: x.name || '' }), x.name) +
+    pp654Cover(gameId, x.name) +
     '</button><div class="pp665cardtext" ' +
     (x.type === 'review' && !expanded ? 'data-656expand="' + esc(id) + '" role="button" tabindex="0"' : '') +
     '>' + (statusIcon ? '<span class="pp641tag" aria-hidden="true">' + statusIcon + '</span>' : '') + '<strong>' +
-    gameTitle(gameKey({ gameId: x.gameId, name: x.name || '' }), x.name) +
+    gameTitle(gameId, x.name) +
     '</strong>' +
     (note ? '<div class="pp656note ' + (expanded ? 'full' : '') + '">' + note + '</div>' : '') +
     '</div>' +
@@ -522,7 +524,8 @@ export function pp656Expanded() {
     ? x.id
     : 'public:' + x.authorId + ':' + (x.postId || x.gameId + ':' + x.time + ':' + x.type);
   pp656Posts.set(id!, x);
-  const game = esc(gameKey({ gameId: x.gameId, name: x.name || '' }));
+  const gameId = correctedReviewDisplayGameId(x) ?? gameKey({ gameId: x.gameId, name: x.name || '' });
+  const game = esc(gameId);
   const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
     note = publishedWritten({ ...x, id: id! });
   const shareOnly = x.type === 'review' && !x.local && !x.breakdown;
@@ -546,7 +549,7 @@ export function pp656Expanded() {
     esc(pp64ago(x.time)) +
     '</small></div><div class="pp632hero"><div><h2><button type="button" class="review-game-title" data-656game="' +
     game + '" data-name="' + esc(x.name) + '">' +
-    gameTitle(gameKey({ gameId: x.gameId, name: x.name || '' }), x.name, true) +
+    gameTitle(gameId, x.name, true) +
     '</button></h2></div><strong class="pp632score" style="' +
     scoreStyle(x.score) +
     '">' +
@@ -556,7 +559,7 @@ export function pp656Expanded() {
     '" data-name="' +
     esc(x.name) + '" aria-label="View game details for ' + esc(x.name) +
     '">' +
-    pp654Cover(gameKey({ gameId: x.gameId, name: x.name || '' }), x.name) +
+    pp654Cover(gameId, x.name) +
     '</button></div>' +
     (shareOnly ? `<div class="pp633shareRow"><button class="pp631share pp633share" data-pp633share-review="${esc(id)}">Share</button></div>` : '') +
     (note

@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.27 Home and Explore carousel placeholders
+## Current release: V6.12.28 one-time Ocarina review association
+- Creator-authorized, read-side correction for matching pre-cutoff review records with the unqualified starter ID. Use the exact Switch 2 remake for review display, review links, and Explore review aggregation. Explicit original and 3DS IDs, status history, achievement evidence, and saved document/interaction IDs are unchanged.
+- The game-page public view confirms the audience for newly attached legacy public copies. Owner-local and authorized Explore results keep their separate visibility paths. No extra existing review access is granted, and no production records or rules were changed.
+- Recovery baseline: V6.12.27 at `5c1d2f77ad926dd83ab9e443ff9daf38308f5541`.
+
+## Previous release: V6.12.27 Home and Explore carousel placeholders
 - Initial Home and Explore layouts reserve the existing cover and caption dimensions before the corresponding shelves finish loading. Home also reserves the first friend row; additional rows still use the existing player list layout.
 - Placeholders do not accept input, respect reduced motion, and settle to the existing empty/error presentation. Explore retains checked data for background refresh and reserves the edition line when metadata arrives later.
 - Recovery baseline: V6.12.26 at `c3bc728e5b59c8d2739df5996464c49724c0919e`. No production rules or data changes.

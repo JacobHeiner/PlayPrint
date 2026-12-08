@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reviewGameIds, scoreHistory } from '../app/domain/game-reviews.js';
+import { correctedReviewDisplayGameId, correctedReviewSourceIds, historicalReviewDisplayDecision, reviewGameIds, scoreHistory } from '../app/domain/game-reviews.js';
 import { canonical, catalog, gameFor, gameKey, gameMetadataFor, loadGameCatalog, mapGameMatches, pp660Register, resolveReviewGame } from '../app/services/catalog.js';
 import { rankGames } from '../app/domain/search.js';
 
@@ -72,4 +72,42 @@ test('short title searches use popularity and exact searches prefer the requeste
   assert.deepEqual(rankGames(games, 'Mario Kar').map(game => game.id), ['igdb:2', 'igdb:1']);
   assert.deepEqual(rankGames(games, 'Mario Kart 8').map(game => game.id), ['igdb:1', 'igdb:2']);
   assert.equal(rankGames(games, 'Mario Kart 8 Deluxe')[0].id, 'igdb:2');
+});
+
+test('one-time Ocarina review association leaves IDs, scores, statuses, and other editions intact', () => {
+  const title = 'The Legend of Zelda: Ocarina of Time';
+  const cutoff = Date.parse('2026-12-08T06:35:23.943Z');
+  const remake = { id: 'igdb:405460', name: title };
+  const original = { id: 'igdb:1029', name: title };
+  const legacy = { id: 'game-01', name: title };
+  const review = Object.freeze({ postId: 'immutable-post', gameId: legacy.id, name: title, time: cutoff, type: 'review', score: 99 });
+  assert.deepEqual(correctedReviewSourceIds(remake), [legacy.id]);
+  assert.deepEqual(correctedReviewSourceIds(original), []);
+  assert.equal(correctedReviewDisplayGameId(review), remake.id);
+  assert.equal(correctedReviewDisplayGameId({ gameId: legacy.id, name: title, saved: cutoff }), remake.id);
+  assert.equal(historicalReviewDisplayDecision(review, remake), true);
+  assert.equal(historicalReviewDisplayDecision(review, original), false);
+  assert.equal(historicalReviewDisplayDecision(review, legacy), false);
+  assert.equal(review.gameId, legacy.id);
+  assert.equal(review.postId, 'immutable-post');
+  assert.equal(review.score, 99);
+
+  for (const unaffected of [
+    { ...review, gameId: original.id },
+    { ...review, gameId: 'igdb:1039', name: title + ' 3D' },
+    { ...review, gameId: 'rawg:1019942' },
+    { ...review, gameId: 'custom:ocarina of time' },
+    { ...review, time: cutoff + 1 },
+    { ...review, time: undefined },
+    { ...review, time: 0 },
+    { ...review, name: title + ' Remastered' },
+    { ...review, type: 'status' },
+  ]) {
+    assert.equal(correctedReviewDisplayGameId(unaffected), undefined);
+    assert.equal(historicalReviewDisplayDecision(unaffected, remake), false);
+    assert.equal(historicalReviewDisplayDecision(unaffected, original), undefined);
+  }
+  assert.equal(historicalReviewDisplayDecision({ ...review, gameId: remake.id }, remake), true);
+  assert.deepEqual(reviewGameIds(original, [original, remake, legacy], canonical), [original.id]);
+  assert.deepEqual(reviewGameIds(legacy, [original, remake, legacy], canonical), [legacy.id]);
 });

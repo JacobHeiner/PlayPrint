@@ -1,6 +1,7 @@
 import { discoveryActivity, discoveryWindow, rankDiscoveryActivity,
   type DiscoveryActivity } from '../domain/explore-discovery.js';
 import { canVerifyGameIdentity, catalogCanonicalId, recoverGameMetadata } from './catalog.js';
+import { correctedReviewDisplayGameId } from '../domain/game-reviews.js';
 import type { ActivityPost } from '../domain/models.js';
 import { activitySectionRef, readActivityAudience, type ActivitySection } from './activity-visibility.js';
 import { errorCode, type CollectionReference, type FirestoreApi } from './firebase-types.js';
@@ -28,7 +29,7 @@ export async function loadExploreDiscovery(fs: FirestoreApi, feed: CollectionRef
   // Canonical game identity is a discovery projection only. A review's
   // document ID still identifies its reaction subcollection and interactions.
   const forDiscovery = (rows: readonly DiscoveryActivity[]) => rows.map(row => {
-    const gameId = catalogCanonicalId(row.gameId!, row.name);
+    const gameId = correctedReviewDisplayGameId(row) || catalogCanonicalId(row.gameId!, row.name);
     return gameId === row.gameId ? row : { ...row, gameId };
   });
   // A candidate can be below the carousel cutoff, or its legacy cover may
