@@ -59,15 +59,19 @@ test('only dealt cards are staggered and append animation can be limited to the 
   assert.deepEqual(calls.map(c => c.name), ['panel', 'second', 'third']);
   assert.equal(calls[0].keyframes[0].height, '0px');
   assert.match(calls[1].keyframes[0].transform, /rotate/);
-  assert.ok(calls[2].options.delay > calls[1].options.delay);
+  assert.deepEqual(calls.slice(1).map(c => [c.options.duration, c.options.delay]), [[400, 0], [400, 50]]);
+  assert.equal(calls[0].options.duration, 460, 'the wrapper must settle after the last card');
   const close = animateHomeStackClose(root);
   assert.equal(animateHomeStackClose(root), close);
   assert.ok(calls[0].cancelled);
+  assert.deepEqual(calls.slice(3, 5).map(c => [c.options.duration, c.options.delay]), [[320, 32], [320, 0]]);
+  assert.equal(calls.at(-1).options.duration, 377);
   assert.equal(calls.at(-1).keyframes.at(-1).height,'0px');
   resolvers.forEach(finish => finish());
   await close;
   animateHomeReviewAppended(root, 1);
   assert.equal(calls.at(-1).name,'new');
+  assert.equal(calls.at(-1).options.duration, 190, 'bottom reveal timing stays unchanged');
   assert.equal(calls.some(c => c.name === 'prior'),false);
 });
 

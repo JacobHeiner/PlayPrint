@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.33', 'Smoother review stacks', [
+    'Stacked reviews unfold and tuck away a little more slowly, so you can see each card move.',
+  ]],
   ['6.12.32', 'More ways to discover friends’ reviews', [
     'Home shows each friend’s latest review first. Tap the edges beneath a review to deal out their other recent cards.',
     'At the end of Home, pull up or tap to reveal any reviews you haven’t opened yet, without jumping back up the feed.',

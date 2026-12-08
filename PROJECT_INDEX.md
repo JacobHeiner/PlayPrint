@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.32 Home review stacks and bottom reveal
+## Current release: V6.12.33 review stack animation timing
+- Slower opening and closing with clearer staggering; the card path, leading card, bottom reveal and reduced-motion behavior are unchanged.
+- Recovery baseline: V6.12.32 at `468bd1ac7dba5c2a3494fbc1c1ac59ce13c3100e`.
+
+## Previous release: V6.12.32 Home review stacks and bottom reveal
 - Home shows one leading review per friend, retaining mixed statuses, existing cards and friends-before-own ordering. Accessible edges open at most two exposed layers and reveal loaded cards with a short dealing animation and Close; only the true end of existing pagination arms pull/tap-to-reveal.
 - The account-scoped session tracks stable IDs for previously presented, expanded, hidden and appended reviews. Each paint uses authorized pager input only; no added reads or writes. A stationary, visible sentinel cannot repeatedly preload hidden-only pages. Cached deletions/visibility changes take effect when the existing pager invalidates or refreshes.
 - Chromium fixtures verified two-layer geometry, independent card controls, short/slow gestures, reduced motion, status ordering, no duplicates and a zero-pixel anchor change on bottom append. Native mobile browser touch was simulated in Chromium; no physical or production-account verification.

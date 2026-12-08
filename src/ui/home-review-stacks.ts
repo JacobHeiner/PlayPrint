@@ -19,6 +19,10 @@ export function homeReviewAppendedMarkup(cards: readonly string[]) {
 const closeAnimations = new WeakMap<HTMLElement, Promise<void>>();
 const openAnimations = new WeakMap<HTMLElement, Animation[]>();
 const ease = 'cubic-bezier(.18,.68,.25,1)';
+const deckEase = 'cubic-bezier(.22,.55,.28,1)';
+const foldHeightEase = 'cubic-bezier(.48,0,.42,1)';
+const opening = { cardMs: 400, staggerMs: 50, settleMs: 10 };
+const closing = { cardMs: 320, staggerMs: 32, settleMs: 25, buttonMs: 160 };
 
 function canAnimate(node: HTMLElement) {
   return typeof node.animate === 'function' &&
@@ -43,14 +47,14 @@ export function animateHomeStackOpen(root: HTMLElement) {
   const height = panel.getBoundingClientRect().height;
   if (!height) return;
   const cards = children(panel);
-  const ends = 260 + Math.min(4, Math.max(0, cards.length - 1)) * 27;
+  const ends = opening.cardMs + opening.settleMs + Math.min(4, Math.max(0, cards.length - 1)) * opening.staggerMs;
   const effects = [panel.animate(
     [{ height: '0px', overflow: 'hidden' }, { height: `${height}px`, overflow: 'hidden' }],
-    { duration: ends, easing: ease },
+    { duration: ends, easing: deckEase },
   )];
   cards.forEach((card, i) => effects.push(card.animate(
     [{ opacity: 0, transform: deckOrigin(i) }, { opacity: 1, transform: 'none' }],
-    { duration: 250, delay: Math.min(i, 4) * 27, easing: ease, fill: 'backwards' },
+    { duration: opening.cardMs, delay: Math.min(i, 4) * opening.staggerMs, easing: deckEase, fill: 'backwards' },
   )));
   openAnimations.set(panel, effects);
 }
@@ -58,8 +62,8 @@ export function animateHomeStackOpen(root: HTMLElement) {
 export function animateHomeStackClose(root: HTMLElement): Promise<void> {
   const panel = getDealt(root);
   if (!panel || !canAnimate(panel)) return Promise.resolve();
-  const closing = closeAnimations.get(panel);
-  if (closing) return closing;
+  const alreadyClosing = closeAnimations.get(panel);
+  if (alreadyClosing) return alreadyClosing;
 
   // If someone closes mid-deal, use its current visible size rather than restarting it.
   const height = panel.getBoundingClientRect().height;
@@ -74,12 +78,12 @@ export function animateHomeStackClose(root: HTMLElement): Promise<void> {
 
   const effects = cards.map((card, i) => card.animate(
     [frames[i], { opacity: 0, transform: deckOrigin(i) }],
-    { duration: 185, delay: Math.min(cards.length - 1 - i, 4) * 17, fill: 'forwards', easing: ease },
+    { duration: closing.cardMs, delay: Math.min(cards.length - 1 - i, 4) * closing.staggerMs, fill: 'forwards', easing: deckEase },
   ));
-  if (closeButton) effects.push(closeButton.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' }));
+  if (closeButton) effects.push(closeButton.animate([{ opacity: 1 }, { opacity: 0 }], { duration: closing.buttonMs, fill: 'forwards' }));
   effects.push(panel.animate(
     [{ height: `${height}px`, overflow: 'hidden' }, { height: '0px', overflow: 'hidden' }],
-    { duration: 220 + Math.min(4, Math.max(0, cards.length - 1)) * 17, fill: 'forwards', easing: ease },
+    { duration: closing.cardMs + closing.settleMs + Math.min(4, Math.max(0, cards.length - 1)) * closing.staggerMs, fill: 'forwards', easing: foldHeightEase },
   ));
   const finished = Promise.allSettled(effects.map(effect => effect.finished)).then(() => undefined);
   closeAnimations.set(panel, finished);
