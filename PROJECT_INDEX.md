@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.12.17 V7 prelaunch keyboard correction
+## Current release: V6.12.18 V7 creator testing corrections
+
+- Home begins with Friends Are Playing when there is qualifying activity. The rail loads additional permitted results as needed, keeps Primary Game and game/player navigation, and no longer shows a Show More button or a redundant Friends tab. Friends’ cards remain chronological and precede the viewer’s existing own-review preview.
+- The pull-to-refresh controller uses a collapsible space between the rail and the activity list, rather than drawing over the page. Pulling, loading, and settling share the feed displacement; the carousel is refreshed afterward.
+- Explore uses more compact discovery shelves and the existing deferred cover resolver, including exact game metadata. Verified IGDB editions do not borrow another edition’s cached cover. Popularity, recommendations, and floating search are unchanged.
+- Recovery baseline: verified V6.12.17 commit `b2f669794d7959ea5dcc317cde46bfd187c8920f`. No rules, indexes, auth, billing, or account data changes. V7.0.0 remains reserved for creator approval.
+
+## Previous release: V6.12.17 V7 prelaunch keyboard correction
 
 - The active Explore search and its results use the same visible viewport top inset so the keyboard pan no longer places the search bar over the Games and Users tabs. Reduced motion, Back and game/player search behavior are unchanged.
 - Recovery baseline: verified V6.12.16 commit `6fc05a75138d8fd7122ad4d8a29b2c5325562eba`.

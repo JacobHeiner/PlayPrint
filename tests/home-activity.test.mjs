@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chronologicalHomeActivity, isSharedHomeStatus } from '../app/domain/home-activity.js';
+import { chronologicalHomeActivity, friendsFirstHomeActivity, isSharedHomeStatus } from '../app/domain/home-activity.js';
 
 const status = (id, data = {}) => ({
   postId: encodeURIComponent(`friend:status:v7-delete-aware:${id}`),
@@ -31,4 +31,12 @@ test('explicit off, old/foreign IDs, absent flags and local records stay out wit
   const stopped = status('stopped', { action: 'Dropped' });
   assert.deepEqual(chronologicalHomeActivity([...rows, stopped], 1_000), [stopped]);
   assert.equal(rows.length, 7);
+});
+
+test('friends precede the viewer even when the viewer posted most recently, with stable group chronology', () => {
+  const freshOwn = { ...review('own1', 900), authorId: 'viewer', local: true };
+  const oldOwn = { ...review('own2', 100), authorId: 'viewer', local: true };
+  const friends = [review('friend-later', 800), status('friend-status', { time: 700 }), review('friend-earlier', 600)];
+  assert.deepEqual(friendsFirstHomeActivity([freshOwn, ...friends.slice().reverse(), oldOwn], 'viewer', 1000), [...friends, freshOwn, oldOwn]);
+  assert.deepEqual(friendsFirstHomeActivity([freshOwn, oldOwn], 'viewer', 1000), [freshOwn, oldOwn]);
 });

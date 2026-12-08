@@ -5,7 +5,7 @@ import { attachHomePullRefresh, homePullRefreshThreshold } from '../app/ui/home-
 function fixture(reduced = true) {
   const timers = new Map();
   let nextTimer = 0, clock = 0, observer;
-  let home = true, calls = 0, finish, reject;
+  let home = true, calls = 0, settled = 0, finish, reject;
   class Element extends EventTarget {
     constructor() {
       super();
@@ -38,10 +38,12 @@ function fixture(reduced = true) {
   let overlay, announce;
   root.ownerDocument = {
     createElement: () => new Element(), defaultView: view, scrollingElement: scroller,
-    documentElement: new Element(), body: { append(a, b) { overlay = a; announce = b; } },
+    documentElement: new Element(), body: { append(a) { announce = a; } },
   };
+  const slot = root.querySelector('[data-home-pull-space]');
+  slot.append = child => { overlay = child; child.parentElement = slot; };
   const cleanup = attachHomePullRefresh({
-    root, isHome: () => home,
+    root, isHome: () => home, onSettled: () => { settled++; },
     refresh: () => { calls++; return new Promise((resolve, denied) => { finish = resolve; reject = denied; }); },
   });
   const p = (identifier, clientX, clientY) => ({ identifier, clientX, clientY });
@@ -51,7 +53,7 @@ function fixture(reduced = true) {
     return event;
   }
   return {
-    cleanup, overlay, announce, view, scroller, calls: () => calls, resolve: value => finish(value), reject: () => reject(Error('offline')),
+    cleanup, overlay, announce, slot, view, scroller, settled: () => settled, calls: () => calls, resolve: value => finish(value), reject: () => reject(Error('offline')),
     move: (dy, dx = 0, cancelable = true) => dispatch('touchmove', [p(1, 100 + dx, 80 + dy)], [], cancelable),
     start: () => dispatch('touchstart', [p(1, 100, 80)]),
     second: () => dispatch('touchstart', [p(1, 100, 80), p(2, 140, 81)]),
@@ -79,7 +81,7 @@ function assertCableAnchors(overlay) {
   const [controllerX, controllerY] = coordinates(attributes('.ppPullRefreshController').get('transform'));
   const plug = coordinates(attributes('.ppPullRefreshPlug').get('transform'));
   const path = coordinates(attributes('.ppPullRefreshCable').get('d'));
-  assert.deepEqual(path.slice(0, 2), [controllerX, controllerY - 10]);
+  assert.deepEqual(path.slice(0, 2), [controllerX, controllerY - 11]);
   assert.deepEqual(path.slice(-2), plug);
   return plug;
 }
@@ -113,7 +115,9 @@ test('pulling deforms connected cable and does not submit until threshold releas
   await flush();
   assert.equal(f.overlay.dataset.phase, 'success');
   assert.equal(f.announce.textContent, 'Feed refreshed');
+  assert.equal(f.settled(), 0);
   f.tick(1000);
+  assert.equal(f.settled(), 1);
   assert(f.overlay.hidden);
   f.cleanup();
   assert(f.overlay.removed);
@@ -185,6 +189,7 @@ test('failed or abandoned refresh never shows success and cannot erase or replac
   f.resolve(true);
   await flush();
   assert(f.overlay.hidden, 'a different page never receives Home feedback');
+  assert.equal(f.settled(), 0);
   f.cleanup();
 });
 
@@ -213,7 +218,54 @@ test('normal motion waves only while detached, then visibly reconnects before sh
   assert.equal(hand.attributes.get('transform'), 'translate(120 83)');
   f.tick(705);
   assert.equal(f.overlay.dataset.phase, 'returning');
-  f.tick(230);
+  assert.equal(f.settled(), 0);
+  f.tick(250);
+  assert.equal(f.settled(), 1);
   assert(f.overlay.hidden);
   f.cleanup();
+});
+
+test('the after-carousel slot pushes subsequent content with the same distance as the held controller', async () => {
+  const f = fixture();
+  const height = () => Number.parseFloat(f.overlay.style.height);
+  const hand = () => coordinates(f.overlay.querySelector('.ppPullRefreshController').attributes.get('transform'))[1];
+  assert.equal(f.overlay.parentElement, f.slot);
+  f.start();
+  f.move(28);
+  const early = { height: height(), hand: hand() };
+  f.move(56);
+  assert.equal(hand() - early.hand, height() - early.height);
+  const prior = { height: height(), hand: hand() };
+  f.move(92);
+  assert.equal(hand() - prior.hand, 36);
+  assert.equal(height() - prior.height, 36);
+  const atRelease = height();
+  f.end();
+  await flush();
+  assert.equal(height(), atRelease, 'release holds the same layout displacement');
+  f.resolve(true);
+  await flush();
+  f.tick(1200);
+  assert.equal(height(), 0);
+  assert(f.overlay.hidden);
+  f.cleanup();
+});
+
+test('disconnect pops the controller and the real feed layout together only in normal motion', () => {
+  for (const reduced of [false, true]) {
+    const f = fixture(reduced);
+    const measure = () => ({
+      gap: Number.parseFloat(f.overlay.style.height),
+      hand: coordinates(f.overlay.querySelector('.ppPullRefreshController').attributes.get('transform'))[1],
+    });
+    f.start();
+    f.move(homePullRefreshThreshold - 1);
+    const before = measure();
+    f.move(homePullRefreshThreshold);
+    const after = measure();
+    assert.equal(f.overlay.dataset.phase, 'armed');
+    assert.equal(after.gap - before.gap, reduced ? 1 : 7);
+    assert.equal(after.hand - before.hand, after.gap - before.gap);
+    f.cleanup();
+  }
 });

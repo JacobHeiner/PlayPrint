@@ -136,6 +136,9 @@ export function gameMetadataFor(id: string, name?: string) {
   if (direct) return direct;
   const game = gameFor(id);
   if (game?.meta) return game.meta;
+  // Only legacy identifiers may fall back to title metadata. A known IGDB ID
+  // otherwise risks showing a sibling edition’s cover and skipping exact recovery.
+  if (igdbId(id) !== undefined) return undefined;
   const title = name || game?.name || id;
   const matches = catalog.filter(candidate => !candidate.exactOnly && canonical(candidate.name) === canonical(title));
   const authoritative = matches.filter(candidate => candidate.id.startsWith('igdb:'));

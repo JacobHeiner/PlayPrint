@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mergeCatalogPreferences, needsAchievementMetadata, needsGameMetadata } from '../app/domain/game-metadata.js';
 import { rankGames } from '../app/domain/search.js';
 import {
-  gameFor, gameKey, loadGameCatalog, mapGameMatches, onGameMetadata,
+  gameFor, gameKey, gameMetadataFor, loadGameCatalog, mapGameMatches, onGameMetadata,
   pp660Register, pp660Restore, recoverGameMetadata, recoverSavedGameMetadata,
 } from '../app/services/catalog.js';
 import { session } from '../app/services/runtime.js';
@@ -313,4 +313,23 @@ test('IGDB search and metadata recovery share concurrent requests and cache empt
   now += 60 * 1000 + 1;
   assert.deepEqual(await fetchGameMatches('Shared lookup', 'shared lookup'), []);
   assert.equal(fetch.mock.callCount(), 2, 'an empty response expires after one minute');
+});
+
+
+test('an exact uncached edition never borrows a known sibling cover while legacy title fallback still works', async t => {
+  loadGameCatalog();
+  const title = 'Identical Fixture Title';
+  pp660Register(record('igdb:9501', { name: title }));
+  assert.equal(gameMetadataFor('igdb:9501', title)?.image, cover);
+  assert.equal(gameMetadataFor('custom:identical-fixture-title', title)?.image, cover);
+  assert.equal(gameMetadataFor('igdb:9502', title), undefined);
+  const exactCalls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    exactCalls.push(new URL(url).searchParams.get('id'));
+    return Response.json(workerRow(9502, { name: title, cover: { image_id: 'co9502' } }));
+  });
+  await recoverGameMetadata('igdb:9502', title);
+  assert.deepEqual(exactCalls, ['9502']);
+  assert.match(gameMetadataFor('igdb:9502', title)?.image || '', /co9502\.jpg$/);
+  assert.equal(gameMetadataFor('igdb:9501', title)?.image, cover);
 });

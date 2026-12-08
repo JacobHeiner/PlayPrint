@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   discoveryActivity, discoveryWindow, exactDiscoveryRecommendations, rankDiscoveryActivity,
 } from '../app/domain/explore-discovery.js';
@@ -151,4 +152,16 @@ test('favorites and relative scoring rank available genre matches, and exclude o
   assert.equal(generic.personalized,false);
   assert.equal(generic.items[0].game.id,'igdb:6');
   assert(generic.items.every(row=>!row.reason));
+});
+
+test('compact Explore rails preserve exact artwork hydration even when uncached', () => {
+  const ui = readFileSync(new URL('../src/ui/explore-discovery.ts', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles/explore-discovery.css', import.meta.url), 'utf8');
+  assert.match(ui, /class="pp654cover" data-defer-artwork/);
+  assert.match(ui, /\$\{pp666Image\(game.id, game.name, cover\)\}/,
+    'the shared resolver needs an image target for both cached and cold exact IDs');
+  assert.match(ui, /const cover = coverUrl\(game.meta\?\.image\) \|\| coverUrl\(game.cover\)/);
+  assert.match(ui, /'Games to Discover, general picks'/);
+  assert.doesNotMatch(ui, /ppExploreDiscoveryNote|ppExploreDiscoveryReason|data-cached-artwork/);
+  assert.match(css, /touch-action: pan-x pan-y pinch-zoom/);
 });

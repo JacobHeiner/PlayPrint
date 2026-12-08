@@ -6,7 +6,7 @@ import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, 
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { additionalFriendReviews, filterUnseenAdditionalReviews, friendsOrder, globalRecentReviews, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
-import { chronologicalHomeActivity } from '../domain/home-activity.js';
+import { friendsFirstHomeActivity } from '../domain/home-activity.js';
 import { checkStatusFeedSharing, hasStatusFeedSharing } from './status-feed-capability.js';
 import type { FeedTab } from './review-feeds.js';
 import { clearViewedFeedHighlights, isUnseenReview, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
@@ -355,7 +355,6 @@ export async function refreshHomeFeed(): Promise<boolean> {
     recentReviewPresentations.delete(tab);
     caches.set(tab, next);
     pp652FeedRender();
-    if (tab === 'Friends') paintFriendsArePlaying(publicFeed, favoriteFeedAuthors(next), true);
     return true;
   } catch (error) {
     console.warn('Home feed refresh', errorCode(error) || 'unavailable');
@@ -367,6 +366,12 @@ export async function refreshHomeFeed(): Promise<boolean> {
     // pull refresh held the tab. Let that fresh cursor load after the hold ends.
     if (navigation.page === 'home' && pp655Tab === tab) pp652FeedRender();
   }
+}
+
+/** Refresh the carousel only after the Home pull area has collapsed. */
+export function refreshHomeFriendsCarousel() {
+  if (!publicFeed || navigation.page !== 'home' || pp655Tab !== 'Friends') return;
+  paintFriendsArePlaying(publicFeed, favoriteFeedAuthors(cacheFor('Friends')), true);
 }
 
 function favoriteFeedAuthors(cache: FeedCache) {
@@ -534,14 +539,15 @@ export function pp652FeedRender() {
       local: true, gameId: gameKey(review), score: score(review),
       calculatedScore: calculatedScore(review), personalAdjustment: personalAdjustment(review), finalScore: score(review),
     }));
+    // Keep the existing latest-own-review preview, after friends instead of
+    // comparing its timestamp with the first page of friends' activity.
+    const ownRecent = cache.loaded || source.length ? own.sort(newest).slice(0, 1) : [];
     if (mixed) {
-      const ordered = chronologicalHomeActivity(source.filter(row => row.type !== 'status' || cache !== mixedRefresh));
-      const ownRecent = own.sort(newest)[0];
-      const oldest = ordered.at(-1);
-      if (ownRecent && (!cache.more || (oldest && newest(ownRecent, oldest) <= 0))) ordered.push(ownRecent);
-      cards = chronologicalHomeActivity(ordered).map(row => pp656Card(row, false, false, '', tab, row.type === 'status')).join('');
+      cards = friendsFirstHomeActivity([
+        ...source.filter(row => row.type !== 'status' || cache !== mixedRefresh), ...ownRecent,
+      ], scope).map(row => pp656Card(row, false, false, '', tab, row.type === 'status')).join('');
     } else {
-      const { latest, older } = friendsOrder(source, own, !fallback && cache.more);
+      const { latest, older } = friendsOrder(source);
       const tail = fallback || cache.pager.friendHeadsDone ? older : [];
       const groupCandidates = tail.length ? tail : older.filter(row => accepted.get(tab)?.has(row.postId!));
       const renderReviews = recentReviewCards(tab, additionalFriendReviews(latest, groupCandidates, Date.now()));
@@ -550,6 +556,7 @@ export function pp652FeedRender() {
       cards = latest.map(renderReviews.card).join('');
       if (remaining.length) cards += (latest.length ? divider : '') +
         remaining.map(row => pp656Card(row, false, false, '', tab)).join('');
+      cards += ownRecent.map(row => pp656Card(row, false, false, '', tab)).join('');
     }
   } else if (tab === 'Global') {
     const { primary, groups } = globalRecentReviews(rows, Date.now());

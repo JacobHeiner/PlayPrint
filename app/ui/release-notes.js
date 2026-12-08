@@ -1,5 +1,11 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.18', 'Home and Explore Refinements', [
+            'See friends’ activity before your own on Home, without an extra Friends button.',
+            'Swipe through Friends Are Playing with game covers and no Show More button.',
+            'Browse tighter Explore shelves with improved cover loading.',
+            'Pull the Home feed down to reveal the controller, then watch the cards slide back after refresh.',
+        ]],
     ['6.12.17', 'Clearer Search with the Keyboard Open', [
             'Keep the Games and Users tabs clear of the search bar when the keyboard shifts the visible screen.',
         ]],

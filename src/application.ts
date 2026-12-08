@@ -12,7 +12,7 @@ import { observeArtworkScreen } from './ui/artwork.js';
 import { attachBacklogHandlers } from './ui/backlog.js';
 import { attachFeedNotifications, attachFeedActions } from './ui/feed.js';
 import { attachHomePullRefresh } from './ui/home-pull-refresh.js';
-import { refreshHomeFeed } from './services/community-feed.js';
+import { refreshHomeFeed, refreshHomeFriendsCarousel } from './services/community-feed.js';
 import { navigation } from './state/navigation.js';
 import { registerSocialIcons } from './ui/icons.js';
 import { loadJournal, attachJournalNavigation } from './ui/journal.js';
@@ -67,6 +67,7 @@ export function startApplication() {
     root,
     isHome: () => navigation.page === 'home' && !!root.querySelector('.pp642home'),
     refresh: refreshHomeFeed,
+    onSettled: refreshHomeFriendsCarousel,
   });
   observeArtworkScreen();
   attachFloatingTierActions();

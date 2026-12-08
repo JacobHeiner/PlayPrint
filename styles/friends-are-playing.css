@@ -2,19 +2,9 @@
   min-width: 0;
   margin: 8px 0 12px;
 }
-.ppFriendsPlayingHeading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
 .ppFriendsPlaying h3 {
   margin: 0 0 4px;
   font-size: 14px;
-}
-.ppFriendsPlayingMore {
-  padding: 3px 5px;
-  font-size: 11px;
 }
 .ppFriendsPlayingRail {
   display: flex;
@@ -29,7 +19,7 @@
   padding: 3px 2px 5px;
 }
 .ppFriendsPlayingGroup {
-  flex: 0 0 clamp(62px, 17vw, 78px);
+  flex: 0 0 clamp(56px, calc((100% - 32px) / 4.35), 96px);
   min-width: 0;
   scroll-snap-align: start;
 }

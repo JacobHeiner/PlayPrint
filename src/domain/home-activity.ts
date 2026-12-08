@@ -20,3 +20,10 @@ export function chronologicalHomeActivity(rows: Iterable<ActivityPost>, now = Da
   }
   return [...statusesAndReviews.values()].sort(newest);
 }
+
+/** Rank eligible activity from other accounts ahead of the viewer without disturbing either timeline. */
+export function friendsFirstHomeActivity(rows: Iterable<ActivityPost>, viewer: string | null, now = Date.now()) {
+  const ordered = chronologicalHomeActivity(rows, now);
+  if (!viewer) return ordered;
+  return [...ordered.filter(row => row.authorId !== viewer), ...ordered.filter(row => row.authorId === viewer)];
+}

@@ -119,10 +119,6 @@
   position: relative;
   min-width: 0;
 }
-.pp642home .ppHomeFriendsOnly {
-  max-width: 188px;
-  margin-inline: auto;
-}
 @media (prefers-reduced-motion: reduce) {
   .pp642feedtabs:before {
     transition: none;
@@ -886,12 +882,8 @@ html {
 }
 
 .feed-new-wrap {
-  position: absolute;
-  z-index: 1;
-  inset: 100% 0 auto;
   display: flex;
   justify-content: center;
-  pointer-events: none;
 }
 
 .feed-new-wrap button {

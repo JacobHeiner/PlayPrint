@@ -72,7 +72,12 @@ function selectPlayingStatuses(uid: string, rows: readonly ActivityPost[], prima
   return { playing, main: main && isDeletionAwareStatusPost(main) && playing.includes(main) ? main : undefined };
 }
 
-/** Data stays within the mounted Friends shelf. Every explicit next batch is
+/** Keep filling an empty or short rail; request another packet before the horizontal end. */
+export function shouldScanFriendsPlaying(more: boolean, rail?: { viewport: number; width: number; offset: number } | null) {
+  return more && (!rail || (rail.viewport > 0 && rail.width - rail.offset - rail.viewport <= 40));
+}
+
+/** Data stays within the mounted Friends shelf. Every next batch is
  * bounded, while round-robin cursors permit older pages without a total cap. */
 export class FriendsArePlayingPages {
   private pending: FriendCursor[];

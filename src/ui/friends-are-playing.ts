@@ -2,7 +2,7 @@ import type { CollectionReference } from '../services/firebase-types.js';
 import { scope } from '../services/auth.js';
 import { gameFor } from '../services/catalog.js';
 import { loadProfileStatusPage } from '../services/currently-playing-cursor.js';
-import { friendsArePlayingCandidates, FriendsArePlayingPages, type FriendsPlayingByGame } from '../services/friends-are-playing.js';
+import { friendsArePlayingCandidates, FriendsArePlayingPages, shouldScanFriendsPlaying, type FriendsPlayingByGame } from '../services/friends-are-playing.js';
 import { db, fs, isInitialFollowGraphSettled, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
 import { navigation } from '../state/navigation.js';
 import { pp655Tab } from './activity.js';
@@ -12,7 +12,7 @@ import { gameTitle, pp654Cover } from './game-artwork.js';
 import { pp651Open } from './public-profile.js';
 
 const mount = '[data-friends-playing-root]';
-type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean };
+type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean; timer?: number; markup?: string };
 const states = new WeakMap<HTMLElement, RailState>();
 
 export function friendsArePlayingMount() {
@@ -24,9 +24,9 @@ function friendGameName(gameId: string, fallback?: string) {
   return (exact?.id === gameId ? exact.name : fallback) || 'Untitled game';
 }
 
-export function friendsArePlayingMarkup(games: readonly FriendsPlayingByGame[], more = false) {
-  if (!games.length && !more) return '';
-  const rail = games.length ? `<div class="ppFriendsPlayingRail" role="region" tabindex="0" aria-label="Scroll through games friends are playing">
+export function friendsArePlayingMarkup(games: readonly FriendsPlayingByGame[]) {
+  if (!games.length) return '';
+  const rail = `<div class="ppFriendsPlayingRail" role="region" tabindex="0" aria-label="Scroll through games friends are playing">
     ${games.map(game => {
       const title = friendGameName(game.gameId, game.name);
       return `<div class="ppFriendsPlayingGroup">
@@ -44,17 +44,17 @@ export function friendsArePlayingMarkup(games: readonly FriendsPlayingByGame[], 
         </div>
       </div>`;
     }).join('')}
-  </div>` : '';
+  </div>`;
   return `<section class="ppFriendsPlaying" aria-label="Friends Are Playing">
-    <div class="ppFriendsPlayingHeading"><h3>Friends Are Playing</h3>${more
-      ? '<button type="button" class="plain ppFriendsPlayingMore" data-playing-more>Show more</button>' : ''}</div>
+    <h3>Friends Are Playing</h3>
     ${rail}
   </section>`;
 }
 
-function wireRail(host: HTMLElement, state: RailState) {
+function wireRail(host: HTMLElement, state: RailState, onScroll: () => void) {
   const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
   if (!rail) return;
+  rail.addEventListener('scroll', onScroll, { passive: true });
   let down: { id: number; x: number; y: number; scroll: number } | undefined;
   let dragged = false;
   rail.addEventListener('pointerdown', event => {
@@ -92,7 +92,7 @@ function wireRail(host: HTMLElement, state: RailState) {
   });
 }
 
-/** No automatic history scan or polling. The Friends view owns its verified page cursors. */
+/** A bounded round-robin scan fills the first viewport, then follows horizontal demand. */
 export function paintFriendsArePlaying(publicFeed: CollectionReference | undefined, preferredAuthors: readonly string[] = [], refresh = false) {
   const host = document.querySelector<HTMLElement>(mount);
   if (!host) return;
@@ -106,6 +106,7 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
   const key = JSON.stringify([viewer, [...followIds].sort().map(uid => [uid, canView(uid, 'friends')])]);
   const old = states.get(host);
   if (old?.key === key && (!refresh || old.loading)) return;
+  if (old?.timer !== undefined) window.clearTimeout(old.timer);
   host.hidden = true;
   host.replaceChildren();
   if (!viewingHome() || !publicFeed || !fs || !db || !followIds.length) {
@@ -119,27 +120,50 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
   });
   const state: RailState = { key, pages, loading: false };
   states.set(host, state);
+  const mounted = () => states.get(host) === state && viewingHome();
+  const schedule = () => {
+    if (!mounted() || state.loading || state.timer !== undefined || !pages.more) return;
+    const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
+    if (!shouldScanFriendsPlaying(pages.more, rail && {
+      viewport: rail.clientWidth, width: rail.scrollWidth, offset: Math.abs(rail.scrollLeft),
+    })) return;
+    // Yield between packets, especially when traversing friends without active games.
+    state.timer = window.setTimeout(() => {
+      state.timer = undefined;
+      void advance();
+    }, 100);
+  };
   const advance = async () => {
-    if (!viewingHome() || states.get(host) !== state || state.loading || !pages.more) return;
-    const more = host.querySelector<HTMLButtonElement>('[data-playing-more]');
-    if (more) {
-      more.setAttribute('aria-busy', 'true');
-      more.textContent = 'Loading…';
-    }
+    if (!mounted() || state.loading || !pages.more) return;
     state.loading = true;
     try { await pages.next(); }
     finally { state.loading = false; }
-    if (states.get(host) !== state || !viewingHome()) return;
-    const scroll = host.querySelector<HTMLElement>('.ppFriendsPlayingRail')?.scrollLeft || 0;
-    const hadFocus = !!more && document.activeElement === more;
-    host.innerHTML = friendsArePlayingMarkup(pages.visible(), pages.more);
-    host.hidden = !host.hasChildNodes();
-    const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
-    if (rail) rail.scrollLeft = scroll;
-    wireRail(host, state);
-    const next = host.querySelector<HTMLButtonElement>('[data-playing-more]');
-    next?.addEventListener('click', () => { void advance(); });
-    if (hadFocus) (next || rail || document.querySelector<HTMLElement>('.pp642feedtabs .chosen'))?.focus({ preventScroll: true });
+    if (!mounted()) return;
+    const markup = friendsArePlayingMarkup(pages.visible());
+    if (markup !== state.markup) {
+      const oldRail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
+      const scroll = oldRail?.scrollLeft || 0;
+      const active = document.activeElement as HTMLElement | null;
+      const focused = active && oldRail?.contains(active);
+      host.innerHTML = markup;
+      state.markup = markup;
+      host.hidden = !markup;
+      const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
+      if (rail) {
+        rail.scrollLeft = scroll;
+        wireRail(host, state, schedule);
+        if (focused) {
+          const buttons = Array.from(rail.querySelectorAll<HTMLButtonElement>('button'));
+          const replacement = buttons.find(button => active.dataset.playingGame
+            ? button.dataset.playingGame === active.dataset.playingGame
+            : active.dataset.playingFriend && button.dataset.playingFriend === active.dataset.playingFriend &&
+              button.closest('.ppFriendsPlayingGroup')?.querySelector<HTMLElement>('[data-playing-game]')?.dataset.playingGame ===
+              active.closest('.ppFriendsPlayingGroup')?.querySelector<HTMLElement>('[data-playing-game]')?.dataset.playingGame);
+          (replacement || rail).focus({ preventScroll: true });
+        }
+      }
+    }
+    schedule();
   };
   void advance();
 }

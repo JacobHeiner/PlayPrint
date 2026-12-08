@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  friendsArePlayingBatch, friendsArePlayingCandidates, FriendsArePlayingPages,
+  friendsArePlayingBatch, friendsArePlayingCandidates, FriendsArePlayingPages, shouldScanFriendsPlaying,
 } from '../app/services/friends-are-playing.js';
 
 function status(authorId, gameId, eventId, time, state, eligible = true) {
@@ -110,4 +110,32 @@ test('query failure on next page clears the affected friend and never substitute
   assert.equal(pages.visible().length, 1);
   await pages.next();
   assert.deepEqual(pages.visible(), []);
+});
+
+test('empty initial packet automatically advances to later friends and older cursors, without a button', async () => {
+  const follow = ['idle-a', 'idle-b', 'idle-c', 'first-empty-history', 'later-playing'];
+  const data = new Map([
+    ...follow.slice(0, 3).map(uid => [uid, [page([])]]),
+    ['first-empty-history', [
+      page([status('first-empty-history', 'completed', 'stop', 9, 'Completed')], { more: true }),
+      page([status('first-empty-history', 'completed', 'stop', 9, 'Completed'),
+        status('first-empty-history', 'igdb:22', 'still-playing', 3, 'Playing')], { ordinal: 1 }),
+    ]],
+    ['later-playing', [page([status('later-playing', 'igdb:19', 'late', 15, 'Playing')])]],
+  ]);
+  const f = fixture(data, new Set(follow));
+  const pages = new FriendsArePlayingPages(follow, f.sources);
+  await pages.next();
+  assert.deepEqual(pages.visible(), []);
+  assert.equal(shouldScanFriendsPlaying(pages.more, null), true);
+  await pages.next();
+  assert.deepEqual(pages.visible().map(x => x.gameId), ['igdb:19', 'igdb:22']);
+  assert.equal(shouldScanFriendsPlaying(pages.more, null), false);
+});
+
+test('lazy scan fills the horizontal peek and waits for scrolling before scanning farther', () => {
+  assert.equal(shouldScanFriendsPlaying(true, { viewport: 360, width: 360, offset: 0 }), true);
+  assert.equal(shouldScanFriendsPlaying(true, { viewport: 360, width: 800, offset: 0 }), false);
+  assert.equal(shouldScanFriendsPlaying(true, { viewport: 360, width: 800, offset: 405 }), true);
+  assert.equal(shouldScanFriendsPlaying(false, { viewport: 360, width: 360, offset: 0 }), false);
 });

@@ -42,19 +42,19 @@ function editionLabel(game: Game) {
   return [specific, year].filter(Boolean).join(' · ');
 }
 
-function rail(heading: string, description: string, cards: Card[], empty: string) {
-  return `<section class="ppExploreDiscoveryShelf" aria-label="${esc(heading)}">
-    <h3>${esc(heading)}</h3><p class="muted ppExploreDiscoveryNote">${esc(description)}</p>
+function rail(heading: string, cards: Card[], empty: string, accessibleHeading = heading) {
+  return `<section class="ppExploreDiscoveryShelf" aria-label="${esc(accessibleHeading)}">
+    <h3>${esc(heading)}</h3>
     ${cards.length ? `<div class="pp662rail ppExploreDiscoveryRail" role="region" aria-label="${esc(heading)} game covers" tabindex="0">${cards.map(({ game, reason }) => {
       const cover = coverUrl(game.meta?.image) || coverUrl(game.cover);
       const edition = editionLabel(game);
       const summary = [game.name, edition, reason].filter(Boolean).join('. ');
       return `<button type="button" data-explore-discovery-game="${esc(game.id)}" aria-label="View ${esc(summary)}">
-        <span class="pp654cover" data-cached-artwork aria-hidden="true"><span>${esc(game.name)}</span>
-          ${cover ? pp666Image(game.id, game.name, cover) : ''}</span>
+        <span class="pp654cover" data-defer-artwork aria-hidden="true"><span class="ppExploreCoverFallback">
+          <span>${esc(game.name)}</span><small>Cover unavailable</small></span>
+          ${pp666Image(game.id, game.name, cover)}</span>
         <span class="ppExploreDiscoveryTitle" aria-hidden="true">${gameTitle(game.id, game.name)}</span>
         ${edition ? `<small class="muted ppExploreDiscoveryEdition" aria-hidden="true">${esc(edition)}</small>` : ''}
-        ${reason ? `<small class="muted ppExploreDiscoveryReason" aria-hidden="true">${esc(reason)}</small>` : ''}
       </button>`;
     }).join('')}</div>` : `<p class="muted ppExploreDiscoveryEmpty">${esc(empty)}</p>`}
   </section>`;
@@ -91,15 +91,15 @@ function renderRails(host: HTMLElement, data: Rails, personalized: boolean, load
   const friends = toCards(data.friends);
   const games = new Map([...community, ...friends, ...suggested.items]
     .map(({ game }) => [game.id, game]));
-  const friendEmpty = personalized ? 'Not enough recent activity from people you follow yet.' : 'Sign in and follow people to see their recent games.';
-  host.innerHTML = rail('Popular on PlayPrint', 'Public activity from the past 30 days.', community,
-    loading ? 'Checking recent activity…' : data.unavailable ? 'Community activity is unavailable right now.' :
-    'Not enough recent public activity to rank games yet.') +
-    rail('Popular with Friends', 'Games people you follow played, completed, or reviewed in the past 30 days.', friends,
-      loading && personalized ? 'Checking recent activity…' : friendEmpty) +
+  const friendEmpty = personalized ? 'Not enough recent friend activity.' : 'Sign in to see what friends are playing.';
+  host.innerHTML = rail('Popular on PlayPrint', community,
+    loading ? 'Checking recent activity…' : data.unavailable ? 'Community activity unavailable.' :
+    'Not enough recent public activity.') +
+    rail('Popular with Friends', friends, loading && personalized ? 'Checking recent activity…' : friendEmpty) +
     rail(suggested.personalized ? 'Games You Might Like' : 'Games to Discover',
-      suggested.personalized ? 'Based on your favorites and ratings.' : 'General picks, not personalized.',
-      suggested.items, 'No games to suggest yet.') + (games.size ? pp653Credit() : '');
+      suggested.items, 'No games to suggest yet.',
+      suggested.personalized ? 'Games You Might Like' : 'Games to Discover, general picks') +
+    (games.size ? pp653Credit() : '');
 
   for (const list of host.querySelectorAll<HTMLElement>('.ppExploreDiscoveryRail')) {
     let start: { x: number; y: number; scrollLeft: number; id: number } | undefined;
