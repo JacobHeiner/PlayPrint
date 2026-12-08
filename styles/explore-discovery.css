@@ -15,8 +15,9 @@
   gap: 7px;
   padding: 2px 2px 5px;
 }
-.ppExploreDiscoveryRail > button {
-  flex-basis: calc((100% - 26px) / 4.6);
+.ppExploreDiscoveryRail > .ppExploreDiscoveryTile {
+  min-width: 0;
+  flex: 0 0 calc((100% - 26px) / 4.6);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -27,6 +28,8 @@
   display: block;
   min-inline-size: 0;
   font-size: 11px;
+  line-height: 1.25;
+  min-block-size: 1lh;
   text-align: start;
   overflow: hidden;
 }
@@ -48,4 +51,33 @@
 .ppExploreCoverFallback small {
   font-size: 9px;
   color: var(--muted, inherit);
+}
+
+.ppExploreDiscoveryLoadingStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ppExploreDiscoveryLoading {
+  overflow: hidden;
+  pointer-events: none;
+}
+.ppExploreDiscoveryPlaceholder::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 24%, color-mix(in srgb, currentColor 20%, transparent) 48%, transparent 71%);
+  background-size: 240% 100%;
+  animation: ppCoverShimmer 1.3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ppExploreDiscoveryPlaceholder::after {
+    animation: none;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
 }

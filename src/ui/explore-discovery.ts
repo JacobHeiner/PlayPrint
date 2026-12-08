@@ -42,6 +42,7 @@ type PendingDiscovery = DiscoveryKey & { cancel: () => void; result: Promise<Rai
 const displayed = new WeakMap<HTMLElement, { data: Rails; personalized: boolean; loading: boolean; guard: () => boolean }>();
 let identityRefreshQueued = false;
 const mounted = new WeakMap<HTMLElement, MountedDiscovery>();
+const pendingRails = (): Rails => ({ community: [], friends: [], unavailable: false });
 const unavailable = (): Rails => ({ community: [], friends: [], unavailable: true, friendsUnavailable: true });
 const sameContext = (a: DiscoveryKey | undefined, b: DiscoveryKey) =>
   a?.signature === b.signature && a.feed === b.feed;
@@ -77,7 +78,7 @@ export function invalidateExploreDiscovery() {
   latestMount = undefined;
   if (navigation.page === 'browse') {
     const host = document.querySelector<HTMLElement>(selector);
-    if (host) host.innerHTML = '';
+    if (host) host.innerHTML = initialRailMarkup();
   }
 }
 
@@ -136,8 +137,21 @@ function requestDiscovery(key: DiscoveryKey, viewer?: string) {
   return result;
 }
 
+function signedInViewer() {
+  return !!scope && scope === session.uid && !session.guest;
+}
+
+function expectingFriendActivity() {
+  // The account's shelf should keep its size while its auth scope is connecting.
+  return !session.guest && !!(scope || session.uid);
+}
+
+function initialRailMarkup() {
+  return discoveryRailContent(pendingRails(), signedInViewer(), true).markup;
+}
+
 export function exploreDiscoveryMount() {
-  return '<div data-explore-discovery-root></div>';
+  return '<div data-explore-discovery-root>' + initialRailMarkup() + '</div>';
 }
 
 function exactGame(id: string, name: string): Game {
@@ -156,19 +170,25 @@ function cardSummary(game: Game, reason?: string) {
   return [game.name, editionLabel(game), reason].filter(Boolean).join('. ');
 }
 
-function rail(heading: string, cards: Card[], empty: string, accessibleHeading = heading) {
+function loadingRail(heading: string) {
+  return `<div class="ppExploreDiscoveryLoadingStatus" role="status">Checking recent activity for ${esc(heading)}…</div>
+    <div class="pp662rail ppExploreDiscoveryRail ppExploreDiscoveryLoading" aria-hidden="true">${Array.from({ length: 5 }, () =>
+      '<span class="ppExploreDiscoveryTile"><span class="pp654cover ppExploreDiscoveryPlaceholder"></span><span class="ppExploreDiscoveryTitle"></span><small class="muted ppExploreDiscoveryEdition"></small></span>').join('')}</div>`;
+}
+
+function rail(heading: string, cards: Card[], empty: string, accessibleHeading = heading, loading = false) {
   return `<section class="ppExploreDiscoveryShelf" aria-label="${esc(accessibleHeading)}">
     <h3>${esc(heading)}</h3>
-    ${cards.length ? `<div class="pp662rail ppExploreDiscoveryRail" role="region" aria-label="${esc(heading)} game covers" tabindex="0">${cards.map(({ game, reason }) => {
+    ${loading && !cards.length ? loadingRail(heading) : cards.length ? `<div class="pp662rail ppExploreDiscoveryRail" role="region" aria-label="${esc(heading)} game covers" tabindex="0">${cards.map(({ game, reason }) => {
       const cover = coverUrl(game.meta?.image) || coverUrl(game.cover);
       const edition = editionLabel(game);
       const summary = cardSummary(game, reason);
-      return `<button type="button" data-explore-discovery-game="${esc(game.id)}"${reason ? ` data-explore-discovery-reason="${esc(reason)}"` : ''} aria-label="View ${esc(summary)}">
+      return `<button type="button" class="ppExploreDiscoveryTile" data-explore-discovery-game="${esc(game.id)}"${reason ? ` data-explore-discovery-reason="${esc(reason)}"` : ''} aria-label="View ${esc(summary)}">
         <span class="pp654cover" data-defer-artwork aria-hidden="true"><span class="ppExploreCoverFallback">
           <span>${esc(game.name)}</span><small>Cover unavailable</small></span>
           ${pp666Image(game.id, game.name, cover)}</span>
         <span class="ppExploreDiscoveryTitle" aria-hidden="true">${gameTitle(game.id, game.name)}</span>
-        ${edition ? `<small class="muted ppExploreDiscoveryEdition" aria-hidden="true">${esc(edition)}</small>` : ''}
+        <small class="muted ppExploreDiscoveryEdition" aria-hidden="true">${esc(edition)}</small>
       </button>`;
     }).join('')}</div>` : `<p class="muted ppExploreDiscoveryEmpty">${esc(empty)}</p>`}
   </section>`;
@@ -183,15 +203,8 @@ onGameMetadata(game => {
     if (id !== game.id) continue;
     const current = exactGame(id, game.name);
     const edition = editionLabel(current);
-    let label = card.querySelector<HTMLElement>('.ppExploreDiscoveryEdition');
-    if (edition && !label) {
-      label = document.createElement('small');
-      label.className = 'muted ppExploreDiscoveryEdition';
-      label.setAttribute('aria-hidden', 'true');
-      card.append(label);
-    }
-    if (label && !edition) label.remove();
-    else if (label && label.textContent !== edition) label.textContent = edition;
+    const label = card.querySelector<HTMLElement>('.ppExploreDiscoveryEdition');
+    if (label && label.textContent !== edition) label.textContent = edition;
     card.setAttribute('aria-label', 'View ' + cardSummary(current, card.dataset.exploreDiscoveryReason));
   }
   if (identityRefreshQueued || catalogCanonicalId(game.id, game.name) === game.id) return;
@@ -245,8 +258,7 @@ function exploreRecommendations(popular: readonly RankedDiscoveryGame[], persona
   return exactDiscoveryRecommendations([...pool.values()], favorites, reviews, completed, popular);
 }
 
-function renderRails(host: HTMLElement, data: Rails, personalized: boolean, loading: boolean, guard: () => boolean) {
-  displayed.set(host, { data, personalized, loading, guard });
+function discoveryRailContent(data: Rails, personalized: boolean, loading: boolean) {
   const ranked = data.rankVerifiedIdentities?.() ?? data;
   const suggested = exploreRecommendations(ranked.community, personalized);
   const toCards = (rows: RankedDiscoveryGame[]) => rows.map(({ id, name }) => ({ game: exactGame(id, name) }));
@@ -255,17 +267,24 @@ function renderRails(host: HTMLElement, data: Rails, personalized: boolean, load
   const games = new Map([...community, ...friends, ...suggested.items]
     .map(({ game }) => [game.id, game]));
   const friendEmpty = personalized ? 'Not enough recent friend activity.' : 'Sign in to see what friends are playing.';
-  host.innerHTML = rail('Popular on PlayPrint', community,
-    loading ? 'Checking recent activity…' : data.unavailable ? 'Community activity unavailable.' :
-    'Not enough recent public activity.') +
-    rail('Popular with Friends', friends, loading && personalized ? 'Checking recent activity…' :
-      personalized && data.friendsUnavailable ? 'Friend activity unavailable.' : friendEmpty) +
+  const markup = rail('Popular on PlayPrint', community,
+    data.unavailable ? 'Community activity unavailable.' : 'Not enough recent public activity.',
+    undefined, loading) +
+    rail('Popular with Friends', friends,
+      (personalized || expectingFriendActivity()) && data.friendsUnavailable ? 'Friend activity unavailable.' : friendEmpty,
+      undefined, loading && expectingFriendActivity()) +
     rail(suggested.personalized ? 'Games You Might Like' : 'Games to Discover',
       suggested.items, 'No games to suggest yet.',
       suggested.personalized ? 'Games You Might Like' : 'Games to Discover, general picks') +
     (games.size ? pp653Credit() : '');
+  return { markup, games };
+}
 
-  for (const list of host.querySelectorAll<HTMLElement>('.ppExploreDiscoveryRail')) {
+function renderRails(host: HTMLElement, data: Rails, personalized: boolean, loading: boolean, guard: () => boolean) {
+  displayed.set(host, { data, personalized, loading, guard });
+  const { markup, games } = discoveryRailContent(data, personalized, loading);
+  host.innerHTML = markup;
+  for (const list of host.querySelectorAll<HTMLElement>('.ppExploreDiscoveryRail:not(.ppExploreDiscoveryLoading)')) {
     let start: { x: number; y: number; scrollLeft: number; id: number } | undefined;
     let dragged = false;
     list.addEventListener('pointerdown', e => {
@@ -309,7 +328,6 @@ export async function prepareExploreDiscovery(feed?: CollectionReference, refres
 
 /** Bind the current mount to the account-scoped cache/in-flight sample. */
 export function paintExploreDiscovery(feed?: CollectionReference, refresh = false) {
-  if (refresh) invalidateExploreDiscovery();
   const host = document.querySelector<HTMLElement>(selector);
   if (!host || navigation.page !== 'browse') return;
   const key: DiscoveryKey = { signature: viewerSignature(), feed };
@@ -317,7 +335,7 @@ export function paintExploreDiscovery(feed?: CollectionReference, refresh = fals
   const signedIn = !!viewer && viewer === session.uid && !session.guest;
   ensureDiscoveryContext(key);
   const previous = mounted.get(host);
-  if (previous?.revision === revision && sameContext(previous, key)) return;
+  if (!refresh && previous?.revision === revision && sameContext(previous, key)) return;
   if (latestMount?.timeoutId !== undefined) clearTimeout(latestMount.timeoutId);
   const state: MountedDiscovery = { ...key, revision };
   latestMount = state;
@@ -327,10 +345,10 @@ export function paintExploreDiscovery(feed?: CollectionReference, refresh = fals
   const retained = cache && sameContext(cache, key) && cache.expires > Date.now() ? cache : undefined;
   if (retained) {
     renderRails(host, retained.data, signedIn, false, guard);
-    if (retained.refreshAt > Date.now()) return;
+    if (!refresh && retained.refreshAt > Date.now()) return;
   } else {
     cache = undefined;
-    renderRails(host, { community: [], friends: [], unavailable: false }, signedIn, true, guard);
+    renderRails(host, pendingRails(), signedIn, true, guard);
   }
   if (globalThis.navigator?.onLine === false) {
     renderRails(host, unavailable(), signedIn, false, guard);
@@ -346,7 +364,7 @@ export function paintExploreDiscovery(feed?: CollectionReference, refresh = fals
   }
   if (retained) state.timeoutId = setTimeout(() => {
     if (guard() && cache === retained) {
-      renderRails(host, { community: [], friends: [], unavailable: false }, signedIn, true, guard);
+      renderRails(host, pendingRails(), signedIn, true, guard);
     }
   }, Math.max(0, retained.expires - Date.now()));
   void requestDiscovery(key, signedIn ? viewer : undefined).then(data => {

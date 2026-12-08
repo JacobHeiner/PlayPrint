@@ -231,3 +231,38 @@ test('Explore does not recommend a saved legacy favorite under its verified cano
     assert.deepEqual(f.platform.favorites, ['legacy-a']);
   } finally { f.clean(); }
 });
+
+test('Explore starts with noninteractive cover-shaped slots in both popular shelves and keeps an edition line on loaded tiles', async () => {
+  const f = await fixture('carousel-placeholders');
+  try {
+    const first = f.exploreDiscoveryMount();
+    assert.match(first, /<h3>Popular on PlayPrint<\/h3>/);
+    assert.match(first, /<h3>Popular with Friends<\/h3>/);
+    assert.equal((first.match(/class="pp654cover ppExploreDiscoveryPlaceholder"/g) || []).length, 10);
+    assert.equal((first.match(/class="muted ppExploreDiscoveryEdition"><\/small>/g) || []).length, 10);
+    assert.doesNotMatch(first, /<button|tabindex=/);
+    const host = f.show();
+    f.setExploreVisibilityLive(true);
+    f.paintExploreDiscovery(f.feed);
+    assert.match(host.innerHTML, /ppExploreDiscoveryLoading/);
+    f.platform.requests[0].resolve({ community: [{ id: 'igdb:2', name: 'Cold art' }],
+      friends: [{ id: 'igdb:3', name: 'Unknown year' }], unavailable: false });
+    await flush();
+    assert.doesNotMatch(host.innerHTML, /ppExploreDiscoveryLoading/);
+    assert.match(host.innerHTML, /class="ppExploreDiscoveryTile" data-explore-discovery-game="igdb:3"/);
+    assert.match(host.innerHTML, /class="muted ppExploreDiscoveryEdition" aria-hidden="true"><\/small>/);
+
+    f.paintExploreDiscovery(f.feed, true);
+    assert.doesNotMatch(host.innerHTML, /ppExploreDiscoveryLoading/);
+    assert.match(host.innerHTML, /Unknown year/);
+    f.platform.requests[1].resolve({ community: [], friends: [], unavailable: false });
+    await flush();
+    assert.doesNotMatch(host.innerHTML, /ppExploreDiscoveryLoading/);
+    assert.match(host.innerHTML, /Not enough recent friend activity/);
+
+    f.platform.setOwner('');
+    const guest = f.exploreDiscoveryMount();
+    assert.equal((guest.match(/class="pp654cover ppExploreDiscoveryPlaceholder"/g) || []).length, 5);
+    assert.match(guest, /Sign in to see what friends are playing/);
+  } finally { f.clean(); }
+});

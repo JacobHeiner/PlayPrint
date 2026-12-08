@@ -12,6 +12,14 @@ import { gameTitle, pp654Cover } from './game-artwork.js';
 import { pp651Open } from './public-profile.js';
 
 const mount = '[data-friends-playing-root]';
+const loadingLimit = 12_000;
+const loadingTimers = new WeakMap<HTMLElement, number>();
+const loadingMarkup = `<section class="ppFriendsPlaying" aria-label="Friends Are Playing" aria-busy="true">
+  <h3>Friends Are Playing</h3>
+  <div class="ppFriendsPlayingRail ppFriendsPlayingSkeleton" aria-hidden="true">
+    ${'<div class="ppFriendsPlayingGroup"><div class="pp64gameTile ppFriendsPlayingGame"><span class="pp64gameCover"><span class="ppFriendsPlayingPlaceholder"></span></span><span class="pp64gameCaption"><span class="ppFriendsPlayingPlaceholder ppFriendsPlayingSkeletonTitle">&nbsp;</span></span></div><div class="ppFriendsPlayingPlayers"><span class="ppFriendsPlayingPlayer"><span class="ppFriendsPlayingPlaceholder ppFriendsPlayingSkeletonAvatar"></span><span class="ppFriendsPlayingPlaceholder ppFriendsPlayingSkeletonName">&nbsp;</span></span></div></div>'.repeat(5)}
+  </div>
+</section>`;
 const failureNotice = '<div class="ppFriendsPlayingNotice"><span class="muted" role="status">Couldn’t check what friends are playing.</span> <button type="button" class="plain" data-playing-retry>Try again</button></div>';
 type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean; timer?: number; markup?: string };
 const states = new WeakMap<HTMLElement, RailState>();
@@ -21,6 +29,7 @@ export function waitForInitialFriendsPlaying(signal: AbortSignal): Promise<void>
   return new Promise(resolve => {
     const host = document.querySelector<HTMLElement>(mount);
     if (!host || signal.aborted) { resolve(); return; }
+    if (host.querySelector('.ppFriendsPlayingSkeleton')) showLoading(host);
     const finish = () => {
       observer.disconnect();
       signal.removeEventListener('abort', finish);
@@ -37,8 +46,33 @@ export function waitForInitialFriendsPlaying(signal: AbortSignal): Promise<void>
   });
 }
 
+function clearLoadingTimer(host: HTMLElement) {
+  const timer = loadingTimers.get(host);
+  if (timer !== undefined) window.clearTimeout(timer);
+  loadingTimers.delete(host);
+}
+
+function showLoading(host: HTMLElement) {
+  host.hidden = false;
+  if (!host.querySelector('.ppFriendsPlayingSkeleton')) host.innerHTML = loadingMarkup;
+  if (loadingTimers.has(host) || host.querySelector('.ppFriendsPlayingSkeletonTimedOut')) return;
+  loadingTimers.set(host, window.setTimeout(() => {
+    loadingTimers.delete(host);
+    if (!host.isConnected || !host.querySelector('.ppFriendsPlayingSkeleton')) return;
+    // Leave the reserved layout in place if a very slow read finishes later,
+    // but stop presenting a perpetual loader. An empty/failed result can still settle.
+    host.querySelector('.ppFriendsPlaying')?.removeAttribute('aria-busy');
+    const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingSkeleton')!;
+    rail.classList.add('ppFriendsPlayingSkeletonTimedOut');
+    rail.insertAdjacentHTML('beforebegin', '<p class="muted ppFriendsPlayingTimedOut" role="status">Still checking what friends are playing.</p>');
+    host.dataset.initialPlayingReady = 'true';
+  }, loadingLimit));
+}
+
 export function friendsArePlayingMount() {
-  return '<div data-friends-playing-root hidden></div>';
+  const pending = scope && pp655Tab === 'Friends' && !initialFollowGraphFailed() &&
+    (!isInitialFollowGraphSettled() || !!socialState?.following.size) && navigator.onLine !== false;
+  return pending ? `<div data-friends-playing-root>${loadingMarkup}</div>` : '<div data-friends-playing-root hidden></div>';
 }
 
 function friendGameName(gameId: string, fallback?: string) {
@@ -132,12 +166,18 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
   // A privacy or explicit refresh must revoke even a still-pending old scan.
   if (old?.key === key && !refresh) return;
   if (old?.timer !== undefined) window.clearTimeout(old.timer);
-  host.hidden = true;
+  const showing = viewingHome();
+  const loading = showing && !graphFailed && !offline && (!followGraphReady || !!followIds.length);
   delete host.dataset.initialPlayingReady;
-  host.replaceChildren();
-  if (!viewingHome() || !publicFeed || !fs || !db || !followIds.length || offline) {
+  if (loading) showLoading(host);
+  else {
+    clearLoadingTimer(host);
+    host.hidden = true;
+    host.replaceChildren();
+  }
+  if (!showing || !publicFeed || !fs || !db || !followIds.length || offline || graphFailed) {
     states.delete(host);
-    if (viewingHome() && (graphFailed || offline)) {
+    if (showing && (graphFailed || offline)) {
       host.hidden = false;
       host.innerHTML = failureNotice;
       // Snapshot permission/fatal errors end the SDK subscription. Reconnect
@@ -159,7 +199,7 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
   states.set(host, state);
   const schedule = () => {
     if (!mounted() || state.loading || state.timer !== undefined || !pages.more) return;
-    const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
+    const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail:not(.ppFriendsPlayingSkeleton)');
     if (!shouldScanFriendsPlaying(pages.more, rail && {
       viewport: rail.clientWidth, width: rail.scrollWidth, offset: Math.abs(rail.scrollLeft),
     })) return;
@@ -183,6 +223,14 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
     const legacy = !failure && !games.length && !pages.more && pages.hasUnverifiedPlaying
       ? '<p class="muted ppFriendsPlayingNotice" role="status">Friends Are Playing will appear as friends update Play Activity.</p>'
       : '';
+    if (!games.length && pages.more) {
+      // An empty batch is not a settled shelf. Reserve the same first rail until
+      // all eligible friend pages are exhausted or a populated rail can replace it.
+      showLoading(host);
+      schedule();
+      return;
+    }
+    clearLoadingTimer(host);
     const markup = friendsArePlayingMarkup(games) + failure + legacy;
 
     if (markup !== state.markup) {

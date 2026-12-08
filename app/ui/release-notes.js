@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.27', 'Steadier loading on Home and Explore', [
+            'The Friends Are Playing and Popular shelves keep their place while game covers load, so the content below does not jump down.',
+        ]],
     ['6.12.26', 'More Reliable Currently Playing', [
             'Mark a game as Playing again even if an old Playing entry is still in your Journal.',
             'Older Playing labels that can’t be verified no longer appear as current. Journal history and existing posts stay intact.',

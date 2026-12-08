@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.26 V7 Currently Playing reliability
+## Current release: V6.12.27 Home and Explore carousel placeholders
+- Initial Home and Explore layouts reserve the existing cover and caption dimensions before the corresponding shelves finish loading. Home also reserves the first friend row; additional rows still use the existing player list layout.
+- Placeholders do not accept input, respect reduced motion, and settle to the existing empty/error presentation. Explore retains checked data for background refresh and reserves the edition line when metadata arrives later.
+- Recovery baseline: V6.12.26 at `c3bc728e5b59c8d2739df5996464c49724c0919e`. No production rules or data changes.
+
+## Previous release: V6.12.26 V7 Currently Playing reliability
 - Creator-approved read-side legacy Playing reset; no bulk edits or migrations. Verified current Playing remains eligible; a fresh status can renew older activity.
 - Existing audience-scoped activity settings retain IDs of currently ineligible Playing history when a later status is explicitly deleted. Only ordinary player-initiated deletes update these guards. Prior history, shared posts, and achievement data are not rewritten by the release.
 - Blank Playing updates appear in personal activity and the permitted Friends shelf but do not create Home cards; text and Share to Feed opt-in preserve normal sharing.
