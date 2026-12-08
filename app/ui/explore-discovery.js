@@ -16,7 +16,7 @@ import { navigation } from '../state/navigation.js';
 import { pp654Open } from './discovery.js';
 import { esc } from './dom.js';
 import { gameTitle, pp666Image } from './game-artwork.js';
-import { pp653Credit } from './game-search.js';
+import { exploreButtons } from './explore.js';
 const selector = '[data-explore-discovery-root]';
 const timeout = 12000;
 const refreshAfter = 30000;
@@ -254,14 +254,20 @@ function discoveryRailContent(data, personalized, loading) {
     const friendEmpty = personalized ? 'Not enough recent friend activity.' : 'Sign in to see what friends are playing.';
     const markup = rail('Popular on PlayPrint', community, data.unavailable ? 'Community activity unavailable.' : 'Not enough recent public activity.', undefined, loading) +
         rail('Popular with Friends', friends, (personalized || expectingFriendActivity()) && data.friendsUnavailable ? 'Friend activity unavailable.' : friendEmpty, undefined, loading && expectingFriendActivity()) +
-        rail(suggested.personalized ? 'Games You Might Like' : 'Games to Discover', suggested.items, 'No games to suggest yet.', suggested.personalized ? 'Games You Might Like' : 'Games to Discover, general picks') +
-        (games.size ? pp653Credit() : '');
+        exploreButtons() +
+        rail(suggested.personalized ? 'Games You Might Like' : 'Games to Discover', suggested.items, 'No games to suggest yet.', suggested.personalized ? 'Games You Might Like' : 'Games to Discover, general picks');
     return { markup, games };
 }
 function renderRails(host, data, personalized, loading, guard) {
     displayed.set(host, { data, personalized, loading, guard });
     const { markup, games } = discoveryRailContent(data, personalized, loading);
+    const focused = document.activeElement?.dataset.explore;
+    const focusedCategory = focused && host.contains(document.activeElement);
     host.innerHTML = markup;
+    if (focusedCategory) {
+        [...host.querySelectorAll('[data-explore]')]
+            .find(button => button.dataset.explore === focused)?.focus({ preventScroll: true });
+    }
     for (const list of host.querySelectorAll('.ppExploreDiscoveryRail:not(.ppExploreDiscoveryLoading)')) {
         let start;
         let dragged = false;

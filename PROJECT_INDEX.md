@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.34 platform tracking
+## Current release: V6.12.35 compact Explore
+- Explore puts the two popularity shelves first, then category shortcuts, recommendations, and IGDB attribution. The floating search, game-page reviews, and Home feed are unchanged.
+- Popular Reviews and Global Reviews are temporarily disabled only in Explore. Their UI, sorting, and readers remain in source but are not started. See [review panel handoff](docs/V6_EXPLORE_STAGE2.md).
+- Recovery baseline: V6.12.34 at `2d0996bd343fa7f2ff107dfcefc163cf397f75a7`.
+
+## Previous release: V6.12.34 platform tracking
 - Optional platform choices for reviews and play statuses, with subtle labels and remembered suggestions by game edition. Existing records need no migration.
 - Recovery baseline: V6.12.33 at `23451f0eed24d18ff13444da76949bd9cc52036a`. See [platform tracking handoff](docs/V6_PLATFORM_STAGE1.md).
 

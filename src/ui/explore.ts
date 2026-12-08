@@ -45,7 +45,7 @@ function svg(category: ExploreCategory) {
 }
 
 export function exploreButtons() {
-  return '<h3>Explore</h3><div class="explore-buttons">' +
+  return '<div id="find-explore" class="explore-buttons" role="group" aria-label="Discovery categories">' +
     (Object.keys(categories) as ExploreCategory[]).map(category =>
       `<button type="button" data-explore="${category}">${svg(category)}<span>${categories[category].title}</span></button>`,
     ).join('') + '</div>';

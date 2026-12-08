@@ -9,6 +9,8 @@ import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js'
 import { pp656Card } from './feed.js';
 import { v61dialog } from './dom.js';
 import { pp633Icon } from './icons.js';
+// Temporarily off in Explore. Keep the panel and paging code for a later decision.
+export const exploreReviewSectionsEnabled = false;
 const sortNames = { reactions: 'Most reactions', score: 'Highest overall score' };
 function sortButton(sort, id) {
     return '<button type="button" class="tag ppExploreReviewsSort" data-explore-reviews-sort aria-haspopup="dialog" ' +
@@ -87,6 +89,8 @@ function find(root) {
     return root.querySelector('[data-explore-reviews]');
 }
 export function mountExploreReviews(root = document) {
+    if (!exploreReviewSectionsEnabled)
+        return;
     const host = find(root);
     if (!host)
         return;
@@ -98,6 +102,8 @@ export function mountExploreReviews(root = document) {
     panel.mount();
 }
 export function setExploreReviewsVisible(visible, root = document) {
+    if (!exploreReviewSectionsEnabled)
+        return;
     const host = find(root);
     if (!host)
         return;
@@ -108,6 +114,8 @@ export function setExploreReviewsVisible(visible, root = document) {
         panels.get(host)?.closeSort();
 }
 export function refreshExploreReviews() {
+    if (!exploreReviewSectionsEnabled)
+        return;
     data = undefined;
     for (const host of document.querySelectorAll('[data-explore-reviews]')) {
         const panel = panels.get(host);

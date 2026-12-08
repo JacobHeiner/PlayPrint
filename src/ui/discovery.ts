@@ -1,7 +1,6 @@
 import { platformIcons } from '../domain/platform-icons.js';
-import { exploreButtons } from './explore.js';
 import { exploreDiscoveryMount, paintExploreDiscovery } from './explore-discovery.js';
-import { exploreReviewsMarkup, mountExploreReviews } from './explore-reviews.js';
+import { exploreReviewSectionsEnabled, exploreReviewsMarkup, mountExploreReviews } from './explore-reviews.js';
 import { exploreSearchBarMarkup, mountExploreSearch } from './explore-search.js';
 import { publicFeed } from '../services/community-feed.js';
 import { profileConnection } from '../services/profiles.js';
@@ -348,8 +347,8 @@ export function pp651Search() {
   const users = profileConnection.activeTab === 'Users';
   return `<div class="profileview pp651search" data-explore-hub>${exploreSearchBarMarkup()}
     <div data-explore-discovery-content>${exploreDiscoveryMount()}
-      <div id="find-explore">${exploreButtons()}</div>
-      ${exploreReviewsMarkup()}
+      ${exploreReviewSectionsEnabled ? exploreReviewsMarkup() : ''}
+      <footer class="ppExploreAttribution">${pp653Credit()}</footer>
     </div>
     <div id="ppExploreSearchResults" data-explore-search-results hidden>
       <div class="pp64tabs pp642feedtabs find-tabs" style="--feed-index:${users ? 1 : 0}">

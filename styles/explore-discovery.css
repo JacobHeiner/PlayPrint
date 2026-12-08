@@ -1,6 +1,17 @@
-.ppExploreDiscoveryShelf {
-  margin-block: 9px;
+[data-explore-discovery-root] > .ppExploreDiscoveryShelf {
+  margin-block: 5px;
   min-width: 0;
+}
+[data-explore-discovery-root] > #find-explore {
+  margin-block: 2px;
+}
+[data-explore-discovery-root] > #find-explore button {
+  min-height: 49px;
+  padding-block: 3px;
+  gap: 3px;
+}
+.ppExploreAttribution .pp653credit {
+  margin-block: 6px 0;
 }
 .ppExploreDiscoveryShelf h3 {
   margin-block: 0 2px;

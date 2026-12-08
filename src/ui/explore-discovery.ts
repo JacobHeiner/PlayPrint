@@ -18,7 +18,7 @@ import { navigation } from '../state/navigation.js';
 import { pp654Open } from './discovery.js';
 import { esc } from './dom.js';
 import { gameTitle, pp666Image } from './game-artwork.js';
-import { pp653Credit } from './game-search.js';
+import { exploreButtons } from './explore.js';
 
 const selector = '[data-explore-discovery-root]';
 const timeout = 12000;
@@ -273,17 +273,23 @@ function discoveryRailContent(data: Rails, personalized: boolean, loading: boole
     rail('Popular with Friends', friends,
       (personalized || expectingFriendActivity()) && data.friendsUnavailable ? 'Friend activity unavailable.' : friendEmpty,
       undefined, loading && expectingFriendActivity()) +
+    exploreButtons() +
     rail(suggested.personalized ? 'Games You Might Like' : 'Games to Discover',
       suggested.items, 'No games to suggest yet.',
-      suggested.personalized ? 'Games You Might Like' : 'Games to Discover, general picks') +
-    (games.size ? pp653Credit() : '');
+      suggested.personalized ? 'Games You Might Like' : 'Games to Discover, general picks');
   return { markup, games };
 }
 
 function renderRails(host: HTMLElement, data: Rails, personalized: boolean, loading: boolean, guard: () => boolean) {
   displayed.set(host, { data, personalized, loading, guard });
   const { markup, games } = discoveryRailContent(data, personalized, loading);
+  const focused = (document.activeElement as HTMLButtonElement | null)?.dataset.explore;
+  const focusedCategory = focused && host.contains(document.activeElement);
   host.innerHTML = markup;
+  if (focusedCategory) {
+    [...host.querySelectorAll<HTMLButtonElement>('[data-explore]')]
+      .find(button => button.dataset.explore === focused)?.focus({ preventScroll: true });
+  }
   for (const list of host.querySelectorAll<HTMLElement>('.ppExploreDiscoveryRail:not(.ppExploreDiscoveryLoading)')) {
     let start: { x: number; y: number; scrollLeft: number; id: number } | undefined;
     let dragged = false;

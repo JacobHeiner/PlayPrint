@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.35', 'A more focused Explore', [
+            'Browse popular games, discovery categories, and recommendations in a more compact layout.',
+            'Popular Reviews and Global Reviews are hidden on Explore. Reviews are still available on Home, game pages, and profiles.',
+        ]],
     ['6.12.34', 'Track where you played', [
             'Choose an optional platform when you write a review or log a play update. It appears on your review, shared update, or Journal entry.',
             'PlayPrint remembers your last choice for each game edition. You can change or clear it any time.',

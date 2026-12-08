@@ -9,7 +9,7 @@ const mocks = new Set([
   '../services/auth.js', '../services/catalog.js', '../services/explore-discovery.js',
   '../services/preferences.js', '../services/profiles.js', '../services/recommendation-catalog.js',
   '../services/runtime.js', '../state/navigation.js', '../state/review-library.js',
-  './discovery.js', './dom.js', './game-artwork.js', './game-search.js',
+  './discovery.js', './dom.js', './game-artwork.js', './game-search.js', './explore.js',
 ]);
 async function fixture(tag) {
   const stub = `
@@ -31,7 +31,7 @@ async function fixture(tag) {
     export const pp654Open=()=>{};
     export const esc=value=>String(value);
     export const gameTitle=(_id,name)=>name, pp666Image=()=>'<img>';
-    export const pp653Credit=()=>'<small>credit</small>';
+    export const exploreButtons=()=>'<div id="find-explore">CATEGORY_RANKS</div>';
   `;
   const url = 'data:text/javascript,' + encodeURIComponent(stub + '\n// fixture: ' + tag);
   const code = source.replace(/from '([^']+)'/g, (_, path) =>
@@ -264,5 +264,16 @@ test('Explore starts with noninteractive cover-shaped slots in both popular shel
     const guest = f.exploreDiscoveryMount();
     assert.equal((guest.match(/class="pp654cover ppExploreDiscoveryPlaceholder"/g) || []).length, 5);
     assert.match(guest, /Sign in to see what friends are playing/);
+  } finally { f.clean(); }
+});
+
+test('Explore keeps the categories between the two popularity rails and suggestions even during loading', async () => {
+  const f = await fixture('rail-order');
+  try {
+    const html = f.exploreDiscoveryMount();
+    const terms = ['Popular on PlayPrint', 'Popular with Friends', 'CATEGORY_RANKS'];
+    const positions = [...terms, /Games (You Might Like|to Discover)/.exec(html)?.[0]].map(term => html.indexOf(term));
+    assert(positions.every((value, index) => value >= 0 && (!index || value > positions[index - 1])));
+    assert.doesNotMatch(html, /data-explore-reviews/);
   } finally { f.clean(); }
 });

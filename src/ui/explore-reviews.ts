@@ -11,6 +11,9 @@ import { pp656Card } from './feed.js';
 import { v61dialog } from './dom.js';
 import { pp633Icon } from './icons.js';
 
+// Temporarily off in Explore. Keep the panel and paging code for a later decision.
+export const exploreReviewSectionsEnabled: boolean = false;
+
 type Mode = 'popular' | 'global';
 type Sort = 'reactions' | 'score';
 const sortNames: Record<Sort, string> = { reactions: 'Most reactions', score: 'Highest overall score' };
@@ -105,6 +108,7 @@ function find(root: ParentNode) {
 }
 
 export function mountExploreReviews(root: ParentNode = document) {
+  if (!exploreReviewSectionsEnabled) return;
   const host = find(root);
   if (!host) return;
   let panel = panels.get(host);
@@ -116,6 +120,7 @@ export function mountExploreReviews(root: ParentNode = document) {
 }
 
 export function setExploreReviewsVisible(visible: boolean, root: ParentNode = document) {
+  if (!exploreReviewSectionsEnabled) return;
   const host = find(root);
   if (!host) return;
   host.hidden = !visible;
@@ -124,6 +129,7 @@ export function setExploreReviewsVisible(visible: boolean, root: ParentNode = do
 }
 
 export function refreshExploreReviews() {
+  if (!exploreReviewSectionsEnabled) return;
   data = undefined;
   for (const host of document.querySelectorAll<HTMLElement>('[data-explore-reviews]')) {
     const panel = panels.get(host);
