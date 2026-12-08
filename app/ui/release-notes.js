@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.30', 'More room on profiles', [
+            'Profiles show more on the first screen, with tighter space around stats, favorites, and Currently Playing. Game covers and navigation buttons stay the same size.',
+        ]],
     ['6.12.29', 'A steadier Home refresh controller', [
             'Quick straight pulls now keep the controller centered. A slow diagonal pull can still move it slightly before the cable snaps free.',
         ]],

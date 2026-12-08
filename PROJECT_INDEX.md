@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.29 controller refresh direction
+## Current release: V6.12.30 compact profiles
+- Matched owner and visitor profile spacing around the current status, stats, favorites and Currently Playing. Existing typography, images, section and navigation order, and cover dimensions are unchanged.
+- Reduced stats vertical padding from 14 to 11 px per side. Favorites Edit uses a 16 px visible pill without shrinking the original button box, with an enlarged upward hit region.
+- Chromium layout fixture in light and dark at 360, 390, and 850 px moves Currently Playing 35 px higher and retains the original cover and navigation dimensions. No physical-device testing.
+- Recovery baseline: V6.12.29 at `8289af0e9036fbeb3265bfd281ff89970d36a96d`.
+
+## Previous release: V6.12.29 controller refresh direction
 - Fast pulls and minor finger drift leave the controller centered. A deliberate slow diagonal has a limited sideways range, further reduced at disconnect and held until reconnection. Existing artwork, feed displacement, timing, success and failure behavior are unchanged.
 - Mobile Chromium synthetic-touch and reduced-motion fixtures exercise centered fast pulls, limited diagonal motion, reconnect and stationary shelf bounds. Physical phone and haptic feel still require manual evaluation.
 - Recovery baseline: V6.12.28 at `8f6ab779154a58a613cafd383dd5f3a15225bebb`.

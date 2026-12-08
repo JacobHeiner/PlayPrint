@@ -863,7 +863,7 @@ html:not([data-theme='light']) .pp64status strong {
 }
 .profileview > .pp64profileHeader > .ppProfileTools { flex: none; }
 .profileview > .pp64status {
-  margin: 10px 0 !important;
+  margin: 6px 0 !important;
   width: 100%;
   min-width: 0;
 }
@@ -1490,15 +1490,15 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 .favorites-showcase {
   position: relative;
   width: min(100%, 480px);
-  margin: 14px auto 0;
+  margin: 7px auto 0;
 }
 .favorites-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
-  margin-bottom: 6px;
+  min-height: 32px;
+  margin-bottom: 2px;
 }
 .profileview .favorites-heading h3 {
   margin: 0;
@@ -1571,6 +1571,31 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
   color: var(--themeAccent);
   font-size: 12px;
   font-weight: 650;
+}
+/* Keep the real Edit hit area as tall as before; only shorten its visible pill. */
+.favorites-heading .favorites-pill[data-favorite-edit] {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  font-size: 11px;
+}
+.favorites-heading .favorites-pill[data-favorite-edit]::before {
+  content: '';
+  position: absolute;
+  inset: 50% -1px auto;
+  height: 16px;
+  transform: translateY(-50%);
+  border: 1px solid color-mix(in srgb, var(--themeAccent) 28%, transparent);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--themeAccent) 9%, transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+.favorites-heading .favorites-pill[data-favorite-edit]::after {
+  content: '';
+  position: absolute;
+  inset: -12px 0 0;
 }
 .favorites-controls {
   display: grid;
@@ -1717,6 +1742,13 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 .ppProfileShelfRail .favorites-cover:focus-visible {
   outline: 2px solid var(--themeAccent);
   outline-offset: -2px;
+}
+
+.profilegrid.ppProfileSectionGrid {
+  margin-bottom: 9px;
+}
+.profileview > .ppProfilePlayingShelf > h3 {
+  margin-block: 8px 2px;
 }
 
 /* These eight existing shortcuts retain the approved 4 × 2 profile layout on desktop. */
