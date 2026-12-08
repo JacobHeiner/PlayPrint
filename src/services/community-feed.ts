@@ -1,10 +1,12 @@
+import { checkPostedHoursPublication } from './posted-hours-capability.js';
+import { publishedHoursField, statusOffersPlayedHours } from '../domain/playtime.js';
 import { bindCardShuffle } from '../ui/card-shuffle.js';
 import { checkPlayPlatformPublication, publishedPlayPlatform } from './play-platform-capability.js';
 import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal, readActivityAudience, readProtectedActivity } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, deletedKey, deletedStatusKey, eventsKey,
-  receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
+  receiptKey, reviewsKey, savedActivityStatusId, statusTextProjection } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { filterUnseenAdditionalReviews, globalRecentReviews, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
@@ -865,8 +867,12 @@ async function pp652Publish() {
     const removedStatuses = new Set(readPref<string[]>(deletedStatusKey, []));
     const privateReviews = readPref<SavedReview[]>(reviewsKey, []);
     const privateStatuses = pp64events();
-    const platformSupported = (privateReviews.some(row => row?.platform !== undefined) ||
-      privateStatuses.some(row => row.platform !== undefined)) && await checkPlayPlatformPublication(fs, db);
+    const [platformSupported, hoursSupported] = await Promise.all([
+      (privateReviews.some(row => row?.platform !== undefined) || privateStatuses.some(row => row.platform !== undefined))
+        && checkPlayPlatformPublication(fs, db),
+      (privateReviews.some(row => row?.postedReviewHoursTenths !== undefined) ||
+        privateStatuses.some(row => row.postedStatusHoursTenths !== undefined)) && checkPostedHoursPublication(fs, db),
+    ]);
     // A capability probe may outlast the current account/session.
     if (scope !== uid || auth.currentUser?.uid !== uid) return;
     const rows = [
@@ -877,17 +883,25 @@ async function pp652Publish() {
         name: x.name, time: x.saved, score: score(x), calculatedScore: calculatedScore(x), personalAdjustment: personalAdjustment(x), finalScore: score(x), note: x.note,
         ...(x.containsSpoilers === true ? { containsSpoilers: true } : {}),
         ...publishedPlayPlatform(x.platform, platformSupported),
+        ...publishedHoursField('reviewHoursTenths', 'reviewHoursUpdatedAt', x.postedReviewHoursTenths, x.postedReviewHoursAt, hoursSupported),
         action: 'posted a review', gameId: gameKey(x), breakdown: pp667Breakdown(x),
       })),
-      ...privateStatuses.filter(x => !removedStatuses.has(pp645id(x))).map(x => ({
-        id: pp645id(x), source: eventsKey, type: 'status',
-        name: x.name, time: x.time, score: 0, note: x.note,
-        action: pp64word(x), gameId: x.gameId,
-        ...publishedPlayPlatform(x.platform, platformSupported),
-        ...(hasStatusFeedSharing() && typeof x.feedShared === 'boolean' &&
-          isDeletionAwareStatusPost({ type: 'status', authorId: uid, postId: encodeURIComponent(uid + ':' + pp645id(x)) })
-          ? { feedShared: x.feedShared } : {}),
-      })),
+      ...privateStatuses.filter(x => !removedStatuses.has(pp645id(x))).flatMap(x => {
+        const id = pp645id(x);
+        const tagged = isDeletionAwareStatusPost({
+          type: 'status', authorId: uid, postId: encodeURIComponent(uid + ':' + id),
+        });
+        const sharing = hasStatusFeedSharing();
+        // A failed capability read must not overwrite an existing Home placement.
+        if (tagged && x.feedShared === true && !sharing) return [];
+        return [{
+          id, source: eventsKey, type: 'status', name: x.name, time: x.time, score: 0,
+          ...statusTextProjection(x, sharing, tagged),
+          action: pp64word(x), gameId: x.gameId,
+          ...publishedPlayPlatform(x.platform, platformSupported),
+          ...(statusOffersPlayedHours(pp64word(x)) ? publishedHoursField('statusHoursTenths', 'statusHoursUpdatedAt', x.postedStatusHoursTenths, x.postedStatusHoursAt, hoursSupported) : {}),
+        }];
+      }),
       ...[...deleted].map(id => ({
         id: 'review:' + id, source: deletedKey, type: 'delete',
         name: '', time: 0, score: 0, note: '', action: '', gameId: '',

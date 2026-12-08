@@ -1,3 +1,4 @@
+import { sharedActivityWithoutHours } from './activity-sync.js';
 import { activitySectionRef, readActivityAudience } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 import type { DocumentData, Query, QueryConstraint, QueryDocumentSnapshot } from 'firebase/firestore';
@@ -12,7 +13,7 @@ export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 type Snapshot = QueryDocumentSnapshot<DocumentData>;
 
 export function activityPost(doc: Snapshot): ActivityPost {
-  return { ...doc.data(), postId: doc.id } as ActivityPost;
+  return { ...sharedActivityWithoutHours(doc.data()), postId: doc.id } as ActivityPost;
 }
 
 class Cursor {

@@ -1757,3 +1757,34 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.ppPlayHours:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  font-size: .85rem;
+}
+.ppPlayHours input {
+  min-width: 0;
+  width: 6.5rem;
+}
+.pp64dialog .pp64states:has([data-state="Playing Regularly"]) {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
+.pp64dialog [data-state="Playing Regularly"] small {
+  overflow-wrap: anywhere;
+}
+
+.ppCommunityPlaytime {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: 100%;
+  text-align: left;
+}
+.ppCommunityPlaytime svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
+.ppCommunityPlaytime strong { margin-inline-start: auto; white-space: nowrap; }
+
+/* Common dialog-label styles must not override the native hidden state. */
+.pp64dialog .ppPlayHours[hidden] { display: none !important; }

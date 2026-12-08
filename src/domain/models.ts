@@ -23,6 +23,10 @@ export interface ReviewDraft {
   name: string;
   gameId?: string;
   platform?: string | null;
+  reportedHours?: number;
+  reportedHoursAt?: number;
+  postedReviewHoursTenths?: number | null;
+  postedReviewHoursAt?: number;
   saved?: number;
   /** Captured at first publication and retained across edits and timezone changes. */
   publishedLocalDate?: string;
@@ -166,6 +170,10 @@ export interface PublicPlayerProfile {
   visibility?: Partial<Record<'reviews' | 'activity' | 'backlog' | 'tierLists' | 'gameShelf' | 'statistics' | 'achievements', 'private' | 'friends' | 'public'>>;
 }
 export interface ActivityPost extends PublicPlayerProfile {
+  reviewHoursTenths?: number | null;
+  reviewHoursUpdatedAt?: number;
+  statusHoursTenths?: number | null;
+  statusHoursUpdatedAt?: number;
   id?: string;
   postId?: string;
   feedLikes?: number;
@@ -195,6 +203,10 @@ export interface ActivityPost extends PublicPlayerProfile {
 }
 
 export interface ActivityEvent extends JournalEntry {
+  statusHours?: number;
+  postedStatusHoursTenths?: number | null;
+  postedStatusHoursAt?: number;
+  editedAt?: number;
   name: string;
   status: string;
   action?: string;

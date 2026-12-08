@@ -1,3 +1,4 @@
+import { sharedActivityWithoutHours } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import type { PrimaryGame } from '../domain/primary-game.js';
 import type { ActivityPost } from '../domain/models.js';
@@ -47,7 +48,7 @@ export async function loadProfileStatusPage(
     signal?.throwIfAborted();
     const rows = new Map((append ? previous.rows : []).map(row => [row.postId, row]));
     for (const doc of snapshot.docs) {
-      const post = { ...doc.data(), postId: doc.id } as ActivityPost;
+      const post = { ...sharedActivityWithoutHours(doc.data()), postId: doc.id } as ActivityPost;
       if (post.authorId === author && post.type === 'status') rows.set(doc.id, post);
     }
     // Revalidate before paint; public copies can linger during a visibility move.

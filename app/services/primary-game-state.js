@@ -1,4 +1,4 @@
-import { readPrimaryGame, samePrimaryGame, verifiedPrimaryGame } from '../domain/primary-game.js';
+import { continuingPrimaryGame, readPrimaryGame, samePrimaryGame, verifiedPrimaryGame } from '../domain/primary-game.js';
 export function normalizePrimaryEvents(raw, deleted, identifyGame) {
     const events = typeof raw === 'string' ? JSON.parse(raw) : [];
     if (!Array.isArray(events))
@@ -30,8 +30,23 @@ export function clearPrimaryForActivity(transaction, settingsRef, settings, even
     const marker = readPrimaryGame(settings?.content?.primaryGame);
     const stored = settings?.content?.supersededPlayingIds;
     const inactive = new Set(guards || (Array.isArray(stored) ? stored : []));
-    const clear = !!marker && (inactive.has(marker.eventId) ||
-        !verifiedPrimaryGame(normalizePrimaryEvents(events, deleted, identifyGame), marker, identify));
+    const rows = marker && !inactive.has(marker.eventId) ? normalizePrimaryEvents(events, deleted, identifyGame) : [];
+    const renewed = marker && !inactive.has(marker.eventId) ? continuingPrimaryGame(rows, marker, identify) : undefined;
+    if (marker && renewed && identify(renewed) !== marker.eventId && !inactive.has(identify(renewed))) {
+        const content = { ...settings?.content, primaryGame: { gameId: marker.gameId, eventId: identify(renewed) } };
+        if (guards) {
+            if (guards.length)
+                content.supersededPlayingIds = [...guards];
+            else
+                delete content.supersededPlayingIds;
+        }
+        if (settings)
+            transaction.update(settingsRef, { content });
+        else
+            transaction.set(settingsRef, { audience: 'public', content });
+        return;
+    }
+    const clear = !!marker && (inactive.has(marker.eventId) || !verifiedPrimaryGame(rows, marker, identify));
     // Preserve visibility, any in-flight migration marker, and unrelated settings content.
     writeActivityState(transaction, settingsRef, settings, clear, guards);
 }

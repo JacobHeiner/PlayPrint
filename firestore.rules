@@ -180,6 +180,12 @@ service cloud.firestore {
       allow get: if signedIn();
     }
 
+    // A missing-document point read probes deployed playtime support without
+    // granting access to list or write any capability documents.
+    match /apps/playprint/featureRules/postedPlayHoursV1 {
+      allow get: if signedIn();
+    }
+
     function sectionPath(uid, section) {
       return /databases/$(database)/documents/apps/playprint/profileSections/$(uid)/sections/$(section);
     }
@@ -215,6 +221,35 @@ service cloud.firestore {
     function validStatusFeedSharing(post) {
       return !post.keys().hasAny(['feedShared'])
         || (post.type == 'status' && post.feedShared is bool);
+    }
+
+    // Publishing to Home is separate from the Play Activity audience.
+    // Raw hours must not leave the owner-only source, even in the audience archive.
+    function noPrivateActivityHours(post) {
+      return !post.keys().hasAny(['reportedHours', 'reportedHoursAt', 'completionHours', 'completionHoursTenths',
+        'postedReviewHoursTenths', 'postedReviewHoursAt', 'statusHours', 'postedStatusHoursTenths',
+        'postedStatusHoursAt', 'postedCompletionHoursTenths']);
+    }
+
+    function validPlayHoursTenths(value) {
+      return value == null || (value is int && value >= 1 && value <= 99990);
+    }
+
+    function validPlayHoursTimestamp(value) {
+      return value is int && value > 0 && value <= request.time.toMillis() + 300000;
+    }
+
+    // Write value and timestamp together, including an explicit null clear.
+    // Legacy clients may omit both. Only the existing audience controls reads.
+    function validPostedPlayHours(post) {
+      let keys = post.keys();
+      return (!keys.hasAny(['reviewHoursTenths', 'reviewHoursUpdatedAt'])
+        || (post.type == 'review' && keys.hasAll(['reviewHoursTenths', 'reviewHoursUpdatedAt'])
+          && validPlayHoursTenths(post.reviewHoursTenths) && validPlayHoursTimestamp(post.reviewHoursUpdatedAt)))
+        && (!keys.hasAny(['statusHoursTenths', 'statusHoursUpdatedAt'])
+          || (post.type == 'status' && post.get('action', '') in ['Completed', 'Dropped']
+            && keys.hasAll(['statusHoursTenths', 'statusHoursUpdatedAt'])
+            && validPlayHoursTenths(post.statusHoursTenths) && validPlayHoursTimestamp(post.statusHoursUpdatedAt)));
     }
 
     function retainsStatusFeedSharing(before, after) {
@@ -255,6 +290,8 @@ service cloud.firestore {
         return owner(uid) && section in ['reviews', 'activity']
         && request.resource.data.authorId == uid && activitySection(request.resource.data.type) == section
         && validStatusFeedSharing(request.resource.data)
+        && noPrivateActivityHours(request.resource.data)
+        && validPostedPlayHours(request.resource.data)
         && validPlayPlatform(request.resource.data)
         && !postsArePublic(uid, section);
       }
@@ -306,10 +343,11 @@ service cloud.firestore {
       allow read: if true;
       function validPost() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','containsSpoilers','action','gameId','breakdown','feedShared','platform'])
+        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','containsSpoilers','action','gameId','breakdown','feedShared','platform','reviewHoursTenths','reviewHoursUpdatedAt','statusHoursTenths','statusHoursUpdatedAt'])
           && d.authorId == request.auth.uid
           && d.type in ['review','status']
           && validStatusFeedSharing(d)
+          && validPostedPlayHours(d)
           && validPlayPlatform(d)
           && d.name is string && d.name.size() <= 160
           && d.displayName is string && d.displayName.size() <= 80

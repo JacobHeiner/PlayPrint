@@ -24,7 +24,10 @@ import {
   tier,
   val as reviewRating,
 } from '../domain/scoring.js';
-import { catalog, gameKey } from '../services/catalog.js';
+import { catalog, catalogCanonicalId, gameKey } from '../services/catalog.js';
+import { enteredPlayHours, maxPlayHours } from '../domain/playtime.js';
+import { commitReviewPlayHours, reviewHoursValue, setReviewPlayHours, suggestedReviewPlayHours } from '../domain/review-playtime.js';
+import { pp64events } from './profile.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { navigation } from '../state/navigation.js';
@@ -148,7 +151,30 @@ export function writing() {
     .map(([c, l]) => `<button class="tag" data-format="${c}" aria-label="${c}">${l}</button>`)
     .join(
       '',
-    )}<button class="tag ppBook" data-a="journal" aria-label="Play Journal" aria-expanded="${journalState.journalOpen}">${ppIcon('book')}</button></div><div id="journalHost">${journalState.journalOpen ? journalView() : ''}</div><div id="richEditor" class="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Written review">${written(reviewSession.d)}</div><div class="spoilerSetting"><span class="spoilerSettingText"><strong>🤫 Contains spoilers</strong><small>Hide your written review until revealed.</small></span><button type="button" class="spoilerToggle ${reviewSession.d.containsSpoilers === true ? 'on' : ''}" data-review-spoiler role="switch" aria-checked="${reviewSession.d.containsSpoilers === true}" aria-label="Contains spoilers"><span></span></button></div><div data-review-platform-host>${platformSelector(gameKey(reviewSession.d), reviewSession.d.platform, 'Played on...')}</div>${btn('submitreview', 'Submit Review', 'primary')}${btn('draft', 'Save Draft')}${btn('discarddraft', 'Discard draft')}</div>`;
+    )}<button class="tag ppBook" data-a="journal" aria-label="Play Journal" aria-expanded="${journalState.journalOpen}">${ppIcon('book')}</button></div><div id="journalHost">${journalState.journalOpen ? journalView() : ''}</div><div id="richEditor" class="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Written review">${written(reviewSession.d)}</div><div class="spoilerSetting"><span class="spoilerSettingText"><strong>🤫 Contains spoilers</strong><small>Hide your written review until revealed.</small></span><button type="button" class="spoilerToggle ${reviewSession.d.containsSpoilers === true ? 'on' : ''}" data-review-spoiler role="switch" aria-checked="${reviewSession.d.containsSpoilers === true}" aria-label="Contains spoilers"><span></span></button></div><div data-review-platform-host>${platformSelector(gameKey(reviewSession.d), reviewSession.d.platform, 'Played on...')}</div>${reviewHoursField()}${btn('submitreview', 'Submit Review', 'primary')}${btn('draft', 'Save Draft')}${btn('discarddraft', 'Discard draft')}</div>`;
+}
+
+// A deliberate re-entry of the same number is an input action, not a default.
+const hoursTouched = new WeakSet<ReviewDraft>();
+
+function reviewHoursField() {
+  const draft = reviewSession.d;
+  const existing = !!reviewLibrary.library.find(review => review.id === draft.id);
+  const suggested = !existing && draft.reportedHoursAt === undefined && draft.reportedHours === undefined
+    ? suggestedReviewPlayHours(draft, reviewLibrary.library, pp64events(), catalogCanonicalId) : undefined;
+  const value = reviewHoursValue(draft, existing, suggested);
+  return `<label class="ppPlayHours">Hours Played (Optional)<input data-review-hours type="text" inputmode="decimal" maxlength="6" value="${esc(value)}" aria-describedby="reviewHoursVisibility"></label><small id="reviewHoursVisibility" class="muted">${existing && !draft.postedReviewHoursTenths ? 'Newly entered hours follow your review’s visibility.' : 'Hours follow your review’s visibility.'}</small>`;
+}
+
+export function readReviewHoursForSubmission() {
+  const input = root.querySelector<HTMLInputElement>('[data-review-hours]');
+  if (!input) return false;
+  const result = enteredPlayHours(input.value);
+  input.setCustomValidity(result.valid ? '' : `Enter up to ${maxPlayHours} hours with at most one decimal place, or leave it blank.`);
+  if (!input.reportValidity() || !result.valid) return false;
+  const previous = reviewLibrary.library.find(review => review.id === reviewSession.d.id);
+  commitReviewPlayHours(reviewSession.d, result.hours, previous, Date.now(), hoursTouched.has(reviewSession.d));
+  return true;
 }
 
 export function saveDraft() {
@@ -1069,6 +1095,18 @@ export function attachReviewEditor() {
   // Browser-back and draft restoration can render the editor without sync().
   new MutationObserver(mountPlatform).observe(root, { childList: true });
   mountPlatform();
+  root.addEventListener('input', event => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !target.matches('[data-review-hours]') ||
+      reviewSession.stage !== 'writing') return;
+    target.setCustomValidity('');
+    const result = enteredPlayHours(target.value);
+    if (!result.valid) return;
+    hoursTouched.add(reviewSession.d);
+    const previous = reviewLibrary.library.find(review => review.id === reviewSession.d.id);
+    setReviewPlayHours(reviewSession.d, result.hours, previous, Date.now(), true);
+    saveDraft();
+  });
   document.addEventListener('selectionchange', refreshTools);
   root.addEventListener('click', (e) => {
     let a = (e.target as HTMLElement).closest<HTMLAnchorElement>('#richEditor a');

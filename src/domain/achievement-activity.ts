@@ -351,7 +351,9 @@ function latestUniqueReviews(reviews: SavedReview[]) {
 function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: string | null | undefined, prefs: AchievementPreferences) {
   const before = latestUniqueReviews(values<SavedReview>(beforeRaw));
   const after = latestUniqueReviews(values<SavedReview>(afterRaw));
-  const reviewEvidence = ({ platform: _platform, ...review }: SavedReview) => JSON.stringify(review);
+  // Playtime totals, sharing intent and platform are never scoring or XP evidence.
+  const reviewEvidence = ({ platform: _platform, reportedHours: _hours, reportedHoursAt: _hoursAt,
+    postedReviewHoursTenths: _postedHours, postedReviewHoursAt: _postedAt, ...review }: SavedReview) => JSON.stringify(review);
   const old = new Map(before.map(review => [review.gameId || review.id, review]));
   if (before.length === after.length && after.every(review => {
     const previous = old.get(review.gameId || review.id);
@@ -493,6 +495,7 @@ function buildStatusSignals(beforeRaw: string | null | undefined, afterRaw: stri
     if (!item.gameId || existing.has(activityId)) continue;
     const history = after.filter(candidate => candidate.gameId === item.gameId && candidate.time < item.time).sort((a, b) => b.time - a.time);
     const normalized = normalizedStatus(item.status);
+    if (history[0] && normalizedStatus(history[0].status) === normalized) continue;
     if (normalized === 'Completed') {
       const uniqueCompletionId = eventId('completed-game', item.gameId);
       const addedBacklogTime = backlogDates[item.gameId];

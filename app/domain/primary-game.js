@@ -1,4 +1,4 @@
-import { currentlyPlayingGames } from './currently-playing.js';
+import { currentlyPlayingGames, isPlayingStatus } from './currently-playing.js';
 export function readPrimaryGame(value) {
     if (!value || typeof value !== 'object')
         return null;
@@ -47,4 +47,15 @@ export function publishedPrimaryEventId(authorId, postId) {
     catch {
         return '';
     }
+}
+/** A deliberate "Still playing" update can retain a verified selection on the same uninterrupted run. */
+export function continuingPrimaryGame(events, selection, identify) {
+    if (!selection)
+        return undefined;
+    const timeline = events.filter(row => row.gameId === selection.gameId && Number.isFinite(row.time))
+        .sort((a, b) => b.time - a.time || identify(a).localeCompare(identify(b)));
+    const index = timeline.findIndex(row => identify(row) === selection.eventId);
+    if (index < 0 || !isPlayingStatus(timeline[index]))
+        return undefined;
+    return timeline.slice(0, index).every(row => isPlayingStatus(row) && row.action === 'Still playing') ? timeline[0] : undefined;
 }

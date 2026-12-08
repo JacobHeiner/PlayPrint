@@ -1,5 +1,5 @@
 const playingActions = new Set([
-    'currently playing', 'started playing', 'resumed playing', 'started playing again', 'started replaying',
+    'currently playing', 'still playing', 'started playing', 'resumed playing', 'started playing again', 'started replaying',
 ]);
 function normalized(value) {
     return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').toLowerCase() : '';

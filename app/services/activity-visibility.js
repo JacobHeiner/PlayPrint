@@ -1,7 +1,7 @@
 import { coalesceRead } from '../state/in-flight.js';
 import { session } from './runtime.js';
 import { errorCode } from './firebase-types.js';
-import { readSupersededPlayingIds } from './activity-sync.js';
+import { readSupersededPlayingIds, sharedActivityWithoutHours } from './activity-sync.js';
 import { readPrimaryGame } from '../domain/primary-game.js';
 import { audienceOf } from './profile-sections.js';
 let rulesAvailable = false;
@@ -49,7 +49,7 @@ export async function readProtectedActivity(fs, db, uid, name) {
     const archive = fs.collection(activitySectionRef(fs, db, uid, name), 'posts');
     try {
         const snapshot = await fs.getDocsFromServer(archive);
-        return snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }));
+        return snapshot.docs.map(doc => ({ ...sharedActivityWithoutHours(doc.data()), postId: doc.id }));
     }
     catch (error) {
         if (errorCode(error) === 'permission-denied')
@@ -104,7 +104,7 @@ export async function migrateActivityAudience(fs, db, uid, name, audience) {
                 const destination = await transaction.get(to);
                 const marker = fs.doc(db, 'apps', 'playprint', 'activityVisibility', candidate.id);
                 if (!destination.exists()) {
-                    const data = old.data();
+                    const data = sharedActivityWithoutHours(old.data());
                     // Older public reviews predate the separate calculated and final scores.
                     if (restoring && data.type === 'review' && data.finalScore == null) {
                         transaction.set(to, { ...data, calculatedScore: data.score, personalAdjustment: 0, finalScore: data.score });

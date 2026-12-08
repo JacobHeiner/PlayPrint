@@ -1,4 +1,4 @@
-import { publishedPrimaryEventId, readPrimaryGame, samePrimaryGame, verifiedPrimaryGame } from '../domain/primary-game.js';
+import { continuingPrimaryGame, publishedPrimaryEventId, readPrimaryGame, samePrimaryGame, verifiedPrimaryGame } from '../domain/primary-game.js';
 import { activitySectionRef, activityVisibilityAvailable } from './activity-visibility.js';
 import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost, localPlayingGuardKey, readSupersededPlayingIds } from './activity-sync.js';
 import { pp680FlushNow } from './account-sync.js';
@@ -32,6 +32,12 @@ export function mergeOwnerPlayingGuards(ids) {
 export function ownerPrimaryGame() {
     const marker = owner?.uid === session.uid && owner?.ready && !samePrimaryGame(owner.value, owner.suppressed) ? owner.value : null;
     return marker && !ownerPlayingGuards().has(marker.eventId) ? marker : null;
+}
+export function effectiveOwnerPrimaryGame(events) {
+    const marker = ownerPrimaryGame();
+    const newer = continuingPrimaryGame(events, marker, activityStatusId);
+    return newer && !ownerPlayingGuards().has(activityStatusId(newer)) ?
+        { gameId: newer.gameId, eventId: activityStatusId(newer) } : marker;
 }
 export function storedOwnerPrimaryGame() {
     // The stored marker is still needed for compare-and-set after its UI badge is suppressed.
@@ -73,7 +79,8 @@ export function invalidateOwnerPrimaryAfterStatusChange(events) {
     if (!state || state.uid !== session.uid)
         return;
     const affected = state.choosing || state.value;
-    if (affected && !verifiedPrimaryGame(events, affected, activityStatusId)) {
+    if (affected && !verifiedPrimaryGame(events, affected, activityStatusId) &&
+        !continuingPrimaryGame(events, affected, activityStatusId)) {
         state.suppressed = affected;
         state.value = null;
         state.ready = false;

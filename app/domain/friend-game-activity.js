@@ -1,8 +1,9 @@
 const statusPriority = {
     Playing: 0,
-    Paused: 1,
-    Completed: 2,
-    Stopped: 3,
+    'Playing Regularly': 1,
+    Paused: 2,
+    Completed: 3,
+    Stopped: 4,
 };
 const completedWindow = 7 * 24 * 60 * 60 * 1000;
 export const stoppedWindow = 30 * 24 * 60 * 60 * 1000;
@@ -10,6 +11,8 @@ export function friendGameStatus(post) {
     const status = String(post.status || '').toLowerCase();
     if (status === 'playing' || status === 'currently playing')
         return 'Playing';
+    if (status === 'playing regularly')
+        return 'Playing Regularly';
     if (status === 'paused')
         return 'Paused';
     if (status === 'completed' || status === 'recently completed')
@@ -23,6 +26,8 @@ export function friendGameStatus(post) {
         return 'Stopped';
     if (action === 'paused' || action === 'paused playing')
         return 'Paused';
+    if (action === 'playing regularly')
+        return 'Playing Regularly';
     if (/playing|replaying/.test(action))
         return 'Playing';
     return null;

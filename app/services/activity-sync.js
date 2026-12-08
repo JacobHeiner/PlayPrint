@@ -1,3 +1,4 @@
+import { isPostedHoursTenths, statusOffersPlayedHours, validHoursTimestamp } from '../domain/playtime.js';
 import { isPlayingStatus } from '../domain/currently-playing.js';
 import { clearPrimaryForDeletedEvent } from './primary-game-state.js';
 export const reviewsKey = 'playprint.reviews.v1';
@@ -58,6 +59,40 @@ export function isDeletionAwareStatusPost(post) {
         return false;
     const start = encodeURIComponent(post.authorId + ':' + deletionAwareStatusPrefix);
     return post.postId.startsWith(start) && post.postId.length > start.length;
+}
+/** A status note follows its Play Activity audience. The flag is only a Home placement choice. */
+export function statusTextProjection(source, sharingCapability, deletionAware) {
+    const consent = source.feedShared;
+    return {
+        note: source.note || '',
+        ...(deletionAware && sharingCapability && typeof consent === 'boolean' ? { feedShared: consent } : {}),
+    };
+}
+/** The owner-only Journal/activity data remains intact. This helper is for
+ * documents being published, rendered from a shared archive, or moved between
+ * publication audiences. Never carry private hours across that boundary. */
+export function sharedActivityWithoutHours(data) {
+    const row = { ...data };
+    delete row.reportedHours;
+    delete row.reportedHoursAt;
+    delete row.completionHours;
+    delete row.statusHours;
+    delete row.postedReviewHoursTenths;
+    delete row.postedReviewHoursAt;
+    delete row.postedCompletionHoursTenths;
+    delete row.postedStatusHoursTenths;
+    delete row.postedStatusHoursAt;
+    if (row.type !== 'review' || !validHoursTimestamp(row.reviewHoursUpdatedAt) ||
+        !(row.reviewHoursTenths === null || isPostedHoursTenths(row.reviewHoursTenths))) {
+        delete row.reviewHoursTenths;
+        delete row.reviewHoursUpdatedAt;
+    }
+    if (row.type !== 'status' || !statusOffersPlayedHours(row.action) || !validHoursTimestamp(row.statusHoursUpdatedAt) ||
+        !(row.statusHoursTenths === null || isPostedHoursTenths(row.statusHoursTenths))) {
+        delete row.statusHoursTenths;
+        delete row.statusHoursUpdatedAt;
+    }
+    return row;
 }
 function containsId(raw, id) {
     if (typeof raw !== 'string')
@@ -146,6 +181,19 @@ export async function applyActivityChange(transaction, change) {
     if (payload && saved && saved.authorId === payload.authorId && saved.type === payload.type &&
         !Object.hasOwn(payload, 'platform') && (typeof saved.platform === 'string' || saved.platform === null))
         payload = { ...payload, platform: saved.platform };
+    if (payload && saved && saved.authorId === payload.authorId && saved.type === payload.type) {
+        const keys = payload.type === 'review' ? ['reviewHoursTenths', 'reviewHoursUpdatedAt'] :
+            payload.type === 'status' && statusOffersPlayedHours(payload.action) && statusOffersPlayedHours(saved.action) ?
+                ['statusHoursTenths', 'statusHoursUpdatedAt'] : null;
+        if (keys && !Object.hasOwn(payload, keys[0])) {
+            const [key, time] = keys;
+            const value = saved[key], at = saved[time];
+            if ((isPostedHoursTenths(value) || value === null) && validHoursTimestamp(at))
+                payload = { ...payload, [key]: value, [time]: at };
+        }
+    }
+    if (payload)
+        payload = sharedActivityWithoutHours(payload);
     if (!payload) {
         if (existing.exists())
             transaction.delete(target);

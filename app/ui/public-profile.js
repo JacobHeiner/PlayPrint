@@ -1,3 +1,4 @@
+import { sharedActivityWithoutHours } from '../services/activity-sync.js';
 import { collectionSections, profileSections, readSharedSection, sharedGames, readSharedLists } from '../services/profile-sections.js';
 import { groups, tier } from '../domain/scoring.js';
 import { catalogCanonicalId } from '../services/catalog.js';
@@ -85,7 +86,7 @@ function pp689LoadPosts(state, type) {
                 return [];
             state.statusListGuards = activity.supersededPlayingIds;
         }
-        const posts = snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }));
+        const posts = snapshot.docs.map(doc => ({ ...sharedActivityWithoutHours(doc.data()), postId: doc.id }));
         const unique = [...new Map(posts.map(post => [post.postId, post])).values()];
         state.postsByType[type] = unique;
         state.posts = [...(state.postsByType?.review || []), ...(state.postsByType?.status || [])];
@@ -214,7 +215,7 @@ function pp689Loading(section) {
     return cartridgeLoading('Loading ' + section.toLowerCase());
 }
 function pp689Status(post) {
-    return post.status || ({ 'Started playing': 'Playing', 'Resumed playing': 'Playing', 'Started playing again': 'Playing', 'Started replaying': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || '');
+    return post.status || ({ 'Started playing': 'Playing', 'Still playing': 'Playing', 'Playing regularly': 'Playing Regularly', 'Resumed playing': 'Playing', 'Started playing again': 'Playing', 'Started replaying': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || '');
 }
 function pp689LatestStatusByGame(posts, guards) {
     const latest = latestActivityByGame(posts.map(post => ({ ...post, status: pp689Status(post) })), post => catalogCanonicalId(post.gameId, post.name));

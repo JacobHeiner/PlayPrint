@@ -1,3 +1,5 @@
+import { reportedPlaytimeForEdition } from '../services/reported-playtime.js';
+import { paintAverageTimePlayed } from './community-play-stats.js';
 import { coverUrl } from '../domain/game-metadata.js';
 import { scoreHistory } from '../domain/game-reviews.js';
 import { gameReviewsFor, personalGameScore, reviewsForGame } from '../services/game-reviews.js';
@@ -9,7 +11,7 @@ import { gameFor, pp660Register } from '../services/catalog.js';
 import { pp652Add, publicFeed } from '../services/community-feed.js';
 import { recommendationGame } from '../services/recommendation-catalog.js';
 import { writePref } from '../services/preferences.js';
-import { pp651SearchRun, socialState } from '../services/profiles.js';
+import { fs, pp651SearchRun, socialState } from '../services/profiles.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
@@ -70,21 +72,22 @@ export function selectCommunityTab(tab: 'Friends' | 'Global') {
 }
 
 function friendStatusName(status: FriendGameActivity['status']) {
-  return ({ Playing: 'Currently Playing', Paused: 'Paused', Completed: 'Recently Completed', Stopped: 'Stopped' })[status];
+  return ({ Playing: 'Currently Playing', 'Playing Regularly': 'Playing Regularly', Paused: 'Paused', Completed: 'Recently Completed', Stopped: 'Stopped' })[status];
 }
 
 function friendStatusIcon(status: FriendGameActivity['status']) {
   const shapes: Record<FriendGameActivity['status'], string> = {
     Playing: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
+    'Playing Regularly': '<path d="M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v2M7 22l-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-2"/>',
     Paused: '<path d="M8 5v14M16 5v14"/>',
     Completed: '<path d="m5 12 4 4L19 6"/>',
     Stopped: '<path d="M6 6h12v12H6z" fill="currentColor" stroke="none"/>',
   };
-  return `<span class="pp9friendStatus pp9friendStatus-${status.toLowerCase()}" aria-hidden="true"><svg viewBox="0 0 24 24">${shapes[status]}</svg></span>`;
+  return `<span class="pp9friendStatus pp9friendStatus-${status.toLowerCase().replaceAll(' ', '-')}" aria-hidden="true"><svg viewBox="0 0 24 24">${shapes[status]}</svg></span>`;
 }
 
 function friendActivitySection(rows: FriendGameActivity[]) {
-  if (!rows.length) return '';
+  if (!rows.some(row => row.status === 'Playing' || row.status === 'Playing Regularly')) return '';
   return '<section class="pp9friendActivity" aria-label="Friend Activity"><div class="pp9friendHeading"><h3>Friend Activity</h3>' +
     '<small>' + rows.length + (rows.length === 1 ? ' friend' : ' friends') + '</small></div><div class="pp9friendRail" aria-label="Friends playing this game">' +
     rows.map(row => `<button type="button" class="pp9friendButton" data-pp9friend="${esc(row.uid)}" data-status="${esc(row.status)}" data-name="${esc(row.name)}" data-time="${row.time ?? ''}" aria-label="${esc(row.name)}, ${esc(friendStatusName(row.status))}" aria-haspopup="dialog"><span class="pp9friendAvatar">${row.avatar}${friendStatusIcon(row.status)}</span></button>`).join('') +
@@ -93,7 +96,7 @@ function friendActivitySection(rows: FriendGameActivity[]) {
 
 function openFriendActivity(button: HTMLButtonElement) {
   const status = button.dataset.status as FriendGameActivity['status'];
-  if (!['Playing', 'Paused', 'Completed', 'Stopped'].includes(status)) return;
+  if (!['Playing', 'Playing Regularly', 'Paused', 'Completed', 'Stopped'].includes(status)) return;
   const avatar = button.querySelector<HTMLElement>('.pp64avatar')?.outerHTML || '';
   const time = Number(button.dataset.time);
   const date = Number.isFinite(time) && time > 0 ? '<small class="pp9friendDate">Updated ' + esc(pp644date(time)) + '</small>' : '';
@@ -118,6 +121,8 @@ export async function pp654Community() {
   const key = communityViewKey(game.id);
   const epoch = ++pp654Epoch;
   const friendSection = document.getElementById('pp654friendActivity');
+  const played = document.querySelector<HTMLElement>('[data-game-average-playtime]');
+  if (played) paintAverageTimePlayed(played);
   if (friendSection) friendSection.innerHTML = '';
   visibleReviews = null;
   history = [];
@@ -137,6 +142,12 @@ export async function pp654Community() {
     const { ids, evidenceIds, evidencePosts, metadataGame, posts: all, statusPosts } = await reviewsForGame(game, true);
     if (epoch !== pp654Epoch || !el.isConnected) return;
     gameIds = ids;
+    if (played && fs && publicFeed) {
+      const active = () => epoch === pp654Epoch && played.isConnected &&
+        navigation.page === 'gameprofile' && communityViewKey(navigation.pp654Game?.id || '') === key;
+      void reportedPlaytimeForEdition(fs, publicFeed.firestore, game.id, game.name, [...all, ...statusPosts], active)
+        .then(stats => { if (active()) paintAverageTimePlayed(played, stats); });
+    }
     void loadFriendGameActivity(ids, statusPosts).then(rows => {
       if (epoch !== pp654Epoch || !el.isConnected || !friendSection?.isConnected ||
           navigation.page !== 'gameprofile' || communityViewKey(navigation.pp654Game?.id || '') !== key) return;

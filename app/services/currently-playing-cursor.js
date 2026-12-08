@@ -1,3 +1,4 @@
+import { sharedActivityWithoutHours } from './activity-sync.js';
 import { activitySectionRef, readActivityAudience } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 export const profileStatusPageSize = 24;
@@ -25,7 +26,7 @@ export async function loadProfileStatusPage(fs, db, publicFeed, author, canView,
         signal?.throwIfAborted();
         const rows = new Map((append ? previous.rows : []).map(row => [row.postId, row]));
         for (const doc of snapshot.docs) {
-            const post = { ...doc.data(), postId: doc.id };
+            const post = { ...sharedActivityWithoutHours(doc.data()), postId: doc.id };
             if (post.authorId === author && post.type === 'status')
                 rows.set(doc.id, post);
         }

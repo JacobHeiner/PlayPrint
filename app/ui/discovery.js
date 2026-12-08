@@ -19,10 +19,10 @@ import { pp654Backlog } from './backlog.js';
 import { esc } from './dom.js';
 import { ico } from './icons.js';
 import { cartridgeLoading } from './cartridge-loading.js';
-import { pp64current, pp64mark } from './profile.js';
+import { pp64current, pp64currentDisplay, pp64mark } from './profile.js';
 import { fmt, scoreStyle, track } from './reviews.js';
 import { pushNextBrowserRoute, render } from './shell.js';
-import { v623svg } from './tier-lists.js';
+import { v623svg, v6collections } from './tier-lists.js';
 export function pp669Rail(title, rows, attr, empty) {
     let unique = [...new Map(rows.filter((x) => x.id && x.name).map((x) => [x.id, x])).values()];
     return ('<section class="pp669section"><h3>' +
@@ -190,19 +190,32 @@ function gamePlatforms(metadata) {
         (mark ? '<span class="platform-mark" aria-hidden="true">' + esc(mark) + '</span>' : '') +
         '</button>').join('') : '<span>Unknown</span>';
 }
+const gamePageStatuses = new Set(['Playing', 'Playing Regularly', 'Completed', 'Paused', 'Dropped']);
+function gameStatusPill(game) {
+    const exact = catalogCanonicalId(game.id, game.name);
+    const current = pp64currentDisplay().find(row => catalogCanonicalId(row.gameId, row.name) === exact);
+    const status = current?.status === 'Stopped' ? 'Dropped' : current?.status;
+    return status && gamePageStatuses.has(status)
+        ? '<button type="button" class="plain pp654statusPill" data-654action="status" aria-haspopup="dialog" aria-label="' +
+            esc('Current status: ' + status + '. Update status') + '">' + pp64mark(status) + '<span>' + esc(status) + '</span></button>'
+        : '';
+}
+function gamePageSummary(metadata) {
+    return typeof metadata?.summary === 'string' ? metadata.summary.trim() : '';
+}
 export function pp654GamePage() {
     let x = navigation.pp654Game;
     if (!x)
         return '';
     let m = gameMetadataFor(x.id, x.name) || x.meta, mine = gameReviewsFor(x, reviewLibrary.library), saved = pp654Backlog().includes(x.id);
     const personal = personalGameScore(mine);
+    const summary = gamePageSummary(m);
+    const onShelf = v6collections.some(collection => collection.games.includes(x.id));
     return ('<div class="profileview pp654page"><button class="profileback" data-654action="back" aria-label="Back">' +
         ico('Back') +
-        '</button><div class="pp654hero"><button type="button" class="pp10viewerTrigger" data-pp10open data-name="' + esc(x.name) + '" data-cover="' + esc(pp666Info(x.id, x.name).url) + '" aria-label="Open interactive game case viewer">' +
-        pp654Cover(x.id, x.name) +
-        '</button></div><h2>' +
-        gameTitle(x.id, x.name, true) +
-        '</h2><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
+        '</button><h2 class="pp654title">' + gameTitle(x.id, x.name) + '</h2>' +
+        gameStatusPill(x) +
+        '<div class="pp654information"><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
         [
             ['Released', 'released', formatGameRelease(m?.released)],
             ['Developer', 'developers', m?.developers?.filter(Boolean).join(', ')],
@@ -213,7 +226,9 @@ export function pp654GamePage() {
             .join('') +
         '<div class="game-platforms"><small>Platforms</small><div class="platform-icons" data-game-platforms>' +
         gamePlatforms(m) +
-        '</div></div></div><div class="pp656scores pp665scores">' +
+        '</div></div></div><div class="pp654hero"><button type="button" class="pp10viewerTrigger" data-pp10open data-name="' + esc(x.name) + '" data-cover="' + esc(pp666Info(x.id, x.name).url) + '" aria-label="Open interactive game case viewer">' +
+        pp654Cover(x.id, x.name) +
+        '</button></div></div><div id="pp654friendActivity"></div><div class="pp656scores pp665scores">' +
         '<button type="button" data-654action="personal-score"' + (mine.length ? '' : ' disabled') +
         '><span class="pp665scoreLabel">Personal score</span><strong id="pp656personalscore" class="' + (personal === null ? 'pp654unreviewed' : '') + '" style="' +
         (personal === null ? '' : scoreStyle(personal)) + '">' +
@@ -221,25 +236,26 @@ export function pp654GamePage() {
         '</strong><small class="pp665scoreSupport pp654notReviewed">' + (personal === null ? 'Not reviewed' : '&nbsp;') + '</small>' +
         '<span class="score-card-chevron" aria-hidden="true">›</span></button>' +
         '<button type="button" data-665history aria-haspopup="dialog" disabled><span class="pp665scoreLabel">Community score</span><strong id="pp656communityscore">…</strong><small id="pp656communitySupport" class="pp665scoreSupport">&nbsp;</small>' +
-        '<span class="score-card-chevron" aria-hidden="true">›</span></button></div><div class="pp654actions">' +
+        '<span class="score-card-chevron" aria-hidden="true">›</span></button></div>' +
+        '<div data-game-average-playtime="' + esc(x.id) + '" hidden></div>' +
+        '<div class="pp654actions" role="group" aria-label="Game actions">' +
         [
-            ['status', 'Update status', 'play'],
-            ['review', 'Leave review', 'plus'],
-            ['backlog', saved ? 'Remove backlog' : 'Add to backlog', 'bookmark'],
-            ['collection', 'Add to Game Shelf', 'folder'],
+            ['status', 'Status', 'play', 'Update status', ' aria-haspopup="dialog"'],
+            ['review', 'Review', 'plus', 'Leave a review', ''],
+            ['backlog', 'Backlog', 'bookmark', 'Backlog', ' aria-pressed="' + saved + '"'],
+            ['collection', 'Game Shelf', 'folder', onShelf ? 'Game Shelf: in your collections' : 'Add to Game Shelf',
+                ' aria-haspopup="dialog"' + (onShelf ? ' data-active="true"' : '')],
         ]
-            .map(([k, n, i]) => '<button class="plain" data-654action="' +
-            k +
-            '">' +
-            (i === 'play' ? pp64mark('Playing') : v623svg(i)) +
-            '<span>' +
-            n +
-            '</span></button>')
+            .map(([action, label, icon, accessibleLabel, attrs]) => '<button type="button" class="plain" data-654action="' + action + '" aria-label="' + esc(accessibleLabel) +
+            '"' + attrs + '>' + (icon === 'play' ? pp64mark('Playing') : v623svg(icon)) +
+            '<span>' + label + '</span></button>')
             .join('') +
-        '</div><button class="plain pp662mine" data-654action="mine">View my reviews (' +
+        '</div><section class="pp654about" data-game-about' + (summary ? '' : ' hidden') +
+        '><h3>About the Game</h3><p data-game-summary>' + esc(summary) + '</p></section>' +
+        '<button type="button" class="plain pp662mine" data-654action="mine">View my reviews (' +
         mine.length +
         ')</button>' +
-        '<div id="pp654friendActivity"></div><h3>Community Reviews</h3><div class="pp64tabs pp654reviewTabs" role="tablist" aria-label="Community reviews">' +
+        '<h3>Community Reviews</h3><div class="pp64tabs pp654reviewTabs" role="tablist" aria-label="Community reviews">' +
         [['Friends', 'Friends'], ['Global', 'All Reviews']]
             .map((t) => '<button type="button" role="tab" aria-selected="' + (t[0] === navigation.pp654Tab) + '" data-654tab="' +
             t[0] +
@@ -258,6 +274,13 @@ export function paintGameMetadata(details, metadata) {
         if (value)
             node.textContent = (field === 'released' ? formatGameRelease(String(value)) :
                 Array.isArray(value) ? value.filter(Boolean).join(', ') : String(value)) || 'Unknown';
+    }
+    const about = details.closest('.pp654page')?.querySelector('[data-game-about]');
+    const summaryNode = about?.querySelector('[data-game-summary]');
+    const summary = gamePageSummary(metadata);
+    if (about && summaryNode && summary) {
+        summaryNode.textContent = summary;
+        about.hidden = false;
     }
     const platforms = details.querySelector('[data-game-platforms]');
     if (platforms && (metadata?.platformDetails?.length || metadata?.platforms?.length)) {

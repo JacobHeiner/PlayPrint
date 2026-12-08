@@ -1,3 +1,4 @@
+import { sharedActivityWithoutHours } from './activity-sync.js';
 import { activitySectionRef, readActivityAudience } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 import { newest } from '../domain/feed-order.js';
@@ -5,7 +6,7 @@ import { isSharedHomeStatus } from '../domain/home-activity.js';
 export const popularActivitySampleSize = 30;
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 export function activityPost(doc) {
-    return { ...doc.data(), postId: doc.id };
+    return { ...sharedActivityWithoutHours(doc.data()), postId: doc.id };
 }
 class Cursor {
     fs;

@@ -5,7 +5,8 @@ import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
-import { isPlatformOnlyReviewEdit, persist, reviewLibrary } from '../state/review-library.js';
+import { persist, reviewLibrary } from '../state/review-library.js';
+import { isReviewPlayMetadataOnlyEdit } from '../domain/review-playtime.js';
 import { rememberPlayPlatform } from '../services/play-platform-preferences.js';
 import { blank, collapseDetail, detailView, key, openDetail, reviewSession, set, visitGroup, } from '../state/review-session.js';
 import { gameResults } from './discovery.js';
@@ -13,7 +14,7 @@ import { cleanRich, root, safeLink } from './dom.js';
 import { journalState } from './journal.js';
 import { resetRankingsView } from './tier-lists.js';
 import { pp635log } from './release-notes.js';
-import { animate, arrival, autoTimer, bars, collapseMotion, commitOverall, complete, enterBonus, expActive, expDefault, expEnable, flyStar, journalView, move, next, pointLabels, beginSharedReview, queueAdvance, rankPreview, refreshMini, refreshTools, reviewView, ringReveal, saveDraft, sync, update, } from './reviews.js';
+import { animate, arrival, autoTimer, bars, collapseMotion, commitOverall, complete, enterBonus, expActive, expDefault, expEnable, flyStar, journalView, move, next, pointLabels, beginSharedReview, queueAdvance, readReviewHoursForSubmission, rankPreview, refreshMini, refreshTools, reviewView, ringReveal, saveDraft, sync, update, } from './reviews.js';
 import { prefPreview, priorityWheel, refreshAppearance, refreshPreferencePanel, settingsState, toggleThemeDisclosure, } from './settings.js';
 import { navigateBrowserBack, ppMissing, render } from './shell.js';
 import { refreshBonus, tierLists, v625back, v625stash } from './tier-lists.js';
@@ -23,8 +24,8 @@ import { recordAchievementActivity } from '../services/achievement-store.js';
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
 }
-function persistConfirmedReview(platformOnly = false) {
-    if (!platformOnly)
+function persistConfirmedReview(metadataOnly = false) {
+    if (!metadataOnly)
         storeScoreValues(reviewSession.d);
     const prior = reviewLibrary.library.find(review => review.id === reviewSession.d.id);
     const selected = reviewSession.d.platform;
@@ -45,9 +46,17 @@ function persistConfirmedReview(platformOnly = false) {
             reviewSession.d.publishedTimeZone = stamp.timeZone;
         }
     }
-    reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
-    reviewLibrary.library.push(JSON.parse(JSON.stringify(reviewSession.d)));
-    const saved = persist(platformOnly);
+    const nextReview = JSON.parse(JSON.stringify(reviewSession.d));
+    if (metadataOnly && prior) {
+        // Editing private metadata must not move an older review to the end and
+        // change which review is used for scoring or achievement evidence.
+        reviewLibrary.library = reviewLibrary.library.map(review => review.id === prior.id ? nextReview : review);
+    }
+    else {
+        reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
+        reviewLibrary.library.push(nextReview);
+    }
+    const saved = persist(metadataOnly);
     if (saved && (prior ? (selected ?? null) !== (prior.platform ?? null) : selected !== undefined)) {
         rememberPlayPlatform(gameKey(reviewSession.d), selected ?? undefined);
     }
@@ -299,6 +308,10 @@ export function attachReviewEventHandlers() {
                 navigation.routeKey = '';
                 if (navigation.section === 'Rankings')
                     resetRankingsView();
+                if (navigation.section === 'Play Activity') {
+                    writePref('playprint.activityTab', 'My Games');
+                    writePref('playprint.journalGame', '');
+                }
                 if (navigation.section === 'Settings') {
                     settingsState.prefEditing = false;
                     settingsState.themeExpanded = false;
@@ -688,8 +701,10 @@ export function attachReviewEventHandlers() {
                 sync('enter');
                 break;
             case 'submitreview': {
+                if (!readReviewHoursForSubmission())
+                    return;
                 const previous = reviewLibrary.library.find(review => review.id === reviewSession.d.id);
-                if (isPlatformOnlyReviewEdit(reviewSession.d, previous)) {
+                if (isReviewPlayMetadataOnlyEdit(reviewSession.d, previous)) {
                     persistConfirmedReview(true);
                     break;
                 }

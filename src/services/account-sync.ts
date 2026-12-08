@@ -1,3 +1,5 @@
+import { journalPinOverridesKey, mergeJournalPinOverrides } from '../domain/journal-pins.js';
+import { mergeActivityHistory } from '../domain/status-history.js';
 import { mergePlayPlatformPreferences, playPlatformPreferencesKey } from './play-platform-preferences.js';
 import { backlogKey, collectionSections, visibilitySections, profileSections, syncProfileSection, type ProfileSection } from './profile-sections.js';
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
@@ -171,9 +173,20 @@ export async function pp680Prepare(u: Account | null, signal?: AbortSignal) {
           if (merged !== v) pp680Pending.set(k, merged);
           continue;
         }
-        if (joinedIdPreferences.has(k) || k === IGDB_CATALOG_KEY || k === playPlatformPreferencesKey) {
+        if (joinedIdPreferences.has(k) || k === IGDB_CATALOG_KEY || k === playPlatformPreferencesKey || k === journalPinOverridesKey) {
           const merged = k === IGDB_CATALOG_KEY ? mergeCatalogPreferences(v, local) : k === playPlatformPreferencesKey
             ? mergePlayPlatformPreferences(v, local) : pp681Merge(v, local);
+          localStorage.setItem(pp680Local(k), merged);
+          localStorage.setItem(pp680Local(k) + '.syncBase', v);
+          if (merged !== v) pp680Pending.set(k, merged);
+          continue;
+        }
+        if (k === eventsKey && local !== null && local !== v && local !== base) {
+          const deleted = new Set(JSON.parse(pp681Merge(remote.get(deletedStatusKey) ?? null,
+            localStorage.getItem(pp680Local(deletedStatusKey)))) as string[]);
+          const id = (row: Parameters<typeof savedActivityStatusId>[0]) => savedActivityStatusId(row, gameKey);
+          const eligible = (raw: string | null) => omitDeletedActivityStatuses(raw, deleted, id);
+          const merged = mergeActivityHistory(eligible(base), eligible(local), eligible(v), id);
           localStorage.setItem(pp680Local(k), merged);
           localStorage.setItem(pp680Local(k) + '.syncBase', v);
           if (merged !== v) pp680Pending.set(k, merged);
@@ -363,6 +376,7 @@ async function pp680Flush(k: string) {
         current = d.exists() ? d.data().value : null;
       if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
       else if (k === playPlatformPreferencesKey) v = mergePlayPlatformPreferences(current, requested!);
+      else if (k === journalPinOverridesKey) v = mergeJournalPinOverrides(current, requested!);
       else if (joinedIdPreferences.has(k)) v = pp681Merge(current, requested!);
       else if (k === 'playprint.backlogHistory.v1') v = pp680MergeBacklogHistory(current, requested!);
       else if (k === 'playprint.achievementStatusHistory.v1') v = pp680MergeStatusHistory(current, requested!);
@@ -374,10 +388,10 @@ async function pp680Flush(k: string) {
         const withoutDeleted = (value: string | null) =>
           omitDeletedActivityStatuses(value, ids, entry => savedActivityStatusId(entry, gameKey));
         v = withoutDeleted(requested!)!;
-        // The deletion worker may have already removed a tombstoned row on another
-        // device. Treat that as equivalent, but still detect unrelated cloud edits.
-        const live = withoutDeleted(current);
-        if (live !== withoutDeleted(base ?? null) && live !== v) throw Error('Cloud conflict');
+        const live = withoutDeleted(current), baseLive = withoutDeleted(base ?? null);
+        if (live !== baseLive && live !== v) {
+          v = mergeActivityHistory(baseLive, v, live, row => savedActivityStatusId(row, gameKey));
+        }
         if (activitySettings && v !== current) {
           const settings = (await t.get(activitySettings)).data();
           const guards = syncedPlayingGuards(settings?.content?.supersededPlayingIds, current, ids,
@@ -395,7 +409,7 @@ async function pp680Flush(k: string) {
     localStorage.setItem(pp680Local(k) + '.syncBase', v!);
     if (pp680Pending.get(k) === requested) {
       pp680Pending.delete(k);
-      if (joinedIdPreferences.has(k) || k === playPlatformPreferencesKey || (k === eventsKey && v !== requested) ||
+      if (joinedIdPreferences.has(k) || k === playPlatformPreferencesKey || k === journalPinOverridesKey || (k === eventsKey && v !== requested) ||
           k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts' || k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1')
         localStorage.setItem(pp680Local(k), v!);
     }
@@ -525,6 +539,7 @@ export function initializePreferenceSync() {
     favoritesKey,
     'playprint.journal.v1',
     'playprint.journalPins',
+    journalPinOverridesKey,
     'playprint.profile64',
     'playprint.profileName',
     reviewsKey,

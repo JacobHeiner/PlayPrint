@@ -1,5 +1,11 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.0', 'A better record of what you play', [
+            'See game details, your status, scores, and key actions in a more compact layout.',
+            'Mark games you return to as Playing Regularly. Each status update goes into your Journal, even if it stays off Home.',
+            'Open Play Activity to My Games, tap a cover to update its status, and unpin a Journal shortcut without changing what you’re playing.',
+            'Optionally report hours in a review or when you finish or drop a game. Where enough players have posted hours publicly, the game page shows average time played.',
+        ]],
     ['7.0.0', 'Welcome to PlayPrint V7', [
             'Unlock achievements, earn XP and level up as you build your PlayPrint.',
             'Swipe either way to cycle through stacked reviews from the same friend, or tap to unfold the stack.',

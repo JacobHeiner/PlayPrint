@@ -1,3 +1,4 @@
+import { sharedActivityWithoutHours } from '../services/activity-sync.js';
 import { collectionSections, profileSections, readSharedSection, sharedGames, readSharedLists, type ProfileSection } from '../services/profile-sections.js';
 import type { PublicPlayerProfile, ActivityPost, Page, TierList } from '../domain/models.js';
 import { groups, tier } from '../domain/scoring.js';
@@ -118,7 +119,7 @@ function pp689LoadPosts(state: NonNullable<typeof pp689State>, type: 'review' | 
         return [];
       state.statusListGuards = activity.supersededPlayingIds;
     }
-    const posts = snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }) as ActivityPost);
+    const posts = snapshot.docs.map(doc => ({ ...sharedActivityWithoutHours(doc.data()), postId: doc.id }) as ActivityPost);
     const unique = [...new Map(posts.map(post => [post.postId, post])).values()];
     state.postsByType![type] = unique;
     state.posts = [...(state.postsByType?.review || []), ...(state.postsByType?.status || [])];
@@ -244,7 +245,7 @@ function pp689Loading(section: string) {
 }
 
 function pp689Status(post: ActivityPost) {
-  return post.status || ({ 'Started playing': 'Playing', 'Resumed playing': 'Playing', 'Started playing again': 'Playing', 'Started replaying': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || '');
+  return post.status || ({ 'Started playing': 'Playing', 'Still playing': 'Playing', 'Playing regularly': 'Playing Regularly', 'Resumed playing': 'Playing', 'Started playing again': 'Playing', 'Started replaying': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || '');
 }
 
 function pp689LatestStatusByGame(posts: ActivityPost[], guards?: ReadonlySet<string>) {

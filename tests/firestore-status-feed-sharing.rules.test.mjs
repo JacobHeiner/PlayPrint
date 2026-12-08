@@ -126,10 +126,12 @@ test('friends and private retain audience; migrating a status cannot strip its e
 
 test('legacy status and review writes keep existing behavior; feedShared is not accepted on reviews', { skip: !local }, async () => {
   const author = player(owner), visitor = player();
-  await assertSucceeds(setDoc(doc(author, publicPost), legacyPost));
-  await assertSucceeds(setDoc(doc(author, publicPost), { ...legacyPost, note: 'Ordinary legacy edit' }));
-  await assertSucceeds(setDoc(reaction(visitor), reactionData()));
-  await assertSucceeds(setDoc(inbox(visitor, postId + '__' + viewer), { ...envelope(), kind: 'reaction', reaction: 'like' }));
+  const legacyId = encodeURIComponent(owner + ':status:legacy:100');
+  const legacyPath = root + '/activity/' + legacyId;
+  await assertSucceeds(setDoc(doc(author, legacyPath), legacyPost));
+  await assertSucceeds(setDoc(doc(author, legacyPath), { ...legacyPost, note: 'Ordinary legacy edit' }));
+  await assertSucceeds(setDoc(doc(visitor, legacyPath + '/reactions/' + viewer), reactionData()));
+  await assertSucceeds(setDoc(inbox(visitor, legacyId + '__' + viewer), { ...envelope(), postId: legacyId, kind: 'reaction', reaction: 'like' }));
   const reviewPath = root + '/activity/' + encodeURIComponent(owner + ':review:fixture');
   const review = { ...legacyPost, type: 'review', action: 'posted a review', calculatedScore: 60, finalScore: 60, score: 60, personalAdjustment: 0 };
   await assertFails(setDoc(doc(author, reviewPath), { ...review, feedShared: false }));
@@ -158,4 +160,23 @@ test('existing exact status deletion still removes the shared status and hides p
   assert.deepEqual(JSON.parse((await assertSucceeds(getDoc(doc(author, events)))).data().value), [keep]);
   await assertFails(getDoc(comment(visitor, 'before-delete')));
   await assertFails(deleteDoc(doc(visitor, protectedPost)));
+});
+
+test('a status off Home keeps its note for authorized Play Activity readers without exposing hours', { skip: !local }, async () => {
+  const author = player(owner), visitor = player();
+  const ref = doc(author, publicPost);
+  const summary = { ...legacyPost, feedShared: false, note: 'Synthetic personal status note' };
+  await assertSucceeds(setDoc(ref, summary));
+  assert.deepEqual((await assertSucceeds(getDoc(doc(visitor, publicPost)))).data(), summary);
+  await assertFails(setDoc(ref, { ...summary, completionHours: 12 }));
+  await assertSucceeds(deleteDoc(ref));
+
+  await assertSucceeds(setDoc(doc(author, section), { audience: 'private', content: {} }));
+  const archive = doc(author, protectedPost);
+  await assertSucceeds(setDoc(archive, summary));
+  assert.equal((await assertSucceeds(getDoc(archive))).data().note, summary.note);
+  await assertFails(getDoc(doc(visitor, protectedPost)));
+  assert.equal((await assertSucceeds(getDoc(doc(visitor, publicPost)))).exists(), false);
+  await assertFails(setDoc(archive, { ...summary, completionHours: 12 }));
+  await assertFails(setDoc(archive, { ...summary, reportedHours: 12 }));
 });

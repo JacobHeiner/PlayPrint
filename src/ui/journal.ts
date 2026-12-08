@@ -1,3 +1,4 @@
+import { journalIsPinned, journalPinOverridesKey } from '../domain/journal-pins.js';
 import { pp645contrast } from '../domain/color.js';
 import type { ActivityEvent, JournalEntry } from '../domain/models.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -139,9 +140,10 @@ export function pp645journalList() {
     ids = [...new Set([...journalState.journalEntries, ...pp64events()].map((x) => x.gameId))].sort(
       (a, b) => pp645entries(b)[0].time - pp645entries(a)[0].time,
     ),
-    pinned = (id: string) => pins.includes(id) || active.includes(id),
+    overrides = readPref<unknown>(journalPinOverridesKey, null),
+    pinned = (id: string) => journalIsPinned(id, pins, active.includes(id), overrides),
     row = (id: string) =>
-      `<div class="pp645pinrow"><button class="pp64pick" data-64="journalopen" data-id="${esc(id)}">${v6cover(id)}<span>${esc(v6game(id).name)}<small>${pp645entries(id).length} entries${active.includes(id) ? ' · Playing' : ''}</small></span>›</button><button data-645pin="${esc(id)}" aria-pressed="${pins.includes(id)}" aria-label="${pins.includes(id) ? 'Unpin' : 'Pin'} journal" data-auto-pin="${active.includes(id)}">${pp64svg('M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7')}</button></div>`;
+      `<div class="pp645pinrow"><button class="pp64pick" data-64="journalopen" data-id="${esc(id)}">${v6cover(id)}<span>${esc(v6game(id).name)}<small>${pp645entries(id).length} entries${active.includes(id) ? ' · Playing' : ''}</small></span>›</button><button data-645pin="${esc(id)}" aria-pressed="${pinned(id)}" aria-label="${pinned(id) ? 'Unpin' : 'Pin'} journal" data-auto-pin="${active.includes(id)}">${pp64svg('M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7')}</button></div>`;
   return [true, false]
     .map((v) => {
       let a = ids.filter((id) => pinned(id) === v);

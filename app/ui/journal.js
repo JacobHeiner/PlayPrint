@@ -1,3 +1,4 @@
+import { journalIsPinned, journalPinOverridesKey } from '../domain/journal-pins.js';
 import { pp645contrast } from '../domain/color.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { activityStatusId, createDeletionAwareStatusId } from '../services/activity-sync.js';
@@ -122,7 +123,7 @@ export function pp645entries(id) {
 export function pp645journalList() {
     let pins = readPref('playprint.journalPins', []), active = pp64currentDisplay()
         .filter((x) => x.status === 'Playing')
-        .map((x) => x.gameId), ids = [...new Set([...journalState.journalEntries, ...pp64events()].map((x) => x.gameId))].sort((a, b) => pp645entries(b)[0].time - pp645entries(a)[0].time), pinned = (id) => pins.includes(id) || active.includes(id), row = (id) => `<div class="pp645pinrow"><button class="pp64pick" data-64="journalopen" data-id="${esc(id)}">${v6cover(id)}<span>${esc(v6game(id).name)}<small>${pp645entries(id).length} entries${active.includes(id) ? ' · Playing' : ''}</small></span>›</button><button data-645pin="${esc(id)}" aria-pressed="${pins.includes(id)}" aria-label="${pins.includes(id) ? 'Unpin' : 'Pin'} journal" data-auto-pin="${active.includes(id)}">${pp64svg('M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7')}</button></div>`;
+        .map((x) => x.gameId), ids = [...new Set([...journalState.journalEntries, ...pp64events()].map((x) => x.gameId))].sort((a, b) => pp645entries(b)[0].time - pp645entries(a)[0].time), overrides = readPref(journalPinOverridesKey, null), pinned = (id) => journalIsPinned(id, pins, active.includes(id), overrides), row = (id) => `<div class="pp645pinrow"><button class="pp64pick" data-64="journalopen" data-id="${esc(id)}">${v6cover(id)}<span>${esc(v6game(id).name)}<small>${pp645entries(id).length} entries${active.includes(id) ? ' · Playing' : ''}</small></span>›</button><button data-645pin="${esc(id)}" aria-pressed="${pinned(id)}" aria-label="${pinned(id) ? 'Unpin' : 'Pin'} journal" data-auto-pin="${active.includes(id)}">${pp64svg('M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7')}</button></div>`;
     return [true, false]
         .map((v) => {
         let a = ids.filter((id) => pinned(id) === v);

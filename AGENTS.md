@@ -10,3 +10,9 @@ For every user-facing update, increment the version in index.html (title, styles
 
 ## Public release notes policy
 All in-app release notes, version history entries and update/welcome popups are public-facing. Describe only user-visible features, fixes, visual improvements and experience changes in plain language. Never include Firebase, database or infrastructure details, technology stack or service names, deployment status or instructions, commands, internal implementation notes, testing notes, or reminders and instructions for the owner. Keep those details in developer documentation, commit messages or private handoff reports instead. Apply this policy to every release and keep source and generated notes synchronized. Documentation-only changes that do not affect the app do not require an app version increment.
+
+## Permanent versioning
+- Major (V8.0.0): substantial platform evolutions or major product milestones.
+- Minor (V7.1.0, V7.2.0): significant features, substantial interface redesigns, or major functionality improvements.
+- Patch (V7.1.1, V7.1.2): bug fixes, minor visual refinements, performance work, and adjustments to existing functionality.
+- Every user-facing release increments its version, synchronizes source, generated assets and version references, supplies accurate public notes, and retains the existing once-per-version update popup.

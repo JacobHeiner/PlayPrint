@@ -1,3 +1,4 @@
+import { isPostedHoursTenths, statusOffersPlayedHours, validHoursTimestamp } from '../domain/playtime.js';
 import type { DocumentData, DocumentReference, Transaction } from 'firebase/firestore';
 import type { ActivityEvent, ActivityPost } from '../domain/models.js';
 import { isPlayingStatus } from '../domain/currently-playing.js';
@@ -80,6 +81,44 @@ export function isDeletionAwareStatusPost(post: Pick<ActivityPost, 'type' | 'pos
   if (post.type !== 'status' || !post.postId || !post.authorId) return false;
   const start = encodeURIComponent(post.authorId + ':' + deletionAwareStatusPrefix);
   return post.postId.startsWith(start) && post.postId.length > start.length;
+}
+
+/** A status note follows its Play Activity audience. The flag is only a Home placement choice. */
+export function statusTextProjection(
+  source: Pick<ActivityEvent, 'note' | 'feedShared'>, sharingCapability: boolean, deletionAware: boolean,
+) {
+  const consent = source.feedShared;
+  return {
+    note: source.note || '',
+    ...(deletionAware && sharingCapability && typeof consent === 'boolean' ? { feedShared: consent } : {}),
+  };
+}
+
+/** The owner-only Journal/activity data remains intact. This helper is for
+ * documents being published, rendered from a shared archive, or moved between
+ * publication audiences. Never carry private hours across that boundary. */
+export function sharedActivityWithoutHours<T extends DocumentData>(data: T): T {
+  const row: DocumentData = { ...data };
+  delete row.reportedHours;
+  delete row.reportedHoursAt;
+  delete row.completionHours;
+  delete row.statusHours;
+  delete row.postedReviewHoursTenths;
+  delete row.postedReviewHoursAt;
+  delete row.postedCompletionHoursTenths;
+  delete row.postedStatusHoursTenths;
+  delete row.postedStatusHoursAt;
+  if (row.type !== 'review' || !validHoursTimestamp(row.reviewHoursUpdatedAt) ||
+      !(row.reviewHoursTenths === null || isPostedHoursTenths(row.reviewHoursTenths))) {
+    delete row.reviewHoursTenths;
+    delete row.reviewHoursUpdatedAt;
+  }
+  if (row.type !== 'status' || !statusOffersPlayedHours(row.action) || !validHoursTimestamp(row.statusHoursUpdatedAt) ||
+      !(row.statusHoursTenths === null || isPostedHoursTenths(row.statusHoursTenths))) {
+    delete row.statusHoursTenths;
+    delete row.statusHoursUpdatedAt;
+  }
+  return row as T;
 }
 
 function containsId(raw: unknown, id: string) {
@@ -174,6 +213,18 @@ export async function applyActivityChange(transaction: Transaction, change: Acti
   if (payload && saved && saved.authorId === payload.authorId && saved.type === payload.type &&
       !Object.hasOwn(payload, 'platform') && (typeof saved.platform === 'string' || saved.platform === null))
     payload = { ...payload, platform: saved.platform };
+  if (payload && saved && saved.authorId === payload.authorId && saved.type === payload.type) {
+    const keys = payload.type === 'review' ? ['reviewHoursTenths', 'reviewHoursUpdatedAt'] :
+      payload.type === 'status' && statusOffersPlayedHours(payload.action) && statusOffersPlayedHours(saved.action) ?
+        ['statusHoursTenths', 'statusHoursUpdatedAt'] : null;
+    if (keys && !Object.hasOwn(payload, keys[0])) {
+      const [key, time] = keys;
+      const value = saved[key], at = saved[time];
+      if ((isPostedHoursTenths(value) || value === null) && validHoursTimestamp(at))
+        payload = { ...payload, [key]: value, [time]: at };
+    }
+  }
+  if (payload) payload = sharedActivityWithoutHours(payload);
   if (!payload) {
     if (existing.exists()) transaction.delete(target);
   } else if (!existing.exists() || !samePost(saved, payload)) {

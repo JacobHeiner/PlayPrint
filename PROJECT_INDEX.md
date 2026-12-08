@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.0.0
+## Current release: V7.1.0
+- Game information page and Play Activity are easier to scan, including Playing Regularly, contextual status updates, private Journal history and owner-only automatic pin overrides.
+- Review, Completed and Dropped submissions can report approximate hours. The game page averages each eligible player's newest public reported total for that exact edition. No completion estimate or inactivity inference.
+- The creator published the additive posted-hours rules. See [V7.1 verification and recovery](docs/V7_1_GAME_EXPERIENCE_ARCHITECTURE.md).
+
+## Previous release: V7.0.0
 - The V7 welcome and release notes are live with the once-per-version behavior. The version badge says Beta.
 - Home review stacks can cycle through reviews by the same author in either swipe direction, with compact position indicators. Existing card actions, expansion and additional review discovery remain in place.
 - Game-page reaction ranking was deferred; All Reviews retains its existing chronological order.

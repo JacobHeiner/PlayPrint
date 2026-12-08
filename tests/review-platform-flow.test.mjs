@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { isPlatformOnlyReviewEdit } from '../app/state/review-library.js';
+import { isReviewPlayMetadataOnlyEdit } from '../app/domain/review-playtime.js';
 
 const code = readFileSync(new URL('../app/ui/review-events.js', import.meta.url), 'utf8');
 const editor = readFileSync(new URL('../app/ui/reviews.js', import.meta.url), 'utf8');
 const save = code.slice(code.indexOf('function persistConfirmedReview'), code.indexOf('function tallyCalculatedScore'));
 const submit = code.slice(code.indexOf("case 'submitreview':"), code.indexOf("case 'acceptscore':"));
-assert.ok(save.includes('rememberPlayPlatform') && submit.includes('isPlatformOnlyReviewEdit'));
+assert.ok(save.includes('rememberPlayPlatform') && submit.includes('isReviewPlayMetadataOnlyEdit'));
 
-function fixture(draft, prior) {
+function fixture(draft, prior, following = []) {
   const statements = [];
   const reviewSession = { d: structuredClone(draft), stage: 'writing' };
-  const reviewLibrary = { library: prior ? [structuredClone(prior)] : [] };
+  const reviewLibrary = { library: prior ? [structuredClone(prior), ...structuredClone(following)] : [] };
   const context = {
-    isPlatformOnlyReviewEdit, reviewSession, reviewLibrary,
+    isReviewPlayMetadataOnlyEdit, reviewSession, reviewLibrary, readReviewHoursForSubmission: () => true,
     storeScoreValues: () => statements.push('score'),
     persist: preserve => { statements.push(['persist', preserve]); return true; },
     gameKey: review => review.gameId,
@@ -44,7 +44,11 @@ test('the writing editor offers an optional platform between existing spoiler an
   const writing = editor.slice(editor.indexOf('export function writing()'), editor.indexOf('export function saveDraft()'));
   assert.match(writing, /platformSelector\(gameKey\(reviewSession.d\), reviewSession.d.platform, 'Played on\.\.\.'\)/);
   assert.ok(writing.indexOf('data-review-spoiler') < writing.indexOf('data-review-platform-host'));
-  assert.ok(writing.indexOf('data-review-platform-host') < writing.indexOf("btn('submitreview'"));
+  assert.ok(writing.indexOf('data-review-platform-host') < writing.indexOf('reviewHoursField()'));
+  assert.ok(writing.indexOf('reviewHoursField()') < writing.indexOf("btn('submitreview'"));
+  assert.equal((writing.match(/data-review-hours type=/g) || []).length, 1);
+  assert.match(writing, /aria-describedby="reviewHoursVisibility"/);
+  assert.match(writing, /Hours follow your review’s visibility/);
   assert.match(editor, /const suggestedPlatform = suggestedPlayPlatform\(gameKey\(reviewSession.d\)\)/);
   assert.match(editor, /reviewSession.d.platform = platform \?\? null;\s*saveDraft\(\);/);
 });
@@ -86,10 +90,21 @@ test('new reviews still take the full scoring path; clearing a suggestion does n
 });
 
 test('a simultaneous score or written-review change is not treated as a platform-only edit', () => {
-  assert.equal(isPlatformOnlyReviewEdit({ ...prior, platform: 'PC', finalScore: 72 }, prior), false);
-  assert.equal(isPlatformOnlyReviewEdit({ ...prior, platform: 'PC', note: 'Fresh text' }, prior), false);
+  assert.equal(isReviewPlayMetadataOnlyEdit({ ...prior, platform: 'PC', finalScore: 72 }, prior), false);
+  assert.equal(isReviewPlayMetadataOnlyEdit({ ...prior, platform: 'PC', note: 'Fresh text' }, prior), false);
   const f = fixture({ ...prior, platform: 'PC', note: 'Fresh text' }, prior);
   f.clickSubmit();
   assert.equal(f.reviewSession.d.gameId, 'game-01');
   assert.ok(!f.statements.includes('title-resolved'));
+});
+
+test('editing hours on an older review does not reorder the latest review for the same edition', () => {
+  const recent = { ...prior, id: 'review-2', saved: 444, finalScore: 92, reportedHours: 55 };
+  const f = fixture({ ...prior, reportedHours: 40, reportedHoursAt: 600 }, prior, [recent]);
+  f.clickSubmit();
+  assert.equal(f.reviewSession.stage, 'summary');
+  assert.deepEqual(f.reviewLibrary.library.map(row => row.id), ['review-1','review-2']);
+  assert.equal(f.reviewLibrary.library[0].reportedHours, 40);
+  assert.equal(f.reviewLibrary.library[1].finalScore, 92);
+  assert.ok(!f.statements.includes('score'));
 });

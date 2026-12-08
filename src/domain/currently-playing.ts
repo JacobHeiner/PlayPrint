@@ -1,7 +1,7 @@
 export type PlayingRecord = { gameId: string; name?: string; time: number; status?: string; action?: string };
 
 const playingActions = new Set([
-  'currently playing', 'started playing', 'resumed playing', 'started playing again', 'started replaying',
+  'currently playing', 'still playing', 'started playing', 'resumed playing', 'started playing again', 'started replaying',
 ]);
 
 function normalized(value: unknown) {

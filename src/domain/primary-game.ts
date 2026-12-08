@@ -1,4 +1,4 @@
-import { currentlyPlayingGames, type PlayingRecord } from './currently-playing.js';
+import { currentlyPlayingGames, isPlayingStatus, type PlayingRecord } from './currently-playing.js';
 
 export interface PrimaryGame {
   gameId: string;
@@ -56,4 +56,16 @@ export function publishedPrimaryEventId(authorId: string, postId: string | undef
   if (!postId?.startsWith(prefix)) return '';
   try { return decodeURIComponent(postId.slice(prefix.length)); }
   catch { return ''; }
+}
+
+/** A deliberate "Still playing" update can retain a verified selection on the same uninterrupted run. */
+export function continuingPrimaryGame<T extends PlayingRecord>(
+  events: readonly T[], selection: PrimaryGame | null | undefined, identify: (event: T) => string,
+): T | undefined {
+  if (!selection) return undefined;
+  const timeline = events.filter(row => row.gameId === selection.gameId && Number.isFinite(row.time))
+    .sort((a, b) => b.time - a.time || identify(a).localeCompare(identify(b)));
+  const index = timeline.findIndex(row => identify(row) === selection.eventId);
+  if (index < 0 || !isPlayingStatus(timeline[index])) return undefined;
+  return timeline.slice(0, index).every(row => isPlayingStatus(row) && row.action === 'Still playing') ? timeline[0] : undefined;
 }

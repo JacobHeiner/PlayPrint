@@ -1,6 +1,6 @@
 import type { DocumentData, DocumentReference, Transaction } from 'firebase/firestore';
 import type { ActivityEvent } from '../domain/models.js';
-import { readPrimaryGame, samePrimaryGame, verifiedPrimaryGame, type PrimaryGame } from '../domain/primary-game.js';
+import { continuingPrimaryGame, readPrimaryGame, samePrimaryGame, verifiedPrimaryGame, type PrimaryGame } from '../domain/primary-game.js';
 
 type ActivitySettings = { content?: DocumentData };
 type Identify = (entry: ActivityEvent) => string;
@@ -38,8 +38,19 @@ export function clearPrimaryForActivity(
   const marker = readPrimaryGame(settings?.content?.primaryGame);
   const stored = settings?.content?.supersededPlayingIds;
   const inactive = new Set(guards || (Array.isArray(stored) ? stored : []));
-  const clear = !!marker && (inactive.has(marker.eventId) ||
-    !verifiedPrimaryGame(normalizePrimaryEvents(events, deleted, identifyGame), marker, identify));
+  const rows = marker && !inactive.has(marker.eventId) ? normalizePrimaryEvents(events, deleted, identifyGame) : [];
+  const renewed = marker && !inactive.has(marker.eventId) ? continuingPrimaryGame(rows, marker, identify) : undefined;
+  if (marker && renewed && identify(renewed) !== marker.eventId && !inactive.has(identify(renewed))) {
+    const content: DocumentData = { ...settings?.content, primaryGame: { gameId: marker.gameId, eventId: identify(renewed) } };
+    if (guards) {
+      if (guards.length) content.supersededPlayingIds = [...guards];
+      else delete content.supersededPlayingIds;
+    }
+    if (settings) transaction.update(settingsRef, { content });
+    else transaction.set(settingsRef, { audience: 'public', content });
+    return;
+  }
+  const clear = !!marker && (inactive.has(marker.eventId) || !verifiedPrimaryGame(rows, marker, identify));
   // Preserve visibility, any in-flight migration marker, and unrelated settings content.
   writeActivityState(transaction, settingsRef, settings, clear, guards);
 }

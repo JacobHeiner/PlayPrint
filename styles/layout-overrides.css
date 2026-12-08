@@ -252,10 +252,14 @@ body:has(.pp631float) .v61top {
   word-break: normal;
   hyphens: none;
 }
-.pp632hero h2 .gameTitleText.oneWord,
-.pp654page h2 .gameTitleText.oneWord {
+.pp632hero h2 .gameTitleText.oneWord {
   display: block;
   white-space: nowrap;
+}
+.pp654page h2 .gameTitleText,
+.pp654page h2 .gameTitleText.oneWord {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .gameTitleExpanded { max-width: 100%; }
 .pp688title .gameTitleText { max-width: none; overflow: visible; text-overflow: clip; }
