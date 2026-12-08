@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.21', 'A Smaller Explore Sort Menu', [
+            'Tap the rounded sort button in Popular Reviews to choose Most Reactions or Highest Overall Score.',
+        ]],
     ['6.12.20', 'Friends Are Playing Reliability', [
             'See currently playing games from friends when their activity is available, with the same covers and links.',
             'If the shelf can’t load, try again without losing the rest of your feed.',

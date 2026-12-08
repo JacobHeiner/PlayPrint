@@ -7,7 +7,31 @@ import { rankableReactions } from '../services/review-popularity.js';
 import { session } from '../services/runtime.js';
 import { cartridgeLoading, replaceLoadingContent } from './cartridge-loading.js';
 import { pp656Card } from './feed.js';
+import { v61dialog } from './dom.js';
 import { pp633Icon } from './icons.js';
+const sortNames = { reactions: 'Most reactions', score: 'Highest overall score' };
+function sortButton(sort, id) {
+    return '<button type="button" class="tag ppExploreReviewsSort" data-explore-reviews-sort aria-haspopup="dialog" ' +
+        'aria-expanded="false" aria-controls="' + id + '-sort"><span>Sort:</span> <strong data-explore-reviews-sort-label>' +
+        sortNames[sort] + '</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
+}
+export function exploreSortChoicesMarkup(sort) {
+    return Object.keys(sortNames).map(key => '<button type="button" data-explore-reviews-choice="' + key +
+        '" aria-pressed="' + (key === sort) + '"><span>' + sortNames[key] + '</span>' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg></button>').join('');
+}
+export function exploreSortPosition(anchor, viewport, size) {
+    const gutter = 8, gap = 6;
+    const x = viewport.left + gutter, right = viewport.left + viewport.width - gutter;
+    const y = viewport.top + gutter, bottom = viewport.top + viewport.height - gutter;
+    const preferredBelow = anchor.bottom + gap;
+    const preferredAbove = anchor.top - gap;
+    const belowRoom = bottom - preferredBelow;
+    const aboveRoom = preferredAbove - y;
+    const placement = belowRoom >= size.height || belowRoom >= aboveRoom ? preferredBelow : preferredAbove - size.height;
+    return { left: Math.round(Math.max(x, Math.min(anchor.left, right - size.width))),
+        top: Math.round(Math.max(y, Math.min(placement, bottom - size.height))) };
+}
 let instance = 0;
 const panels = new WeakMap();
 let data;
@@ -50,9 +74,7 @@ export function exploreReviewsMarkup() {
         (mode === current ? ' class="chosen"' : ' tabindex="-1"') + '>' + pp633Icon(icon) + '<span>' + label + '</span></button>';
     const pane = (mode) => '<div role="tabpanel" id="' + id + '-' + mode + '-pane" aria-labelledby="' + id + '-' + mode +
         '" data-explore-reviews-pane="' + mode + '"' + (mode !== current ? ' hidden' : '') + '>' +
-        (mode === 'popular' ? '<label class="ppExploreReviewsSort">Sort by <select data-explore-reviews-sort>' +
-            '<option value="reactions"' + (sort === 'reactions' ? ' selected' : '') + '>Most reactions</option>' +
-            '<option value="score"' + (sort === 'score' ? ' selected' : '') + '>Highest overall score</option></select></label>' : '') +
+        (mode === 'popular' ? sortButton(sort, id) : '') +
         '<div data-explore-reviews-status></div><div data-explore-reviews-list></div>' +
         '<button type="button" class="tag ppExploreReviewsMore" data-explore-reviews-more hidden>Load more reviews</button></div>';
     return '<section class="ppExploreReviews" data-explore-reviews aria-label="Community reviews">' +
@@ -82,6 +104,8 @@ export function setExploreReviewsVisible(visible, root = document) {
     host.hidden = !visible;
     if (visible)
         mountExploreReviews(root);
+    else
+        panels.get(host)?.closeSort();
 }
 export function refreshExploreReviews() {
     data = undefined;
@@ -101,6 +125,7 @@ class Panel {
     generation = 0;
     globalCount = currentPresentation()?.globalCount ?? exploreReviewPageSize;
     animation;
+    sortDialog;
     lists = new Map();
     constructor(host) {
         this.host = host;
@@ -108,6 +133,10 @@ class Panel {
             const button = event.target.closest('button');
             if (!button)
                 return;
+            if (button.hasAttribute('data-explore-reviews-sort')) {
+                this.openSort(button);
+                return;
+            }
             const mode = button.dataset.exploreReviewsTab;
             if (mode === 'popular' || mode === 'global')
                 this.select(mode);
@@ -132,11 +161,73 @@ class Panel {
             this.select(mode);
             host.querySelector('[data-explore-reviews-tab="' + mode + '"]')?.focus({ preventScroll: true });
         });
-        host.querySelector('[data-explore-reviews-sort]').addEventListener('change', event => {
-            this.sort = event.target.value === 'score' ? 'score' : 'reactions';
-            this.remember();
-            this.load();
+    }
+    closeSort() {
+        if (this.sortDialog?.open)
+            this.sortDialog.close();
+    }
+    openSort(trigger) {
+        if (this.sortDialog?.open || this.mode !== 'popular' || !this.visible())
+            return;
+        const dialog = v61dialog(exploreSortChoicesMarkup(this.sort));
+        this.sortDialog = dialog;
+        dialog.id = trigger.getAttribute('aria-controls');
+        dialog.classList.add('ppExploreReviewsSortDialog');
+        dialog.setAttribute('aria-label', 'Sort popular reviews');
+        trigger.setAttribute('aria-expanded', 'true');
+        const viewport = window.visualViewport;
+        const place = () => {
+            if (!trigger.isConnected || !this.visible()) {
+                this.closeSort();
+                return;
+            }
+            const bounds = { left: viewport?.offsetLeft ?? 0, top: viewport?.offsetTop ?? 0,
+                width: viewport?.width ?? window.innerWidth, height: viewport?.height ?? window.innerHeight };
+            dialog.style.maxWidth = Math.max(0, bounds.width - 16) + 'px';
+            dialog.style.maxHeight = Math.max(0, bounds.height - 16) + 'px';
+            const position = exploreSortPosition(trigger.getBoundingClientRect(), bounds, dialog.getBoundingClientRect());
+            dialog.style.left = position.left + 'px';
+            dialog.style.top = position.top + 'px';
+        };
+        const removed = new MutationObserver(() => { if (!trigger.isConnected)
+            this.closeSort(); });
+        removed.observe(document.body, { subtree: true, childList: true });
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, { passive: true });
+        viewport?.addEventListener('resize', place);
+        viewport?.addEventListener('scroll', place);
+        dialog.addEventListener('click', event => {
+            const choice = event.target.closest('[data-explore-reviews-choice]')?.dataset.exploreReviewsChoice;
+            if (choice === 'score' || choice === 'reactions') {
+                if (this.sort !== choice) {
+                    this.sort = choice;
+                    trigger.querySelector('[data-explore-reviews-sort-label]').textContent = sortNames[choice];
+                    this.remember();
+                    this.load();
+                }
+                dialog.close();
+            }
+            else if (event.target === dialog) {
+                const rect = dialog.getBoundingClientRect();
+                if (event.clientX < rect.left || event.clientX > rect.right ||
+                    event.clientY < rect.top || event.clientY > rect.bottom)
+                    dialog.close();
+            }
         });
+        dialog.addEventListener('close', () => {
+            removed.disconnect();
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place);
+            viewport?.removeEventListener('resize', place);
+            viewport?.removeEventListener('scroll', place);
+            if (this.sortDialog === dialog)
+                this.sortDialog = undefined;
+            trigger.setAttribute('aria-expanded', 'false');
+            if (trigger.isConnected && this.visible())
+                trigger.focus({ preventScroll: true });
+        }, { once: true });
+        place();
+        dialog.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     }
     remember() {
         presentation = { owner: accountKey(), mode: this.mode, sort: this.sort, globalCount: this.globalCount };
@@ -168,6 +259,7 @@ class Panel {
     select(mode) {
         if (mode === this.mode)
             return;
+        this.closeSort();
         const direction = mode === 'global' ? 1 : -1;
         this.mode = mode;
         this.remember();

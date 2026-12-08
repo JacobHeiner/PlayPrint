@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { ExplorePublicReviews } from '../app/services/explore-reviews.js';
@@ -6,7 +7,7 @@ globalThis.document ??= { querySelector: () => null, createElement: () => ({ get
 globalThis.window ??= { history: {}, location: {} };
 globalThis.IntersectionObserver ??= class {};
 globalThis.ResizeObserver ??= class {};
-const { exploreReviewsMarkup } = await import('../app/ui/explore-reviews.js');
+const { exploreReviewsMarkup, exploreSortChoicesMarkup, exploreSortPosition } = await import('../app/ui/explore-reviews.js');
 
 const doc = (id, row) => ({ id, data: () => row });
 const review = (id, authorId, time) => doc(id, { type: 'review', authorId, time, gameId: 'a' });
@@ -51,8 +52,25 @@ test('Explore review tabs have unique connected panels and both requested Popula
     assert.match(first, new RegExp('aria-controls="' + pane[1] + '"'));
     assert.doesNotMatch(second, new RegExp('id="' + pane[1] + '"'));
   }
+  assert.match(first, /<button[^>]*data-explore-reviews-sort aria-haspopup="dialog" aria-expanded="false"/);
   assert.match(first, /Most reactions/);
-  assert.match(first, /Highest overall score/);
+  assert.doesNotMatch(first, /<select|<option/);
+  const initial = exploreSortChoicesMarkup('reactions');
+  assert.match(initial, /data-explore-reviews-choice="reactions" aria-pressed="true">/);
+  assert.match(initial, /data-explore-reviews-choice="score" aria-pressed="false">/);
+  assert.match(initial, /Highest overall score/);
+  const selected = exploreSortChoicesMarkup('score');
+  assert.match(selected, /data-explore-reviews-choice="reactions" aria-pressed="false">/);
+  assert.match(selected, /data-explore-reviews-choice="score" aria-pressed="true">/);
+});
+
+test('sort popup anchors below or flips above, keeping bounds inside mobile and zoomed viewports', () => {
+  const size = { width: 200, height: 85 };
+  const viewport = { left: 0, top: 0, width: 320, height: 520 };
+  assert.deepEqual(exploreSortPosition({ left: 20, top: 96, bottom: 128 },viewport,size), { left: 20, top: 134 });
+  assert.deepEqual(exploreSortPosition({ left: 215, top: 460, bottom: 494 },viewport,size), { left: 112, top: 369 });
+  assert.deepEqual(exploreSortPosition({ left: 400, top: 180, bottom: 210 },
+    { left: 42, top: 170, width: 220, height: 130 },size), { left: 54, top: 207 });
 });
 
 test('Explore only returns server-visible public reviews in chronological order; no archive queries', async () => {
@@ -92,4 +110,9 @@ test('buffered reviews check current audience before release; transient failure 
   assert.deepEqual(await stream.page(1), []);
   assert.deepEqual((await stream.page(1)).map(row => row.postId), ['c']);
   assert.equal(reads.filter(row => row === 'apps/playprint/profileSections/changing/sections/reviews').length, 3);
+});
+
+test('guest access permits the read-only Explore sort controls', () => {
+  const auth = readFileSync(new URL('../src/ui/auth-screen.ts', import.meta.url), 'utf8');
+  assert.match(auth, /\[data-explore-reviews-sort\], \[data-explore-reviews-choice\]/);
 });

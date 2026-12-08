@@ -15,16 +15,58 @@
   display: none;
 }
 .ppExploreReviews .ppExploreReviewsSort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-height: 34px;
+  max-width: 100%;
+  margin-block: 0 8px;
+  white-space: normal;
+}
+.ppExploreReviewsSort svg,
+.ppExploreReviewsSortDialog svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.v61dialog.ppExploreReviewsSortDialog {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 200px;
+  box-sizing: border-box;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--pp631dialog, var(--card, #282828));
+  color: var(--text, inherit);
+}
+.ppExploreReviewsSortDialog::backdrop { background: #0003; }
+.ppExploreReviewsSortDialog [data-explore-reviews-choice] {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-block: 0 12px;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  gap: 7px;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: start;
+  font-size: 12px;
 }
-.ppExploreReviews .ppExploreReviewsSort select {
-  width: auto;
-  max-width: 100%;
+.ppExploreReviewsSortDialog [data-explore-reviews-choice][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--themeAccent, currentColor) 15%, transparent);
+  border-color: var(--themeAccent, currentColor);
 }
+.ppExploreReviewsSortDialog [aria-pressed="false"] svg { visibility: hidden; }
 .ppExploreReviews .ppExploreReviewsMore {
   margin-block-start: 10px;
 }

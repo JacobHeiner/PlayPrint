@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.20 V7 creator refinement Stage 2
+## Current release: V6.12.21 V7 creator refinement Stage 3
+
+- Popular Reviews uses a compact PlayPrint button and anchored popup in Explore. It retains both sort orders, marks the selected option, and dismisses on selection, tap outside, Escape, or browser Back. Ranking calculations, card designs, discovery shelves and review tab transitions are unchanged.
+- Recovery baseline: verified V6.12.20 commit `16c98f6bf3a97370d0f57dcba9b8da3894a52576`.
+
+## Previous release: V6.12.20 V7 creator refinement Stage 2
 
 - Recognize playing statuses with equivalent capitalization and spacing, keeping Primary Game and edition keys exact. Slow profile lookups no longer block the shelf. Status reads have a bounded failure state and an explicit retry; a confirmed empty or unauthorized shelf remains hidden without taking space.
 - A privacy signal now revokes an in-flight shelf scan as well as a completed scan. Reopening the shelf never substitutes a stale public copy for denied activity. Existing Friends feed ordering, cards, and controls are unchanged.

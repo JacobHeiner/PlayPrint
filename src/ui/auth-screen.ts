@@ -189,7 +189,7 @@ export function attachAuthActions() {
         b.hasAttribute('data-652gameview') ||
         b.matches('[data-feed-page], [data-689retry]') ||
         b.matches('[data-explore], [data-explore-back], [data-explore-more], [data-explore-game]') ||
-        b.matches('[data-explore-search-open], [data-explore-search-back], [data-explore-discovery-game], [data-explore-reviews-tab], [data-explore-reviews-more]') ||
+        b.matches('[data-explore-search-open], [data-explore-search-back], [data-explore-discovery-game], [data-explore-reviews-tab], [data-explore-reviews-sort], [data-explore-reviews-choice], [data-explore-reviews-more]') ||
         (b.dataset['654action'] === 'back' || b.dataset['654action'] === 'personal-score') ||
         b.hasAttribute('data-651open') ||
         b.matches('[data-popular-sort], [data-popular-choice], [data-654tab], [data-665history], [data-game-more], [data-platform-name]') ||
