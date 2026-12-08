@@ -169,6 +169,12 @@ service cloud.firestore {
         && (moved('reviews') || moved('activity'));
     }
 
+    // A get on a missing document succeeds only once these rules are active.
+    // No clients need to create, list, or write capability documents.
+    match /apps/playprint/featureRules/statusFeedSharing {
+      allow get: if true;
+    }
+
     function sectionPath(uid, section) {
       return /databases/$(database)/documents/apps/playprint/profileSections/$(uid)/sections/$(section);
     }
@@ -191,6 +197,24 @@ service cloud.firestore {
       return /databases/$(database)/documents/apps/playprint/profileSections/$(uid)/sections/$(section)/posts/$(postId);
     }
 
+    function validStatusFeedSharing(post) {
+      return !post.keys().hasAny(['feedShared'])
+        || (post.type == 'status' && post.feedShared is bool);
+    }
+
+    function retainsStatusFeedSharing(before, after) {
+      return !before.keys().hasAny(['feedShared']) || after.keys().hasAny(['feedShared']);
+    }
+
+    function retainsStatusFeedSharingOnMove(path, post) {
+      return post.type != 'status' || !exists(path) || retainsStatusFeedSharing(get(path).data, post);
+    }
+
+    function allowsPostInteractions(post) {
+      // Older posts retain their original interaction behavior.
+      return post.get('type', '') != 'status' || post.get('feedShared', true) == true;
+    }
+
     function sectionReadable(uid, section) {
       let path = sectionPath(uid, section);
       return !exists(path) || get(path).data.audience == 'public'
@@ -199,19 +223,29 @@ service cloud.firestore {
 
     function canViewArchivedPost(postId) {
       let marker = get(/databases/$(database)/documents/apps/playprint/activityVisibility/$(postId)).data;
-      return exists(archivedPostPath(marker.authorId, marker.section, postId))
-        && (owner(marker.authorId) || sectionReadable(marker.authorId, marker.section));
+      let archive = archivedPostPath(marker.authorId, marker.section, postId);
+      return exists(archive)
+        && (owner(marker.authorId) || sectionReadable(marker.authorId, marker.section))
+        && allowsPostInteractions(get(archive).data);
     }
 
     function canViewInteractions(postId) {
-      return exists(publicPostPath(postId)) || canViewArchivedPost(postId);
+      let published = publicPostPath(postId);
+      return exists(published) ? allowsPostInteractions(get(published).data) : canViewArchivedPost(postId);
     }
 
     match /apps/playprint/profileSections/{uid}/sections/{section}/posts/{postId} {
       allow get, list: if section in ['reviews', 'activity'] && (owner(uid) || sectionReadable(uid, section));
-      allow create, update: if owner(uid) && section in ['reviews', 'activity']
+      function validArchivedPost() {
+        return owner(uid) && section in ['reviews', 'activity']
         && request.resource.data.authorId == uid && activitySection(request.resource.data.type) == section
+        && validStatusFeedSharing(request.resource.data)
         && !postsArePublic(uid, section);
+      }
+      allow create: if validArchivedPost()
+        && retainsStatusFeedSharingOnMove(publicPostPath(postId), request.resource.data);
+      allow update: if validArchivedPost()
+        && retainsStatusFeedSharing(resource.data, request.resource.data);
       allow delete: if owner(uid) && section in ['reviews', 'activity'];
     }
 
@@ -256,9 +290,10 @@ service cloud.firestore {
       allow read: if true;
       function validPost() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','containsSpoilers','action','gameId','breakdown'])
+        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','containsSpoilers','action','gameId','breakdown','feedShared'])
           && d.authorId == request.auth.uid
           && d.type in ['review','status']
+          && validStatusFeedSharing(d)
           && d.name is string && d.name.size() <= 160
           && d.displayName is string && d.displayName.size() <= 80
           && d.time is number && d.time <= request.time.toMillis() + 300000
@@ -283,9 +318,11 @@ service cloud.firestore {
             && exists(archivedPostPath(request.auth.uid, activitySection(request.resource.data.type), postId))
             && !existsAfter(archivedPostPath(request.auth.uid, activitySection(request.resource.data.type), postId))));
       }
-      allow create: if signedIn() && validPost() && canPublish();
+      allow create: if signedIn() && validPost() && canPublish()
+        && retainsStatusFeedSharingOnMove(archivedPostPath(request.auth.uid, 'activity', postId), request.resource.data);
       allow update: if owner(resource.data.authorId) && validPost() && canPublish()
-        && resource.data.type == request.resource.data.type;
+        && resource.data.type == request.resource.data.type
+        && retainsStatusFeedSharing(resource.data, request.resource.data);
       allow delete: if owner(resource.data.authorId);
     }
 

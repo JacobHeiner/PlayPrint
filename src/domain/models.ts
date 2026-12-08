@@ -163,6 +163,7 @@ export interface ActivityPost extends PublicPlayerProfile {
   postId?: string;
   feedLikes?: number;
   type: string;
+  feedShared?: boolean;
   authorId?: string;
   name?: string;
   gameId: string;
@@ -190,6 +191,7 @@ export interface ActivityEvent extends JournalEntry {
   status: string;
   action?: string;
   rating?: number;
+  feedShared?: boolean;
 }
 
 export interface TierCollection {

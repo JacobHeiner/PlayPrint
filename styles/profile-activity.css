@@ -270,6 +270,19 @@
   padding: 12px;
   box-sizing: border-box;
 }
+.pp64dialog .pp64shareToFeed {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+}
+.pp64dialog .pp64shareToFeed > input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--themeAccent, #00dcc3);
+}
 .pp64row[data-64='event'] {
   cursor: pointer;
 }

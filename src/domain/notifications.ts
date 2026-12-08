@@ -5,6 +5,7 @@ export interface NotificationRow {
   from: string;
   name?: string;
   postId?: string;
+  postType?: 'review' | 'status';
   like?: boolean;
   legacySeenId?: string;
 }

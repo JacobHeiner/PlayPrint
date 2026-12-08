@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ReviewPager } from '../app/services/review-feeds.js';
+
+function setup() {
+  const root = 'apps/playprint/activity', firestore = 'test';
+  const rows = new Map();
+  const audience = new Map([['public', 'public'], ['mutual', 'friends'], ['one-way', 'friends'], ['hidden', 'private']]);
+  const fetched = [];
+  const section = (author, name) => ['apps', 'playprint', 'profileSections', author, 'sections', name].join('/');
+  const doc = (id, values) => ({ id, data: () => values });
+  const list = (path, ...posts) => rows.set(path, posts);
+  const review = (authorId, time, id = String(time)) => doc(id, { authorId, time, type: 'review' });
+  const status = (authorId, time, feedShared, id = String(time)) => doc(
+    encodeURIComponent(authorId + ':status:v7-delete-aware:' + id),
+    { authorId, time, type: 'status', feedShared, gameId: 'edition', action: 'Paused playing' });
+  list(root, review('public', 100), review('public', 400), status('public', 200, true),
+    status('public', 500, false), status('public', 600, undefined),
+    status('mutual', 700, true), status('one-way', 800, true), status('hidden', 900, true));
+  list(section('mutual', 'activity') + '/posts', status('mutual', 350, true));
+  list(section('mutual', 'reviews') + '/posts', review('mutual', 250));
+  list(section('one-way', 'activity') + '/posts', status('one-way', 801, true));
+  const fs = {
+    doc: (_, ...parts) => ({ path: parts.join('/') }),
+    collection: (base, leaf) => ({ path: base.path + '/' + leaf }),
+    where: (key, _, value) => ({ key, value }),
+    orderBy: () => ({}),
+    startAfter: row => ({ after: row.id }),
+    limit: n => ({ limit: n }),
+    query: (base, ...filters) => ({ path: base.path, constraints: [...(base.constraints || []), ...filters] }),
+    getDocFromServer: async ref => ({ data: () => ({ audience: audience.get(ref.path.split('/')[3]), content: {} }) }),
+    getDocsFromServer: async request => {
+      fetched.push(request);
+      let docs = (rows.get(request.path) || []).slice().sort((a, b) => b.data().time - a.data().time);
+      for (const filter of request.constraints) {
+        if (filter.key) docs = docs.filter(row => row.data()[filter.key] === filter.value);
+        if (filter.after) docs = docs.slice(docs.findIndex(row => row.id === filter.after) + 1);
+        if (filter.limit) docs = docs.slice(0, filter.limit);
+      }
+      return { docs, size: docs.length };
+    },
+  };
+  const make = enabled => new ReviewPager('Friends', fs, { path: root, firestore }, 'viewer',
+    new Set(['public', 'mutual', 'one-way', 'hidden']), new Set(['mutual']), enabled);
+  return { make, fs, audience, fetched, section };
+}
+
+test('mixed Friends pager reads only the allowed status source, in strict chronology', async () => {
+  const { make, fetched, section } = setup();
+  const results = new Map();
+  assert.equal(await make(true).page(results, () => true), false);
+  assert.deepEqual([...results.values()].map(({ time, type }) => [time, type]),
+    [[400, 'review'], [350, 'status'], [250, 'review'], [200, 'status'], [100, 'review']]);
+  assert.equal(fetched.some(query => query.path === section('one-way', 'activity') + '/posts'), false);
+});
+
+test('mixed pager removes an entire public status page if audience changes during the read', async () => {
+  const { make, fs, audience } = setup();
+  const old = fs.getDocsFromServer;
+  fs.getDocsFromServer = async request => {
+    const page = await old(request);
+    if (request.constraints.some(item => item.key === 'type' && item.value === 'status')) audience.set('public', 'private');
+    return page;
+  };
+  const results = new Map();
+  await make(true).page(results, () => true);
+  assert.equal([...results.values()].some(post => post.type === 'status' && post.authorId === 'public'), false);
+  assert.equal([...results.values()].some(post => post.type === 'review' && post.authorId === 'public'), true);
+});
+
+test('default Friends pager remains review-only and does not touch activity archives', async () => {
+  const { make, fetched } = setup();
+  const results = new Map();
+  await make(false).page(results, () => true);
+  assert.equal([...results.values()].some(post => post.type === 'status'), false);
+  assert.equal(fetched.some(query => query.path.endsWith('/activity/posts')), false);
+});

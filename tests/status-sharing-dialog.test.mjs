@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { isDeletionAwareStatusPost } from '../app/services/activity-sync.js';
+
+const source = readFileSync(new URL('../app/ui/activity.js', import.meta.url), 'utf8');
+const start = source.indexOf('export function pp64update(');
+const end = source.indexOf('export function pp64activity(', start);
+assert.ok(start >= 0 && end > start);
+
+// Exercise the actual compiled dialog renderer and save callback against a tiny local form fixture.
+const buildUpdate = new Function('deps', `
+  const { pp64current, pp64events, pp64pick, pp64mark, pp64word, pp645id, pp645newId,
+    v6game, v6cover, v61dialog, session, hasStatusFeedSharing, isDeletionAwareStatusPost,
+    esc, writePref, readPref, pp654Backlog, pp656RecordBacklogMembership, render } = deps;
+  ${source.slice(start + 'export '.length, end)}
+  return pp64update;
+`);
+
+const activities = 'playprint.activity.v1';
+const newer = { id:'status:v7-delete-aware:current', gameId:'igdb:1', time:42, status:'Playing', note:'old' };
+const legacy = { ...newer, id:'status:legacy' };
+
+function fixture({ edit = null, old = null, supported = true, uid = 'owner', initial = 'Paused' } = {}) {
+  const values = new Map([[activities, edit ? [edit] : old ? [old] : []]]);
+  const calls = [];
+  const session = { uid };
+  let dialog;
+  let pick;
+  const update = buildUpdate({
+    session, hasStatusFeedSharing: () => supported, isDeletionAwareStatusPost,
+    pp64events: () => values.get(activities), pp64current: () => values.get(activities),
+    pp64mark: () => '', pp64word: ({ status }) => status,
+    v6game: id => ({ name: 'Test Game ' + id }), v6cover: () => '', esc: x => String(x),
+    pp645id: event => event.id, pp645newId: () => 'status:v7-delete-aware:new',
+    pp64pick: callback => { pick = callback; },
+    pp654Backlog: () => [], pp656RecordBacklogMembership() {}, render: () => calls.push('render'),
+    readPref: (key, fallback) => values.get(key) || fallback,
+    writePref: (key, value) => { values.set(key, value); calls.push(key); },
+    v61dialog: html => {
+      const match = html.match(/data-status-share-to-feed( checked)?>/);
+      const checkbox = match ? { checked: !!match[1] } : null;
+      return dialog = {
+        html, checkbox, closed:false,
+        classList:{ add() {} },
+        close() { this.closed = true; },
+        querySelectorAll: () => [],
+        querySelector: key => key === 'textarea' ? { value: 'note' } : checkbox,
+      };
+    },
+  });
+  update('igdb:1', edit, initial);
+  return {
+    session,
+    get dialog() { return dialog; },
+    get saved() { return values.get(activities); },
+    calls,
+    support(value) { supported = value; },
+    click(id) { dialog.onclick({ target: { closest: () => ({ id, dataset: {}, hasAttribute: () => false }) } }); },
+    chooseGame(id) { pick(id); },
+  };
+}
+
+test('capability-gated new checkbox defaults checked; unchecking keeps the normal status in the same history', () => {
+  const form = fixture();
+  assert.equal(form.dialog.checkbox.checked, true);
+  form.dialog.checkbox.checked = false;
+  form.click('pp64post');
+  assert.deepEqual(form.saved.map(({ id, status, note, feedShared }) => ({ id, status, note, feedShared })),
+    [{ id:'status:v7-delete-aware:new', status:'Paused', note:'note', feedShared:false }]);
+  assert.equal(form.dialog.closed, true);
+  assert.ok(form.calls.includes('playprint.achievementStatusHistory.v1'));
+  const shared = fixture();
+  shared.click('pp64post');
+  assert.equal(shared.saved[0].feedShared, true);
+});
+
+test('edits preserve explicit choice and exact ID, and old eligible events must opt in', () => {
+  for (const prior of [true, false, undefined]) {
+    const form = fixture({ edit: { ...newer, feedShared: prior } });
+    assert.equal(form.dialog.checkbox.checked, prior === true);
+    if (prior === undefined) form.dialog.checkbox.checked = true;
+    form.click('pp64post');
+    assert.equal(form.saved.length, 1);
+    assert.equal(form.saved[0].id, newer.id);
+    assert.equal(form.saved[0].time, newer.time);
+    assert.equal(form.saved[0].feedShared, prior === false ? false : true);
+  }
+  const form = fixture({ edit:legacy });
+  assert.equal(form.dialog.checkbox, null);
+  form.click('pp64post');
+  assert.equal(form.saved[0].id, legacy.id);
+  assert.ok(!Object.hasOwn(form.saved[0], 'feedShared'));
+});
+
+test('disabled capability and account changes fail closed without dropping an existing explicit flag', () => {
+  const unsupported = fixture({ supported:false });
+  assert.equal(unsupported.dialog.checkbox, null);
+  unsupported.click('pp64post');
+  assert.ok(!Object.hasOwn(unsupported.saved[0], 'feedShared'));
+  const lost = fixture({ edit:{ ...newer, feedShared:false } });
+  lost.dialog.checkbox.checked = true;
+  lost.support(false);
+  lost.click('pp64post');
+  assert.equal(lost.saved[0].feedShared, false);
+  const switched = fixture();
+  switched.session.uid = 'another-account';
+  switched.click('pp64post');
+  assert.deepEqual(switched.saved, []);
+});
+
+test('reopening the game picker retains the checkbox draft; unchanged status does not publish a duplicate', () => {
+  const form = fixture();
+  form.dialog.checkbox.checked = false;
+  form.click('pp64change');
+  form.chooseGame('igdb:2');
+  assert.equal(form.dialog.checkbox.checked, false);
+  form.click('pp64post');
+  assert.equal(form.saved[0].gameId, 'igdb:2');
+  assert.equal(form.saved[0].feedShared, false);
+  const duplicate = fixture({ old:newer, initial:'Playing' });
+  duplicate.click('pp64post');
+  assert.deepEqual(duplicate.saved, [newer]);
+  assert.ok(!duplicate.calls.includes(activities));
+});

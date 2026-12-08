@@ -1,0 +1,22 @@
+import { isDeletionAwareStatusPost } from '../services/activity-sync.js';
+import { newest } from './feed-order.js';
+import { friendGameStatus } from './friend-game-activity.js';
+import type { ActivityPost } from './models.js';
+
+/** This validates presentation eligibility, not permission. Callers must authorize and fetch from the server. */
+export function isSharedHomeStatus(post: ActivityPost, now = Date.now()) {
+  return !post.local && post.feedShared === true && isDeletionAwareStatusPost(post) &&
+    typeof post.gameId === 'string' && !!post.gameId.trim() && friendGameStatus(post) !== null &&
+    Number.isFinite(post.time) && post.time > 0 && post.time <= now + 300_000;
+}
+
+/** Use exactly the eligible copies from current server streams. Never merge older cached snapshots here. */
+export function chronologicalHomeActivity(rows: Iterable<ActivityPost>, now = Date.now()) {
+  const statusesAndReviews = new Map<string, ActivityPost>();
+  for (const post of rows) {
+    if (!post.postId || !post.authorId || !Number.isFinite(post.time) ||
+        (post.type !== 'review' && !isSharedHomeStatus(post, now))) continue;
+    if (!statusesAndReviews.has(post.postId)) statusesAndReviews.set(post.postId, post);
+  }
+  return [...statusesAndReviews.values()].sort(newest);
+}

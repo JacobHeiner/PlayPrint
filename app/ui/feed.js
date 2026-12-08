@@ -1,4 +1,5 @@
-import { publicDisplayName } from '../services/profiles.js';
+import { db, fs, publicDisplayName } from '../services/profiles.js';
+import { readOwnedSharedStatus } from '../services/status-interactions.js';
 import { highlightReview, observeFeedHighlights } from './feed-highlights.js';
 import { openLocalComments } from '../services/comments.js';
 import { activeKeys, balanced, bonus, calc, calculatedScore, displayEarned, displayMax, groups, name, num, personalAdjustment, score, val as reviewRating, } from '../domain/scoring.js';
@@ -13,7 +14,8 @@ import { pp654Open } from './discovery.js';
 import { esc, pp64ago, v61dialog } from './dom.js';
 import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
 import { pp645id } from './journal.js';
-import { pp64avatar, pp64profile, pp64word } from './profile.js';
+import { pp64avatar, pp64mark, pp64profile, pp64word } from './profile.js';
+import { friendGameStatus } from '../domain/friend-game-activity.js';
 import { expandedReviews, fmt, lib, reviewDetails, registerReviewForSharing, ringReveal, scoreStyle, track, publishedWritten, } from './reviews.js';
 import { navigateBrowserBack, render } from './shell.js';
 import { collectNotifications, isNotificationSwipe, isUnreadNotification, notificationPreviewCounts, notificationPreviewPosition, reviewIdForNotification } from '../domain/notifications.js';
@@ -298,7 +300,7 @@ function pp679Extras(id, comments = false) {
                 '"><span class="commentPreviewHeading">Comments <span class="commentPreviewCount">' + commentIcon() + '</span></span><span class="pp679preview"><span class="commentPreviewAvatar" hidden></span><span class="commentPreviewText">Share your thoughts</span></span></button>'
             : ''));
 }
-export function pp656Card(x, expanded = false, history = false, footer = '', feedTab) {
+export function pp656Card(x, expanded = false, history = false, footer = '', feedTab, homeStatus = false) {
     let id = x.local
         ? x.type === 'review'
             ? x.id
@@ -306,6 +308,9 @@ export function pp656Card(x, expanded = false, history = false, footer = '', fee
         : 'public:' + x.authorId + ':' + (x.postId || x.gameId + ':' + x.time + ':' + x.type);
     pp656Posts.set(id, x);
     let v = social({ id }), remote = community.reactionState?.(pp672PostKey(x)), likes = remote?.count ?? (v.likers || []).length, author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '', name = x.type === 'review' && (x.local || x.authorId === session.uid) ? 'You' : esc(publicDisplayName(x)), note = x.type === 'review' ? publishedWritten({ ...x, id: id }) : esc(x.note || ''), game = esc(x.gameId || '');
+    const status = homeStatus && x.type === 'status' ? friendGameStatus(x) : null;
+    const statusIcon = status ? pp64mark(status === 'Stopped' ? 'Dropped' : status) : '';
+    const allowSocial = x.type !== 'status' || x.local || x.feedShared !== false;
     return ('<article class="pp64post pp656card ' +
         (expanded ? 'pp665expanded' : 'pp665compact') +
         (!expanded && !history && highlightReview(x, id, feedTab) ? ' pp686new" data-686new="' + esc(id) : '') +
@@ -337,13 +342,13 @@ export function pp656Card(x, expanded = false, history = false, footer = '', fee
         pp654Cover(x.gameId || x.name, x.name) +
         '</button><div class="pp665cardtext" ' +
         (x.type === 'review' && !expanded ? 'data-656expand="' + esc(id) + '" role="button" tabindex="0"' : '') +
-        '><strong>' +
+        '>' + (statusIcon ? '<span class="pp641tag" aria-hidden="true">' + statusIcon + '</span>' : '') + '<strong>' +
         gameTitle(x.gameId || x.name || '', x.name) +
         '</strong>' +
         (note ? '<div class="pp656note ' + (expanded ? 'full' : '') + '">' + note + '</div>' : '') +
         '</div>' +
         '</div>' +
-        '<div class="socialTabs pp656social"><button data-656like="' +
+        '<div class="socialTabs pp656social">' + (allowSocial ? '<button data-656like="' +
         esc(id) +
         '" aria-label="Like" aria-pressed="' +
         (remote ? !!remote.mine : !!v.liked) +
@@ -358,7 +363,7 @@ export function pp656Card(x, expanded = false, history = false, footer = '', fee
             commentIcon() +
             ' ' +
             v.comments.filter((comment) => !comment.deleted).length +
-            '</button>') +
+            '</button>') : '') +
         (x.type === 'review' && x.authorId === session.uid && x.postId
             ? '<button data-664delete="' + esc(x.postId) + '" aria-label="Delete review">Delete</button>'
             : '') +
@@ -516,9 +521,14 @@ export function pp645comments(id) {
     });
 }
 function notificationName(row) {
+    // The old event alone cannot prove this update is still shared.
+    if (row.postType === 'status')
+        return 'Play activity';
     return row.name || publicDisplayName({ authorId: row.from, displayName: 'Someone' });
 }
 function notificationMessage(row) {
+    if (row.postType === 'status')
+        return row.kind === 'comment' ? 'received a comment' : 'received a reaction';
     return row.kind === 'follow' ? 'followed you' :
         row.kind === 'comment' ? 'commented on your review' : row.like ? 'liked your review' : 'reacted to your review';
 }
@@ -574,6 +584,7 @@ export function attachFeedNotifications() {
         const clear = d.querySelector('[data-657clear]');
         const status = d.querySelector('[data-657status]');
         let rows = [];
+        let openingStatus = false;
         let markup = '';
         let swipe;
         let suppressTap;
@@ -761,6 +772,32 @@ export function attachFeedNotifications() {
                     d.close();
                     dismiss([row.id]);
                     void pp651Open(row.from);
+                    return;
+                }
+                if (row.postType === 'status') {
+                    if (openingStatus || !row.postId)
+                        return;
+                    openingStatus = true;
+                    status.textContent = 'Loading play update…';
+                    const stillOpen = () => d.open && uid === session.uid &&
+                        rows.some(current => current.id === row.id);
+                    void readOwnedSharedStatus(fs, db, uid, row.postId).then(post => {
+                        if (!stillOpen())
+                            return;
+                        if (!post) {
+                            dismiss([row.id]);
+                            status.textContent = 'This shared play update is no longer available.';
+                            return;
+                        }
+                        const content = '<h3>Play update</h3>' + pp656Card(post) +
+                            '<form method="dialog"><button type="submit" class="plain">Back</button></form>';
+                        d.close();
+                        dismiss([row.id]);
+                        v61dialog(content).setAttribute('aria-label', 'Play update');
+                    }).catch(() => {
+                        if (stillOpen())
+                            status.textContent = 'Couldn’t load this play update. Try again.';
+                    }).finally(() => { openingStatus = false; });
                     return;
                 }
                 const post = resolveNotificationReview(uid, row);

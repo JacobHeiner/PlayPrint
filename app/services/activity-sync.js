@@ -106,18 +106,22 @@ export async function applyActivityChange(transaction, change) {
     const archived = visibility && settings?.audience && settings.audience !== 'public';
     const target = archived ? visibility.archive : change.post;
     const existing = await transaction.get(target);
-    if (!change.payload) {
+    const saved = existing.data();
+    const payload = change.payload?.type === 'status' && typeof change.payload.feedShared !== 'boolean' &&
+        saved?.type === 'status' && saved.authorId === change.payload.authorId && typeof saved.feedShared === 'boolean'
+        ? { ...change.payload, feedShared: saved.feedShared } : change.payload;
+    if (!payload) {
         if (existing.exists())
             transaction.delete(target);
     }
-    else if (!existing.exists() || !samePost(existing.data(), change.payload)) {
+    else if (!existing.exists() || !samePost(saved, payload)) {
         if (archived && !existing.exists()) {
             transaction.set(visibility.marker, {
-                authorId: change.payload.authorId,
-                section: change.payload.type === 'review' ? 'reviews' : 'activity',
+                authorId: payload.authorId,
+                section: payload.type === 'review' ? 'reviews' : 'activity',
             });
         }
-        transaction.set(target, change.payload);
+        transaction.set(target, payload);
     }
     return true;
 }

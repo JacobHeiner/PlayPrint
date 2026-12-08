@@ -80,6 +80,19 @@ test('a stale event publisher cannot recreate a status after its tombstone reach
   assert.deepEqual(f.writes, []);
 });
 
+test('a missing legacy choice cannot strip the stored choice, but an explicit edit changes only the same row', async () => {
+  for (const [incoming, expected] of [[undefined, false], [true, true]]) {
+    const f = fixture({ approved: false, publicRow: { ...published, feedShared: false, note: 'Old' } });
+    const payload = { ...published, note: 'Edited', ...(incoming === undefined ? {} : { feedShared: incoming }) };
+    assert.equal(await applyActivityChange(f.tx, {
+      post: publicCopy, source, expectedSource: JSON.stringify(events),
+      statusGuard: { id, tombstones: intent }, payload,
+    }), true);
+    assert.deepEqual(f.writes, [['set', publicCopy, { ...published, note: 'Edited', feedShared: expected }]]);
+    assert.equal(f.data.get(source).value, JSON.stringify(events));
+  }
+});
+
 test('delete has no effect on a review or a differently owned row and is safe to retry', async () => {
   const f = fixture({ publicRow: published, archiveRow: { type: 'review', authorId: author } });
   f.data.set(source, { value: JSON.stringify([other]) });

@@ -1,11 +1,13 @@
 import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal, readActivityAudience, readProtectedActivity } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
-import { applyActivityChange, removePublishedStatus, deletedKey, deletedStatusKey, eventsKey,
+import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, deletedKey, deletedStatusKey, eventsKey,
   receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { additionalFriendReviews, filterUnseenAdditionalReviews, friendsOrder, globalRecentReviews, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
+import { chronologicalHomeActivity } from '../domain/home-activity.js';
+import { checkStatusFeedSharing, hasStatusFeedSharing } from './status-feed-capability.js';
 import type { FeedTab } from './review-feeds.js';
 import { clearViewedFeedHighlights, isUnseenReview, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
@@ -261,7 +263,7 @@ const recentReviewPresentations = new Map<FeedTab, RecentReviewPresentation>();
 
 function cacheFor(tab: FeedTab) {
   if (tab === 'Friends') {
-    const key = JSON.stringify([[...socialState.following].sort(), [...socialState.followers].sort()]);
+    const key = JSON.stringify([scope, hasStatusFeedSharing(), [...socialState.following].sort(), [...socialState.followers].sort()]);
     if (key !== friendKey) {
       friendKey = key;
       caches.delete(tab);
@@ -269,11 +271,55 @@ function cacheFor(tab: FeedTab) {
     }
   }
   if (!caches.has(tab)) {
-    caches.set(tab, { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers),
-      rows: new Map(), loading: false,
-      loaded: false, more: true, error: false });
+    caches.set(tab, makeFeedCache(tab));
   }
   return caches.get(tab)!;
+}
+
+function makeFeedCache(tab: FeedTab): FeedCache {
+  return { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers,
+    tab === 'Friends' && hasStatusFeedSharing()), rows: new Map(), loading: false, loaded: false, more: true, error: false };
+}
+
+let mixedRefresh: FeedCache | undefined;
+let lastMixedRefresh = 0;
+const mixedMounts = new WeakSet<HTMLElement>();
+
+async function refreshMixedHome() {
+  if (!hasStatusFeedSharing() || !publicFeed || navigation.page !== 'home' || pp655Tab !== 'Friends' ||
+      document.hidden || Date.now() < lastMixedRefresh) return;
+  const current = cacheFor('Friends');
+  if (!current.loaded || current.loading || mixedRefresh) return;
+  lastMixedRefresh = Date.now() + 1000;
+  const viewer = scope;
+  const next = makeFeedCache('Friends');
+  mixedRefresh = current;
+  pp652FeedRender();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if (!navigator.onLine) throw Error('Offline');
+    next.more = await Promise.race([
+      next.pager.page(next.rows, () => true),
+      new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(Error('Refresh timed out')), 10_000); }),
+    ]);
+    if (viewer !== scope || current !== cacheFor('Friends')) return;
+    next.loaded = true;
+    const shown = accepted.get('Friends') ?? new Set<string>();
+    for (const id of next.rows.keys()) if (arrivals.has(id)) shown.add(id);
+    accepted.set('Friends', shown);
+    caches.set('Friends', next);
+  } catch (error) {
+    // Retain reviews but do not show potentially revoked status posts from a stale snapshot.
+    for (const [id, post] of current.rows) if (post.type === 'status') current.rows.delete(id);
+    // A failed refresh must not let the old cursor reintroduce buffered statuses.
+    current.pager = makeFeedCache('Friends').pager;
+    current.more = true;
+    console.warn('Friend feed refresh', errorCode(error) || 'unavailable');
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+    mixedRefresh = undefined;
+    if (navigation.page === 'home' && pp655Tab === 'Friends') pp652FeedRender();
+  }
 }
 
 function newReviews(tab: FeedTab, cache: FeedCache) {
@@ -315,7 +361,7 @@ function paintFeedPageLoading() {
 }
 
 async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
-  if (!publicFeed || cache.loading || !cache.more) return;
+  if (!publicFeed || cache.loading || !cache.more || cache === mixedRefresh) return;
   if (!navigator.onLine) {
     if (!cache.error) {
       cache.error = true;
@@ -412,6 +458,11 @@ export function pp652FeedRender() {
     return;
   }
   const cache = cacheFor(tab);
+  const mixed = tab === 'Friends' && hasStatusFeedSharing();
+  if (mixed && !mixedMounts.has(el)) {
+    mixedMounts.add(el);
+    if (cache.loaded) void refreshMixedHome();
+  }
   const awaitingFriends = waitingForInitialFriends(tab);
   if (cache.loaded && !awaitingFriends && initialFeedFallback === tab) initialFeedFallback = null;
   const showError = cache.error || initialFeedFallback === tab;
@@ -430,15 +481,23 @@ export function pp652FeedRender() {
       local: true, gameId: gameKey(review), score: score(review),
       calculatedScore: calculatedScore(review), personalAdjustment: personalAdjustment(review), finalScore: score(review),
     }));
-    const { latest, older } = friendsOrder(source, own, !fallback && cache.more);
-    const tail = fallback || cache.pager.friendHeadsDone ? older : [];
-    const groupCandidates = tail.length ? tail : older.filter(row => accepted.get(tab)?.has(row.postId!));
-    const renderReviews = recentReviewCards(tab, additionalFriendReviews(latest, groupCandidates, Date.now()));
-    const grouped = new Set(renderReviews.revealedIds);
-    const remaining = tail.filter(row => !grouped.has(row.postId!));
-    cards = latest.map(renderReviews.card).join('');
-    if (remaining.length) cards += (latest.length ? divider : '') +
-      remaining.map(row => pp656Card(row, false, false, '', tab)).join('');
+    if (mixed) {
+      const ordered = chronologicalHomeActivity(source.filter(row => row.type !== 'status' || cache !== mixedRefresh));
+      const ownRecent = own.sort(newest)[0];
+      const oldest = ordered.at(-1);
+      if (ownRecent && (!cache.more || (oldest && newest(ownRecent, oldest) <= 0))) ordered.push(ownRecent);
+      cards = chronologicalHomeActivity(ordered).map(row => pp656Card(row, false, false, '', tab, row.type === 'status')).join('');
+    } else {
+      const { latest, older } = friendsOrder(source, own, !fallback && cache.more);
+      const tail = fallback || cache.pager.friendHeadsDone ? older : [];
+      const groupCandidates = tail.length ? tail : older.filter(row => accepted.get(tab)?.has(row.postId!));
+      const renderReviews = recentReviewCards(tab, additionalFriendReviews(latest, groupCandidates, Date.now()));
+      const grouped = new Set(renderReviews.revealedIds);
+      const remaining = tail.filter(row => !grouped.has(row.postId!));
+      cards = latest.map(renderReviews.card).join('');
+      if (remaining.length) cards += (latest.length ? divider : '') +
+        remaining.map(row => pp656Card(row, false, false, '', tab)).join('');
+    }
   } else if (tab === 'Global') {
     const { primary, groups } = globalRecentReviews(rows, Date.now());
     cards = primary.map(recentReviewCards(tab, groups).card).join('');
@@ -446,7 +505,7 @@ export function pp652FeedRender() {
     const ordered = popularSort === 'reactions' ? rows.sort(reactionOrder) : categoryOrder(rows, popularSort);
     cards = ordered.map(row => pp656Card(row, false, false, '', tab)).join('');
   }
-  const message = tab === 'Friends' ? 'Follow users to see their reviews here.' :
+  const message = tab === 'Friends' ? (mixed ? 'Follow users to see their activity here.' : 'Follow users to see their reviews here.') :
     tab === 'Popular' && popularSort !== 'reactions' ? 'No recent reviews rated this category.' : 'No public reviews yet.';
   const activeSort = popularSorts.find(option => option.key === popularSort) ?? popularSorts[0];
   const sortButton = tab === 'Popular' ?
@@ -459,7 +518,7 @@ export function pp652FeedRender() {
       : '<p class="muted">' + message + '</p>');
   const html = sortButton + empty +
     (showError ? '<button type="button" data-feed-page>Try again</button>' :
-      cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more reviews</button>' : '');
+      cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more ' + (mixed ? 'activity' : 'reviews') + '</button>' : '');
   if (el.dataset.feedMarkup !== html) {
     replaceLoadingContent(el, html);
     el.dataset.feedMarkup = html;
@@ -657,6 +716,9 @@ async function pp652Publish() {
         id: pp645id(x), source: eventsKey, type: 'status',
         name: x.name, time: x.time, score: 0, note: x.note,
         action: pp64word(x), gameId: x.gameId,
+        ...(hasStatusFeedSharing() && typeof x.feedShared === 'boolean' &&
+          isDeletionAwareStatusPost({ type: 'status', authorId: uid, postId: encodeURIComponent(uid + ':' + pp645id(x)) })
+          ? { feedShared: x.feedShared } : {}),
       })),
       ...[...deleted].map(id => ({
         id: 'review:' + id, source: deletedKey, type: 'delete',
@@ -886,6 +948,17 @@ export function pp652Init() {
   pp677PickerInit();
   sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
   publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
+  const detectSharing = async () => {
+    const before = hasStatusFeedSharing();
+    const after = await checkStatusFeedSharing(fs, db);
+    if (before !== after) {
+      pp652FeedRender();
+      if (scope && after) pp652Schedule();
+    } else if (after) void refreshMixedHome();
+  };
+  void detectSharing();
+  window.addEventListener('focus', () => { void detectSharing(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshMixedHome(); });
   void activityVisibilityAvailable(fs, db).then(available => {
     if (!available) return;
     let last: string | undefined;
@@ -909,6 +982,7 @@ export function pp652Init() {
   }).observe(document.body, { childList: true, subtree: true });
   pp672Watch();
   window.addEventListener('online', () => {
+    if (!hasStatusFeedSharing()) void detectSharing();
     pp652Schedule();
     if (navigation.page !== 'home') return;
     const tab = pp655Tab as FeedTab;

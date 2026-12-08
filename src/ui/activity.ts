@@ -6,9 +6,10 @@ import type { ActivityEvent } from '../domain/models.js';
 import type { ActivityPost } from '../domain/models.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
-import { deletedStatusKey, eventsKey, savedActivityStatusId } from '../services/activity-sync.js';
+import { deletedStatusKey, eventsKey, isDeletionAwareStatusPost, savedActivityStatusId } from '../services/activity-sync.js';
 import { gameKey } from '../services/catalog.js';
-import { community } from '../services/runtime.js';
+import { community, session } from '../services/runtime.js';
+import { hasStatusFeedSharing } from '../services/status-feed-capability.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
@@ -152,13 +153,20 @@ export function pp64update(
   id: string | null,
   edit: ActivityEvent | null = null,
   initial: string | null = null,
+  draftSharing?: boolean,
 ) {
   if (!id) return pp64pick(pp64update, true);
+  const uid = session.uid;
+  const sharingAvailable = () => !!uid && session.uid === uid && hasStatusFeedSharing() && (!edit ||
+    isDeletionAwareStatusPost({ type: 'status', authorId: uid, postId: encodeURIComponent(uid + ':' + pp645id(edit)) }));
+  const shareToFeed = sharingAvailable()
+    ? `<label class="pp64shareToFeed"><input type="checkbox" data-status-share-to-feed${(draftSharing ?? (edit ? edit.feedShared === true : true)) ? ' checked' : ''}> <span>Share to Feed</span></label>`
+    : '';
   let game = v6game(id),
     old = pp64current().find((x) => x.gameId === id),
     st = initial || edit?.status || old?.status || 'Playing',
     dlg = v61dialog(
-      `<h3>Update Play Status</h3><button id="pp64change" class="pp64pick">${v6cover(id)}<span>${esc(game.name)}</span>⌄</button><div class="pp64states">${['Playing', 'Paused', 'Completed', 'Dropped'].map((x) => `<button data-state="${x}">${pp64mark(x)}<small>${x}</small></button>`).join('')}</div><textarea placeholder="Anything you'd like to share? (Optional)">${esc(edit?.note || '')}</textarea><button class="pp64primary" id="pp64post">${edit ? 'Save Changes' : 'Update Status'}</button>${edit ? '<button data-remove style="color:#dc2626">Delete Status</button>' : ''}<button data-close>Cancel</button>`,
+      `<h3>Update Play Status</h3><button id="pp64change" class="pp64pick">${v6cover(id)}<span>${esc(game.name)}</span>⌄</button><div class="pp64states">${['Playing', 'Paused', 'Completed', 'Dropped'].map((x) => `<button data-state="${x}">${pp64mark(x)}<small>${x}</small></button>`).join('')}</div><textarea placeholder="Anything you'd like to share? (Optional)">${esc(edit?.note || '')}</textarea>${shareToFeed}<button class="pp64primary" id="pp64post">${edit ? 'Save Changes' : 'Update Status'}</button>${edit ? '<button data-remove style="color:#dc2626">Delete Status</button>' : ''}<button data-close>Cancel</button>`,
     );
   dlg.classList.add('pp64dialog');
   let refresh = () =>
@@ -175,8 +183,9 @@ export function pp64update(
     }
     if (b.hasAttribute('data-close')) dlg.close();
     if (b.id === 'pp64change') {
+      const choice = dlg.querySelector<HTMLInputElement>('[data-status-share-to-feed]')?.checked;
       dlg.close();
-      pp64pick((next) => pp64update(next, edit), true);
+      pp64pick((next) => pp64update(next, edit, null, choice), true);
     }
     if (b.hasAttribute('data-remove') && edit) {
       dlg.close();
@@ -195,6 +204,7 @@ export function pp64update(
       return;
     }
     if (b.id === 'pp64post') {
+      if (session.uid !== uid) { dlg.close(); return; }
       if (edit || old?.status !== st) {
         let prior = edit ? pp64events().find((x) => x.gameId === id && x.time < edit.time) : old;
         let action =
@@ -204,6 +214,8 @@ export function pp64update(
               ] || 'Started playing'
             : pp64word({ status: st });
         const eventTime = edit?.time || Date.now();
+        const checkbox = dlg.querySelector<HTMLInputElement>('[data-status-share-to-feed]');
+        const share = checkbox && sharingAvailable() ? checkbox.checked : edit?.feedShared;
         const statusEvent: ActivityEvent = {
           id: edit ? pp645id(edit) : pp645newId(),
           gameId: id,
@@ -212,10 +224,11 @@ export function pp64update(
           action,
           time: eventTime,
           note: dlg.querySelector('textarea')!.value.trim(),
+          ...(typeof share === 'boolean' ? { feedShared: share } : {}),
         };
         writePref('playprint.activity.v1', [
           statusEvent,
-          ...pp64events().filter((x) => !edit || x.gameId !== edit.gameId || x.time !== edit.time),
+          ...pp64events().filter((x) => !edit || pp645id(x) !== pp645id(edit)),
         ]);
         if (!edit && old?.status !== st) {
           const history = readPref<ActivityEvent[]>('playprint.achievementStatusHistory.v1', []);

@@ -12,6 +12,7 @@ import { achievementsById, achievementsByProgressKey } from '../domain/achieveme
 import { isLegacyAchievementEligible, type LegacyAchievementId } from '../domain/achievement-release.js';
 import type { NotificationRow } from '../domain/notifications.js';
 import { saveReceivedNotifications } from './notifications.js';
+import { readOwnedSharedStatus } from './status-interactions.js';
 import { incomingCommentSignals, incomingReactionSignals } from '../domain/social-achievements.js';
 
 interface AchievementContext {
@@ -324,6 +325,7 @@ export function flushSocialAchievementEvidence() {
       if (context?.uid !== ctx.uid) return;
       try {
         const notices: NotificationRow[] = [];
+        const status = group.postType === 'status';
         for (const document of group.documents) {
           const row = document.data();
           if (row.recipientUid !== ctx.uid || typeof row.actorUid !== 'string' || !row.actorUid) continue;
@@ -339,12 +341,13 @@ export function flushSocialAchievementEvidence() {
               id: `${row.collectionName}:${row.commentId}`, authorId: row.actorUid, text: row.text,
             }], timestamp);
           }
-          if (row.postType === 'review' && row.actorUid !== ctx.uid &&
+          if ((row.postType === 'review' || status) && row.actorUid !== ctx.uid &&
               ((row.kind === 'reaction' && typeof row.reaction === 'string' && row.reaction) ||
                (row.kind === 'comment' && typeof row.commentId === 'string' && typeof row.text === 'string' &&
                  (row.collectionName === 'comments' || row.collectionName === 'commentReplies')))) {
-            notices.push({ id: 'review-event:' + document.id, kind: row.kind,
-              from: row.actorUid, time: timestamp, postId: group.postId,
+            notices.push({ id: (status ? 'status-event:' : 'review-event:') + document.id, kind: row.kind,
+              from: status ? '' : row.actorUid, time: timestamp, postId: group.postId,
+              ...(status ? { postType: 'status' as const } : {}),
               ...(row.kind === 'reaction' && row.reaction === 'like' ? { like: true } : {}) });
           }
           for (const signal of signals) await commitSignal(ctx, signal);
@@ -354,28 +357,41 @@ export function flushSocialAchievementEvidence() {
         const post = ctx.fs.doc(ctx.db, 'apps', 'playprint', 'activity', group.postId);
         const hasReactionEvents = group.documents.some(document => document.data().kind === 'reaction');
         const hasCommentEvents = group.documents.some(document => document.data().kind === 'comment');
-        if (hasReactionEvents) {
-          const reactionRows = await ctx.fs.getDocsFromServer(ctx.fs.query(
-            ctx.fs.collection(post, 'reactions'), ctx.fs.orderBy('createdAt', 'desc'), ctx.fs.limit(100),
-          ));
-          thresholdSignals.push(...incomingReactionSignals(ctx.uid, group.postId, group.postType,
-            reactionRows.docs.map(row => ({ actorId: row.id, reaction: row.data().reaction })), Date.now()).filter(signal => signal.unlock));
-        }
-        if (hasCommentEvents) {
-          const commentRows = await Promise.all(['comments', 'commentReplies'].map(name =>
-            ctx.fs.getDocsFromServer(ctx.fs.query(ctx.fs.collection(post, name),
-              ctx.fs.orderBy('createdAt', 'desc'), ctx.fs.limit(50))),
-          ));
-          thresholdSignals.push(...incomingCommentSignals(ctx.uid, group.postId,
-            commentRows.flatMap((snapshot, index) => snapshot.docs.map(row => ({
-              id: `${index ? 'commentReplies' : 'comments'}:${row.id}`,
-              authorId: row.data().authorId,
-              text: row.data().text,
-              deleted: row.data().deleted === true,
-            }))), Date.now()).filter(signal => signal.unlock));
+        try {
+          if (hasReactionEvents) {
+            const reactionRows = await ctx.fs.getDocsFromServer(ctx.fs.query(
+              ctx.fs.collection(post, 'reactions'), ctx.fs.orderBy('createdAt', 'desc'), ctx.fs.limit(100),
+            ));
+            thresholdSignals.push(...incomingReactionSignals(ctx.uid, group.postId, group.postType,
+              reactionRows.docs.map(row => ({ actorId: row.id, reaction: row.data().reaction })), Date.now()).filter(signal => signal.unlock));
+          }
+          if (hasCommentEvents) {
+            const commentRows = await Promise.all(['comments', 'commentReplies'].map(name =>
+              ctx.fs.getDocsFromServer(ctx.fs.query(ctx.fs.collection(post, name),
+                ctx.fs.orderBy('createdAt', 'desc'), ctx.fs.limit(50))),
+            ));
+            thresholdSignals.push(...incomingCommentSignals(ctx.uid, group.postId,
+              commentRows.flatMap((snapshot, index) => snapshot.docs.map(row => ({
+                id: `${index ? 'commentReplies' : 'comments'}:${row.id}`,
+                authorId: row.data().authorId,
+                text: row.data().text,
+                deleted: row.data().deleted === true,
+              }))), Date.now()).filter(signal => signal.unlock));
+          }
+        } catch (error) {
+          // A verified historical receipt remains eligible for its existing base
+          // progress. Revoked or deleted status access cannot prove thresholds
+          // or generate a new notice, and must not stall remaining inbox rows.
+          if (!status || errorCode(error) !== 'permission-denied') throw error;
+          thresholdSignals.length = 0;
+          notices.length = 0;
         }
         for (const signal of thresholdSignals) await commitSignal(ctx, signal);
-        // Reuse the authenticated, bounded inbox; retain only notification metadata locally.
+        // The authenticated inbox proves the original interaction; only the current
+        // exact owner-readable copy proves that the status is still explicitly shared.
+        if (status && notices.length && !await readOwnedSharedStatus(ctx.fs, ctx.db, ctx.uid, group.postId)) notices.length = 0;
+        if (context?.uid !== ctx.uid) return;
+        // Reuse the bounded inbox; retain only notification metadata locally.
         saveReceivedNotifications(ctx.uid, notices);
         for (const document of group.documents) await ctx.fs.deleteDoc(document.ref);
       } catch {

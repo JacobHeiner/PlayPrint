@@ -56,9 +56,9 @@ export function saveReceivedNotifications(uid: string, batch: NotificationRow[])
   const { added, records } = rememberNotifications(local.received, batch.filter(isReceivedRow));
   if (!added.length) return;
   const retained = new Set(records.map(row => row.id));
-  // Older review events cannot enter the retained list again while they are behind its cutoff.
+  // Older received events cannot enter the retained list again while they are behind its cutoff.
   save(uid, { ...local, received: records, dismissed: local.dismissed.filter(id =>
-    !id.startsWith('review-event:') || retained.has(id)) });
+    !(id.startsWith('review-event:') || id.startsWith('status-event:')) || retained.has(id)) });
   const dismissed = new Set(local.dismissed);
   const visible = added.filter(row => !dismissed.has(row.id));
   for (const fn of subscribers) {

@@ -1,7 +1,7 @@
-import { activitySectionRef } from './activity-visibility.js';
+import { activitySectionRef, readActivityAudience } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 import { newest } from '../domain/feed-order.js';
-import { rankableReactions } from './review-popularity.js';
+import { isSharedHomeStatus } from '../domain/home-activity.js';
 export const popularActivitySampleSize = 30;
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 export function activityPost(doc) {
@@ -12,14 +12,16 @@ class Cursor {
     query;
     size;
     restricted;
+    stillVisible;
     last;
     rows = [];
     ended = false;
-    constructor(fs, query, size, restricted = false) {
+    constructor(fs, query, size, restricted = false, stillVisible) {
         this.fs = fs;
         this.query = query;
         this.size = size;
         this.restricted = restricted;
+        this.stillVisible = stillVisible;
     }
     async peek() {
         if (!this.rows.length && !this.ended) {
@@ -30,7 +32,7 @@ class Cursor {
                     return null;
                 throw error;
             });
-            if (!page) {
+            if (!page || (page.size > 0 && this.stillVisible && !await this.stillVisible())) {
                 this.ended = true;
                 return;
             }
@@ -56,23 +58,48 @@ export class ReviewPager {
     uid;
     following;
     followers;
+    includeSharedStatuses;
     global;
     authors = [];
     heads = [];
     older = new Map();
     friendsReady = false;
-    constructor(tab, fs, activity, uid, following, followers = new Set()) {
+    constructor(tab, fs, activity, uid, following, followers = new Set(), includeSharedStatuses = false) {
         this.tab = tab;
         this.fs = fs;
         this.activity = activity;
         this.uid = uid;
         this.following = following;
         this.followers = followers;
+        this.includeSharedStatuses = includeSharedStatuses;
     }
-    chronological(author) {
+    chronological(author, type = 'review') {
         const { fs } = this;
-        const filters = author ? [fs.where('authorId', '==', author), fs.where('type', '==', 'review')] : [];
+        const filters = author ? [fs.where('authorId', '==', author), fs.where('type', '==', type)] : [];
         return fs.query(this.activity, ...filters, fs.orderBy('time', 'desc'));
+    }
+    async statusCursor(author) {
+        const { fs } = this;
+        const db = this.activity.firestore;
+        const readAudience = async () => {
+            try {
+                const { audience, moving } = await readActivityAudience(fs, db, author, 'activity');
+                return moving || audience === 'private' ? null : audience;
+            }
+            catch (error) {
+                if (errorCode(error) === 'permission-denied')
+                    return null;
+                throw error;
+            }
+        };
+        const audience = await readAudience();
+        if (audience === 'public')
+            return new Cursor(fs, this.chronological(author, 'status'), 4, true, async () => await readAudience() === 'public');
+        if (audience === 'friends' && this.followers.has(author)) {
+            const archive = fs.collection(activitySectionRef(fs, db, author, 'activity'), 'posts');
+            return new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 4, true, async () => await readAudience() === 'friends');
+        }
+        return null;
     }
     async primeFriends() {
         const authors = [...this.following].filter(uid => uid !== this.uid);
@@ -84,6 +111,14 @@ export class ReviewPager {
             if (this.followers.has(uid)) {
                 const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, 'reviews'), 'posts');
                 streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
+            }
+            if (this.includeSharedStatuses) {
+                // Mixed Home uses a strict chronological merge, not one review per author first.
+                const status = await this.statusCursor(uid);
+                if (status)
+                    streams.push(status);
+                cursors.push(...streams);
+                return;
             }
             const candidates = await Promise.all(streams.map(async (cursor) => {
                 const post = await cursor.peek();
@@ -136,6 +171,7 @@ export class ReviewPager {
     }
     async page(rows, onRow) {
         if (this.tab === 'Popular') {
+            const { rankableReactions } = await import('./review-popularity.js');
             const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(popularActivitySampleSize)));
             const sample = snapshot.docs.map(activityPost)
                 .filter(row => row.type === 'review' && row.authorId !== this.uid && onRow(row));
@@ -143,10 +179,16 @@ export class ReviewPager {
                 rows.set(row.postId, row);
             return false;
         }
+        let scanned = 0;
         for (let added = 0; added < pageSize[this.tab];) {
             const row = await this.next();
             if (!row)
                 return false;
+            if (this.tab === 'Friends' && this.includeSharedStatuses && row.type !== 'review' && !isSharedHomeStatus(row)) {
+                if (++scanned >= 60)
+                    return true;
+                continue;
+            }
             if (rows.has(row.postId))
                 continue;
             if (!onRow(row))

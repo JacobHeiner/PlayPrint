@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.13', 'Share Play Updates', [
+            'Choose whether a new play status appears in the Friends feed. Unchecking Share to Feed still saves it to Play Activity and Journal.',
+            'See friends’ shared play updates and reviews together on Home, newest first.',
+            'React to and comment on shared play updates, and open those interactions from notifications.',
+        ]],
     ['6.12.12', 'Smoother Loading and Friend Activity', [
             'Start PlayPrint with one loading sequence, with a retry option when a connection stalls.',
             'See the PlayPrint logo on loading cartridges and a small indicator when more feed items are loading.',

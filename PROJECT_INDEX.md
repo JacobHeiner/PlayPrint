@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.12.12 V7 Loading and Reliability
+## Current release: V6.12.13 V7 Share to Feed
+
+- New eligible play status updates have a default-on Share to Feed option. Turning it off keeps Play Activity and Journal intact without adding a Home post or changing the underlying audience.
+- The existing Home Friends tab mixes authorized shared updates and reviews in time order. Reactions, comments and notifications reuse the existing components. Turning sharing off or deleting the post makes its interactions inaccessible.
+- The repository rules match the tested candidate the creator published manually. The app checks the live sharing capability; do not roll back the rules alone after new sharing flags have been stored. The separate Friends Are Playing rail, Primary Game and controller refresh are not in this release.
+- Recovery baseline: verified V6.12.12 commit `e733c0b9ec0797f664a13577bc19c6a8f5eca908`.
+
+## Previous release: V6.12.12 V7 Loading and Reliability
 
 - The existing startup cartridge stays mounted until the initial account and page readiness checks settle or show a bounded fallback. Feed pagination uses a nonblocking miniature with the same cartridge design; both loader sizes use the official PlayPrint symbol.
 - Friend Activity overlaps existing permission, player and status reads within bounded groups. The approved Achievement filter alignment follow-up keeps the two existing tabs and fills the available bar.
