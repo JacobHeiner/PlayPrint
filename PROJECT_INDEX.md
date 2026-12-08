@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.30 compact profiles
+## Current release: V6.12.31 centered single startup
+- Home prepaint and pending feed renders share one inline loading status. Only the existing authentication overlay owns the full-size startup cartridge; it stays mounted across account and first-page readiness without creating another loader after handoff.
+- Startup uses symmetric safe-area padding, a small optical offset and a dynamic viewport-aware limit for short landscape screens. This does not change the SVG, keyframes, miniature pagination feedback, startup deadlines, caches, or optional warm-up strategy.
+- Chromium layout fixtures verified stationary SVG bounds when the header and navigation appear, including 360 × 620, 390 × 844 and 850 × 350 viewports with light/dark and reduced-motion coverage. Physical browsers and PWA toolbar behavior still need manual evaluation.
+- Recovery baseline: V6.12.30 at `cacc3267efffd366d26ff9145d3fd37b2bacbc96`.
+
+## Previous release: V6.12.30 compact profiles
 - Matched owner and visitor profile spacing around the current status, stats, favorites and Currently Playing. Existing typography, images, section and navigation order, and cover dimensions are unchanged.
 - Reduced stats vertical padding from 14 to 11 px per side. Favorites Edit uses a 16 px visible pill without shrinking the original button box, with an enlarged upward hit region.
 - Chromium layout fixture in light and dark at 360, 390, and 850 px moves Currently Playing 35 px higher and retains the original cover and navigation dimensions. No physical-device testing.

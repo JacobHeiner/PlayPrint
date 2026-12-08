@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.31', 'One startup animation', [
+            'The startup cartridge stays centered as PlayPrint opens. Home no longer restarts the full-size animation while its feed finishes loading.',
+        ]],
     ['6.12.30', 'More room on profiles', [
             'Profiles show more on the first screen, with tighter space around stats, favorites, and Currently Playing. Game covers and navigation buttons stay the same size.',
         ]],

@@ -35,7 +35,7 @@ import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
 import { activityView, pp655Tab } from '../ui/activity.js';
 import { recommendationRail } from '../ui/discovery.js';
-import { cartridgeLoading, replaceLoadingContent } from '../ui/cartridge-loading.js';
+import { cartridgeLoading, homeFeedPending, replaceLoadingContent } from '../ui/cartridge-loading.js';
 import { personalizedRecommendations } from './recommendation-catalog.js';
 import { communityReviewAchievementSignal, friendReviewComparisonSignal } from '../domain/social-achievements.js';
 import { recordAchievementActivity } from './achievement-store.js';
@@ -581,7 +581,7 @@ export function pp652FeedRender() {
     '<button type="button" class="plain popular-sort-button" data-popular-sort aria-haspopup="dialog">' +
     pp633Icon(activeSort.icon) + '<span>Sort: ' + esc(activeSort.label) + '</span></button>' : '';
   const empty = cards || (!cache.loaded && !showError
-    ? cartridgeLoading('Loading community reviews')
+    ? homeFeedPending
     : showError
       ? '<p class="muted" role="alert">Couldn’t connect to the community.</p>'
       : '<p class="muted">' + message + '</p>');

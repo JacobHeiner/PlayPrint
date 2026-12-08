@@ -2,6 +2,10 @@ import { esc } from './dom.js';
 
 let instance = 0;
 
+// Startup owns the only full-size Home cartridge. A later Home mount can
+// still be busy, without starting a second animation at a different position.
+export const homeFeedPending = '<p class="muted ppHomeFeedPending" role="status">Loading feed…</p>';
+
 /** Both loading sizes use the same approved V3 cartridge artwork and keyframes. */
 export function cartridgeLoading(label = 'Loading', size: 'standard' | 'mini' = 'standard') {
   const mini = size === 'mini';

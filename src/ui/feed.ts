@@ -57,7 +57,7 @@ import { collectNotifications, isNotificationSwipe, isUnreadNotification, notifi
 import { claimNotificationPreview, dismissNotifications, localNotifications, notificationLegacyCutoff, notificationPreviewCutoff, subscribeNotifications } from '../services/notifications.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { pp651Open } from './public-profile.js';
-import { cartridgeLoading } from './cartridge-loading.js';
+import { homeFeedPending } from './cartridge-loading.js';
 import { friendsArePlayingMount } from './friends-are-playing.js';
 
 function val(key: string, review: ReviewDraft = reviewSession.d) {
@@ -583,7 +583,7 @@ function pp656Refresh() {
 }
 
 export function pp64home() {
-  return `<div class="profileview pp642home">${friendsArePlayingMount()}<div data-home-pull-space></div><div class="pp655body"><div class="feed-new-wrap"><button data-feed-new type="button" hidden></button></div><div id="pp652feed">${cartridgeLoading('Loading community reviews')}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
+  return `<div class="profileview pp642home">${friendsArePlayingMount()}<div data-home-pull-space></div><div class="pp655body"><div class="feed-new-wrap"><button data-feed-new type="button" hidden></button></div><div id="pp652feed">${homeFeedPending}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
 }
 
 // Local social data boundary; future account integration belongs here.

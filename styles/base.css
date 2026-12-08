@@ -112,6 +112,11 @@
   block-size: auto;
   overflow: visible;
 }
+.ppHomeFeedPending {
+  margin: 0;
+  padding-block: 10px;
+  text-align: center;
+}
 .pp6112mini {
   position: absolute;
   inset-inline-end: max(12px, env(safe-area-inset-right, 0px));

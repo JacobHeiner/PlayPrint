@@ -32,8 +32,20 @@ html.pp650ready #app {
   text-align: center;
   margin: auto;
 }
+/* Keep a single viewport-relative, optically centered startup illustration. */
+#pp650screen:has(> .pp650checking) {
+  padding-inline: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  padding-block: max(24px, env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+}
 #pp650screen .pp650checking {
   width: min(340px, 100%);
+  transform: translateY(-20px);
+}
+@supports (height: 1dvh) {
+  #pp650screen .pp650checking {
+    width: min(340px, 100%, max(120px, 84dvh));
+    transform: translateY(calc(-1 * min(20px, 3dvh)));
+  }
 }
 #pp650screen .pp650connectionError {
   margin: 0 0 14px;

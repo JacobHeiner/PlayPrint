@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 globalThis.document ??= { querySelector: () => null };
@@ -44,4 +45,17 @@ test('exit fades never surface a hidden startup prepaint', async () => {
   globalThis.document.documentElement = { classList: { contains: () => false } };
   const prepaint = { closest: () => null, cloneNode: () => assert.fail('hidden loader was cloned') };
   prepareLoadingExit(prepaint, { width: 340, height: 310 })();
+});
+
+
+test('Home mounts and refreshes without a second full-size startup cartridge', async () => {
+  const { homeFeedPending } = await import('../app/ui/cartridge-loading.js');
+  assert.match(homeFeedPending, /role="status">Loading feed…/);
+  assert.doesNotMatch(homeFeedPending, /pp6112loader|<svg/);
+  const source = name => readFileSync(new URL('../app/' + name, import.meta.url), 'utf8');
+  assert.match(source('ui/feed.js'), /id="pp652feed">\$\{homeFeedPending\}/);
+  assert.match(source('services/community-feed.js'), /cards \|\| \(!cache.loaded && !showError\s*\? homeFeedPending/);
+  assert.match(source('services/community-feed.js'), /cartridgeLoading\('Loading feed\.\.\.', 'mini'\)/);
+  assert.match(source('ui/auth-screen.js'), /if \(!screen.querySelector\('\.pp650checking \.pp6112loader'\)\)/);
+  assert.match(source('services/auth.js'), /await startupDeadline\(waitForInitialHomeFeed, initialPageMs\)/);
 });

@@ -24,9 +24,9 @@ test('Explore hub mounts discovery in order and retains the original game/player
 });
 
 test('Home keeps its Friends feed, carousel and status action, not the relocated review tabs', () => {
-  const markup = new Function('friendsArePlayingMount', 'cartridgeLoading', 'pp633Icon',
+  const markup = new Function('friendsArePlayingMount', 'homeFeedPending', 'pp633Icon',
     between(read('feed.js'), 'export function pp64home()', 'export function social(') + 'return pp64home();')(
-    () => 'FRIENDS_CAROUSEL', () => '', () => '');
+    () => 'FRIENDS_CAROUSEL', 'FEED_PENDING', () => '');
   assert.doesNotMatch(markup, /data-id="Friends"|ppHomeFriendsOnly/);
   assert.ok(markup.indexOf('FRIENDS_CAROUSEL') < markup.indexOf('data-home-pull-space'));
   assert.ok(markup.indexOf('data-home-pull-space') < markup.indexOf('id="pp652feed"'));
