@@ -72,3 +72,31 @@ test('tracked Firestore rules allow only the owner to delete exact shared status
     assert.equal(await assertSucceeds(deleteStatus(author)), true);
   }
 });
+
+test('deleting a later private or friends status does not re-activate earlier history on another account', { skip: !localEmulator }, async () => {
+  const old = { id: 'status:v7-delete-aware:prior', gameId: 'game-1', name: 'Target', time: 50, status: 'Playing' };
+  for (const audience of ['public', 'friends', 'private']) {
+    await env.clearFirestore();
+    const targetPath = audience === 'public' ? published(target) : privateCopy(target);
+    await env.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await Promise.all([
+        setDoc(doc(db, section), { audience, content: {} }),
+        setDoc(doc(db, base + '/follows/' + owner + '_' + friend), { from: owner, to: friend }),
+        setDoc(doc(db, base + '/follows/' + friend + '_' + owner), { from: friend, to: owner }),
+        setDoc(doc(db, intent), { value: JSON.stringify([target]) }),
+        setDoc(doc(db, events), { value: JSON.stringify([old, { ...event, status: 'Paused' }, kept]) }),
+        setDoc(doc(db, targetPath), { ...statusPost, note: 'deleted text' }),
+      ]);
+    });
+    const author = env.authenticatedContext(owner, { firebase: { sign_in_provider: 'password' } }).firestore();
+    const viewer = env.authenticatedContext(friend, { firebase: { sign_in_provider: 'password' } }).firestore();
+    await assertSucceeds(deleteStatus(author));
+    const settings = audience === 'private' ? author : viewer;
+    if (audience === 'private') await assertFails(getDoc(doc(viewer, section)));
+    assert.deepEqual((await getDoc(doc(settings, section))).data(), {
+      audience, content: { supersededPlayingIds: [old.id] },
+    });
+    assert.deepEqual(JSON.parse((await getDoc(doc(author, events))).data().value), [old, kept]);
+  }
+});

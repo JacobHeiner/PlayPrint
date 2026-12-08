@@ -1,12 +1,12 @@
 import { backlogKey, collectionSections, visibilitySections, profileSections, syncProfileSection } from './profile-sections.js';
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
-import { gameKey, pp660Restore } from './catalog.js';
+import { catalogCanonicalId, gameKey, pp660Restore } from './catalog.js';
 import { errorCode } from './firebase-types.js';
 import { favoritesKey } from './preferences.js';
 import { auth } from './auth.js';
 import { activitySectionRef, activityVisibilityAvailable } from './activity-visibility.js';
 import { clearPrimaryForActivity } from './primary-game-state.js';
-import { activityStatusId, deletedKey, deletedStatusKey, eventsKey, invalidateActivityReceipts, omitDeletedActivityStatuses, receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
+import { activityStatusId, deletedKey, deletedStatusKey, eventsKey, invalidateActivityReceipts, omitDeletedActivityStatuses, receiptKey, reviewsKey, savedActivityStatusId, syncedPlayingGuards } from './activity-sync.js';
 import { pp652Schedule, refreshOwnStatusDeletions } from './community-feed.js';
 import { achievementPreferenceKeys, achievementSignalsForPreferenceChange, achievementTimedEligibilitySignals } from '../domain/achievement-activity.js';
 import { initializeAchievementStore, recordAchievementActivity, recordLegacyAchievementAward, runAchievementMigration } from './achievement-store.js';
@@ -409,7 +409,8 @@ async function pp680Flush(k) {
                     throw Error('Cloud conflict');
                 if (activitySettings && v !== current) {
                     const settings = (await t.get(activitySettings)).data();
-                    clearPrimaryForActivity(t, activitySettings, settings, v, ids, activityStatusId, gameKey);
+                    const guards = syncedPlayingGuards(settings?.content?.supersededPlayingIds, current, ids, row => savedActivityStatusId(row, gameKey), catalogCanonicalId);
+                    clearPrimaryForActivity(t, activitySettings, settings, v, ids, activityStatusId, gameKey, guards);
                 }
             }
             else if (current !== base && current !== v)

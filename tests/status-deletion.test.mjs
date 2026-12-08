@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   activityStatusId, applyActivityChange, createDeletionAwareStatusId, isDeletionAwareStatusPost,
-  omitDeletedActivityStatuses, removePublishedStatus, savedActivityStatusId,
+  omitDeletedActivityStatuses, removePublishedStatus, savedActivityStatusId, syncedPlayingGuards,
 } from '../app/services/activity-sync.js';
 
 const author = 'player-one';
@@ -38,6 +38,7 @@ function fixture({ approved = true, settings = {}, publicRow = published, archiv
         return { data: () => data.get(path), exists: () => data.get(path) !== undefined };
       },
       set(path, value) { wrote = true; writes.push(['set', path, value]); data.set(path, value); },
+      update(path, value) { wrote = true; writes.push(['update', path, value]); data.set(path, { ...data.get(path), ...value }); },
       delete(path) { wrote = true; writes.push(['delete', path]); data.delete(path); },
     },
   };
@@ -112,4 +113,29 @@ test('stale preference writes omit only confirmed deleted rows, including a matc
   const removed = new Set([id, 'status:catalog:Legacy Game:77']);
   assert.equal(omitDeletedActivityStatuses(raw, removed, identify), JSON.stringify([other, keptLegacy]));
   assert.equal(omitDeletedActivityStatuses(raw, new Set(['unrelated']), identify), raw);
+});
+
+test('deleting a newer status hides prior Playing across verified aliases and preserves the Journal and unrelated Primary Game', async () => {
+  const old = { id: createDeletionAwareStatusId(), gameId: 'game-a-old', time: 1, status: 'Playing', note: 'old journal entry' };
+  const active = { id: createDeletionAwareStatusId(), gameId: 'other', time: 4, status: 'Playing' };
+  const latest = { id, gameId: 'game-a', time: 3, status: 'Paused', note: 'deleted text' };
+  const primaryGame = { gameId: active.gameId, eventId: active.id };
+  const f = fixture({ settings: { audience: 'friends', content: { primaryGame, keep: true } },
+    publicRow: { ...published, ...latest } });
+  f.data.set(source, { value: JSON.stringify([old, active, latest]) });
+  const exact = key => key === 'game-a-old' ? 'game-a' : key;
+  assert.equal(await removePublishedStatus(f.tx, { ...request, canonical: exact }), true);
+  assert.deepEqual(f.data.get('visibility'), {
+    audience: 'friends', content: { primaryGame, keep: true, supersededPlayingIds: [old.id] },
+  });
+  assert.deepEqual(JSON.parse(f.data.get(source).value), [old, active]);
+  assert.equal(f.data.has(publicCopy), false);
+  // If cloud history was cleaned by an older client before publication, the exact
+  // owned copy is still a boundary; a subsequent fresh Playing is never hidden.
+  const replay = { ...old, id: createDeletionAwareStatusId(), time: 5 };
+  const next = fixture({ publicRow: { ...published, ...latest } });
+  next.data.set(source, { value: JSON.stringify([old, active, replay]) });
+  assert.equal(await removePublishedStatus(next.tx, { ...request, canonical: exact }), true);
+  assert.deepEqual(next.data.get('visibility').content.supersededPlayingIds, [old.id]);
+  assert.equal(syncedPlayingGuards([old.id], JSON.stringify([active, replay]), new Set([old.id]), item => item.id, exact).length, 0);
 });

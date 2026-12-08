@@ -1,11 +1,13 @@
 import type { DocumentData, DocumentReference, Transaction } from 'firebase/firestore';
 import type { ActivityEvent, ActivityPost } from '../domain/models.js';
+import { isPlayingStatus } from '../domain/currently-playing.js';
 import { clearPrimaryForDeletedEvent } from './primary-game-state.js';
 
 export const reviewsKey = 'playprint.reviews.v1';
 export const eventsKey = 'playprint.activity.v1';
 export const deletedKey = 'playprint.deletedReviewIds';
 export const deletedStatusKey = 'playprint.deletedStatusIds';
+export const localPlayingGuardKey = 'playprint.localPlayingGuards.v1';
 export const receiptKey = 'playprint.activityReceipts.v1';
 const deletionAwareStatusPrefix = 'status:v7-delete-aware:';
 
@@ -23,6 +25,48 @@ export function omitDeletedActivityStatuses(
   if (!Array.isArray(rows)) throw new Error('Invalid saved play activity');
   const remaining = rows.filter((row: StatusEntry | null) => !row || typeof row !== 'object' || !ids.has(identify(row)));
   return remaining.length === rows.length ? raw : JSON.stringify(remaining);
+}
+
+export function isDeletionAwareStatusId(id: unknown) {
+  return typeof id === 'string' && id.startsWith(deletionAwareStatusPrefix) && id.length > deletionAwareStatusPrefix.length;
+}
+
+/** An audience-scoped list of existing history IDs, not the deleted activity. */
+export function readSupersededPlayingIds(value: unknown): Set<string> {
+  return new Set(Array.isArray(value) ? value.filter((id): id is string =>
+    typeof id === 'string' && id.length <= 120 && isDeletionAwareStatusId(id)) : []);
+}
+
+type GameIdentity = (gameId: string, name?: string) => string;
+type StatusBoundary = { gameId: string; name?: string; time: number };
+const exactGame: GameIdentity = id => id;
+
+export function statusDeletionGuards(
+  rows: readonly ActivityEvent[], deleted: ReadonlySet<string>, identify: (row: StatusEntry) => string,
+  canonical: GameIdentity, publishedBoundaries: readonly StatusBoundary[] = [],
+): string[] {
+  const latestRemoved = new Map<string, number>();
+  for (const row of [...rows.filter(row => deleted.has(identify(row))), ...publishedBoundaries]) {
+    if (!row.gameId || !Number.isFinite(row.time)) continue;
+    const key = canonical(row.gameId, row.name);
+    latestRemoved.set(key, Math.max(latestRemoved.get(key) ?? -Infinity, row.time));
+  }
+  return rows.filter(row => row.gameId && !deleted.has(identify(row)) && isPlayingStatus(row) &&
+    isDeletionAwareStatusId(row.id) && row.id!.length <= 120 &&
+    row.time <= (latestRemoved.get(canonical(row.gameId, row.name)) ?? -Infinity)).map(row => row.id!);
+}
+
+export function syncedPlayingGuards(
+  raw: unknown, value: string | null, ids: ReadonlySet<string>, identify: (row: StatusEntry) => string,
+  canonical: GameIdentity = exactGame, publishedBoundaries: readonly StatusBoundary[] = [],
+) {
+  const rows = (JSON.parse(value ?? '[]') as ActivityEvent[]).filter(row =>
+    row && typeof row.gameId === 'string' && Number.isFinite(row.time));
+  const before = readSupersededPlayingIds(raw);
+  const stillInHistory = new Set(rows.filter(row => row.id && !ids.has(row.id)).map(row => row.id));
+  const after = new Set([...before].filter(id => stillInHistory.has(id)));
+  for (const id of statusDeletionGuards(rows, ids, identify, canonical, publishedBoundaries)) after.add(id);
+  return before.size !== after.size || [...after].some(id => !before.has(id)) ? [...after].sort() : undefined;
 }
 
 export function createDeletionAwareStatusId() {
@@ -148,6 +192,7 @@ export interface StatusDeletion {
   publicCopy: DocumentReference;
   protected?: { settings: DocumentReference; copy: DocumentReference };
   identify: (entry: StatusEntry) => string;
+  canonical?: GameIdentity;
   timestamp: () => unknown;
 }
 
@@ -162,7 +207,15 @@ export async function removePublishedStatus(transaction: Transaction, request: S
 
   const refs = request.protected ? [request.publicCopy, request.protected.copy] : [request.publicCopy];
   const copies = await Promise.all(refs.map(ref => transaction.get(ref)));
-  if (request.protected) clearPrimaryForDeletedEvent(transaction, request.protected.settings, settings, request.id);
+  if (request.protected) {
+    const boundaries = copies.map(copy => copy.data()).filter((copy): copy is DocumentData =>
+      copy?.authorId === request.authorId && copy.type === 'status' &&
+      typeof copy.gameId === 'string' && Number.isFinite(copy.time)).map(copy =>
+      ({ gameId: copy.gameId as string, name: copy.name as string | undefined, time: copy.time as number }));
+    const guards = syncedPlayingGuards(settings?.content?.supersededPlayingIds, value,
+      new Set([request.id]), request.identify, request.canonical, boundaries);
+    clearPrimaryForDeletedEvent(transaction, request.protected.settings, settings, request.id, guards);
+  }
   // Delete the exact source entry alongside its copies so stale clients cannot publish it again.
   if (remaining !== value) transaction.set(request.events, {
     ...events.data(), value: remaining, updatedAt: request.timestamp(),

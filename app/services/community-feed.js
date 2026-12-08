@@ -10,7 +10,7 @@ import { clearViewedFeedHighlights, isUnseenReview, pulseFeedReviews, unseenForP
 import { errorCode } from './firebase-types.js';
 import { calculatedScore, personalAdjustment, score } from '../domain/scoring.js';
 import { auth, gate, scope } from './auth.js';
-import { canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.js';
+import { catalogCanonicalId, canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.js';
 import { pp654Cover } from '../ui/game-artwork.js';
 import { pp660Search, pp661Rows } from '../ui/game-search.js';
 import { readPref, writePref } from './preferences.js';
@@ -836,7 +836,7 @@ async function pp652Publish() {
                 const saved = await fs.runTransaction(db, transaction => deletingStatus ? removePublishedStatus(transaction, {
                     authorId: uid, id, intent: preference(deletedStatusKey), events: preference(eventsKey), publicCopy: ref,
                     ...(visibilityEnabled ? { protected: { settings, copy: fs.doc(settings, 'posts', postId) } } : {}),
-                    timestamp: () => fs.serverTimestamp(), identify: entry => savedActivityStatusId(entry, gameKey),
+                    timestamp: () => fs.serverTimestamp(), identify: entry => savedActivityStatusId(entry, gameKey), canonical: catalogCanonicalId,
                 }) : applyActivityChange(transaction, {
                     post: ref, source: preference(source), expectedSource: sources.get(source) ?? null,
                     ...(visibilityEnabled ? { visibility: {

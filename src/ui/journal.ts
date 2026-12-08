@@ -7,7 +7,7 @@ import { reviewSession } from '../state/review-session.js';
 import { pp645statusCard, pp64pick } from './activity.js';
 import { cleanRich, esc, pp644date, pp644time, root, safeLink, v61dialog } from './dom.js';
 import { pp645hex, pp64svg, ppIcon } from './icons.js';
-import { pp64current, pp64events } from './profile.js';
+import { pp64currentDisplay, pp64events } from './profile.js';
 import { journalView } from './reviews.js';
 import { render } from './shell.js';
 import { v6cover, v6game } from './tier-lists.js';
@@ -133,7 +133,7 @@ export function pp645entries(id: string) {
 
 export function pp645journalList() {
   let pins = readPref<string[]>('playprint.journalPins', []),
-    active = pp64current()
+    active = pp64currentDisplay()
       .filter((x) => x.status === 'Playing')
       .map((x) => x.gameId),
     ids = [...new Set([...journalState.journalEntries, ...pp64events()].map((x) => x.gameId))].sort(

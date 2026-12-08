@@ -59,7 +59,9 @@ test('visitor shares the bounded preview read and hides cached header and shelf 
   assert.match(profile, /const statusVisible = pp689StatusVisible\(s\)/);
   assert.match(profile, /const legacy = statusVisible \? s\.statusPreview/);
   assert.match(profile, /statusVisible \? currentlyPlayingShelf/);
-  assert.match(profile, /priorityPlayingGames\(statusEvents, s\.statusPage\?\.primaryGame, identify, isDeletionAwareStatusPost\)/);
+  assert.match(profile, /const statusGuards = s\.statusPage\?\.supersededPlayingIds/);
+  assert.match(profile, /const eligible = .*isDeletionAwareStatusPost\(post\) && keepStatus\(post\)/);
+  assert.match(profile, /priorityPlayingGames\(statusEvents, s\.statusPage\?\.primaryGame, identify, eligible\)/);
   assert.match(profile, /favoriteView\(v\.favorites \|\| \[\], false\) \+ playingShelf/);
   assert.match(profile, /\.profilegrid \[data-689section="Play Activity"\]/);
 });

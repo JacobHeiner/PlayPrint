@@ -1,6 +1,7 @@
 import { coalesceRead } from '../state/in-flight.js';
 import { session } from './runtime.js';
 import { errorCode } from './firebase-types.js';
+import { readSupersededPlayingIds } from './activity-sync.js';
 import { readPrimaryGame } from '../domain/primary-game.js';
 import type { ActivityPost } from '../domain/models.js';
 import type { Firestore, FirestoreApi } from './firebase-types.js';
@@ -26,7 +27,7 @@ export async function activityVisibilityAvailable(fs: FirestoreApi, db: Firestor
   }
 }
 
-type ActivityAudience = { audience: Audience; moving: boolean; primaryGame?: NonNullable<ReturnType<typeof readPrimaryGame>> };
+type ActivityAudience = { audience: Audience; moving: boolean; primaryGame?: NonNullable<ReturnType<typeof readPrimaryGame>>; supersededPlayingIds?: ReadonlySet<string> };
 const pendingAudiences = new WeakMap<Firestore, Map<string, Promise<ActivityAudience>>>();
 export function readActivityAudience(fs: FirestoreApi, db: Firestore, uid: string, name: ActivitySection) {
   const viewer = session.uid;
@@ -36,8 +37,10 @@ export function readActivityAudience(fs: FirestoreApi, db: Firestore, uid: strin
     if (session.uid !== viewer) throw new Error('Account changed');
     const audience = audienceOf(data?.audience);
     const moving = data?.content?.moving === true;
-    const marker = name === 'activity' && audience !== 'private' && !moving ? readPrimaryGame(data?.content?.primaryGame) : null;
-    return { audience, moving, ...(marker ? { primaryGame: marker } : {}) };
+    const visibleActivity = name === 'activity' && audience !== 'private' && !moving;
+    const marker = visibleActivity ? readPrimaryGame(data?.content?.primaryGame) : null;
+    const blocked = visibleActivity ? readSupersededPlayingIds(data?.content?.supersededPlayingIds) : undefined;
+    return { audience, moving, ...(marker ? { primaryGame: marker } : {}), ...(blocked?.size ? { supersededPlayingIds: blocked } : {}) };
   };
   if (!db || typeof db !== 'object') return read();
   let pending = pendingAudiences.get(db);

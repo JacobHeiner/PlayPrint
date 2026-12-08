@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.26', 'More Reliable Currently Playing', [
+            'Mark a game as Playing again even if an old Playing entry is still in your Journal.',
+            'Older Playing labels that can’t be verified no longer appear as current. Journal history and existing posts stay intact.',
+            'Playing updates without a note still update your activity without making a separate Home post.',
+        ]],
     ['6.12.25', 'Achievement Progress Safeguard', [
             'Improved game matching in Explore and on game pages without changing which reviews count toward achievements.',
         ]],

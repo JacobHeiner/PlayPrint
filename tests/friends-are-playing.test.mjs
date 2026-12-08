@@ -218,3 +218,43 @@ test('manual retry after a failed continuation reads fresh and cannot restore ea
   assert.equal(pages.hasFailures,false);
   assert.deepEqual(pages.visible(),[]);
 });
+
+test('verified aliases share a tile and the newer alias state supersedes older playing', async () => {
+  const { loadGameCatalog, mapGameMatches, pp660Register } = await import('../app/services/catalog.js');
+  loadGameCatalog();
+  for (const game of mapGameMatches([{ id: 111529, name: 'Boomerang Fu', releaseLabel: 'Main Game' }])) pp660Register(game);
+  const row = (uid, id, time, state) => ({
+    ...status(uid, id, String(time), time, state), name: 'Boomerang Fu',
+  });
+  const playback = new Map([
+    ['alex', [page([row('alex','game-14',4,'Playing')])]],
+    ['blair', [page([row('blair','igdb:111529',5,'Playing')])]],
+    ['casey', [page([row('casey','game-14',4,'Playing'), row('casey','igdb:111529',6,'Paused')])]],
+  ]);
+  const f = fixture(playback, new Set(playback.keys()));
+  const playing = new FriendsArePlayingPages([...playback.keys()],f.sources);
+  await playing.next();
+  assert.deepEqual(playing.visible().map(tile => [tile.gameId,tile.players.map(p=>p.uid)]),
+    [['igdb:111529',['blair','alex']]]);
+});
+
+
+test('a suppressed current candidate cannot expose any older Playing or primary badge, but a fresh status can', async () => {
+  const uid = 'other-account';
+  const game = 'igdb:404';
+  const oldest = status(uid, game, 'oldest', 1, 'Playing');
+  const latest = status(uid, game, 'latest', 2, 'Playing');
+  const fresh = status(uid, game, 'fresh', 10, 'Playing');
+  const unrelated = status(uid, 'igdb:414', 'other-game', 3, 'Playing');
+  const options = { supersededPlayingIds: new Set(['status:v7-delete-aware:latest']),
+    primaryGame: {gameId: game, eventId: 'status:v7-delete-aware:latest'} };
+  const rows = [oldest, latest, unrelated];
+  const f = fixture(new Map([[uid, [page(rows, options)]]]), new Set([uid]));
+  const guarded = new FriendsArePlayingPages([uid], f.sources);
+  await guarded.next();
+  assert.deepEqual(guarded.visible().map(row => [row.gameId, row.primary]), [['igdb:414', false]]);
+  const next = fixture(new Map([[uid, [page([...rows, fresh], options)]]]), new Set([uid]));
+  const restored = new FriendsArePlayingPages([uid], next.sources);
+  await restored.next();
+  assert.deepEqual(restored.visible().map(row => [row.gameId, row.primary]), [[game, false], ['igdb:414', false]]);
+});

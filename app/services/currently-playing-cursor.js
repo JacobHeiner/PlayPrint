@@ -8,7 +8,7 @@ export async function loadProfileStatusPage(fs, db, publicFeed, author, canView,
         signal?.throwIfAborted();
         if (current.moving || current.audience === 'private' || !canView(current.audience))
             return null;
-        return { audience: current.audience, primaryGame: current.primaryGame };
+        return { audience: current.audience, primaryGame: current.primaryGame, supersededPlayingIds: current.supersededPlayingIds };
     }
     try {
         const initial = await settings();
@@ -33,7 +33,7 @@ export async function loadProfileStatusPage(fs, db, publicFeed, author, canView,
         const current = await settings();
         if (current?.audience !== allowed || !canView(allowed))
             return null;
-        return { audience: allowed, rows: [...rows.values()], primaryGame: current.primaryGame, after: snapshot.docs.at(-1), more: snapshot.size === profileStatusPageSize };
+        return { audience: allowed, rows: [...rows.values()], primaryGame: current.primaryGame, supersededPlayingIds: current.supersededPlayingIds, after: snapshot.docs.at(-1), more: snapshot.size === profileStatusPageSize };
     }
     catch (error) {
         if (errorCode(error) === 'permission-denied')

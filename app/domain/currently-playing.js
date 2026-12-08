@@ -11,17 +11,20 @@ export function isPlayingStatus(event) {
         return false;
     return status ? status === 'playing' || status === 'currently playing' : playingActions.has(normalized(event.action));
 }
-export function currentlyPlayingGames(events, eligible = () => true) {
+/** Choose the latest entry first so an ineligible or stopped entry cannot
+ * expose older activity for the same verified game. Preserve the record IDs. */
+export function latestActivityByGame(events, key = event => event.gameId) {
     const seen = new Set();
     return events.filter(event => event.gameId && Number.isFinite(event.time))
-        .sort((a, b) => b.time - a.time)
+        .sort((a, b) => b.time - a.time || Number(isPlayingStatus(a)) - Number(isPlayingStatus(b)))
         .filter(event => {
-        if (seen.has(event.gameId))
+        const id = key(event);
+        if (seen.has(id))
             return false;
-        seen.add(event.gameId);
-        // A newer paused or completed event clears that game's former playing state.
-        if (!eligible(event))
-            return false;
-        return isPlayingStatus(event);
+        seen.add(id);
+        return true;
     });
+}
+export function currentlyPlayingGames(events, eligible = () => true) {
+    return latestActivityByGame(events).filter(event => eligible(event) && isPlayingStatus(event));
 }

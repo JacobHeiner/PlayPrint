@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.25 V7 game identity follow-up
+## Current release: V6.12.26 V7 Currently Playing reliability
+- Creator-approved read-side legacy Playing reset; no bulk edits or migrations. Verified current Playing remains eligible; a fresh status can renew older activity.
+- Existing audience-scoped activity settings retain IDs of currently ineligible Playing history when a later status is explicitly deleted. Only ordinary player-initiated deletes update these guards. Prior history, shared posts, and achievement data are not rewritten by the release.
+- Blank Playing updates appear in personal activity and the permitted Friends shelf but do not create Home cards; text and Share to Feed opt-in preserve normal sharing.
+- Recovery: V6.12.25 commit `5e065850d06144839f5fab59563627f5c45e01a2`. See [reset dry run and rollout](docs/V7_PLAYING_RESET_DRY_RUN.md).
+
+## Previous release: V6.12.25 V7 game identity follow-up
 - Display aliases remain separate from the existing review evidence used for achievements in game pages. The same fetched sample is filtered, with no additional Firestore reads or data changes.
 - Recovery baseline: V6.12.24 at `f92645242dd0b5c8f495d98ab4e5e3d31beec543`.
 

@@ -15,15 +15,21 @@ export function isPlayingStatus(event: Pick<PlayingRecord, 'status' | 'action'>)
   return status ? status === 'playing' || status === 'currently playing' : playingActions.has(normalized(event.action));
 }
 
-export function currentlyPlayingGames<T extends PlayingRecord>(events: readonly T[], eligible: (event: T) => boolean = () => true) {
+/** Choose the latest entry first so an ineligible or stopped entry cannot
+ * expose older activity for the same verified game. Preserve the record IDs. */
+export function latestActivityByGame<T extends PlayingRecord>(events: readonly T[],
+  key: (event: T) => string = event => event.gameId) {
   const seen = new Set<string>();
   return events.filter(event => event.gameId && Number.isFinite(event.time))
-    .sort((a, b) => b.time - a.time)
+    .sort((a, b) => b.time - a.time || Number(isPlayingStatus(a)) - Number(isPlayingStatus(b)))
     .filter(event => {
-      if (seen.has(event.gameId)) return false;
-      seen.add(event.gameId);
-      // A newer paused or completed event clears that game's former playing state.
-      if (!eligible(event)) return false;
-      return isPlayingStatus(event);
+      const id = key(event);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
     });
+}
+
+export function currentlyPlayingGames<T extends PlayingRecord>(events: readonly T[], eligible: (event: T) => boolean = () => true) {
+  return latestActivityByGame(events).filter(event => eligible(event) && isPlayingStatus(event));
 }

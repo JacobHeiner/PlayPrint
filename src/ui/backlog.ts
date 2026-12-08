@@ -7,7 +7,7 @@ import { readPref, writePref } from '../services/preferences.js';
 import { pp64pick, pp64update } from './activity.js';
 import { esc } from './dom.js';
 import { pp64svg } from './icons.js';
-import { pp64current, pp64meta } from './profile.js';
+import { pp64currentDisplay, pp64meta } from './profile.js';
 import { render } from './shell.js';
 import { themeAccent } from './settings.js';
 import { v6cover, v6game } from './tier-lists.js';
@@ -124,7 +124,7 @@ export function pp654BacklogPage() {
     const dates = readPref<Record<string, number>>('playprint.backlogDates', {});
     games.sort((x, y) => (dates[y!] || 0) - (dates[x!] || 0));
   }
-  const statuses = new Map(pp64current().map((entry) => [entry.gameId, entry.status]));
+  const statuses = new Map(pp64currentDisplay().map((entry) => [entry.gameId, entry.status]));
   return `<div class="pp656backlog">
     <div class="pp656backheader">
       <strong>${games.length} ${games.length === 1 ? 'game' : 'games'}</strong>

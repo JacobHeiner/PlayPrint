@@ -1,10 +1,11 @@
 import { publishedPrimaryEventId, readPrimaryGame, samePrimaryGame, verifiedPrimaryGame } from '../domain/primary-game.js';
 import { activitySectionRef, activityVisibilityAvailable } from './activity-visibility.js';
-import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost } from './activity-sync.js';
+import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost, localPlayingGuardKey, readSupersededPlayingIds } from './activity-sync.js';
 import { pp680FlushNow } from './account-sync.js';
 import { changePrimaryGame } from './primary-game-state.js';
 import { gameKey } from './catalog.js';
 import { db, fs } from './profiles.js';
+import { readPref, writePref } from './preferences.js';
 import { session } from './runtime.js';
 /** Safe signal for a reader that only has status records from its audience-authorized source. */
 export function verifiedSharedPrimaryGame(authorId, posts, selection) {
@@ -19,8 +20,22 @@ function ownerCache(uid) {
         owner = { uid, value: null, ready: false, busy: false, request: ++requestCounter };
     return owner;
 }
+export function ownerPlayingGuards() {
+    return readSupersededPlayingIds(readPref(localPlayingGuardKey, []));
+}
+export function mergeOwnerPlayingGuards(ids) {
+    const current = ownerPlayingGuards();
+    const merged = new Set([...current, ...ids]);
+    if (merged.size !== current.size)
+        writePref(localPlayingGuardKey, [...merged]);
+}
 export function ownerPrimaryGame() {
-    return owner?.uid === session.uid && owner?.ready && !samePrimaryGame(owner.value, owner.suppressed) ? owner.value : null;
+    const marker = owner?.uid === session.uid && owner?.ready && !samePrimaryGame(owner.value, owner.suppressed) ? owner.value : null;
+    return marker && !ownerPlayingGuards().has(marker.eventId) ? marker : null;
+}
+export function storedOwnerPrimaryGame() {
+    // The stored marker is still needed for compare-and-set after its UI badge is suppressed.
+    return owner?.uid === session.uid && owner?.ready ? owner.value : null;
 }
 export function ownerPrimaryBusy() {
     return owner?.uid === session.uid && !!owner?.busy;
@@ -37,7 +52,9 @@ export function ensureOwnerPrimaryGame(refresh, fresh = false) {
     void fs.getDocFromServer(activitySectionRef(fs, db, uid, 'activity')).then(snapshot => {
         if (session.uid !== uid || owner !== state || state.request !== rev)
             return;
-        state.value = readPrimaryGame(snapshot.data()?.content?.primaryGame);
+        const content = snapshot.data()?.content;
+        mergeOwnerPlayingGuards(readSupersededPlayingIds(content?.supersededPlayingIds));
+        state.value = readPrimaryGame(content?.primaryGame);
         if (!samePrimaryGame(state.value, state.suppressed))
             delete state.suppressed;
         state.ready = true;

@@ -6,7 +6,7 @@ import { reviewSession } from '../state/review-session.js';
 import { pp645statusCard, pp64pick } from './activity.js';
 import { cleanRich, esc, pp644date, pp644time, root, safeLink, v61dialog } from './dom.js';
 import { pp645hex, pp64svg, ppIcon } from './icons.js';
-import { pp64current, pp64events } from './profile.js';
+import { pp64currentDisplay, pp64events } from './profile.js';
 import { journalView } from './reviews.js';
 import { render } from './shell.js';
 import { v6cover, v6game } from './tier-lists.js';
@@ -120,7 +120,7 @@ export function pp645entries(id) {
     ].sort((a, b) => b.time - a.time);
 }
 export function pp645journalList() {
-    let pins = readPref('playprint.journalPins', []), active = pp64current()
+    let pins = readPref('playprint.journalPins', []), active = pp64currentDisplay()
         .filter((x) => x.status === 'Playing')
         .map((x) => x.gameId), ids = [...new Set([...journalState.journalEntries, ...pp64events()].map((x) => x.gameId))].sort((a, b) => pp645entries(b)[0].time - pp645entries(a)[0].time), pinned = (id) => pins.includes(id) || active.includes(id), row = (id) => `<div class="pp645pinrow"><button class="pp64pick" data-64="journalopen" data-id="${esc(id)}">${v6cover(id)}<span>${esc(v6game(id).name)}<small>${pp645entries(id).length} entries${active.includes(id) ? ' · Playing' : ''}</small></span>›</button><button data-645pin="${esc(id)}" aria-pressed="${pins.includes(id)}" aria-label="${pins.includes(id) ? 'Unpin' : 'Pin'} journal" data-auto-pin="${active.includes(id)}">${pp64svg('M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7')}</button></div>`;
     return [true, false]

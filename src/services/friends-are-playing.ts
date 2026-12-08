@@ -1,7 +1,9 @@
-import { currentlyPlayingGames, isPlayingStatus } from '../domain/currently-playing.js';
+import { currentlyPlayingGames, isPlayingStatus, latestActivityByGame } from '../domain/currently-playing.js';
 import type { ActivityPost, PublicPlayerProfile } from '../domain/models.js';
 import { publishedPrimaryEventId, verifiedPrimaryGame, type PrimaryGame } from '../domain/primary-game.js';
+import { catalogCanonicalId } from './catalog.js';
 import { isDeletionAwareStatusPost } from './activity-sync.js';
+import { keepSharedCurrentStatus } from './current-status-policy.js';
 import { errorCode } from './firebase-types.js';
 import type { ProfileStatusPage } from './currently-playing-cursor.js';
 
@@ -36,18 +38,19 @@ export type FriendsPlayingByGame = {
   players: { uid: string; player: PublicPlayerProfile; primary: boolean; time: number }[];
 };
 
-/** One tile per exact ID, with every authorized player retained under its cover. */
+/** One tile per verified game identity, with every authorized player retained under its cover. */
 export function groupPlayingByGame(groups: readonly FriendPlayingGroup[]) {
   const result = new Map<string, FriendsPlayingByGame>();
   for (const group of groups) for (const game of group.games) {
-    const tile = result.get(game.gameId);
+    const gameId = catalogCanonicalId(game.gameId, game.name);
+    const tile = result.get(gameId);
     const player = { uid: group.uid, player: group.player, primary: game.primary, time: game.time };
     if (tile) {
       if (!tile.name || (game.name && game.time > tile.time)) tile.name = game.name;
       tile.primary ||= game.primary;
       tile.time = Math.max(tile.time, game.time);
       if (!tile.players.some(item => item.uid === group.uid)) tile.players.push(player);
-    } else result.set(game.gameId, { ...game, players: [player] });
+    } else result.set(gameId, { ...game, gameId, players: [player] });
   }
   return [...result.values()].sort((a, b) => Number(b.primary) - Number(a.primary) || b.time - a.time ||
     a.gameId.localeCompare(b.gameId)).map(tile => ({
@@ -56,19 +59,21 @@ export function groupPlayingByGame(groups: readonly FriendPlayingGroup[]) {
   }));
 }
 
-function selectPlayingStatuses(uid: string, rows: readonly ActivityPost[], primary?: PrimaryGame) {
-  const exact = rows.filter(row => row.type === 'status' && row.authorId === uid);
+function selectPlayingStatuses(uid: string, rows: readonly ActivityPost[], primary?: PrimaryGame, guards?: ReadonlySet<string>) {
+  const source = rows.filter(row => row.type === 'status' && row.authorId === uid);
+  const identity = (row: ActivityPost) => catalogCanonicalId(row.gameId, row.name);
+  const exact = latestActivityByGame(source, identity);
   // At a same-time tie there is no trustworthy newer record. Suppress a game
   // if any tied row would not itself be valid evidence of active play.
   const conflictingTimes = new Map<string, Set<number>>();
-  for (const row of exact) {
-    if (!Number.isFinite(row.time) || (isDeletionAwareStatusPost(row) && isPlayingStatus(row))) continue;
-    const set = conflictingTimes.get(row.gameId) ?? new Set<number>();
+  for (const row of source) {
+    if (!Number.isFinite(row.time) || (isDeletionAwareStatusPost(row) && isPlayingStatus(row) && keepSharedCurrentStatus(row, undefined, guards))) continue;
+    const set = conflictingTimes.get(identity(row)) ?? new Set<number>();
     set.add(row.time);
-    conflictingTimes.set(row.gameId, set);
+    conflictingTimes.set(identity(row), set);
   }
   const playing = currentlyPlayingGames(exact,
-    row => isDeletionAwareStatusPost(row) && !conflictingTimes.get(row.gameId)?.has(row.time));
+    row => isDeletionAwareStatusPost(row) && keepSharedCurrentStatus(row, undefined, guards) && !conflictingTimes.get(identity(row))?.has(row.time));
   const main = verifiedPrimaryGame(exact, primary, post => publishedPrimaryEventId(uid, post.postId));
   const hasUnverifiedPlaying = currentlyPlayingGames(exact, row => !isDeletionAwareStatusPost(row)).length > 0;
   return { playing, hasUnverifiedPlaying, main: main && isDeletionAwareStatusPost(main) && playing.includes(main) ? main : undefined };
@@ -140,7 +145,7 @@ export class FriendsArePlayingPages {
           this.groups.delete(uid);
           return;
         }
-        const { playing, main, hasUnverifiedPlaying } = selectPlayingStatuses(uid, page.rows, page.primaryGame);
+        const { playing, main, hasUnverifiedPlaying } = selectPlayingStatuses(uid, page.rows, page.primaryGame, page.supersededPlayingIds);
         if (hasUnverifiedPlaying) this.unverified.set(uid, page.audience);
         if (!playing.length) {
           this.groups.delete(uid);

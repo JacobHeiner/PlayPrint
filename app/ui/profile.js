@@ -4,10 +4,11 @@ import { profileCardStats } from '../domain/profile-card-stats.js';
 import { profileLink, profileQrSvg } from '../domain/profile-qr.js';
 import { score } from '../domain/scoring.js';
 import { readActivityAudience } from '../services/activity-visibility.js';
+import { keepOwnerCurrentStatus } from '../services/current-status-policy.js';
 import { activityStatusId, deletedStatusKey } from '../services/activity-sync.js';
 import { fs, db } from '../services/profiles.js';
 import { sectionAudience } from '../services/profile-sections.js';
-import { gameKey } from '../services/catalog.js';
+import { catalogCanonicalId, gameKey } from '../services/catalog.js';
 import { pp653DataSources } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
@@ -25,9 +26,10 @@ import { pp645icon, pp645imageMenu } from './avatar-editor.js';
 import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
+import { latestActivityByGame } from '../domain/currently-playing.js';
 import { currentlyPlayingShelf } from './currently-playing.js';
 import { priorityPlayingGames, priorityProfileActivity, verifiedPrimaryGame } from '../domain/primary-game.js';
-import { ensureOwnerPrimaryGame, ownerPrimaryBusy, ownerPrimaryGame, setOwnerPrimaryGame } from '../services/primary-game.js';
+import { ensureOwnerPrimaryGame, ownerPlayingGuards, ownerPrimaryBusy, ownerPrimaryGame, setOwnerPrimaryGame, storedOwnerPrimaryGame } from '../services/primary-game.js';
 import { appearance, preferencesPanel, themeAccent } from './settings.js';
 import { achievementCelebrationTesterMarkup } from './achievement-celebration.js';
 import { profileCounters, render, sectionPage } from './shell.js';
@@ -439,11 +441,13 @@ export function pp64events() {
         .sort((a, b) => b.time - a.time);
 }
 export function pp64current() {
-    return [
-        ...new Map(pp64events()
-            .reverse()
-            .map((x) => [x.gameId, x])).values(),
-    ].sort((a, b) => b.time - a.time);
+    return latestActivityByGame(pp64events(), event => catalogCanonicalId(event.gameId, event.name));
+}
+// A reset changes the current label only. Historical readers and the renewal
+// dialog continue to read the original status and original identity.
+export function pp64currentDisplay() {
+    const guards = ownerPlayingGuards();
+    return pp64current().filter(row => keepOwnerCurrentStatus(row, undefined, guards));
 }
 export function pp64meta(s) {
     return ({
@@ -514,7 +518,7 @@ function pp688Scan() {
     });
 }
 export function pp64statusCard() {
-    const x = priorityProfileActivity(pp64events(), ownerPrimaryGame(), activityStatusId);
+    const x = priorityProfileActivity(pp64currentDisplay(), ownerPrimaryGame(), activityStatusId);
     return x
         ? `<button class="pp64status" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}">${pp64mark(x.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(x, true))}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(x.gameId, x.name)}</strong></span></span></button>`
         : '';
@@ -536,11 +540,11 @@ function pp64click(e) {
     if (a === 'primary-game') {
         if (ownerPrimaryBusy())
             return;
-        const current = ownerPrimaryGame();
-        const candidate = priorityPlayingGames(pp64events(), null, activityStatusId).find(row => row.gameId === id);
+        const current = storedOwnerPrimaryGame();
+        const candidate = priorityPlayingGames(pp64currentDisplay(), null, activityStatusId).find(row => row.gameId === id);
         if (!candidate)
             return;
-        const selected = verifiedPrimaryGame(pp64events(), current, activityStatusId);
+        const selected = verifiedPrimaryGame(pp64currentDisplay(), current, activityStatusId);
         const next = selected?.gameId === id ? null : { gameId: candidate.gameId, eventId: activityStatusId(candidate) };
         b.disabled = true;
         void setOwnerPrimaryGame(next, current).then(saved => {
@@ -553,7 +557,7 @@ function pp64click(e) {
                 setTimeout(() => note.remove(), 3000);
             }
             refreshPrimaryProfile();
-            if (navigation.page === 'section' && navigation.section === 'Play Activity') {
+            if (navigation.page === 'section' && ['Play Activity', 'Backlog'].includes(navigation.section)) {
                 for (const button of document.querySelectorAll('[data-64="primary-game"]')) {
                     if (button.dataset.id === id) {
                         button.focus({ preventScroll: true });
@@ -662,7 +666,7 @@ export function profilePage() {
         return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
     const progression = getCachedAchievementState();
     const xp = session.uid ? progression?.lifetimeXP : undefined;
-    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(priorityPlayingGames(pp64events(), ownerPrimaryGame(), activityStatusId))}</div>`;
+    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(priorityPlayingGames(pp64currentDisplay(), ownerPrimaryGame(), activityStatusId))}</div>`;
 }
 export function observeProfileStatus() {
     pp688Animations = new Map();

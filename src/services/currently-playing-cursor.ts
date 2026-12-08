@@ -12,6 +12,7 @@ export type ProfileStatusPage = {
   audience: Audience;
   rows: ActivityPost[];
   primaryGame?: PrimaryGame;
+  supersededPlayingIds?: ReadonlySet<string>;
   after?: Snapshot;
   more: boolean;
 };
@@ -25,12 +26,12 @@ export async function loadProfileStatusPage(
   previous?: ProfileStatusPage,
   signal?: AbortSignal,
 ): Promise<ProfileStatusPage | null> {
-  async function settings(): Promise<{ audience: Audience; primaryGame?: PrimaryGame } | null> {
+  async function settings(): Promise<Pick<ProfileStatusPage, 'audience' | 'primaryGame' | 'supersededPlayingIds'> | null> {
     signal?.throwIfAborted();
     const current = await readActivityAudience(fs, db, author, 'activity');
     signal?.throwIfAborted();
     if (current.moving || current.audience === 'private' || !canView(current.audience)) return null;
-    return { audience: current.audience, primaryGame: current.primaryGame };
+    return { audience: current.audience, primaryGame: current.primaryGame, supersededPlayingIds: current.supersededPlayingIds };
   }
   try {
     const initial = await settings();
@@ -52,7 +53,7 @@ export async function loadProfileStatusPage(
     // Revalidate before paint; public copies can linger during a visibility move.
     const current = await settings();
     if (current?.audience !== allowed || !canView(allowed)) return null;
-    return { audience: allowed, rows: [...rows.values()], primaryGame: current.primaryGame, after: snapshot.docs.at(-1), more: snapshot.size === profileStatusPageSize };
+    return { audience: allowed, rows: [...rows.values()], primaryGame: current.primaryGame, supersededPlayingIds: current.supersededPlayingIds, after: snapshot.docs.at(-1), more: snapshot.size === profileStatusPageSize };
   } catch (error) {
     if (errorCode(error) === 'permission-denied') return null;
     throw error;

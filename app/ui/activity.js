@@ -1,12 +1,15 @@
 import { gameTitle } from './game-artwork.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
-import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost, savedActivityStatusId } from '../services/activity-sync.js';
-import { gameKey } from '../services/catalog.js';
+import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost, savedActivityStatusId, statusDeletionGuards } from '../services/activity-sync.js';
+import { keepOwnerCurrentStatus, keepSharedCurrentStatus } from '../services/current-status-policy.js';
+import { catalogCanonicalId, gameKey } from '../services/catalog.js';
 import { community, session } from '../services/runtime.js';
 import { hasStatusFeedSharing } from '../services/status-feed-capability.js';
-import { invalidateOwnerPrimaryAfterStatusChange, ownerPrimaryGame } from '../services/primary-game.js';
+import { invalidateOwnerPrimaryAfterStatusChange, mergeOwnerPlayingGuards, ownerPlayingGuards, ownerPrimaryGame } from '../services/primary-game.js';
+import { latestActivityByGame } from '../domain/currently-playing.js';
 import { verifiedPrimaryGame } from '../domain/primary-game.js';
+import { planStatusUpdate, statusFeedChoice } from '../domain/status-update.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
@@ -15,7 +18,7 @@ import { esc, pp644date, pp644time, pp64ago, root, v61dialog } from './dom.js';
 import { pp645comments, pp645social, saveSocial, social } from './feed.js';
 import { pp633Icon, pp64icons, pp64svg } from './icons.js';
 import { pp645entries, pp645id, pp645journalList, pp645newId, pp645refresh, pp64entries } from './journal.js';
-import { pp64current, pp64events, pp64mark, pp64meta, pp64statusCard, pp64word } from './profile.js';
+import { pp64current, pp64currentDisplay, pp64events, pp64mark, pp64meta, pp64statusCard, pp64word } from './profile.js';
 import { ringReveal } from './reviews.js';
 import { render } from './shell.js';
 import { v6cover, v6game, v6games } from './tier-lists.js';
@@ -42,13 +45,9 @@ function pp64libraryStatus(item) {
         Dropped: 'Dropped',
     }[item.action || ''] || '');
 }
-export function pp64renderGameLibrary(items, ownerKey, owner = false) {
-    const latest = new Map();
-    items.slice().sort((a, b) => b.time - a.time).forEach(item => {
-        if (item.gameId && !latest.has(item.gameId))
-            latest.set(item.gameId, item);
-    });
-    const primary = owner && session.uid ? verifiedPrimaryGame(pp64events(), ownerPrimaryGame(), activityStatusId) : undefined;
+export function pp64renderGameLibrary(items, ownerKey, owner = false, playingGuards) {
+    const latest = latestActivityByGame(items.map(item => ({ ...item, status: pp64libraryStatus(item) })), item => catalogCanonicalId(item.gameId, item.name));
+    const primary = owner && session.uid ? verifiedPrimaryGame(pp64currentDisplay(), ownerPrimaryGame(), activityStatusId) : undefined;
     const definitions = [
         ['Playing', 'Currently Playing'],
         ['Paused', 'Paused'],
@@ -56,7 +55,8 @@ export function pp64renderGameLibrary(items, ownerKey, owner = false) {
         ['Dropped', 'Stopped'],
     ];
     const categories = definitions.flatMap(([status, title]) => {
-        const games = [...latest.values()].filter(item => pp64libraryStatus(item) === status);
+        const games = latest.filter(item => item.status === status && (owner ||
+            keepSharedCurrentStatus({ ...item, type: item.type || 'status', status }, undefined, playingGuards)));
         if (!games.length)
             return [];
         const key = `${ownerKey}:${status}`;
@@ -95,11 +95,11 @@ export function pp64pick(callback, suggest = false) {
     dlg.classList.add('pp64dialog');
     let draw = () => {
         let q = dlg.querySelector('input').value.toLowerCase(), a = v6games().filter((x) => x.name.toLowerCase().includes(q)), ids = suggest
-            ? pp64current()
+            ? pp64currentDisplay()
                 .filter((x) => ['Playing', 'Paused'].includes(x.status))
                 .map((x) => x.gameId)
             : [];
-        let row = (x) => `<button class="pp64pick pp642suggest" style="--status:${pp64meta(pp64current().find((y) => y.gameId === x.id)?.status)[0]}" data-game="${esc(x.id)}">${v6cover(x.id)}<span>${esc(x.name)}<small>${esc(pp64current().find((y) => y.gameId === x.id)?.status || '')}</small></span>›</button>`;
+        let row = (x) => `<button class="pp64pick pp642suggest" style="--status:${pp64meta(pp64currentDisplay().find((y) => y.gameId === x.id)?.status)[0]}" data-game="${esc(x.id)}">${v6cover(x.id)}<span>${esc(x.name)}<small>${esc(pp64currentDisplay().find((y) => y.gameId === x.id)?.status || '')}</small></span>›</button>`;
         dlg.querySelector('#pp64results').innerHTML =
             (!q && ids.length
                 ? '<small>Suggested games</small>' +
@@ -140,12 +140,18 @@ export function pp64update(id, edit = null, initial = null, draftSharing) {
     if (!id)
         return pp64pick(pp64update, true);
     const uid = session.uid;
-    const sharingAvailable = () => !!uid && session.uid === uid && hasStatusFeedSharing() && (!edit ||
-        isDeletionAwareStatusPost({ type: 'status', authorId: uid, postId: encodeURIComponent(uid + ':' + pp645id(edit)) }));
+    const hasCurrentIdentity = (event) => {
+        const authorId = uid || 'local';
+        return isDeletionAwareStatusPost({ type: 'status', authorId, postId: encodeURIComponent(authorId + ':' + pp645id(event)) });
+    };
+    const sharingAvailable = () => !!uid && session.uid === uid && hasStatusFeedSharing() && (!edit || hasCurrentIdentity(edit));
     const shareToFeed = sharingAvailable()
         ? `<label class="pp64shareToFeed"><input type="checkbox" data-status-share-to-feed${(draftSharing ?? (edit ? edit.feedShared === true : true)) ? ' checked' : ''}> <span>Share to Feed</span></label>`
         : '';
-    let game = v6game(id), old = pp64current().find((x) => x.gameId === id), st = initial || edit?.status || old?.status || 'Playing', dlg = v61dialog(`<h3>Update Play Status</h3><button id="pp64change" class="pp64pick">${v6cover(id)}<span>${esc(game.name)}</span>⌄</button><div class="pp64states">${['Playing', 'Paused', 'Completed', 'Dropped'].map((x) => `<button data-state="${x}">${pp64mark(x)}<small>${x}</small></button>`).join('')}</div><textarea placeholder="Anything you'd like to share? (Optional)">${esc(edit?.note || '')}</textarea>${shareToFeed}<button class="pp64primary" id="pp64post">${edit ? 'Save Changes' : 'Update Status'}</button>${edit ? '<button data-remove style="color:#dc2626">Delete Status</button>' : ''}<button data-close>Cancel</button>`);
+    const game = v6game(id);
+    const sameGame = (event) => catalogCanonicalId(event.gameId, event.name) === catalogCanonicalId(id, game.name);
+    const old = pp64current().find(sameGame);
+    let st = initial || edit?.status || old?.status || 'Playing', dlg = v61dialog(`<h3>Update Play Status</h3><button id="pp64change" class="pp64pick">${v6cover(id)}<span>${esc(game.name)}</span>⌄</button><div class="pp64states">${['Playing', 'Paused', 'Completed', 'Dropped'].map((x) => `<button data-state="${x}">${pp64mark(x)}<small>${x}</small></button>`).join('')}</div><textarea placeholder="Anything you'd like to share? (Optional)">${esc(edit?.note || '')}</textarea>${shareToFeed}<button class="pp64primary" id="pp64post">${edit ? 'Save Changes' : 'Update Status'}</button>${edit ? '<button data-remove style="color:#dc2626">Delete Status</button>' : ''}<button data-close>Cancel</button>`);
     dlg.classList.add('pp64dialog');
     let refresh = () => dlg
         .querySelectorAll('[data-state]')
@@ -187,14 +193,19 @@ export function pp64update(id, edit = null, initial = null, draftSharing) {
                 dlg.close();
                 return;
             }
-            if (edit || old?.status !== st) {
-                let prior = edit ? pp64events().find((x) => x.gameId === id && x.time < edit.time) : old;
+            // Re-read immediately before saving: a second dialog or device may have
+            // already renewed the old entry while this dialog was open.
+            const latest = pp64current().find(sameGame);
+            const plan = planStatusUpdate(st, latest, !!edit, !!latest && hasCurrentIdentity(latest) && keepOwnerCurrentStatus(latest, undefined, ownerPlayingGuards()));
+            if (plan.save) {
+                let prior = edit ? pp64events().find(x => sameGame(x) && x.time < edit.time) : latest;
                 let action = st === 'Playing'
-                    ? { Paused: 'Resumed playing', Dropped: 'Started playing again', Completed: 'Started replaying' }[prior?.status] || 'Started playing'
+                    ? { Paused: 'Resumed playing', Dropped: 'Started playing again', Completed: 'Started replaying' }[prior?.status] || (plan.renewPlaying ? 'Started playing again' : 'Started playing')
                     : pp64word({ status: st });
                 const eventTime = edit?.time || Date.now();
                 const checkbox = dlg.querySelector('[data-status-share-to-feed]');
-                const share = checkbox && sharingAvailable() ? checkbox.checked : edit?.feedShared;
+                const note = dlg.querySelector('textarea').value.trim();
+                const share = statusFeedChoice(st, note, checkbox && sharingAvailable() ? checkbox.checked : edit?.feedShared);
                 const statusEvent = {
                     id: edit ? pp645id(edit) : pp645newId(),
                     gameId: id,
@@ -202,7 +213,7 @@ export function pp64update(id, edit = null, initial = null, draftSharing) {
                     status: st,
                     action,
                     time: eventTime,
-                    note: dlg.querySelector('textarea').value.trim(),
+                    note,
                     ...(typeof share === 'boolean' ? { feedShared: share } : {}),
                 };
                 writePref('playprint.activity.v1', [
@@ -210,7 +221,7 @@ export function pp64update(id, edit = null, initial = null, draftSharing) {
                     ...pp64events().filter((x) => !edit || pp645id(x) !== pp645id(edit)),
                 ]);
                 invalidateOwnerPrimaryAfterStatusChange(pp64events());
-                if (!edit && old?.status !== st) {
+                if (plan.achievementTransition) {
                     const history = readPref('playprint.achievementStatusHistory.v1', []);
                     if (!history.some(event => (event.id || `${event.gameId}:${event.time}`) === statusEvent.id))
                         writePref('playprint.achievementStatusHistory.v1', [...history, statusEvent]);
@@ -245,7 +256,7 @@ export function pp64activity() {
                 .map((x) => pp64row(x))
                 .join('') || '<p class="muted">No activity yet.</p>'
             : tab === 'My Games'
-                ? pp64renderGameLibrary(pp64current(), 'self', true)
+                ? pp64renderGameLibrary(pp64currentDisplay(), 'self', true)
                 : pp645journalList() || '<p class="muted">No journals yet.</p>'}`}<button class="v624maker pp643float ${tab === 'Journal' ? 'pp644blue' : ''}" data-64="${tab === 'Journal' ? 'journalnew' : 'status'}" ${tab === 'Journal' && id ? `data-id="${esc(id)}"` : ''}>${tab === 'Journal' ? pp64svg('M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z') : pp633Icon('play')} ${tab === 'Journal' ? 'New Journal Entry' : 'Update Status'}</button></div>`;
 }
 export let pp655Tab = 'Friends';
@@ -323,18 +334,20 @@ export function profileStatus() {
     return pp64statusCard();
 }
 function profileActivity() {
-    return pp64renderGameLibrary(pp64current(), 'self-profile', true);
+    return pp64renderGameLibrary(pp64currentDisplay(), 'self-profile', true);
 }
 function removeOwnStatus(event) {
     const id = pp645id(event);
     const retained = readPref(eventsKey, []).filter(entry => savedActivityStatusId(entry, gameKey) !== id);
     const pending = readPref(deletedStatusKey, []);
+    const guards = statusDeletionGuards(pp64events(), new Set([id]), entry => savedActivityStatusId(entry, gameKey), catalogCanonicalId);
     if (!writePref(deletedStatusKey, [...new Set([...pending, id])])) {
         alert('Could not save this deletion. Try again.');
         return false;
     }
     // Once the durable intent is stored, sync can complete the same exact deletion
     // even if this local cleanup is interrupted.
+    mergeOwnerPlayingGuards(guards);
     writePref(eventsKey, retained);
     invalidateOwnerPrimaryAfterStatusChange(pp64events());
     return true;

@@ -1,5 +1,7 @@
 import { collectionSections, profileSections, readSharedSection, sharedGames, readSharedLists } from '../services/profile-sections.js';
 import { groups, tier } from '../domain/scoring.js';
+import { catalogCanonicalId } from '../services/catalog.js';
+import { latestActivityByGame } from '../domain/currently-playing.js';
 import { scope } from '../services/auth.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { pp63Stage } from './artwork.js';
@@ -16,6 +18,8 @@ import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
 import { currentlyPlayingShelf } from './currently-playing.js';
 import { priorityPlayingGames, priorityProfileActivity, publishedPrimaryEventId } from '../domain/primary-game.js';
+import { keepSharedCurrentStatus } from '../services/current-status-policy.js';
+import { readActivityAudience } from '../services/activity-visibility.js';
 import { isDeletionAwareStatusPost } from '../services/activity-sync.js';
 import { loadProfileStatusPage } from '../services/currently-playing-cursor.js';
 import { navigateBrowserBack, render } from './shell.js';
@@ -64,6 +68,7 @@ function pp689LoadPosts(state, type) {
         render();
     const section = type === 'review' ? 'reviews' : 'activity';
     const audience = profileAudience(state, section);
+    const viewer = scope;
     const request = (async () => {
         let snapshot;
         if (audience === 'friends') {
@@ -72,6 +77,13 @@ function pp689LoadPosts(state, type) {
         }
         else {
             snapshot = await fs.getDocsFromServer(fs.query(publicFeed, fs.where('authorId', '==', state.id), fs.where('type', '==', type), fs.orderBy('time', 'desc')));
+        }
+        if (type === 'status') {
+            // Full history and its current-status projection stay separately represented.
+            const activity = await readActivityAudience(fs, db, state.id, 'activity');
+            if (scope !== viewer || activity.audience !== audience || activity.moving || !pp689CanViewState(state, 'activity'))
+                return [];
+            state.statusListGuards = activity.supersededPlayingIds;
         }
         const posts = snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id }));
         const unique = [...new Map(posts.map(post => [post.postId, post])).values()];
@@ -204,15 +216,14 @@ function pp689Loading(section) {
 function pp689Status(post) {
     return post.status || ({ 'Started playing': 'Playing', 'Resumed playing': 'Playing', 'Started playing again': 'Playing', 'Started replaying': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || '');
 }
-function pp689LatestStatusByGame(posts) {
-    const latest = new Map();
-    posts.filter(post => post.gameId).slice().sort((a, b) => a.time - b.time)
-        .forEach(post => latest.set(post.gameId, post));
-    return latest;
+function pp689LatestStatusByGame(posts, guards) {
+    const latest = latestActivityByGame(posts.map(post => ({ ...post, status: pp689Status(post) })), post => catalogCanonicalId(post.gameId, post.name));
+    return new Map(latest.filter(post => keepSharedCurrentStatus(post, undefined, guards))
+        .map(post => [catalogCanonicalId(post.gameId, post.name), post]));
 }
 function pp689GameGrid(ids, latest) {
     return `<div class="pp689GameGrid">${[...new Set(ids)].map(id => {
-        const game = v6game(id), status = latest.get(id), label = status ? pp64word({ ...status, status: pp689Status(status) }, true) : '';
+        const game = v6game(id), status = latest.get(catalogCanonicalId(id, game.name)), label = status ? pp64word({ ...status, status: pp689Status(status) }, true) : '';
         return `<button type="button" class="pp689GameTile" data-656game="${esc(id)}" data-name="${esc(game.name)}" aria-label="Open ${esc(game.name)}${label ? ', ' + esc(label) : ''}">${v6cover(id)}<span class="pp689GameTitle">${gameTitle(id, game.name)}</span>${status ? `<span class="pp689GameStatus" title="${esc(label)}" aria-hidden="true">${pp64mark(pp689Status(status))}</span>` : ''}</button>`;
     }).join('')}</div>`;
 }
@@ -308,7 +319,7 @@ function pp689Page() {
                 const content = shared.content;
                 if (sharedSection === 'backlog') {
                     const games = sharedGames(content.games);
-                    const latest = pp689CanViewState(s, 'activity') ? pp689LatestStatusByGame(s.postsByType?.status || []) : new Map();
+                    const latest = pp689CanViewState(s, 'activity') ? pp689LatestStatusByGame(s.postsByType?.status || [], s.statusListGuards) : new Map();
                     body = games.length ? `<div class="pp689SharedBacklog"><small class="pp689GameCount">${games.length} ${games.length === 1 ? 'game' : 'games'}</small>${pp689GameGrid(games, latest)}</div>` : '<p class="muted">Nothing has been added yet.</p>';
                 }
                 else {
@@ -355,7 +366,7 @@ function pp689Page() {
             else {
                 const posts = (s.postsByType?.status || []).slice().sort((a, b) => b.time - a.time);
                 const content = pp689ActivityTab === 'My Games'
-                    ? pp64renderGameLibrary(posts.map(post => ({ ...post, status: pp689Status(post) })), `public:${s.id}`)
+                    ? pp64renderGameLibrary(posts.map(post => ({ ...post, status: pp689Status(post) })), `public:${s.id}`, false, s.statusListGuards)
                     : posts.map(post => pp656Card(post)).join('') || '<p class="muted">No play activity yet.</p>';
                 body = `<div class="pp689ActivityView">${pp689ActivityTabs()}<div class="pp689ActivityContent">${content}</div></div>`;
             }
@@ -381,23 +392,26 @@ function pp689Page() {
         (socialState.following.has(id) ? 'on' : '') + '" data-651follow="' + esc(id) + '">' +
         (socialState.following.has(id) ? 'Following' : 'Follow') + '</button>';
     const statusVisible = pp689StatusVisible(s);
-    const statusEvents = (statusVisible ? s.statusPage?.rows || [] : []).map(post => ({
+    const statusEvents = latestActivityByGame((statusVisible ? s.statusPage?.rows || [] : []).map(post => ({
         ...post, name: post.name || '', status: pp689Status(post),
-    }));
+    })), post => catalogCanonicalId(post.gameId, post.name));
     const identify = (post) => publishedPrimaryEventId(s.id, post.postId);
+    const statusGuards = s.statusPage?.supersededPlayingIds;
+    const keepStatus = (post) => keepSharedCurrentStatus(post, undefined, statusGuards);
+    const eligible = (post) => isDeletionAwareStatusPost(post) && keepStatus(post);
     const legacy = statusVisible ? s.statusPreview?.[0] : undefined;
     const legacyStatus = legacy ? pp689Status(legacy) : '';
     // Preserve the old, single-entry authorized preview as fallback only; the new priorities
     // use verified status posts and do not promote unverified legacy copies.
-    const olderThanKnown = legacy && statusEvents.some(post => post.gameId === legacy.gameId &&
+    const olderThanKnown = legacy && statusEvents.some(post => catalogCanonicalId(post.gameId, post.name) === catalogCanonicalId(legacy.gameId, legacy.name) &&
         (post.time > legacy.time || (post.time === legacy.time && (post.postId || '') > (legacy.postId || ''))));
-    const previousPreview = legacy && !olderThanKnown && (legacyStatus === 'Playing' || Date.now() - legacy.time < 172800000)
+    const previousPreview = legacy && keepStatus({ ...legacy, status: legacyStatus }) && !olderThanKnown && (legacyStatus === 'Playing' || Date.now() - legacy.time < 172800000)
         ? { ...legacy, name: legacy.name || '', status: legacyStatus } : undefined;
-    const currentStatus = priorityProfileActivity(statusEvents, s.statusPage?.primaryGame, identify, isDeletionAwareStatusPost) || previousPreview;
+    const currentStatus = priorityProfileActivity(statusEvents, s.statusPage?.primaryGame, identify, eligible) || previousPreview;
     const statusCard = currentStatus ? `<button class="pp64status" data-656game="${esc(currentStatus.gameId)}" data-name="${esc(currentStatus.name)}">${pp64mark(currentStatus.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(currentStatus, true) || 'Currently playing')}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(currentStatus.gameId, currentStatus.name)}</strong></span></span></button>` : '';
     const statusLoading = statusVisible && s.statusPreviewLoading && !s.statusPreview ? '<p class="muted">Loading Currently Playing…</p>' : '';
     const statusFailure = statusVisible && s.statusPreviewError && !s.statusPreview ? `<p class="muted">Currently Playing is unavailable. ${pp689Retry('Current Play')}</p>` : '';
-    const playingShelf = statusVisible ? currentlyPlayingShelf(priorityPlayingGames(statusEvents, s.statusPage?.primaryGame, identify, isDeletionAwareStatusPost), { more: s.statusPage?.more, loading: s.statusPreviewLoading, error: s.statusPreviewError }) : '';
+    const playingShelf = statusVisible ? currentlyPlayingShelf(priorityPlayingGames(statusEvents, s.statusPage?.primaryGame, identify, eligible), { more: s.statusPage?.more, loading: s.statusPreviewLoading, error: s.statusPreviewError }) : '';
     const achievementShared = s.sharedBySection?.achievements;
     const achievementProgression = pp689CanViewState(s, 'achievements') && achievementShared?.status === 'available'
         ? getAchievementProgression(achievementShared.content.progression) : null;

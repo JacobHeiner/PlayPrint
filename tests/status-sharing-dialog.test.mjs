@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { planStatusUpdate, statusFeedChoice } from '../app/domain/status-update.js';
+import { isSharedHomeStatus } from '../app/domain/home-activity.js';
+import { keepOwnerCurrentStatus } from '../app/services/current-status-policy.js';
 import { isDeletionAwareStatusPost } from '../app/services/activity-sync.js';
 
 const source = readFileSync(new URL('../app/ui/activity.js', import.meta.url), 'utf8');
@@ -10,8 +13,8 @@ assert.ok(start >= 0 && end > start);
 
 // Exercise the actual compiled dialog renderer and save callback against a tiny local form fixture.
 const buildUpdate = new Function('deps', `
-  const { pp64current, pp64events, pp64pick, pp64mark, pp64word, pp645id, pp645newId,
-    v6game, v6cover, v61dialog, session, hasStatusFeedSharing, isDeletionAwareStatusPost,
+  const { catalogCanonicalId, planStatusUpdate, statusFeedChoice, pp64current, pp64events, pp64pick, pp64mark, pp64word, pp645id, pp645newId,
+    v6game, v6cover, v61dialog, session, hasStatusFeedSharing, isDeletionAwareStatusPost, keepOwnerCurrentStatus, ownerPlayingGuards,
     esc, writePref, readPref, pp654Backlog, pp656RecordBacklogMembership,
     invalidateOwnerPrimaryAfterStatusChange, render } = deps;
   ${source.slice(start + 'export '.length, end)}
@@ -22,14 +25,15 @@ const activities = 'playprint.activity.v1';
 const newer = { id:'status:v7-delete-aware:current', gameId:'igdb:1', time:42, status:'Playing', note:'old' };
 const legacy = { ...newer, id:'status:legacy' };
 
-function fixture({ edit = null, old = null, supported = true, uid = 'owner', initial = 'Paused' } = {}) {
+function fixture({ edit = null, old = null, supported = true, uid = 'owner', initial = 'Paused', note = 'note', guards = new Set() } = {}) {
   const values = new Map([[activities, edit ? [edit] : old ? [old] : []]]);
   const calls = [];
   const session = { uid };
   let dialog;
   let pick;
   const update = buildUpdate({
-    session, hasStatusFeedSharing: () => supported, isDeletionAwareStatusPost,
+    keepOwnerCurrentStatus, ownerPlayingGuards: () => guards,
+    catalogCanonicalId: id => id === 'game-legacy-1' ? 'igdb:1' : id, planStatusUpdate, statusFeedChoice, session, hasStatusFeedSharing: () => supported, isDeletionAwareStatusPost,
     pp64events: () => values.get(activities), pp64current: () => values.get(activities),
     pp64mark: () => '', pp64word: ({ status }) => status,
     v6game: id => ({ name: 'Test Game ' + id }), v6cover: () => '', esc: x => String(x),
@@ -47,7 +51,7 @@ function fixture({ edit = null, old = null, supported = true, uid = 'owner', ini
         classList:{ add() {} },
         close() { this.closed = true; },
         querySelectorAll: () => [],
-        querySelector: key => key === 'textarea' ? { value: 'note' } : checkbox,
+        querySelector: key => key === 'textarea' ? { value: note } : checkbox,
       };
     },
   });
@@ -125,4 +129,52 @@ test('reopening the game picker retains the checkbox draft; unchanged status doe
   duplicate.click('pp64post');
   assert.deepEqual(duplicate.saved, [newer]);
   assert.ok(!duplicate.calls.includes(activities));
+});
+
+
+test('renewing an old Playing status saves one safe current event, retains the journal and does not credit a milestone again', () => {
+  const form = fixture({ old:legacy, initial:'Playing', note:'  ' });
+  form.click('pp64post');
+  assert.equal(form.saved.length, 2);
+  assert.deepEqual(form.saved[1], legacy);
+  assert.equal(form.saved[0].status, 'Playing');
+  assert.equal(form.saved[0].action, 'Started playing again');
+  assert.equal(form.saved[0].note, '');
+  assert.equal(form.saved[0].feedShared, false);
+  assert.ok(!form.calls.includes('playprint.achievementStatusHistory.v1'));
+  form.click('pp64post');
+  assert.equal(form.saved.length, 2, 'a repeated click does not create another Playing event');
+});
+
+test('new Playing goes to Home only with a trimmed note and checked sharing', () => {
+  for (const [note, checked, shared] of [[' ', true, false], [' hello ', true, true], [' hello ', false, false]]) {
+    const form = fixture({ initial:'Playing', note });
+    form.dialog.checkbox.checked = checked;
+    form.click('pp64post');
+    assert.equal(form.saved.length, 1);
+    const row = form.saved[0];
+    assert.equal(row.note, note.trim());
+    assert.equal(row.feedShared, shared);
+    assert.equal(isSharedHomeStatus({ ...row, type:'status', authorId:'owner',
+      postId:encodeURIComponent('owner:' + row.id) }), shared);
+  }
+});
+
+
+test('a verified legacy game alias can renew under the selected exact ID without rewriting the history', () => {
+  const previous = { ...legacy, gameId:'game-legacy-1' };
+  const form = fixture({ old:previous, initial:'Playing' });
+  form.click('pp64post');
+  assert.equal(form.saved[0].gameId, 'igdb:1');
+  assert.deepEqual(form.saved[1], previous);
+  assert.ok(!form.calls.includes('playprint.achievementStatusHistory.v1'));
+});
+
+
+test('selecting Playing renews a superseded event and keeps it in history without duplicate achievement credit', () => {
+  const form = fixture({ old: newer, initial: 'Playing', note: '', guards: new Set([newer.id]) });
+  form.click('pp64post');
+  assert.deepEqual(form.saved.map(event => event.id), ['status:v7-delete-aware:new', newer.id]);
+  assert.equal(form.saved[0].feedShared, false);
+  assert.ok(!form.calls.includes('playprint.achievementStatusHistory.v1'));
 });

@@ -1,6 +1,7 @@
 import { coalesceRead } from '../state/in-flight.js';
 import { session } from './runtime.js';
 import { errorCode } from './firebase-types.js';
+import { readSupersededPlayingIds } from './activity-sync.js';
 import { readPrimaryGame } from '../domain/primary-game.js';
 import { audienceOf } from './profile-sections.js';
 let rulesAvailable = false;
@@ -32,8 +33,10 @@ export function readActivityAudience(fs, db, uid, name) {
             throw new Error('Account changed');
         const audience = audienceOf(data?.audience);
         const moving = data?.content?.moving === true;
-        const marker = name === 'activity' && audience !== 'private' && !moving ? readPrimaryGame(data?.content?.primaryGame) : null;
-        return { audience, moving, ...(marker ? { primaryGame: marker } : {}) };
+        const visibleActivity = name === 'activity' && audience !== 'private' && !moving;
+        const marker = visibleActivity ? readPrimaryGame(data?.content?.primaryGame) : null;
+        const blocked = visibleActivity ? readSupersededPlayingIds(data?.content?.supersededPlayingIds) : undefined;
+        return { audience, moving, ...(marker ? { primaryGame: marker } : {}), ...(blocked?.size ? { supersededPlayingIds: blocked } : {}) };
     };
     if (!db || typeof db !== 'object')
         return read();

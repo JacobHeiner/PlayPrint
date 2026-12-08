@@ -1,4 +1,5 @@
 import { friendGameActivityEvidence } from './friend-game-activity-loader.js';
+import { keepSharedCurrentStatus } from './current-status-policy.js';
 import { scope } from './auth.js';
 import { errorCode } from './firebase-types.js';
 import { db, fs, loadPublicProfile, pp651Avatar, socialState } from './profiles.js';
@@ -32,6 +33,7 @@ export function loadFriendGameActivity(gameIds, publicPosts) {
     const existing = cache.get(key);
     if (existing)
         return existing;
+    const guards = new Map();
     const promise = friendGameActivityEvidence(friends, gameIds, publicPosts, {
         isCurrentFriend,
         readProfile: async (uid) => {
@@ -45,8 +47,12 @@ export function loadFriendGameActivity(gameIds, publicPosts) {
         },
         readAudience: async (uid) => {
             try {
-                const { audience, moving } = await readActivityAudience(fs, db, uid, 'activity');
-                return !moving && audience !== 'private' ? audience : null;
+                const { audience, moving, supersededPlayingIds } = await readActivityAudience(fs, db, uid, 'activity');
+                if (moving || audience === 'private')
+                    return null;
+                if (supersededPlayingIds)
+                    guards.set(uid, supersededPlayingIds);
+                return audience;
             }
             catch (error) {
                 if (errorCode(error) !== 'permission-denied')
@@ -71,7 +77,7 @@ export function loadFriendGameActivity(gameIds, publicPosts) {
             }
             return rows;
         },
-    }).then(({ posts, profiles }) => posts.filter(post => isCurrentFriend(post.authorId)).map(post => {
+    }).then(({ posts, profiles }) => posts.filter(post => isCurrentFriend(post.authorId) && keepSharedCurrentStatus(post, undefined, guards.get(post.authorId))).map(post => {
         const profile = profiles.get(post.authorId) || profileSnapshot(post);
         return {
             uid: post.authorId,

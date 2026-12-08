@@ -15,27 +15,40 @@ export function normalizePrimaryEvents(raw: unknown, deleted: ReadonlySet<string
   })).filter(event => !deleted.has(event.id || `status:${event.gameId}:${event.time}`));
 }
 
-function clearActivityPrimary(transaction: Transaction, settingsRef: DocumentReference, settings: ActivitySettings) {
-  const content = { ...settings.content };
-  delete content.primaryGame;
-  transaction.update(settingsRef, { content });
+function writeActivityState(
+  transaction: Transaction, settingsRef: DocumentReference, settings: ActivitySettings | undefined,
+  clearPrimary: boolean, guards?: readonly string[],
+) {
+  if (!clearPrimary && !guards) return;
+  const content = { ...settings?.content };
+  if (clearPrimary) delete content.primaryGame;
+  if (guards) {
+    if (guards.length) content.supersededPlayingIds = [...guards];
+    else delete content.supersededPlayingIds;
+  }
+  if (settings) transaction.update(settingsRef, { content });
+  else transaction.set(settingsRef, { audience: 'public', content });
 }
 
 export function clearPrimaryForActivity(
   transaction: Transaction, settingsRef: DocumentReference, settings: ActivitySettings | undefined,
   events: unknown, deleted: ReadonlySet<string>, identify: Identify, identifyGame: (event: ActivityEvent) => string,
+  guards?: readonly string[],
 ) {
   const marker = readPrimaryGame(settings?.content?.primaryGame);
-  if (!settings || !marker || verifiedPrimaryGame(normalizePrimaryEvents(events, deleted, identifyGame), marker, identify)) return;
+  const stored = settings?.content?.supersededPlayingIds;
+  const inactive = new Set(guards || (Array.isArray(stored) ? stored : []));
+  const clear = !!marker && (inactive.has(marker.eventId) ||
+    !verifiedPrimaryGame(normalizePrimaryEvents(events, deleted, identifyGame), marker, identify));
   // Preserve visibility, any in-flight migration marker, and unrelated settings content.
-  clearActivityPrimary(transaction, settingsRef, settings);
+  writeActivityState(transaction, settingsRef, settings, clear, guards);
 }
 
 export function clearPrimaryForDeletedEvent(
-  transaction: Transaction, settingsRef: DocumentReference, settings: ActivitySettings | undefined, eventId: string,
+  transaction: Transaction, settingsRef: DocumentReference, settings: ActivitySettings | undefined, eventId: string, guards?: readonly string[],
 ) {
   const marker = readPrimaryGame(settings?.content?.primaryGame);
-  if (settings && marker?.eventId === eventId) clearActivityPrimary(transaction, settingsRef, settings);
+  writeActivityState(transaction, settingsRef, settings, !!marker && (marker.eventId === eventId || guards?.includes(marker.eventId) === true), guards);
 }
 
 export async function changePrimaryGame(
@@ -55,7 +68,8 @@ export async function changePrimaryGame(
   if (requested) {
     const raw = deletionData?.data()?.value;
     const ids: unknown = typeof raw === 'string' ? JSON.parse(raw) : [];
-    if (!Array.isArray(ids) || !verifiedPrimaryGame(normalizePrimaryEvents(eventData?.data()?.value, new Set(ids), identifyGame), requested, identify)) return false;
+    if (!Array.isArray(ids) || (Array.isArray(data?.content?.supersededPlayingIds) &&
+      data.content.supersededPlayingIds.includes(requested.eventId)) || !verifiedPrimaryGame(normalizePrimaryEvents(eventData?.data()?.value, new Set(ids), identifyGame), requested, identify)) return false;
   }
   if (samePrimaryGame(requested, latest)) return true;
   const content = { ...data?.content };

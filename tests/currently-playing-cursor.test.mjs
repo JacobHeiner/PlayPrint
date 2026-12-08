@@ -10,7 +10,7 @@ const status = (id, gameId, time, action, trusted = true, authorId = uid) => ({
   gameId, time, action, authorId, type: 'status',
 });
 
-function fixture(publicRows, archiveRows = [], visibility = ['public']) {
+function fixture(publicRows, archiveRows = [], visibility = ['public'], guards = []) {
   const reads = [];
   let checks = 0;
   const scoped = 'apps/playprint/profileSections/member-1/sections/activity';
@@ -26,7 +26,7 @@ function fixture(publicRows, archiveRows = [], visibility = ['public']) {
       assert.equal(path, scoped);
       const audience = visibility[Math.min(checks++, visibility.length - 1)];
       if (audience === 'denied') throw { code: 'permission-denied' };
-      return { data: () => ({ audience: audience === 'moving' ? 'public' : audience, content: { moving: audience === 'moving' } }) };
+      return { data: () => ({ audience: audience === 'moving' ? 'public' : audience, content: { moving: audience === 'moving', supersededPlayingIds: guards[Math.min(checks - 1, guards.length - 1)] } }) };
     },
     getDocsFromServer: async ({path, filters}) => {
       reads.push({ path, filters });
@@ -111,4 +111,14 @@ test('transport failures are not mistaken for genuine empty/privacy and abort pr
   await assert.rejects(loadProfileStatusPage(second.fs, {}, 'public', uid, () => true, undefined, controller.signal), {name:'AbortError'});
   assert.equal(reads,1);
   assert.equal(settings,1,'no second settings read after the budget expires');
+});
+
+
+test('the last authorized audience snapshot carries the guard while keeping its historical status available', async () => {
+  const old = status('older', 'game', 6, 'Started playing');
+  const encoded = 'status:v7-delete-aware:older';
+  const {fs} = fixture([old], [], ['public', 'public'], [[], [encoded]]);
+  const result = await loadProfileStatusPage(fs, {}, 'public', uid, a => a === 'public');
+  assert.deepEqual(result.rows.map(post => post.postId), [old.id]);
+  assert.deepEqual([...result.supersededPlayingIds], [encoded]);
 });
