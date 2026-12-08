@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.36 Explore search history
+## Current release: V6.12.37 better game recommendations
+- Explore recommends based on exact game preferences, meaningful gameplay and franchise evidence, and catalog quality. A 72-hour account-scoped cache avoids rescoring on ordinary navigation. Exact titles already reviewed, completed, dropped, or in Backlog are excluded.
+- No new database or catalog requests for ranking. See [recommendation assessment](docs/V6_RECOMMENDATIONS_STAGE5.md).
+- Recovery baseline: V6.12.36 at `d49f872c1f3ed8ee141c82a31cbad6461c28a435`.
+
+## Previous release: V6.12.36 Explore search history
 - Dedicated Search centers the empty view and recent-history list, moves the controls above live results while typing, and retains the existing search matching and back route. History is kept per account, on-device only. Guests use session memory.
 - No blank search queries or duplicate discovery shelves. The exact game-review reaction ranking is deferred at the creator’s direction.
 - Recovery baseline: V6.12.35 at `a831397cd14e3b39e07d0550b1a1c7df1245a461`.

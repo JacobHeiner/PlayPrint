@@ -20,7 +20,7 @@ async function fixture(tag) {
     export function setSettled(value){settled=value}
     export function setOwner(id){ scope=id; session.uid=id; }
     export function setAuthScope(id){ scope=id; }
-    export const favorites=[], savedFavorites=()=>favorites, readPref=(_,empty)=>empty, reviewLibrary={library:[]};
+    export const prefs=new Map(), favorites=[], savedFavorites=()=>favorites, readPref=(key,empty)=>prefs.get(key)??empty, reviewLibrary={library:[]};
     export const gameKey=game=>game.id, catalog=[], searchableRecommendations=[];
     export const recommendationGame=id=>[...catalog,...searchableRecommendations].find(game=>game.id===id);
     export const aliases=new Map(), catalogCanonicalId=id=>aliases.get(id) ?? id, onGameMetadata=()=>{};
@@ -211,7 +211,7 @@ test('age refresh reuses still-current ranks without flashing empty and does not
 test('Explore does not recommend a saved legacy favorite under its verified canonical ID', async () => {
   const f = await fixture('verified-favorite');
   try {
-    const game = (id, name) => ({ id, name, cover: 'https://example.com/game.jpg', meta: {genres:['Adventure'], label:'Main Game'} });
+    const game = (id, name) => ({ id, name, cover: 'https://images.igdb.com/igdb/image/upload/t_cover_big/sample.jpg', meta: {genres:['Platform','Puzzle','Adventure'], igdbRatingCount:140, label:'Main Game'} });
     f.platform.catalog.push(game('legacy-a','Old Name'));
     f.platform.searchableRecommendations.push(
       game('igdb:501','Known Favorite'),

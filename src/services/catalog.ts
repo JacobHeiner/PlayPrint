@@ -13,7 +13,7 @@ interface SearchResult {
   first_release_date?: number;
   involved_companies?: { developer: boolean; company?: { id?: number; name: string } }[];
   genres?: { id?: number; name: string }[];
-  themes?: { name: string }[];
+  themes?: ({ name?: string; id?: number } | number)[];
   game_modes?: { name: string }[];
   player_perspectives?: { name: string }[];
   franchises?: { id?: number; name: string }[];
@@ -28,6 +28,9 @@ interface SearchResult {
   version_parent?: number;
   parent_game?: number;
   total_rating_count?: number;
+  total_rating?: number;
+  similar_games?: (number | { id?: number })[];
+  keywords?: (number | { id?: number; name?: string })[];
 }
 
 import type { Game, GameMetadata } from '../domain/models.js';
@@ -375,7 +378,17 @@ function mapGame(row: SearchResult): Game {
       developerDetails,
       genres: names(row.genres),
       genreDetails,
-      themes: names(row.themes),
+      themes: names(Array.isArray(row.themes) ? row.themes.filter((item): item is { name?: string; id?: number } => !!item && typeof item === 'object') : undefined),
+      ...(Array.isArray(row.themes) ? { recommendationThemes: row.themes.flatMap(item => {
+        const id = typeof item === 'number' ? item : item?.id;
+        return Number.isSafeInteger(id) && id! > 0 ? ['igdb theme ' + id] : [];
+      }).slice(0, 16) } : {}),
+      ...(Array.isArray(row.similar_games) ? { similarGameIds: row.similar_games.flatMap(item => {
+        const id = typeof item === 'number' ? item : item?.id;
+        return Number.isSafeInteger(id) && id! > 0 ? ['igdb:' + id] : [];
+      }).slice(0, 24) } : {}),
+      ...(Array.isArray(row.keywords) ? { mechanics: row.keywords.flatMap(item =>
+        item && typeof item === 'object' && typeof item.name === 'string' ? [item.name] : []).slice(0, 20) } : {}),
       gameModes: names(row.game_modes),
       perspectives: names(row.player_perspectives),
       franchises: names([
@@ -392,6 +405,8 @@ function mapGame(row: SearchResult): Game {
         }) } : {}),
       ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
           row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),
+      ...(typeof row.total_rating === 'number' && Number.isFinite(row.total_rating) && row.total_rating > 0 &&
+        row.total_rating <= 100 ? { igdbRating: row.total_rating } : {}),
       summary: typeof row.summary === 'string' ? row.summary : '',
       ...(alternativeNames.length ? { alternativeNames: [...new Set(alternativeNames)] } : {}),
       label: typeof releaseLabel(row) === 'string' ? releaseLabel(row) : '',

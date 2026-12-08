@@ -344,7 +344,16 @@ function mapGame(row) {
             developerDetails,
             genres: names(row.genres),
             genreDetails,
-            themes: names(row.themes),
+            themes: names(Array.isArray(row.themes) ? row.themes.filter((item) => !!item && typeof item === 'object') : undefined),
+            ...(Array.isArray(row.themes) ? { recommendationThemes: row.themes.flatMap(item => {
+                    const id = typeof item === 'number' ? item : item?.id;
+                    return Number.isSafeInteger(id) && id > 0 ? ['igdb theme ' + id] : [];
+                }).slice(0, 16) } : {}),
+            ...(Array.isArray(row.similar_games) ? { similarGameIds: row.similar_games.flatMap(item => {
+                    const id = typeof item === 'number' ? item : item?.id;
+                    return Number.isSafeInteger(id) && id > 0 ? ['igdb:' + id] : [];
+                }).slice(0, 24) } : {}),
+            ...(Array.isArray(row.keywords) ? { mechanics: row.keywords.flatMap(item => item && typeof item === 'object' && typeof item.name === 'string' ? [item.name] : []).slice(0, 20) } : {}),
             gameModes: names(row.game_modes),
             perspectives: names(row.player_perspectives),
             franchises: names([
@@ -362,6 +371,8 @@ function mapGame(row) {
                     }) } : {}),
             ...(typeof row.total_rating_count === 'number' && Number.isSafeInteger(row.total_rating_count) &&
                 row.total_rating_count >= 0 ? { igdbRatingCount: row.total_rating_count } : {}),
+            ...(typeof row.total_rating === 'number' && Number.isFinite(row.total_rating) && row.total_rating > 0 &&
+                row.total_rating <= 100 ? { igdbRating: row.total_rating } : {}),
             summary: typeof row.summary === 'string' ? row.summary : '',
             ...(alternativeNames.length ? { alternativeNames: [...new Set(alternativeNames)] } : {}),
             label: typeof releaseLabel(row) === 'string' ? releaseLabel(row) : '',

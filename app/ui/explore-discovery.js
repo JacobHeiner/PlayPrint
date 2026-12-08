@@ -5,6 +5,7 @@ import { friendGameStatus } from '../domain/friend-game-activity.js';
 import { score } from '../domain/scoring.js';
 import { deletedStatusKey, eventsKey, savedActivityStatusId } from '../services/activity-sync.js';
 import { readPref, savedFavorites } from '../services/preferences.js';
+import { backlogKey } from '../services/profile-sections.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { scope } from '../services/auth.js';
 import { catalog, catalogCanonicalId, gameKey, onGameMetadata } from '../services/catalog.js';
@@ -13,11 +14,13 @@ import { isInitialFollowGraphSettled, socialState, fs } from '../services/profil
 import { recommendationGame, searchableRecommendations } from '../services/recommendation-catalog.js';
 import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
+import { createRecommendationCache, recommendationSignature } from '../state/recommendation-cache.js';
 import { pp654Open } from './discovery.js';
 import { esc } from './dom.js';
 import { gameTitle, pp666Image } from './game-artwork.js';
 import { exploreButtons } from './explore.js';
 const selector = '[data-explore-discovery-root]';
+const recommendationCache = createRecommendationCache(() => globalThis.localStorage);
 const timeout = 12000;
 const refreshAfter = 30000;
 const cacheWindow = 60000;
@@ -213,23 +216,20 @@ onGameMetadata(game => {
         }
     });
 });
-function exploreRecommendations(popular, personalized) {
-    const pool = new Map();
-    for (const game of [...searchableRecommendations, ...(catalog || [])]) {
-        const id = catalogCanonicalId(game.id, game.name);
-        const merged = recommendationGame(id);
-        if (id === game.id || !pool.has(id))
-            pool.set(id, merged?.id === id ? merged : id === game.id ? game : { id, name: game.name });
-    }
-    for (const { id, name } of popular)
-        if (!pool.has(id))
-            pool.set(id, { id, name });
+function exploreRecommendations(personalized) {
     const favorites = new Set(personalized ? savedFavorites().map(favorite => catalogCanonicalId(favoriteId(favorite), typeof favorite === 'string' ? undefined : favorite.name)) : []);
     const reviews = personalized ? reviewLibrary.library.map(review => ({
         id: catalogCanonicalId(gameKey(review), review.name), score: score(review),
     })) : [];
-    const completed = new Set();
+    const unavailable = new Set([...favorites, ...reviews.map(review => review.id)]);
     if (personalized) {
+        const backlog = readPref(backlogKey, []);
+        if (Array.isArray(backlog))
+            for (const entry of backlog) {
+                const id = typeof entry === 'string' ? entry : entry?.gameId || entry?.id;
+                if (typeof id === 'string' && id)
+                    unavailable.add(catalogCanonicalId(id));
+            }
         const tombstones = readPref(deletedStatusKey, []);
         const deleted = new Set(Array.isArray(tombstones) ? tombstones : []);
         const rows = readPref(eventsKey, []);
@@ -237,15 +237,30 @@ function exploreRecommendations(popular, personalized) {
             for (const event of rows) {
                 if (!event || typeof event.name !== 'string' || deleted.has(savedActivityStatusId(event, gameKey)))
                     continue;
-                if (friendGameStatus({ ...event, type: 'status' }) === 'Completed')
-                    completed.add(catalogCanonicalId(gameKey(event), event.name));
+                const status = friendGameStatus({ ...event, type: 'status' });
+                if (status === 'Completed' || status === 'Stopped')
+                    unavailable.add(catalogCanonicalId(gameKey(event), event.name));
             }
     }
-    return exactDiscoveryRecommendations([...pool.values()], favorites, reviews, completed, popular);
+    const signature = recommendationSignature(favorites, reviews, unavailable);
+    return recommendationCache.get(personalized && scope ? scope : null, signature, unavailable, id => {
+        if (catalogCanonicalId(id) !== id)
+            return undefined;
+        return recommendationGame(id);
+    }, () => {
+        const pool = new Map();
+        for (const game of [...searchableRecommendations, ...(catalog || [])]) {
+            const id = catalogCanonicalId(game.id, game.name);
+            const merged = recommendationGame(id);
+            if (id === game.id || !pool.has(id))
+                pool.set(id, merged?.id === id ? merged : id === game.id ? game : { id, name: game.name });
+        }
+        return exactDiscoveryRecommendations([...pool.values()], favorites, reviews, unavailable);
+    });
 }
 function discoveryRailContent(data, personalized, loading) {
     const ranked = data.rankVerifiedIdentities?.() ?? data;
-    const suggested = exploreRecommendations(ranked.community, personalized);
+    const suggested = exploreRecommendations(personalized);
     const toCards = (rows) => rows.map(({ id, name }) => ({ game: exactGame(id, name) }));
     const community = toCards(ranked.community);
     const friends = toCards(ranked.friends);

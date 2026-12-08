@@ -109,6 +109,11 @@ export interface GameMetadata {
   /** Alternate catalog titles used only for discovery, never as persistent identity. */
   alternativeNames?: string[];
   igdbRatingCount?: number;
+  igdbRating?: number;
+  /** Optional recommendation-only evidence from an exact provider record. */
+  similarGameIds?: string[];
+  recommendationThemes?: string[];
+  mechanics?: string[];
   [field: string]: unknown;
 }
 export interface Game {

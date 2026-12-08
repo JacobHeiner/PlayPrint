@@ -196,26 +196,28 @@ test('privacy migration or cross-account change cannot paint protected archived 
   assert.equal(stale.reads.length, 1, 'obsolete viewer breaks future reads');
 });
 
-test('favorites and relative scoring rank available genre matches, and exclude only exact completed/reviewed games', () => {
-  const game = (id, name, genres, count) => ({id,name,meta:{genres,igdbRatingCount:count,label:'Main Game'}});
+test('supported gameplay matches rank from favorites without merging reviewed and distinct editions', () => {
+  const game = (id, name, genres, count, extra = {}) => ({
+    id, name, cover:'https://images.igdb.com/igdb/image/upload/t_cover_big/example.jpg',
+    meta:{genres,igdbRatingCount:count,label:'Main Game',...extra},
+  });
   const games = [
-    game('igdb:1','Favorite',['Adventure'],10),
-    game('igdb:2','Revisited',['Adventure'],10),
-    game('igdb:3','Revisited',['Adventure'],10),
+    game('igdb:1','Favorite',['Platform','Puzzle','Adventure'],100,{mechanics:['puzzle platforming']}),
+    game('igdb:2','Revisited',['Platform','Puzzle','Adventure'],100),
+    game('igdb:3','Revisited',['Platform','Puzzle','Adventure'],100),
     game('igdb:4','Another Adventure',['Adventure'],5),
-    game('igdb:5','Finished',['Adventure'],50),
+    game('igdb:5','Finished',['Platform','Puzzle','Adventure'],950),
     game('igdb:6','Typical Rating',['Action'],200),
   ];
-  const favorites = new Set(['igdb:1']);
-  const completed = new Set(['igdb:5']);
+  const favorites = new Set(['igdb:1']), completed = new Set(['igdb:5']);
   const reviews = [{id:'igdb:2',score:88},{id:'igdb:6',score:60}];
-  const result = exactDiscoveryRecommendations(games,favorites,reviews,completed,[]);
+  const result = exactDiscoveryRecommendations(games,favorites,reviews,completed);
   assert.equal(result.personalized,true);
-  assert.deepEqual(result.items.map(row=>row.game.id), ['igdb:3','igdb:4']);
-  assert(result.items.every(row => row.reason.includes('Favorite')));
-  const generic = exactDiscoveryRecommendations(games,new Set(),[],new Set(),[]);
+  assert.deepEqual(result.items.map(row=>row.game.id), ['igdb:3']);
+  assert.match(result.items[0].reason, /Favorite/);
+  const generic = exactDiscoveryRecommendations(games,new Set(),[],new Set());
   assert.equal(generic.personalized,false);
-  assert.equal(generic.items[0].game.id,'igdb:6');
+  assert.equal(generic.items[0].game.id,'igdb:5');
   assert(generic.items.every(row=>!row.reason));
 });
 

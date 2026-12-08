@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.37', 'Better game recommendations', [
+            'Recommendations lean on your favorites and highly rated games, with more weight on similar gameplay and related series.',
+            'Games you’ve reviewed, completed, dropped, or added to your Backlog no longer appear as new recommendations.',
+            'If there isn’t enough to personalize yet, Explore shows general picks instead.',
+        ]],
     ['6.12.36', 'Recent searches in Explore', [
             'Open Search to see your recent Games or Users searches, then tap one to run it again.',
             'Remove individual searches or clear a tab’s history. Your history stays on this device.',
