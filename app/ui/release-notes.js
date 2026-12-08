@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.14', 'Friends Are Playing and Home Refresh', [
+            'See what friends are playing on Home, grouped by game.',
+            'Star a Primary Game in Play Activity to show it first on your profile.',
+            'Pull down on Home to refresh the feed with a retro console animation.',
+        ]],
     ['6.12.13', 'Share Play Updates', [
             'Choose whether a new play status appears in the Friends feed. Unchecking Share to Feed still saves it to Play Activity and Journal.',
             'See friends’ shared play updates and reviews together on Home, newest first.',

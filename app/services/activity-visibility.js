@@ -1,4 +1,5 @@
 import { errorCode } from './firebase-types.js';
+import { readPrimaryGame } from '../domain/primary-game.js';
 import { audienceOf } from './profile-sections.js';
 let rulesAvailable = false;
 export function activityVisibilitySignal(fs, db) {
@@ -20,7 +21,10 @@ export async function activityVisibilityAvailable(fs, db) {
 }
 export async function readActivityAudience(fs, db, uid, name) {
     const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
-    return { audience: audienceOf(data?.audience), moving: data?.content?.moving === true };
+    const audience = audienceOf(data?.audience);
+    const moving = data?.content?.moving === true;
+    const marker = name === 'activity' && audience !== 'private' && !moving ? readPrimaryGame(data?.content?.primaryGame) : null;
+    return { audience, moving, ...(marker ? { primaryGame: marker } : {}) };
 }
 export async function readProtectedActivity(fs, db, uid, name) {
     const archive = fs.collection(activitySectionRef(fs, db, uid, name), 'posts');
@@ -52,7 +56,7 @@ export async function migrateActivityAudience(fs, db, uid, name, audience) {
         if (!current?.content?.moving && (current?.audience ?? 'public') === audience)
             return false;
         const publishedProfile = name === 'reviews' && audience !== 'public' ? await transaction.get(profile) : null;
-        transaction.set(settings, { audience, content: { moving: true } });
+        transaction.set(settings, { audience, content: { ...(name === 'activity' ? current?.content : {}), moving: true } });
         if (publishedProfile?.exists())
             transaction.update(profile, { reviewCount: 0, reviewSummary: [], artwork: '' });
         return true;
@@ -104,7 +108,9 @@ export async function migrateActivityAudience(fs, db, uid, name, audience) {
     await fs.runTransaction(db, async (transaction) => {
         const current = (await transaction.get(settings)).data();
         if (current?.content?.moving && current.audience === audience) {
-            transaction.set(settings, { audience, content: {} });
+            const content = name === 'activity' ? { ...current.content } : {};
+            delete content.moving;
+            transaction.set(settings, { audience, content });
             transaction.set(activityVisibilitySignal(fs, db), { changedAt: fs.serverTimestamp() });
         }
     });

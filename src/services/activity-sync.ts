@@ -1,5 +1,6 @@
 import type { DocumentData, DocumentReference, Transaction } from 'firebase/firestore';
 import type { ActivityEvent, ActivityPost } from '../domain/models.js';
+import { clearPrimaryForDeletedEvent } from './primary-game-state.js';
 
 export const reviewsKey = 'playprint.reviews.v1';
 export const eventsKey = 'playprint.activity.v1';
@@ -153,16 +154,15 @@ export interface StatusDeletion {
 export async function removePublishedStatus(transaction: Transaction, request: StatusDeletion) {
   const intent = await transaction.get(request.intent);
   if (!containsId(intent.data()?.value, request.id)) return false;
-  if (request.protected) {
-    const settings = await transaction.get(request.protected.settings);
-    if (settings.data()?.content?.moving) return false;
-  }
+  const settings = request.protected ? (await transaction.get(request.protected.settings)).data() : undefined;
+  if (settings?.content?.moving) return false;
   const events = await transaction.get(request.events);
   const value = events.data()?.value ?? null;
   const remaining = omitDeletedActivityStatuses(value, new Set([request.id]), request.identify);
 
   const refs = request.protected ? [request.publicCopy, request.protected.copy] : [request.publicCopy];
   const copies = await Promise.all(refs.map(ref => transaction.get(ref)));
+  if (request.protected) clearPrimaryForDeletedEvent(transaction, request.protected.settings, settings, request.id);
   // Delete the exact source entry alongside its copies so stale clients cannot publish it again.
   if (remaining !== value) transaction.set(request.events, {
     ...events.data(), value: remaining, updatedAt: request.timestamp(),

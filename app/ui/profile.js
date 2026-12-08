@@ -26,7 +26,8 @@ import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
 import { currentlyPlayingShelf } from './currently-playing.js';
-import { currentlyPlayingGames } from '../domain/currently-playing.js';
+import { priorityPlayingGames, priorityProfileActivity, verifiedPrimaryGame } from '../domain/primary-game.js';
+import { ensureOwnerPrimaryGame, ownerPrimaryBusy, ownerPrimaryGame, setOwnerPrimaryGame } from '../services/primary-game.js';
 import { appearance, preferencesPanel, themeAccent } from './settings.js';
 import { achievementCelebrationTesterMarkup } from './achievement-celebration.js';
 import { profileCounters, render, sectionPage } from './shell.js';
@@ -508,7 +509,7 @@ function pp688Scan() {
     });
 }
 export function pp64statusCard() {
-    let a = pp64current(), playing = a.filter((x) => x.status === 'Playing'), x = playing[0] || a.find((x) => Date.now() - x.time < 172800000);
+    const x = priorityProfileActivity(pp64events(), ownerPrimaryGame(), activityStatusId);
     return x
         ? `<button class="pp64status" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}">${pp64mark(x.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(x, true))}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(x.gameId, x.name)}</strong></span></span></button>`
         : '';
@@ -525,6 +526,37 @@ function pp64click(e) {
         const expanded = b.getAttribute('aria-expanded') === 'true';
         pp64toggleGameCategory(key, expanded);
         render();
+        return;
+    }
+    if (a === 'primary-game') {
+        if (ownerPrimaryBusy())
+            return;
+        const current = ownerPrimaryGame();
+        const candidate = priorityPlayingGames(pp64events(), null, activityStatusId).find(row => row.gameId === id);
+        if (!candidate)
+            return;
+        const selected = verifiedPrimaryGame(pp64events(), current, activityStatusId);
+        const next = selected?.gameId === id ? null : { gameId: candidate.gameId, eventId: activityStatusId(candidate) };
+        b.disabled = true;
+        void setOwnerPrimaryGame(next, current).then(saved => {
+            if (!saved) {
+                const note = document.createElement('div');
+                note.className = 'v61toast';
+                note.setAttribute('role', 'status');
+                note.textContent = 'Could not update your Primary Game. Try again when connected.';
+                document.body.append(note);
+                setTimeout(() => note.remove(), 3000);
+            }
+            refreshPrimaryProfile();
+            if (navigation.page === 'section' && navigation.section === 'Play Activity') {
+                for (const button of document.querySelectorAll('[data-64="primary-game"]')) {
+                    if (button.dataset.id === id) {
+                        button.focus({ preventScroll: true });
+                        break;
+                    }
+                }
+            }
+        });
         return;
     }
     if (a === 'gamehistory') {
@@ -571,9 +603,18 @@ function pp64click(e) {
         };
     }
 }
+function ownsPrimaryProfileView() {
+    return navigation.page === 'profile' || (navigation.page === 'section' && navigation.section === 'Play Activity');
+}
+function refreshPrimaryProfile() {
+    if (ownsPrimaryProfileView())
+        render();
+}
 export function profilePage() {
     if (navigation.page === 'publicprofile')
         return community.publicProfile?.() || '';
+    if (ownsPrimaryProfileView())
+        ensureOwnerPrimaryGame(refreshPrimaryProfile);
     if (isAchievementExperienceEnabled() && (navigation.page === 'profile' || (navigation.page === 'section' && navigation.section === 'Achievements')))
         ensureOwnAchievementState();
     if (navigation.page === 'section' && navigation.section === 'Achievements' && !isAchievementExperienceEnabled())
@@ -616,7 +657,7 @@ export function profilePage() {
         return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
     const progression = getCachedAchievementState();
     const xp = session.uid ? progression?.lifetimeXP : undefined;
-    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(currentlyPlayingGames(pp64events()))}</div>`;
+    return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(priorityPlayingGames(pp64events(), ownerPrimaryGame(), activityStatusId))}</div>`;
 }
 export function observeProfileStatus() {
     pp688Animations = new Map();
@@ -632,6 +673,17 @@ export function observeProfileStatus() {
 }
 export function attachProfileHandlers() {
     document.addEventListener('click', pp64click, true);
+    let ownedView = false;
+    new MutationObserver(() => {
+        const visible = ownsPrimaryProfileView();
+        if (visible && !ownedView)
+            ensureOwnerPrimaryGame(refreshPrimaryProfile, true);
+        ownedView = visible;
+    }).observe(document.querySelector('#app') || document.body, { childList: true });
+    window.addEventListener('focus', () => {
+        if (ownsPrimaryProfileView())
+            ensureOwnerPrimaryGame(refreshPrimaryProfile, true);
+    });
     attachAchievementActions(render);
     document.addEventListener('click', event => {
         const tile = event.target.closest('[data-currently-playing-open]');

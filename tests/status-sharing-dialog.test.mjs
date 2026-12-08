@@ -12,7 +12,8 @@ assert.ok(start >= 0 && end > start);
 const buildUpdate = new Function('deps', `
   const { pp64current, pp64events, pp64pick, pp64mark, pp64word, pp645id, pp645newId,
     v6game, v6cover, v61dialog, session, hasStatusFeedSharing, isDeletionAwareStatusPost,
-    esc, writePref, readPref, pp654Backlog, pp656RecordBacklogMembership, render } = deps;
+    esc, writePref, readPref, pp654Backlog, pp656RecordBacklogMembership,
+    invalidateOwnerPrimaryAfterStatusChange, render } = deps;
   ${source.slice(start + 'export '.length, end)}
   return pp64update;
 `);
@@ -35,6 +36,7 @@ function fixture({ edit = null, old = null, supported = true, uid = 'owner', ini
     pp645id: event => event.id, pp645newId: () => 'status:v7-delete-aware:new',
     pp64pick: callback => { pick = callback; },
     pp654Backlog: () => [], pp656RecordBacklogMembership() {}, render: () => calls.push('render'),
+    invalidateOwnerPrimaryAfterStatusChange: events => calls.push({ primaryAfterSave: events.map(event => event.id) }),
     readPref: (key, fallback) => values.get(key) || fallback,
     writePref: (key, value) => { values.set(key, value); calls.push(key); },
     v61dialog: html => {
@@ -70,6 +72,7 @@ test('capability-gated new checkbox defaults checked; unchecking keeps the norma
     [{ id:'status:v7-delete-aware:new', status:'Paused', note:'note', feedShared:false }]);
   assert.equal(form.dialog.closed, true);
   assert.ok(form.calls.includes('playprint.achievementStatusHistory.v1'));
+  assert.ok(form.calls.some(call => call.primaryAfterSave?.includes(form.saved[0].id)));
   const shared = fixture();
   shared.click('pp64post');
   assert.equal(shared.saved[0].feedShared, true);

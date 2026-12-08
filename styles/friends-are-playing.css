@@ -1,0 +1,97 @@
+.ppFriendsPlaying {
+  min-width: 0;
+  margin: 8px 0 12px;
+}
+.ppFriendsPlayingHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ppFriendsPlaying h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.ppFriendsPlayingMore {
+  padding: 3px 5px;
+  font-size: 11px;
+}
+.ppFriendsPlayingRail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+  touch-action: pan-x pan-y pinch-zoom;
+  padding: 3px 2px 5px;
+}
+.ppFriendsPlayingGroup {
+  flex: 0 0 clamp(62px, 17vw, 78px);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.ppFriendsPlayingPlayers {
+  display: grid;
+  gap: 1px;
+  padding-top: 2px;
+}
+.ppFriendsPlayingPlayer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 1px 3px;
+  min-height: 24px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: start;
+}
+.ppFriendsPlayingPlayer .pp64avatar {
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+  flex: 0 0 auto;
+}
+.ppFriendsPlayingName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ppFriendsPlaying .ppFriendsPlayingGame {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 1px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.ppFriendsPlaying .ppFriendsPlayingGame .pp64gameCover {
+  width: 100%;
+}
+.ppFriendsPlaying .pp64gameCover > .pp654cover {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: inherit;
+  border-radius: inherit;
+}
+.ppFriendsPlaying .ppFriendsPlayingGame .pp64gameCaption {
+  padding: 0;
+  max-width: 100%;
+  font-size: 10px;
+}
+.ppFriendsPlaying .ppFriendsPlayingGame .gameTitleText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

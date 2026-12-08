@@ -45,6 +45,7 @@ import { rankableReactions } from './review-popularity.js';
 import { pp633Icon } from '../ui/icons.js';
 import { esc, v61dialog } from '../ui/dom.js';
 import { pp656Card, pp667Breakdown } from '../ui/feed.js';
+import { paintFriendsArePlaying } from '../ui/friends-are-playing.js';
 import { pp645id } from '../ui/journal.js';
 import { refreshPublicExplore } from '../ui/explore.js';
 import { refreshVisibleProfile } from '../ui/public-profile.js';
@@ -255,6 +256,7 @@ const accepted = new Map<FeedTab, Set<string>>();
 let friendKey = '';
 let contentObserver: IntersectionObserver | undefined;
 const applying = new Set<FeedTab>();
+let homePullTab: FeedTab | undefined;
 interface RecentReviewPresentation {
   available: Map<string, ActivityPost[]>;
   expanded: Map<string, ActivityPost[]>;
@@ -289,7 +291,7 @@ async function refreshMixedHome() {
   if (!hasStatusFeedSharing() || !publicFeed || navigation.page !== 'home' || pp655Tab !== 'Friends' ||
       document.hidden || Date.now() < lastMixedRefresh) return;
   const current = cacheFor('Friends');
-  if (!current.loaded || current.loading || mixedRefresh) return;
+  if (!current.loaded || current.loading || mixedRefresh || homePullTab === 'Friends' || applying.has('Friends')) return;
   lastMixedRefresh = Date.now() + 1000;
   const viewer = scope;
   const next = makeFeedCache('Friends');
@@ -322,6 +324,53 @@ async function refreshMixedHome() {
   }
 }
 
+/** Replace only the active feed after a server read succeeds. Keep the old list on failure. */
+export async function refreshHomeFeed(): Promise<boolean> {
+  if (homePullTab || !publicFeed || !navigator.onLine || navigation.page !== 'home' ||
+      !document.getElementById('pp652feed')) return false;
+  const tab = pp655Tab as FeedTab;
+  const current = cacheFor(tab);
+  if (current.loading || current === mixedRefresh || applying.has(tab) || waitingForInitialFriends(tab)) return false;
+  const viewer = scope;
+  const next = makeFeedCache(tab);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  homePullTab = tab;
+  paintReviewButton(tab, current);
+  try {
+    next.more = await Promise.race([
+      next.pager.page(next.rows, () => true),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Feed refresh timed out')), 10_000);
+      }),
+    ]);
+    if (viewer !== scope || navigation.page !== 'home' || tab !== pp655Tab ||
+        !document.getElementById('pp652feed') || current !== cacheFor(tab)) return false;
+    next.loaded = true;
+    const shown = accepted.get(tab) ?? new Set<string>();
+    for (const id of next.rows.keys()) if (arrivals.has(id)) shown.add(id);
+    accepted.set(tab, shown);
+    // Do not keep expanded review copies from the superseded snapshot.
+    recentReviewPresentations.delete(tab);
+    caches.set(tab, next);
+    pp652FeedRender();
+    if (tab === 'Friends') paintFriendsArePlaying(publicFeed, favoriteFeedAuthors(next), true);
+    return true;
+  } catch (error) {
+    console.warn('Home feed refresh', errorCode(error) || 'unavailable');
+    return false;
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+    homePullTab = undefined;
+    // An independent audience or account signal may have replaced the cursor while
+    // pull refresh held the tab. Let that fresh cursor load after the hold ends.
+    if (navigation.page === 'home' && pp655Tab === tab) pp652FeedRender();
+  }
+}
+
+function favoriteFeedAuthors(cache: FeedCache) {
+  return [...new Set([...cache.rows.values()].sort(newest).flatMap(post => post.authorId ? [post.authorId] : []))];
+}
+
 function newReviews(tab: FeedTab, cache: FeedCache) {
   const candidates = tab === 'Popular' ? recentActivity.filter(row => arrivals.has(row.postId!)) : arrivals.values();
   const now = Date.now();
@@ -337,8 +386,9 @@ function paintReviewButton(tab: FeedTab, cache: FeedCache) {
   const button = document.querySelector<HTMLButtonElement>('[data-feed-new]');
   if (!button || tab !== pp655Tab) return;
   const count = cache.loaded && !applying.has(tab) ? newReviews(tab, cache).length : 0;
-  button.toggleAttribute('aria-busy', cache.loading);
-  button.disabled = cache.loading;
+  const busy = cache.loading || homePullTab === tab || cache === mixedRefresh;
+  button.toggleAttribute('aria-busy', busy);
+  button.disabled = busy;
   button.hidden = !count;
   if (count) button.textContent = count + (count === 1 ? ' new review available' : ' new reviews available');
 }
@@ -361,7 +411,7 @@ function paintFeedPageLoading() {
 }
 
 async function loadFeedPage(tab: FeedTab, cache: FeedCache) {
-  if (!publicFeed || cache.loading || !cache.more || cache === mixedRefresh) return;
+  if (!publicFeed || homePullTab === tab || cache.loading || !cache.more || cache === mixedRefresh) return;
   if (!navigator.onLine) {
     if (!cache.error) {
       cache.error = true;
@@ -463,6 +513,7 @@ export function pp652FeedRender() {
     mixedMounts.add(el);
     if (cache.loaded) void refreshMixedHome();
   }
+  paintFriendsArePlaying(publicFeed, tab === 'Friends' ? favoriteFeedAuthors(cache) : []);
   const awaitingFriends = waitingForInitialFriends(tab);
   if (cache.loaded && !awaitingFriends && initialFeedFallback === tab) initialFeedFallback = null;
   const showError = cache.error || initialFeedFallback === tab;
@@ -603,7 +654,7 @@ async function applyNewReviews() {
   const cache = cacheFor(tab);
   const list = document.getElementById('pp652feed');
   const updates = newReviews(tab, cache);
-  if (!list || !updates.length || applying.has(tab) || cache.loading) return;
+  if (!list || !updates.length || applying.has(tab) || cache.loading || homePullTab === tab || cache === mixedRefresh) return;
   applying.add(tab);
   paintReviewButton(tab, cache);
   const fading = clearViewedFeedHighlights(tab);
@@ -852,6 +903,7 @@ export function refreshPublishedActivity() {
   if (navigation.page === 'gameprofile') void pp654Community();
   if (navigation.page === 'publicprofile') refreshVisibleProfile();
   if (navigation.page === 'feedreview') void verifyExpandedReview();
+  if (navigation.page === 'home' && pp655Tab === 'Friends') paintFriendsArePlaying(publicFeed, [], true);
   pp652FeedRender();
   pp652Schedule();
 }

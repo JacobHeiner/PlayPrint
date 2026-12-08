@@ -57,9 +57,9 @@ test('private owner tombstones hide restored old statuses from local profile act
 test('visitor shares the bounded preview read and hides cached header and shelf when access changes', () => {
   const profile = readFileSync(new URL('../src/ui/public-profile.ts', import.meta.url), 'utf8');
   assert.match(profile, /const statusVisible = pp689StatusVisible\(s\)/);
-  assert.match(profile, /statusVisible \? s\.statusPreview/);
+  assert.match(profile, /const legacy = statusVisible \? s\.statusPreview/);
   assert.match(profile, /statusVisible \? currentlyPlayingShelf/);
-  assert.match(profile, /currentlyPlayingGames\(s\.statusPage\?\.rows \|\| \[\], isDeletionAwareStatusPost\)/);
+  assert.match(profile, /priorityPlayingGames\(statusEvents, s\.statusPage\?\.primaryGame, identify, isDeletionAwareStatusPost\)/);
   assert.match(profile, /favoriteView\(v\.favorites \|\| \[\], false\) \+ playingShelf/);
   assert.match(profile, /\.profilegrid \[data-689section="Play Activity"\]/);
 });

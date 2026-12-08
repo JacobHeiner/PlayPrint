@@ -4,7 +4,9 @@ import { gameKey, pp660Restore } from './catalog.js';
 import { errorCode } from './firebase-types.js';
 import { favoritesKey } from './preferences.js';
 import { auth } from './auth.js';
-import { deletedKey, deletedStatusKey, eventsKey, invalidateActivityReceipts, omitDeletedActivityStatuses, receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
+import { activitySectionRef, activityVisibilityAvailable } from './activity-visibility.js';
+import { clearPrimaryForActivity } from './primary-game-state.js';
+import { activityStatusId, deletedKey, deletedStatusKey, eventsKey, invalidateActivityReceipts, omitDeletedActivityStatuses, receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
 import { pp652Schedule, refreshOwnStatusDeletions } from './community-feed.js';
 import { achievementPreferenceKeys, achievementSignalsForPreferenceChange, achievementTimedEligibilitySignals } from '../domain/achievement-activity.js';
 import { initializeAchievementStore, recordAchievementActivity, recordLegacyAchievementAward, runAchievementMigration } from './achievement-store.js';
@@ -376,7 +378,14 @@ async function pp680Flush(k) {
     try {
         if (new TextEncoder().encode(v).length > 850000)
             throw Error('Data exceeds cloud document size');
+        const syncUid = pp680Uid;
+        const activitySettings = k === eventsKey && await activityVisibilityAvailable(pp680FS, pp680DB)
+            ? activitySectionRef(pp680FS, pp680DB, syncUid, 'activity') : undefined;
+        if (pp680Uid !== syncUid || auth.currentUser?.uid !== syncUid)
+            return;
         await pp680FS.runTransaction(pp680DB, async (t) => {
+            if (pp680Uid !== syncUid || auth.currentUser?.uid !== syncUid)
+                throw Error('Account changed');
             const ref = pp680Ref(k), d = await t.get(ref), current = d.exists() ? d.data().value : null;
             if (k === IGDB_CATALOG_KEY)
                 v = mergeCatalogPreferences(current, requested);
@@ -398,6 +407,10 @@ async function pp680Flush(k) {
                 const live = withoutDeleted(current);
                 if (live !== withoutDeleted(base ?? null) && live !== v)
                     throw Error('Cloud conflict');
+                if (activitySettings && v !== current) {
+                    const settings = (await t.get(activitySettings)).data();
+                    clearPrimaryForActivity(t, activitySettings, settings, v, ids, activityStatusId, gameKey);
+                }
             }
             else if (current !== base && current !== v)
                 throw Error('Cloud conflict');

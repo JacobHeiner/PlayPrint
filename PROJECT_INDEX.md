@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.12.13 V7 Share to Feed
+## Current release: V6.12.14 V7 Home and Profile Improvements
+
+- Friends Are Playing groups followed players by exact game in the existing Home Friends view and uses the existing activity audience. Primary Game uses the activity settings and sorts a verified currently playing selection first. Visitor views only rank a primary marker when the exact eligible status is loaded.
+- Home pull-to-refresh runs a scoped server refresh and preserves existing feed content on failure. The controller reconnects only after a successful refresh.
+- The Share to Feed checkbox and mixed Friends feed from V6.12.13 remain in place. Firebase rules did not change in this release.
+- Recovery baseline: verified V6.12.13 commit `19b4fa641acbd33103dae1e17904c2be300418c7`.
+
+## Previous release: V6.12.13 V7 Share to Feed
 
 - New eligible play status updates have a default-on Share to Feed option. Turning it off keeps Play Activity and Journal intact without adding a Home post or changing the underlying audience.
 - The existing Home Friends tab mixes authorized shared updates and reviews in time order. Reactions, comments and notifications reuse the existing components. Turning sharing off or deleting the post makes its interactions inaccessible.

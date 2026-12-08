@@ -11,6 +11,9 @@ import { resetActivityView, attachActivityNavigation, attachActivityActions } fr
 import { observeArtworkScreen } from './ui/artwork.js';
 import { attachBacklogHandlers } from './ui/backlog.js';
 import { attachFeedNotifications, attachFeedActions } from './ui/feed.js';
+import { attachHomePullRefresh } from './ui/home-pull-refresh.js';
+import { refreshHomeFeed } from './services/community-feed.js';
+import { navigation } from './state/navigation.js';
 import { registerSocialIcons } from './ui/icons.js';
 import { loadJournal, attachJournalNavigation } from './ui/journal.js';
 import { observeProfileStatus, attachProfileHandlers } from './ui/profile.js';
@@ -59,6 +62,12 @@ export function startApplication() {
   attachExpandedReview();
   loadTierDraftsAndAttachHandlers();
   attachShellHandlers(true);
+  const root = document.getElementById('app');
+  if (root) attachHomePullRefresh({
+    root,
+    isHome: () => navigation.page === 'home' && !!root.querySelector('.pp642home'),
+    refresh: refreshHomeFeed,
+  });
   observeArtworkScreen();
   attachFloatingTierActions();
   attachReviewHistory();

@@ -6,10 +6,12 @@ import type { ActivityEvent } from '../domain/models.js';
 import type { ActivityPost } from '../domain/models.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
-import { deletedStatusKey, eventsKey, isDeletionAwareStatusPost, savedActivityStatusId } from '../services/activity-sync.js';
+import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost, savedActivityStatusId } from '../services/activity-sync.js';
 import { gameKey } from '../services/catalog.js';
 import { community, session } from '../services/runtime.js';
 import { hasStatusFeedSharing } from '../services/status-feed-capability.js';
+import { invalidateOwnerPrimaryAfterStatusChange, ownerPrimaryGame } from '../services/primary-game.js';
+import { verifiedPrimaryGame } from '../domain/primary-game.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { reviewSession } from '../state/review-session.js';
@@ -57,6 +59,7 @@ export function pp64renderGameLibrary(
   items.slice().sort((a, b) => b.time - a.time).forEach(item => {
     if (item.gameId && !latest.has(item.gameId)) latest.set(item.gameId, item);
   });
+  const primary = owner && session.uid ? verifiedPrimaryGame(pp64events(), ownerPrimaryGame(), activityStatusId) : undefined;
   const definitions: Array<[string, string]> = [
     ['Playing', 'Currently Playing'],
     ['Paused', 'Paused'],
@@ -73,7 +76,12 @@ export function pp64renderGameLibrary(
       const statusMark = owner
         ? `<button type="button" class="pp64gameStatus pp64gameStatusButton" data-64="status" data-id="${esc(item.gameId)}" aria-label="Update ${esc(game.name)} status" title="Update status">${pp64mark(pp64libraryStatus(item))}</button>`
         : `<span class="pp64gameStatus" role="img" aria-label="${esc(label || title)}">${pp64mark(pp64libraryStatus(item))}</span>`;
-      return `<article class="pp64gameTile"><button type="button" class="pp64gameCover" data-656game="${esc(item.gameId)}" data-name="${esc(game.name)}" aria-label="Open ${esc(game.name)}">${v6cover(item.gameId)}</button><div class="pp64gameCaption"><span title="${esc(game.name)}">${gameTitle(item.gameId, game.name)}</span>${owner ? `<button type="button" class="pp64gameHistory" data-64="gamehistory" data-id="${esc(item.gameId)}" aria-label="View activity for ${esc(game.name)}" title="View activity">${pp64svg('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2')}</button>` : ''}</div>${statusMark}</article>`;
+      const isPrimary = primary?.gameId === item.gameId;
+      const primaryAction = isPrimary ? 'Remove Primary Game' : 'Set as Primary Game';
+      const star = owner && session.uid && status === 'Playing'
+        ? `<button type="button" class="pp64gameHistory ppPrimaryGameStar" data-64="primary-game" data-id="${esc(item.gameId)}" aria-label="${primaryAction}: ${esc(game.name)}" title="${primaryAction}" aria-pressed="${isPrimary}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.9 6.4 7.1.8-5.2 4.7 1.5 7.1-6.3-3.6-6.3 3.6 1.5-7.1L2 9.2l7.1-.8z" fill="${isPrimary ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`
+        : '';
+      return `<article class="pp64gameTile"><button type="button" class="pp64gameCover" data-656game="${esc(item.gameId)}" data-name="${esc(game.name)}" aria-label="Open ${esc(game.name)}">${v6cover(item.gameId)}</button><div class="pp64gameCaption"><span title="${esc(game.name)}">${gameTitle(item.gameId, game.name)}</span>${star}${owner ? `<button type="button" class="pp64gameHistory" data-64="gamehistory" data-id="${esc(item.gameId)}" aria-label="View activity for ${esc(game.name)}" title="View activity">${pp64svg('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2')}</button>` : ''}</div>${statusMark}</article>`;
     }).join('');
     return `<section class="pp64gameCategory"><button type="button" class="pp64categoryHeading" data-64="game-category" data-category-key="${esc(key)}" aria-expanded="${expanded}">${pp64mark(status)}<span>${title}</span><small>${games.length}</small></button><div class="pp64categoryPanel${expanded ? ' expanded' : ''}" data-expanded="${expanded}"><div class="pp64categoryTiles">${tiles}</div></div></section>`;
   }).join('');
@@ -230,6 +238,7 @@ export function pp64update(
           statusEvent,
           ...pp64events().filter((x) => !edit || pp645id(x) !== pp645id(edit)),
         ]);
+        invalidateOwnerPrimaryAfterStatusChange(pp64events());
         if (!edit && old?.status !== st) {
           const history = readPref<ActivityEvent[]>('playprint.achievementStatusHistory.v1', []);
           if (!history.some(event => (event.id || `${event.gameId}:${event.time}`) === statusEvent.id))
@@ -382,6 +391,7 @@ function removeOwnStatus(event: ActivityEvent) {
   // Once the durable intent is stored, sync can complete the same exact deletion
   // even if this local cleanup is interrupted.
   writePref(eventsKey, retained);
+  invalidateOwnerPrimaryAfterStatusChange(pp64events());
   return true;
 }
 

@@ -15,7 +15,7 @@ import { ico, pp64icons, pp64svg } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
 import { currentlyPlayingShelf } from './currently-playing.js';
-import { currentlyPlayingGames } from '../domain/currently-playing.js';
+import { priorityPlayingGames, priorityProfileActivity, publishedPrimaryEventId } from '../domain/primary-game.js';
 import { isDeletionAwareStatusPost } from '../services/activity-sync.js';
 import { loadProfileStatusPage } from '../services/currently-playing-cursor.js';
 import { navigateBrowserBack, render } from './shell.js';
@@ -381,16 +381,23 @@ function pp689Page() {
         (socialState.following.has(id) ? 'on' : '') + '" data-651follow="' + esc(id) + '">' +
         (socialState.following.has(id) ? 'Following' : 'Follow') + '</button>';
     const statusVisible = pp689StatusVisible(s);
-    const statusEvents = (statusVisible ? s.statusPreview || [] : []).map(post => ({
-        gameId: post.gameId, time: post.time, name: post.name || '',
-        status: post.status || ({ 'Started playing': 'Playing', 'Paused playing': 'Paused', Completed: 'Completed', Dropped: 'Dropped' }[post.action || ''] || ''),
+    const statusEvents = (statusVisible ? s.statusPage?.rows || [] : []).map(post => ({
+        ...post, name: post.name || '', status: pp689Status(post),
     }));
-    const latestStatus = statusEvents.slice().sort((a, b) => b.time - a.time);
-    const currentStatus = latestStatus.find(post => post.status === 'Playing') || latestStatus.find(post => Date.now() - post.time < 172800000);
+    const identify = (post) => publishedPrimaryEventId(s.id, post.postId);
+    const legacy = statusVisible ? s.statusPreview?.[0] : undefined;
+    const legacyStatus = legacy ? pp689Status(legacy) : '';
+    // Preserve the old, single-entry authorized preview as fallback only; the new priorities
+    // use verified status posts and do not promote unverified legacy copies.
+    const olderThanKnown = legacy && statusEvents.some(post => post.gameId === legacy.gameId &&
+        (post.time > legacy.time || (post.time === legacy.time && (post.postId || '') > (legacy.postId || ''))));
+    const previousPreview = legacy && !olderThanKnown && (legacyStatus === 'Playing' || Date.now() - legacy.time < 172800000)
+        ? { ...legacy, name: legacy.name || '', status: legacyStatus } : undefined;
+    const currentStatus = priorityProfileActivity(statusEvents, s.statusPage?.primaryGame, identify, isDeletionAwareStatusPost) || previousPreview;
     const statusCard = currentStatus ? `<button class="pp64status" data-656game="${esc(currentStatus.gameId)}" data-name="${esc(currentStatus.name)}">${pp64mark(currentStatus.status)}<span class="pp688statusText"><strong class="pp688action">${esc(pp64word(currentStatus, true) || 'Currently playing')}</strong><span class="pp688viewport"><strong class="pp688title">${gameTitle(currentStatus.gameId, currentStatus.name)}</strong></span></span></button>` : '';
     const statusLoading = statusVisible && s.statusPreviewLoading && !s.statusPreview ? '<p class="muted">Loading Currently Playing…</p>' : '';
     const statusFailure = statusVisible && s.statusPreviewError && !s.statusPreview ? `<p class="muted">Currently Playing is unavailable. ${pp689Retry('Current Play')}</p>` : '';
-    const playingShelf = statusVisible ? currentlyPlayingShelf(currentlyPlayingGames(s.statusPage?.rows || [], isDeletionAwareStatusPost), { more: s.statusPage?.more, loading: s.statusPreviewLoading, error: s.statusPreviewError }) : '';
+    const playingShelf = statusVisible ? currentlyPlayingShelf(priorityPlayingGames(statusEvents, s.statusPage?.primaryGame, identify, isDeletionAwareStatusPost), { more: s.statusPage?.more, loading: s.statusPreviewLoading, error: s.statusPreviewError }) : '';
     const achievementShared = s.sharedBySection?.achievements;
     const achievementProgression = pp689CanViewState(s, 'achievements') && achievementShared?.status === 'available'
         ? getAchievementProgression(achievementShared.content.progression) : null;

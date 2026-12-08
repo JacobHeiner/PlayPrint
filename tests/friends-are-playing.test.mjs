@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  friendsArePlayingBatch, friendsArePlayingCandidates, FriendsArePlayingPages,
+} from '../app/services/friends-are-playing.js';
+
+function status(authorId, gameId, eventId, time, state, eligible = true) {
+  const id = eligible ? 'status:v7-delete-aware:' + eventId : 'status:' + eventId;
+  return { authorId, gameId, gameName: gameId, type: 'status', postId: encodeURIComponent(authorId + ':' + id), time, status: state };
+}
+
+function fixture(pages, following, mutual = following) {
+  const reads = [], profiles = [];
+  const sources = {
+    canView: (uid, audience) => following.has(uid) && (audience === 'public' || mutual.has(uid)),
+    async readPage(uid, canView, previous) {
+      const page = pages.get(uid)?.[previous ? previous.ordinal + 1 : 0];
+      if (!page || !canView(page.audience)) return null;
+      reads.push({ uid, audience: page.audience, from: previous?.ordinal });
+      return page;
+    },
+    async readProfile(uid) {
+      profiles.push(uid);
+      return { displayName: 'Friend ' + uid };
+    },
+  };
+  return { reads, profiles, sources };
+}
+const page = (rows, options = {}) => ({ audience: 'public', ordinal: 0, more: false, rows, ...options });
+
+test('Home groups one tile per exact game and keeps every permitted player, not every matching title', async () => {
+  const following = new Set(['public-only','mutual','no-archive-access','no-current']);
+  const mutual = new Set(['mutual','no-current']);
+  const a = 'igdb:100', b = 'igdb:101';
+  const playing = status('public-only', a, 'confirmed', 10, 'Playing');
+  const data = new Map([
+    ['public-only', [page([playing, { ...status('public-only', b, 'edition', 19, 'Playing'), gameName: a }], {
+      primaryGame: { gameId: a, eventId: 'status:v7-delete-aware:confirmed' },
+    })]],
+    ['mutual', [page([
+      status('mutual', a, 'same-game', 12, 'Playing'),
+      status('mutual', 'stale-after-pause', 'old', 8, 'Playing'),
+      status('mutual', 'stale-after-pause', 'paused', 9, 'Paused'),
+      status('mutual', 'legacy-only', 'legacy', 15, 'Playing', false),
+      status('mutual', 'newer-legacy', 'newer-legacy-old', 16, 'Playing'),
+      status('mutual', 'newer-legacy', 'newer-legacy-new', 17, 'Playing', false),
+      status('mutual', 'same-time-conflict', 'conflict-a', 18, 'Playing'),
+      status('mutual', 'same-time-conflict', 'conflict-b', 18, 'Completed'),
+      status('stranger', 'incorrect-author', 'stranger', 51, 'Playing'),
+    ], { audience: 'friends', primaryGame: { gameId: 'stale-after-pause', eventId: 'status:v7-delete-aware:old' } })]],
+    ['no-archive-access', [page([status('no-archive-access', 'protected', 'nope', 21, 'Playing')], { audience: 'friends' })]],
+    ['no-current', [page([status('no-current', 'completed', 'finished', 22, 'Completed')])]],
+  ]);
+  const f = fixture(data, following, mutual);
+  const pages = new FriendsArePlayingPages([...following], f.sources);
+  await pages.next();
+  assert.deepEqual(pages.visible().map(tile => [tile.gameId, tile.primary, tile.players.map(p => p.uid)]), [
+    [a,true,['public-only','mutual']], [b,false,['public-only']],
+  ]);
+  assert.deepEqual(f.profiles.sort(), ['mutual','public-only']);
+  assert.ok(!f.reads.some(read => read.uid === 'no-archive-access'));
+  mutual.delete('mutual');
+  assert.deepEqual(pages.visible()[0].players.map(p => p.uid), ['public-only'], 'drop revoked friend immediately');
+  following.delete('public-only');
+  assert.deepEqual(pages.visible(), [], 'no previous viewer or non-followed data remains');
+});
+
+test('explicit next reads are bounded but do not cap followed people or per-person histories', async () => {
+  const all = Array.from({length: 11}, (_, i) => 'friend-' + i);
+  const candidates = friendsArePlayingCandidates([...all, all[0]], [all[9],all[9],'not-followed']);
+  assert.equal(candidates.length, all.length);
+  assert.equal(candidates[0], all[9]);
+  assert.ok(!candidates.includes('not-followed'));
+  const data = new Map(all.map(uid => [uid, [
+    page([status(uid, 'first-' + uid, 'first', 40,'Playing')], { more: true }),
+    page([
+      status(uid, 'first-' + uid, 'first', 40,'Playing'),
+      status(uid, 'another-' + uid, 'second', 20,'Playing'),
+    ], { ordinal: 1 }),
+  ]]));
+  const f = fixture(data, new Set(all));
+  const pages = new FriendsArePlayingPages(candidates, f.sources);
+  const initial = pages.next();
+  assert.equal(pages.next(), initial, 'coalesce duplicate requests');
+  await initial;
+  assert.equal(f.reads.length, friendsArePlayingBatch);
+  assert.equal(pages.visible().length, friendsArePlayingBatch);
+  while (pages.more) {
+    const before = f.reads.length;
+    await pages.next();
+    assert.ok(f.reads.length - before <= friendsArePlayingBatch);
+  }
+  assert.equal(pages.visible().length, all.length * 2);
+  assert.equal(f.reads.length, all.length * 2);
+  assert.ok(f.reads.slice(0, all.length).every(read => read.from === undefined), 'visit unqueried friends before cursor continuations');
+});
+
+test('query failure on next page clears the affected friend and never substitutes cached rows', async () => {
+  const following = new Set(['until-revoked']);
+  const f = fixture(new Map([
+    ['until-revoked',[page([status('until-revoked','game','first',1,'Playing')], {more:true})]],
+  ]), following);
+  const originals = f.sources.readPage;
+  f.sources.readPage = async (uid, audience, prior) => {
+    if (prior) throw { code: 'permission-denied' };
+    return originals(uid, audience, prior);
+  };
+  const pages = new FriendsArePlayingPages([...following], f.sources);
+  await pages.next();
+  assert.equal(pages.visible().length, 1);
+  await pages.next();
+  assert.deepEqual(pages.visible(), []);
+});

@@ -1,0 +1,84 @@
+/* Custom Home overscroll replaces viewport refresh/bounce without disabling pan or zoom. */
+html.ppPullRefreshHome,
+html.ppPullRefreshHome body { overscroll-behavior-y: none; }
+
+.ppPullRefresh {
+  position: fixed;
+  z-index: 105;
+  top: calc(max(12px, env(safe-area-inset-top)) + var(--pp-pull-top, 0px));
+  left: var(--pp-pull-center, 50%);
+  width: min(240px, 100vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: var(--pp646ink, #f4f4f4);
+  opacity: 1;
+}
+.ppPullRefresh[hidden] { display: none; }
+.ppPullRefreshArt {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / .32));
+}
+.ppPullRefreshCableOutline { stroke: #26374e; }
+.ppPullRefreshCable { stroke: #a3b8d2; }
+.ppPullRefreshMessage {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  translate: -50% 0;
+  max-width: 92%;
+  width: max-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--pp646ink, #fff);
+  background: var(--pp646card, #242424);
+  box-shadow: 0 1px 5px rgb(0 0 0 / .24);
+  font: 650 12px/1.35 system-ui, sans-serif;
+  text-align: center;
+}
+.ppPullRefreshMessage:empty,
+.ppPullRefresh[data-phase='pulling'] .ppPullRefreshMessage,
+.ppPullRefresh[data-phase='armed'] .ppPullRefreshMessage { display: none; }
+.ppPullRefresh[data-phase='success'] .ppPullRefreshMessage { top: 111px; }
+.ppPullRefresh[data-phase='failure'] .ppPullRefreshMessage { top: 165px; }
+.ppPullRefreshCheck,
+.ppPullRefreshPop { opacity: 0; }
+.ppPullRefresh[data-phase='success'] .ppPullRefreshCheck { opacity: 1; }
+.ppPullRefreshControllerBody { transform-origin: 0 0; }
+.ppPullRefresh[data-phase='armed'] .ppPullRefreshPop,
+.ppPullRefresh[data-phase='success'] .ppPullRefreshPop { animation: ppPullRefreshSpark 280ms ease-out both; }
+.ppPullRefresh[data-phase='armed'] .ppPullRefreshControllerBody,
+.ppPullRefresh[data-phase='success'] .ppPullRefreshControllerBody { animation: ppPullRefreshBounce 280ms cubic-bezier(.2,.75,.45,1) both; }
+.ppPullRefresh[data-phase='returning'] { animation: ppPullRefreshTuck 230ms ease-in both; }
+
+.ppPullRefreshAnnounce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes ppPullRefreshSpark {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes ppPullRefreshBounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  34% { transform: translateY(3px) scale(1.055, .95); }
+  69% { transform: translateY(-2px) scale(.985, 1.025); }
+  100% { transform: none; }
+}
+@keyframes ppPullRefreshTuck {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translate(-50%, -17px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ppPullRefresh,
+  .ppPullRefresh .ppPullRefreshControllerBody,
+  .ppPullRefresh .ppPullRefreshPop { animation: none !important; }
+}
