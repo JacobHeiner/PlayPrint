@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.23', 'More Responsive Home Refresh', [
+    'Pull Home to reveal a smaller controller. The feed follows your finger and gradually resists as the cable stretches.',
+    'Feel one subtle click on supported devices when the cable disconnects. The green check appears only after a successful refresh.',
+  ]],
   ['6.12.22', 'Balanced Profile Sharing Card', [
     'Profile sharing cards have more even spacing above the logo and below the stats, in the preview and saved image.',
   ]],

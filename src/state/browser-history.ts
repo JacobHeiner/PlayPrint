@@ -98,7 +98,11 @@ export function createBrowserHistoryCoordinator(options: HistoryCoordinatorOptio
     const active = stateEntry();
     if (active && active.identity === next.identity &&
         JSON.stringify(active.overlays) === JSON.stringify(next.overlays)) {
-      const updated = { ...active, data: next.data, scroll: options.getScroll() };
+      const scroll = options.getScroll();
+      // Cosmetic DOM updates (covers, counts and gesture feedback) are not
+      // browser navigation. WebKit rate-limits redundant History API writes.
+      if (active.scroll === scroll && JSON.stringify(active.data) === JSON.stringify(next.data)) return;
+      const updated = { ...active, data: next.data, scroll };
       if (current >= 0) entries[current] = updated;
       options.history.replaceState({ __playPrintHistory: true, entry: updated } satisfies HistoryEnvelope, '', options.getUrl());
       persist();
@@ -130,7 +134,9 @@ export function createBrowserHistoryCoordinator(options: HistoryCoordinatorOptio
   function updateScroll() {
     const active = stateEntry();
     if (!active || current < 0) return;
-    const updated = { ...active, scroll: options.getScroll() };
+    const scroll = options.getScroll();
+    if (active.scroll === scroll) return;
+    const updated = { ...active, scroll };
     entries[current] = updated;
     options.history.replaceState({ __playPrintHistory: true, entry: updated } satisfies HistoryEnvelope, '', options.getUrl());
     persist();

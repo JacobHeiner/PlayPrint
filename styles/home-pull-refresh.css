@@ -17,45 +17,48 @@ html.ppPullRefreshHome body { overscroll-behavior-y: none; }
   left: 50%;
   translate: -50% 0;
   display: block;
-  width: 240px;
-  height: 185px;
+  width: 144px;
+  height: 111px;
+  opacity: var(--pp-pull-reveal, 0);
   overflow: visible;
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / .32));
 }
 .ppPullRefreshCableOutline { stroke: #26374e; }
 .ppPullRefreshCable { stroke: #a3b8d2; }
-.ppPullRefresh[data-cord-visible="false"] :is(.ppPullRefreshController, .ppPullRefreshPlug, .ppPullRefreshCable, .ppPullRefreshCableOutline) { visibility: hidden; }
+.ppPullRefresh :is(.ppPullRefreshController, .ppPullRefreshPlug, .ppPullRefreshCable, .ppPullRefreshCableOutline) { opacity: var(--pp-pull-cord-reveal, 0); }
 .ppPullRefreshMessage {
   position: absolute;
-  top: var(--pp-pull-label, 107px);
+  top: 35px;
   left: 50%;
   translate: -50% 0;
   max-width: 92%;
   width: max-content;
-  padding: 4px 10px;
+  padding: 2px 8px;
   border-radius: 999px;
   color: var(--pp646ink, #fff);
   background: var(--pp646card, #242424);
   box-shadow: 0 1px 5px rgb(0 0 0 / .24);
-  font: 650 12px/1.35 system-ui, sans-serif;
+  font: 650 11px/1.25 system-ui, sans-serif;
   text-align: center;
 }
-.ppPullRefresh[data-phase='refreshing'] .ppPullRefreshMessage { top: 65px; }
+.ppPullRefresh[data-phase='success'] .ppPullRefreshMessage {
+  top: 6px;
+  left: calc(50% + 43px);
+  translate: 0;
+}
 .ppPullRefreshMessage:empty,
 .ppPullRefresh[data-phase='reconnecting'] .ppPullRefreshMessage,
 .ppPullRefresh[data-phase='pulling'] .ppPullRefreshMessage,
 .ppPullRefresh[data-phase='armed'] .ppPullRefreshMessage { display: none; }
 .ppPullRefreshCheck,
 .ppPullRefreshPop { opacity: 0; }
-.ppPullRefresh[data-phase='success'] .ppPullRefreshCheck { opacity: 1; }
+.ppPullRefresh[data-phase='success'] .ppPullRefreshCheck,
+.ppPullRefresh[data-success-retract='true'] .ppPullRefreshCheck { opacity: 1; }
 .ppPullRefreshControllerBody { transform-origin: 0 0; }
 .ppPullRefreshConsole { transform-origin: 120px 28px; }
-.ppPullRefresh[data-phase='armed'] .ppPullRefreshPop,
-.ppPullRefresh[data-phase='success'] .ppPullRefreshPop { animation: ppPullRefreshSpark 280ms ease-out both; }
-.ppPullRefresh[data-phase='armed'] .ppPullRefreshControllerBody,
-.ppPullRefresh[data-phase='success'] .ppPullRefreshControllerBody,
-.ppPullRefresh[data-phase='armed'] .ppPullRefreshConsole,
-.ppPullRefresh[data-phase='success'] .ppPullRefreshConsole { animation: ppPullRefreshBounce 280ms cubic-bezier(.2,.75,.45,1) both; }
+.ppPullRefresh[data-pop] .ppPullRefreshConsole { animation: ppPullRefreshConsolePop 180ms ease-out both; }
+.ppPullRefresh[data-pop] .ppPullRefreshPop { animation: ppPullRefreshSpark 210ms ease-out both; }
+.ppPullRefresh[data-pop] .ppPullRefreshControllerBody { animation: ppPullRefreshBounce 210ms cubic-bezier(.2,.75,.45,1) both; }
 .ppPullRefresh[data-phase='returning'] { animation: ppPullRefreshTuck 215ms ease-in both; }
 
 .ppPullRefreshAnnounce {
@@ -72,10 +75,14 @@ html.ppPullRefreshHome body { overscroll-behavior-y: none; }
   25% { opacity: 1; }
   100% { opacity: 0; }
 }
+@keyframes ppPullRefreshConsolePop {
+  0%, 100% { transform: none; }
+  37% { transform: translateY(.9px) scale(1.015, .987); }
+}
 @keyframes ppPullRefreshBounce {
   0% { transform: translateY(0) scale(1, 1); }
-  34% { transform: translateY(3px) scale(1.055, .95); }
-  69% { transform: translateY(-2px) scale(.985, 1.025); }
+  34% { transform: translateY(2px) scale(1.04, .97); }
+  69% { transform: translateY(-1px) scale(.995, 1.01); }
   100% { transform: none; }
 }
 @keyframes ppPullRefreshTuck {

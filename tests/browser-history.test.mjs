@@ -5,7 +5,7 @@ import { createBrowserHistoryCoordinator } from '../app/state/browser-history.js
 function harness(initialState = null, saved = '[]') {
   const stack = [{ state: initialState, url: '/' }];
   const storage = new Map([['playprint.browserHistory.v1', saved]]);
-  let index = 0;
+  let index = 0, replacements = 0;
   const history = {
     get state() { return stack[index].state; },
     pushState(state, _unused, url) {
@@ -13,7 +13,7 @@ function harness(initialState = null, saved = '[]') {
       stack.push({ state, url });
       index++;
     },
-    replaceState(state, _unused, url) { stack[index] = { state, url }; },
+    replaceState(state, _unused, url) { replacements++; stack[index] = { state, url }; },
     go(delta = 0) { index = Math.max(0, Math.min(stack.length - 1, index + delta)); },
   };
   const restored = [];
@@ -27,7 +27,7 @@ function harness(initialState = null, saved = '[]') {
     getScroll() { return 0; },
     getUrl() { return '/'; },
   });
-  return { coordinator, history, stack, restored, get index() { return index; } };
+  return { coordinator, history, stack, restored, get index() { return index; }, get replacements() { return replacements; } };
 }
 
 const route = (identity, data = {}, scroll = 0, overlays = []) => ({ identity, data, scroll, overlays });
@@ -133,4 +133,16 @@ test('Explore search is an in-page history entry that restores discovery scroll 
   assert.equal(h.restored.at(-1).scroll, 420);
   h.coordinator.pop(h.stack[1].state);
   assert.deepEqual(h.restored.at(-1).data, { page: 'browse', exploreSearchOpen: true });
+});
+
+test('repeated cosmetic changes do not write unchanged history in WebKit', () => {
+  const h = harness();
+  h.coordinator.start(route('home', { page: 'home' }));
+  for (let n = 0; n < 160; n++) {
+    h.coordinator.sync(route('home', { page: 'home' }));
+    h.coordinator.updateScroll();
+  }
+  assert.equal(h.replacements, 1);
+  h.coordinator.sync(route('home', { page: 'home', tierKey: 'new' }));
+  assert.equal(h.replacements, 2, 'genuine state changes persist');
 });

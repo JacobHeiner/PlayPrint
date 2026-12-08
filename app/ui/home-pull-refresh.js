@@ -1,5 +1,17 @@
 const pullSlop = 7;
-export const homePullRefreshThreshold = 82;
+export const homePullRefreshThreshold = 100;
+const artworkScale = .6;
+const controllerClearance = 18;
+const connectedY = 83;
+const connectedGap = connectedY * artworkScale + controllerClearance;
+// Begin at zero without a reveal jump, follow the finger 1:1, and then
+// ease into a finite travel limit with a continuously decreasing slope.
+export function homePullTravel(fingerDistance) {
+    const distance = Math.max(0, fingerDistance - pullSlop);
+    const direct = 64, elastic = 35;
+    return distance <= direct ? distance : direct - elastic * Math.expm1(-(distance - direct) / elastic);
+}
+const controllerYFor = (height) => (height - controllerClearance) / artworkScale;
 const releaseThreshold = homePullRefreshThreshold - 12;
 const refreshFeedbackDeadline = 12_000;
 const jackX = 120, jackY = 51;
@@ -87,11 +99,15 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
     let feedbackTimer = 0;
     let outcomeTimer = 0;
     let frame = 0;
-    let x = 120, y = 78, plugX = jackX, plugY = jackY, gap = 0;
+    let x = 120, y = controllerYFor(0), plugX = jackX, plugY = jackY, gap = 0;
+    let waveOrigin;
+    let heldPlug = { x: jackX, y: jackY };
     let slot = null;
     function displace(height) {
         gap = Math.max(0, height);
         overlay.style.height = `${gap}px`;
+        overlay.style.setProperty('--pp-pull-reveal', String(bounded(gap / 30, 0, 1)));
+        overlay.style.setProperty('--pp-pull-cord-reveal', String(bounded((gap - 56) / 14, 0, 1)));
     }
     function pose(controllerX, controllerY, plugTipX, plugTipY, wave = 0) {
         x = controllerX;
@@ -101,8 +117,6 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         // Cable is permanently wired into the controller. Only the far plug
         // moves away from the console jack when the gesture crosses threshold.
         const anchorY = y - 11;
-        overlay.dataset.cordVisible = String(y >= 73);
-        overlay.style.setProperty('--pp-pull-label', `${y + 29}px`);
         const slackY = bounded((anchorY - plugY) * .63, 7, 45);
         const curve = `M${x} ${anchorY} C${x + wave * .55} ${anchorY - slackY * .7}, ${plugX - wave} ${plugY + slackY}, ${plugX} ${plugY}`;
         wire.setAttribute('d', curve);
@@ -115,6 +129,8 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         phase = next;
         overlay.dataset.phase = next;
         overlay.hidden = next === 'idle';
+        if (next !== 'armed' && next !== 'success')
+            delete overlay.dataset.pop;
         message(text);
         if (next === 'refreshing' || next === 'success' || next === 'failure' || next === 'idle')
             announce.textContent = text;
@@ -129,7 +145,8 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         cancelFrame();
         display('idle');
         displace(0);
-        pose(120, 78);
+        pose(120, controllerYFor(0));
+        delete overlay.dataset.successRetract;
     }
     function tuck() {
         const successful = phase === 'success';
@@ -145,6 +162,8 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         cancelFrame();
         const before = { gap, x, y, plugX, plugY };
         display('returning');
+        if (successful)
+            overlay.dataset.successRetract = 'true';
         let start;
         const retract = (now) => {
             if (dead || !isHome() || phase !== 'returning') {
@@ -158,8 +177,9 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
             start ??= now;
             const progress = bounded((now - start) / 215, 0, 1);
             const keep = (1 - progress) ** 2;
-            pose(before.x, before.y - before.gap * (1 - keep), before.plugX, before.plugY - before.gap * (1 - keep) * .45);
-            displace(before.gap * keep);
+            const nextGap = before.gap * keep;
+            pose(before.x, controllerYFor(nextGap), before.plugX, successful ? jackY : Math.max(jackY, before.plugY - (before.gap - nextGap) / artworkScale * .35));
+            displace(nextGap);
             if (progress === 1)
                 collapse();
             else
@@ -175,16 +195,15 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         }
         if (!success) {
             display('failure', 'Couldn’t refresh. Pull to try again.');
-            pose(120, y, 122, Math.min(103, y - 26));
-            displace(y + 59);
+            // Keep the layout and detached geometry stable while naming failure.
             outcomeTimer = view.setTimeout(tuck, 1900);
             return;
         }
         const connected = () => {
             display('success', 'Feed refreshed');
-            pose(120, 83);
-            displace(83 + 59);
-            outcomeTimer = view.setTimeout(tuck, 705);
+            pose(120, controllerYFor(gap));
+            overlay.dataset.pop = 'reconnect';
+            outcomeTimer = view.setTimeout(tuck, 440);
         };
         if (motion.matches) {
             connected();
@@ -192,7 +211,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         }
         display('reconnecting', 'Refreshing feed…');
         let start;
-        const initialX = x, initialY = y, initialGap = gap, initialPlugX = plugX, initialPlugY = plugY;
+        const initialX = x, initialGap = gap, initialPlugX = plugX, initialPlugY = plugY;
         const connect = (now) => {
             if (dead || !isHome() || phase !== 'reconnecting') {
                 reset();
@@ -206,8 +225,9 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
             start ??= now;
             const progress = bounded((now - start) / 160, 0, 1);
             const ease = 1 - (1 - progress) ** 3;
-            pose(initialX + (120 - initialX) * ease, initialY + (83 - initialY) * ease, initialPlugX + (jackX - initialPlugX) * ease, initialPlugY + (jackY - initialPlugY) * ease);
-            displace(initialGap + (142 - initialGap) * ease);
+            const nextGap = initialGap + (connectedGap - initialGap) * ease;
+            pose(initialX + (120 - initialX) * ease, controllerYFor(nextGap), initialPlugX + (jackX - initialPlugX) * ease, initialPlugY + (jackY - initialPlugY) * ease);
+            displace(nextGap);
             if (progress === 1) {
                 frame = 0;
                 connected();
@@ -222,8 +242,9 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
             frame = 0;
             return;
         }
-        const beat = timestamp / 420;
-        pose(x, y, 122 + Math.sin(beat) * 6, Math.min(99, y - 30) + Math.cos(beat) * 3, Math.sin(beat) * 15);
+        waveOrigin ??= timestamp;
+        const beat = (timestamp - waveOrigin) / 420;
+        pose(x, y, heldPlug.x + Math.sin(beat) * 6, heldPlug.y + Math.sin(beat * .8) * 3, Math.sin(beat) * 13);
         frame = view.requestAnimationFrame(disconnectedWave);
     }
     function begin() {
@@ -231,11 +252,16 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
             tuck();
             return;
         }
+        // The release position is now held; don't leave the snap frame writing
+        // into the same animation handle as the loose cable.
+        cancelFrame();
         pending = true;
+        cancelFrame();
         feedbackExpired = false;
         display('refreshing', 'Refreshing feed…');
-        // Hold the exact release position while the real refresh is pending.
-        displace(y + 59);
+        // Hold the exact release position; only the loose cable waves.
+        heldPlug = { x: plugX, y: plugY };
+        waveOrigin = undefined;
         if (!motion.matches)
             frame = view.requestAnimationFrame(disconnectedWave);
         feedbackTimer = view.setTimeout(() => {
@@ -266,7 +292,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
             containsIndependentScroller(target, scroller?.() ?? doc.scrollingElement, root))
             return;
         const touch = e.touches[0];
-        origin = { id: touch.identifier, x: touch.clientX, y: touch.clientY, claimed: false, armed: false };
+        origin = { id: touch.identifier, x: touch.clientX, y: touch.clientY, claimed: false, armed: false, popped: false, dx: 0, dy: 0, snap: 0 };
     }
     function touchMove(e) {
         const active = origin;
@@ -302,20 +328,57 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         e.stopPropagation();
         const wasArmed = active.armed;
         active.armed = dy >= (wasArmed ? releaseThreshold : homePullRefreshThreshold);
+        // Disconnect is a single physical event. Reversing past hysteresis
+        // abandons the pull instead of unplugging it again on the same finger.
+        if (wasArmed && !active.armed) {
+            origin = null;
+            tuck();
+            return;
+        }
         if (active.armed !== wasArmed)
             display(active.armed ? 'armed' : 'pulling', active.armed ? 'Release to refresh' : 'Pull to refresh');
-        const nextX = 120 + bounded(dx * .82, -55, 55);
-        const track = bounded(dy, 0, 116);
-        // A small shared step at disconnect gives the cards and controller the
-        // same downward pop in the frame in which the cable snaps free.
-        const disconnectPop = active.armed && !motion.matches ? 6 : 0;
-        const height = track + 137 * bounded(dy / 42, 0, 1) + disconnectPop;
-        // The controller and feed use the same layout track, including as the
-        // initial reveal opens. Only the stationary console is independent.
-        const nextY = height - 59;
+        active.dx = dx;
+        active.dy = dy;
+        if (!active.armed)
+            active.snap = 0;
+        paintPull(active);
+        if (active.armed && !active.popped) {
+            active.popped = true;
+            if (!motion.matches) {
+                overlay.dataset.pop = 'disconnect';
+                try {
+                    view.navigator.vibrate?.(8);
+                }
+                catch { /* optional device haptics */ }
+                let start;
+                const pulse = (now) => {
+                    if (origin !== active || !active.armed || motion.matches) {
+                        frame = 0;
+                        active.snap = 0;
+                        if (origin === active)
+                            paintPull(active);
+                        return;
+                    }
+                    start ??= now;
+                    const progress = bounded((now - start) / 165, 0, 1);
+                    active.snap = progress < 1 ? 4 * Math.sin(progress * Math.PI) : 0;
+                    paintPull(active);
+                    frame = progress < 1 ? view.requestAnimationFrame(pulse) : 0;
+                };
+                frame = view.requestAnimationFrame(pulse);
+            }
+        }
+    }
+    function paintPull(active) {
+        const nextX = 120 + bounded(active.dx / artworkScale, -55, 55);
+        const base = homePullTravel(active.dy);
+        // One small shared snap pulse, capped by both the finger and the normal
+        // armed travel limit. Never add a permanent layout step at the threshold.
+        const height = base + bounded(active.snap, 0, Math.max(0, Math.min(active.dy, 99) - base));
+        const nextY = controllerYFor(height);
         displace(height);
         if (active.armed)
-            pose(nextX, nextY, 120 + (nextX - 120) * .36, bounded(nextY - 36, 86, 102));
+            pose(nextX, nextY, 120 + (nextX - 120) * .36, bounded(nextY - 29, 70, 93));
         else
             pose(nextX, nextY);
     }

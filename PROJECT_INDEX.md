@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.22 V7 creator refinement Stage 4
+## Current release: V6.12.23 V7 creator refinement Stage 5
+
+- Home refresh uses a smaller version of the existing illustration. Distance, resistance, the disconnect snap, and the in-flow feed displacement share the same pull. It remains hidden idle and separated from the playing shelf.
+- A single optional haptic signals when release can start the refresh. Suppress unchanged history writes to avoid the observed WebKit rate limit during animated updates. The success check appears only on reconnection after a successful refresh. Cancel and failure return to the normal layout, and reduced motion keeps the interaction without the embellishments.
+- Recovery baseline: verified V6.12.22 commit `be77b2d57ef26653c107fc1406ae72b608c6dab0`. No Firebase or account changes.
+
+## Previous release: V6.12.22 V7 creator refinement Stage 4
 
 - The contents of the existing profile sharing card move together by 57 canvas pixels. The border, logo, QR, avatar, name, divider, statistics, and output dimensions retain their existing layout and styles. Preview, share, and download use the same aligned image.
 - Recovery baseline: verified V6.12.21 commit `5fb6ceaee4dc3cb2cd65ac787c7371e95f1447e2`.

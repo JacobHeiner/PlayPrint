@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachHomePullRefresh, homePullRefreshThreshold } from '../app/ui/home-pull-refresh.js';
+import { attachHomePullRefresh, homePullRefreshThreshold, homePullTravel } from '../app/ui/home-pull-refresh.js';
 
 function fixture(reduced = true) {
   const timers = new Map();
+  const haptics = [];
   let nextTimer = 0, clock = 0, observer;
   let home = true, calls = 0, settled = 0, finish, reject;
   class Element extends EventTarget {
@@ -27,7 +28,7 @@ function fixture(reduced = true) {
     remove() { this.removed = true; }
   }
   const view = Object.assign(new EventTarget(), {
-    Element, innerWidth: 390, matchMedia: () => ({ matches: reduced }),
+    Element, innerWidth: 390, navigator: { vibrate: duration => haptics.push(duration) }, matchMedia: () => ({ matches: reduced }),
     requestAnimationFrame(fn) { return view.setTimeout(() => fn(clock), 16); },
     cancelAnimationFrame(id) { view.clearTimeout(id); },
     MutationObserver: class { constructor(callback) { observer = callback; } observe() {} disconnect() {} },
@@ -53,7 +54,7 @@ function fixture(reduced = true) {
     return event;
   }
   return {
-    cleanup, overlay, announce, slot, view, scroller, settled: () => settled, calls: () => calls, resolve: value => finish(value), reject: () => reject(Error('offline')),
+    cleanup, overlay, announce, slot, view, scroller, haptics, settled: () => settled, calls: () => calls, resolve: value => finish(value), reject: () => reject(Error('offline')),
     move: (dy, dx = 0, cancelable = true) => dispatch('touchmove', [p(1, 100 + dx, 80 + dy)], [], cancelable),
     start: () => dispatch('touchstart', [p(1, 100, 80)]),
     second: () => dispatch('touchstart', [p(1, 100, 80), p(2, 140, 81)]),
@@ -215,8 +216,8 @@ test('normal motion waves only while detached, then visibly reconnects before sh
   assert.equal(f.overlay.dataset.phase, 'success');
   assert.equal(plug.attributes.get('transform'), 'translate(120 51)');
   assert.deepEqual(assertCableAnchors(f.overlay), [120, 51]);
-  assert.equal(hand.attributes.get('transform'), 'translate(120 83)');
-  f.tick(705);
+  almost(coordinates(hand.attributes.get('transform'))[1], 83);
+  f.tick(440);
   assert.equal(f.overlay.dataset.phase, 'returning');
   assert.equal(f.settled(), 0);
   f.tick(250);
@@ -225,20 +226,36 @@ test('normal motion waves only while detached, then visibly reconnects before sh
   f.cleanup();
 });
 
-test('the after-carousel slot pushes subsequent content with the same distance as the held controller', async () => {
+test('the shared travel starts at zero, follows 1:1, then resists monotonically to a finite maximum', () => {
+  assert.equal(homePullTravel(7), 0);
+  assert.equal(homePullTravel(8), 1);
+  let last = homePullTravel(0), previousDelta = 0;
+  for (let finger = 1; finger <= 350; finger++) {
+    const height = homePullTravel(finger), delta = height - last;
+    assert(height <= finger && delta >= 0 && delta <= 1);
+    if (finger > 72) assert(delta <= previousDelta + 1e-9);
+    last = height;
+    previousDelta = delta;
+  }
+  assert(homePullTravel(1e6) <= 99);
+});
+
+const almost = (a, b) => assert(Math.abs(a - b) < 1e-8, `${a} differs from ${b}`);
+test('the after-carousel slot tracks the scaled controller from startup and holds its exact release gap', async () => {
   const f = fixture();
   const height = () => Number.parseFloat(f.overlay.style.height);
-  const hand = () => coordinates(f.overlay.querySelector('.ppPullRefreshController').attributes.get('transform'))[1];
+  const hand = () => .6 * coordinates(f.overlay.querySelector('.ppPullRefreshController').attributes.get('transform'))[1];
   assert.equal(f.overlay.parentElement, f.slot);
   f.start();
-  f.move(28);
-  const early = { height: height(), hand: hand() };
-  f.move(56);
-  assert.equal(hand() - early.hand, height() - early.height);
-  const prior = { height: height(), hand: hand() };
-  f.move(92);
-  assert.equal(hand() - prior.hand, 36);
-  assert.equal(height() - prior.height, 36);
+  f.move(8);
+  assert.equal(height(), 1);
+  let prior = { height: height(), hand: hand() };
+  for (const finger of [28, 56, 95, 106, 140]) {
+    f.move(finger);
+    almost(hand() - prior.hand, height() - prior.height);
+    assert(height() <= finger);
+    prior = {height: height(), hand: hand()};
+  }
   const atRelease = height();
   f.end();
   await flush();
@@ -251,21 +268,32 @@ test('the after-carousel slot pushes subsequent content with the same distance a
   f.cleanup();
 });
 
-test('disconnect pops the controller and the real feed layout together only in normal motion', () => {
+test('one control snap pulses the scaled controller and actual feed layout together, without exceeding pull travel', () => {
   for (const reduced of [false, true]) {
     const f = fixture(reduced);
     const measure = () => ({
       gap: Number.parseFloat(f.overlay.style.height),
-      hand: coordinates(f.overlay.querySelector('.ppPullRefreshController').attributes.get('transform'))[1],
+      hand: .6 * coordinates(f.overlay.querySelector('.ppPullRefreshController').attributes.get('transform'))[1],
     });
     f.start();
     f.move(homePullRefreshThreshold - 1);
     const before = measure();
     f.move(homePullRefreshThreshold);
-    const after = measure();
+    const armed = measure();
     assert.equal(f.overlay.dataset.phase, 'armed');
-    assert.equal(after.gap - before.gap, reduced ? 1 : 7);
-    assert.equal(after.hand - before.hand, after.gap - before.gap);
+    assert(armed.gap - before.gap <= 1, 'threshold never introduces a layout step');
+    f.tick(96);
+    const peak = measure();
+    if (reduced) almost(peak.gap, armed.gap);
+    else assert(peak.gap - armed.gap > 3 && peak.gap - armed.gap <= 4);
+    almost(peak.hand - armed.hand, peak.gap - armed.gap);
+    assert(peak.gap < homePullRefreshThreshold);
+    f.tick(200);
+    almost(measure().gap, armed.gap);
+    f.move(homePullRefreshThreshold - 15);
+    f.move(homePullRefreshThreshold + 3);
+    assert.notEqual(f.overlay.dataset.phase, 'armed', 'the same reversed touch cannot disconnect twice');
+    assert.deepEqual(f.haptics, reduced ? [] : [8], 'one haptic pulse per gesture');
     f.cleanup();
   }
 });
