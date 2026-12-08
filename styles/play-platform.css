@@ -1,0 +1,10 @@
+.ppPlayPlatform { position: relative; width: fit-content; max-width: 100%; text-align: start; }
+.ppPlayPlatform summary { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; min-height: 36px; max-width: 100%; }
+.ppPlayPlatform summary::-webkit-details-marker { display: none; }
+.ppPlayPlatform [data-platform-label] { overflow-wrap: anywhere; }
+.ppPlatformChevron { border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); width: 5px; height: 5px; flex: none; margin-block-start: -2px; }
+.ppPlatformChoices { display: grid; max-height: min(175px, 28dvh); overflow: auto; overscroll-behavior: contain; margin-block-start: 3px; padding: 3px; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 14px; background: var(--pp631field); }
+.ppPlayPlatform:not([open]) .ppPlatformChoices { display: none; }
+.ppPlatformChoices > button { min-height: 33px; margin: 0; padding: 4px 10px; text-align: start; font-size: 12px; border-radius: 10px; }
+.ppPlatformChoices > button[aria-pressed='true'] { color: var(--themeAccent); }
+.ppPlatformContext { color: var(--muted); font-size: .76rem; }

@@ -16,7 +16,8 @@ const buildUpdate = new Function('deps', `
   const { catalogCanonicalId, planStatusUpdate, statusFeedChoice, pp64current, pp64events, pp64pick, pp64mark, pp64word, pp645id, pp645newId,
     v6game, v6cover, v61dialog, session, hasStatusFeedSharing, isDeletionAwareStatusPost, keepOwnerCurrentStatus, ownerPlayingGuards,
     esc, writePref, readPref, pp654Backlog, pp656RecordBacklogMembership,
-    invalidateOwnerPrimaryAfterStatusChange, render } = deps;
+    invalidateOwnerPrimaryAfterStatusChange, render, platformSelector, bindPlatformSelector, readPlatformSelection,
+    suggestedPlayPlatform, rememberPlayPlatform } = deps;
   ${source.slice(start + 'export '.length, end)}
   return pp64update;
 `);
@@ -25,12 +26,14 @@ const activities = 'playprint.activity.v1';
 const newer = { id:'status:v7-delete-aware:current', gameId:'igdb:1', time:42, status:'Playing', note:'old' };
 const legacy = { ...newer, id:'status:legacy' };
 
-function fixture({ edit = null, old = null, supported = true, uid = 'owner', initial = 'Paused', note = 'note', guards = new Set() } = {}) {
+function fixture({ edit = null, old = null, supported = true, uid = 'owner', initial = 'Paused', note = 'note', guards = new Set(), suggestions = {} } = {}) {
   const values = new Map([[activities, edit ? [edit] : old ? [old] : []]]);
   const calls = [];
   const session = { uid };
   let dialog;
   let pick;
+  let cancelPicker;
+  let dialogCount = 0;
   const update = buildUpdate({
     keepOwnerCurrentStatus, ownerPlayingGuards: () => guards,
     catalogCanonicalId: id => id === 'game-legacy-1' ? 'igdb:1' : id, planStatusUpdate, statusFeedChoice, session, hasStatusFeedSharing: () => supported, isDeletionAwareStatusPost,
@@ -38,20 +41,26 @@ function fixture({ edit = null, old = null, supported = true, uid = 'owner', ini
     pp64mark: () => '', pp64word: ({ status }) => status,
     v6game: id => ({ name: 'Test Game ' + id }), v6cover: () => '', esc: x => String(x),
     pp645id: event => event.id, pp645newId: () => 'status:v7-delete-aware:new',
-    pp64pick: callback => { pick = callback; },
+    suggestedPlayPlatform: id => suggestions[id],
+    platformSelector: (_id, value) => '<select data-test-platform="' + (value || '') + '"></select>',
+    bindPlatformSelector: (host, f) => { host.platformChanged = f; },
+    readPlatformSelection: host => host.platform || undefined,
+    rememberPlayPlatform: (id, value) => calls.push({ id, value }),
+    pp64pick: (callback, _suggest, onCancel) => { pick = callback; cancelPicker = onCancel; },
     pp654Backlog: () => [], pp656RecordBacklogMembership() {}, render: () => calls.push('render'),
     invalidateOwnerPrimaryAfterStatusChange: events => calls.push({ primaryAfterSave: events.map(event => event.id) }),
     readPref: (key, fallback) => values.get(key) || fallback,
-    writePref: (key, value) => { values.set(key, value); calls.push(key); },
+    writePref: (key, value) => { values.set(key, value); calls.push(key); return true; },
     v61dialog: html => {
       const match = html.match(/data-status-share-to-feed( checked)?>/);
       const checkbox = match ? { checked: !!match[1] } : null;
+      const textarea = { value: dialogCount++ ? html.match(/<textarea[^>]*>(.*?)<\/textarea>/)?.[1] || '' : note };
       return dialog = {
-        html, checkbox, closed:false,
+        html, checkbox, closed:false, platform: html.match(/data-test-platform="([^"]*)"/)?.[1] || undefined,
         classList:{ add() {} },
         close() { this.closed = true; },
         querySelectorAll: () => [],
-        querySelector: key => key === 'textarea' ? { value: note } : checkbox,
+        querySelector: key => key === 'textarea' ? textarea : checkbox,
       };
     },
   });
@@ -64,6 +73,8 @@ function fixture({ edit = null, old = null, supported = true, uid = 'owner', ini
     support(value) { supported = value; },
     click(id) { dialog.onclick({ target: { closest: () => ({ id, dataset: {}, hasAttribute: () => false }) } }); },
     chooseGame(id) { pick(id); },
+    cancelGameChange() { cancelPicker(); },
+    choosePlatform(value) { dialog.platform = value; dialog.platformChanged(value); },
   };
 }
 
@@ -177,4 +188,66 @@ test('selecting Playing renews a superseded event and keeps it in history withou
   assert.deepEqual(form.saved.map(event => event.id), ['status:v7-delete-aware:new', newer.id]);
   assert.equal(form.saved[0].feedShared, false);
   assert.ok(!form.calls.includes('playprint.achievementStatusHistory.v1'));
+});
+
+test('platform follows the status, remembers a new selection and is placed before the written note', () => {
+  const form = fixture({ suggestions: { 'igdb:1': 'Nintendo Switch 2' } });
+  assert.ok(form.dialog.html.indexOf('data-test-platform') < form.dialog.html.indexOf('<textarea'));
+  assert.equal(form.dialog.platform, 'Nintendo Switch 2');
+  form.click('pp64post');
+  assert.equal(form.saved[0].platform, 'Nintendo Switch 2');
+  assert.ok(form.calls.some(call => call.id === 'igdb:1' && call.value === 'Nintendo Switch 2'));
+});
+
+test('editing an old unset status does not invent a suggestion, and clearing a saved platform persists null', () => {
+  const unset = fixture({ edit: newer, suggestions: { 'igdb:1': 'PC' } });
+  assert.equal(unset.dialog.platform, undefined);
+  unset.click('pp64post');
+  assert.ok(!Object.hasOwn(unset.saved[0], 'platform'));
+  assert.ok(!unset.calls.some(call => call.id === 'igdb:1'));
+  const edit = fixture({ edit: { ...newer, platform: 'PC' } });
+  assert.equal(edit.dialog.platform, 'PC');
+  edit.choosePlatform(undefined);
+  edit.click('pp64post');
+  assert.equal(edit.saved[0].platform, null);
+  assert.equal(edit.saved[0].id, newer.id);
+  assert.equal(edit.saved[0].time, newer.time);
+  assert.ok(edit.calls.some(call => call.id === 'igdb:1' && call.value === undefined));
+  assert.ok(!edit.calls.includes('playprint.achievementStatusHistory.v1'));
+});
+
+test('platform-only change of an unchanged status does not duplicate, replace a note, or award XP', () => {
+  const old = { ...newer, gameId: 'game-legacy-1', feedShared: true, platform: 'PC' };
+  const form = fixture({ old, initial: 'Playing' });
+  form.choosePlatform('Other');
+  form.click('pp64post');
+  assert.deepEqual(form.saved, [{ ...old, platform: 'Other' }]);
+  assert.ok(!form.calls.includes('playprint.achievementStatusHistory.v1'));
+});
+
+test('changing game keeps the note and sharing choice but uses that edition’s platform suggestion', () => {
+  const form = fixture({ suggestions: { 'igdb:1': 'PC', 'igdb:2': 'Nintendo Switch 2' }, note: 'keep this' });
+  form.choosePlatform('Multiple Platforms');
+  form.dialog.checkbox.checked = false;
+  form.click('pp64change');
+  form.cancelGameChange();
+  assert.equal(form.dialog.platform, 'Multiple Platforms');
+  form.click('pp64change');
+  form.chooseGame('igdb:2');
+  assert.equal(form.dialog.platform, 'Nintendo Switch 2');
+  form.click('pp64post');
+  assert.equal(form.saved[0].note, 'keep this');
+  assert.equal(form.saved[0].feedShared, false);
+  assert.equal(form.saved[0].platform, 'Nintendo Switch 2');
+});
+
+
+test('explicit platform-only editing preserves legacy sharing absence and Journal contents', () => {
+  const prior = { ...newer, action: 'Started playing', platform: 'PC' };
+  const form = fixture({ edit: prior, initial: null, note: prior.note });
+  form.choosePlatform('Multiple Platforms');
+  form.click('pp64post');
+  assert.deepEqual(form.saved, [{ ...prior, platform: 'Multiple Platforms' }]);
+  assert.ok(!form.calls.includes('playprint.achievementStatusHistory.v1'));
+  assert.ok(!form.calls.some(call => call.primaryAfterSave));
 });

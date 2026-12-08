@@ -22,6 +22,7 @@ export interface ReviewDraft {
   id: string | null;
   name: string;
   gameId?: string;
+  platform?: string | null;
   saved?: number;
   /** Captured at first publication and retained across edits and timezone changes. */
   publishedLocalDate?: string;
@@ -123,6 +124,7 @@ export interface Game {
 export interface JournalEntry {
   id?: string;
   gameId: string;
+  platform?: string | null;
   time: number;
   title?: string;
   text?: string;
@@ -163,6 +165,7 @@ export interface ActivityPost extends PublicPlayerProfile {
   postId?: string;
   feedLikes?: number;
   type: string;
+  platform?: string | null;
   feedShared?: boolean;
   authorId?: string;
   name?: string;

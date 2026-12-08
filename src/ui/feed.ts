@@ -1,3 +1,4 @@
+import { platformContextLabel } from '../domain/play-platform.js';
 import { correctedReviewDisplayGameId } from '../domain/game-reviews.js';
 import { db, fs, publicDisplayName } from '../services/profiles.js';
 import { readOwnedSharedStatus } from '../services/status-interactions.js';
@@ -383,6 +384,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
     gameId = correctedReviewDisplayGameId(x) ?? gameKey({ gameId: x.gameId, name: x.name || '' }),
     game = esc(gameId);
   const status = homeStatus && x.type === 'status' ? friendGameStatus(x) : null;
+  const platformLabel = platformContextLabel(x.platform, x.type === 'status' ? status || x.status || x.action : undefined);
   const statusIcon = status ? pp64mark(status === 'Stopped' ? 'Dropped' : status) : '';
   const allowSocial = x.type !== 'status' || x.local || x.feedShared !== false;
   return (
@@ -397,6 +399,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
     name +
     '</strong> <span class="muted">' +
     esc(x.type === 'review' ? 'posted a review' : x.action || pp64word(x)) +
+    (platformLabel ? ' · <span class="ppPlatformContext">' + esc(platformLabel) + '</span>' : '') +
     '</span></span></button><small>' +
     esc(pp64ago(x.time)) +
     '</small>' +
@@ -528,6 +531,7 @@ export function pp656Expanded() {
   const game = esc(gameId);
   const author = x.local ? pp64avatar(pp64profile()) : community.avatar?.(x) || '',
     note = publishedWritten({ ...x, id: id! });
+  const platformLabel = platformContextLabel(x.platform);
   const shareOnly = x.type === 'review' && !x.local && !x.breakdown;
   if (shareOnly) registerReviewForSharing(id!, {
     id: id!, name: x.name || x.gameName || 'Game review', gameId: x.gameId,
@@ -546,7 +550,7 @@ export function pp656Expanded() {
     '<strong data-feed-author-name>' +
     esc(publicDisplayName(x)) +
     '</strong></button><small>' +
-    esc(pp64ago(x.time)) +
+    esc(pp64ago(x.time)) + (platformLabel ? ' · ' + esc(platformLabel) : '') +
     '</small></div><div class="pp632hero"><div><h2><button type="button" class="review-game-title" data-656game="' +
     game + '" data-name="' + esc(x.name) + '">' +
     gameTitle(gameId, x.name, true) +

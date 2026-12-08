@@ -81,3 +81,14 @@ test('activity sync pauses during visibility migration and publishes restricted 
     ['set', 'archive', change.payload],
   ]);
 });
+
+test('public projection retains an omitted existing platform but honors an explicit clear', async () => {
+  const publicReview = { ...payload, authorId: 'owner', platform: 'Nintendo 3DS' };
+  const { transaction, calls } = fixture({ existing: publicReview });
+  const { platform: _platform, ...legacyPayload } = publicReview;
+  const options = { post, source, expectedSource: 'confirmed reviews' };
+  assert.equal(await applyActivityChange(transaction, {...options, payload: legacyPayload}), true);
+  assert.equal(calls.some(([verb]) => verb === 'set'), false);
+  assert.equal(await applyActivityChange(transaction, {...options, payload: {...legacyPayload, platform: null}}), true);
+  assert.deepEqual(calls.filter(([verb]) => verb === 'set'), [['set', post, {...legacyPayload, platform: null}]]);
+});

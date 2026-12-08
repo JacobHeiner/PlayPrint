@@ -351,7 +351,12 @@ function latestUniqueReviews(reviews: SavedReview[]) {
 function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: string | null | undefined, prefs: AchievementPreferences) {
   const before = latestUniqueReviews(values<SavedReview>(beforeRaw));
   const after = latestUniqueReviews(values<SavedReview>(afterRaw));
+  const reviewEvidence = ({ platform: _platform, ...review }: SavedReview) => JSON.stringify(review);
   const old = new Map(before.map(review => [review.gameId || review.id, review]));
+  if (before.length === after.length && after.every(review => {
+    const previous = old.get(review.gameId || review.id);
+    return previous && reviewEvidence(previous) === reviewEvidence(review);
+  })) return [];
   const metas = metaById(prefs);
   const birthYearRaw = Number(prefs['playprint.birthYear']);
   const birthYear = Number.isInteger(birthYearRaw) && birthYearRaw >= 1900 && birthYearRaw <= new Date().getFullYear() ? birthYearRaw : undefined;
@@ -391,8 +396,8 @@ function buildReviewSignals(beforeRaw: string | null | undefined, afterRaw: stri
     if (!previous) continue;
     const previousScore = reviewScore(previous);
     const nextScore = reviewScore(updated);
-    if (JSON.stringify(previous) === JSON.stringify(updated)) continue;
-    const editGroup = eventId('review-edit', id) + ':' + stableHash(JSON.stringify(updated));
+    if (reviewEvidence(previous) === reviewEvidence(updated)) continue;
+    const editGroup = eventId('review-edit', id) + ':' + stableHash(reviewEvidence(updated));
     if (typeof previousScore === 'number' && typeof nextScore === 'number' && Math.abs(previousScore - nextScore) >= 20)
       addSignal(signals, eventId('score-change', id), updated.saved || Date.now(), { unlock: ['achievement-25'], groupId: editGroup });
     for (const achievementId of reviewConditionUnlocks(updated))

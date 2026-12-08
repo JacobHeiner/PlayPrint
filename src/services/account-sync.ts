@@ -1,3 +1,4 @@
+import { mergePlayPlatformPreferences, playPlatformPreferencesKey } from './play-platform-preferences.js';
 import { backlogKey, collectionSections, visibilitySections, profileSections, syncProfileSection, type ProfileSection } from './profile-sections.js';
 import { IGDB_CATALOG_KEY, mergeCatalogPreferences } from '../domain/game-metadata.js';
 import { catalogCanonicalId, gameKey, pp660Restore } from './catalog.js';
@@ -170,8 +171,9 @@ export async function pp680Prepare(u: Account | null, signal?: AbortSignal) {
           if (merged !== v) pp680Pending.set(k, merged);
           continue;
         }
-        if (joinedIdPreferences.has(k) || k === IGDB_CATALOG_KEY) {
-          const merged = k === IGDB_CATALOG_KEY ? mergeCatalogPreferences(v, local) : pp681Merge(v, local);
+        if (joinedIdPreferences.has(k) || k === IGDB_CATALOG_KEY || k === playPlatformPreferencesKey) {
+          const merged = k === IGDB_CATALOG_KEY ? mergeCatalogPreferences(v, local) : k === playPlatformPreferencesKey
+            ? mergePlayPlatformPreferences(v, local) : pp681Merge(v, local);
           localStorage.setItem(pp680Local(k), merged);
           localStorage.setItem(pp680Local(k) + '.syncBase', v);
           if (merged !== v) pp680Pending.set(k, merged);
@@ -360,6 +362,7 @@ async function pp680Flush(k: string) {
         d = await t.get(ref),
         current = d.exists() ? d.data().value : null;
       if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
+      else if (k === playPlatformPreferencesKey) v = mergePlayPlatformPreferences(current, requested!);
       else if (joinedIdPreferences.has(k)) v = pp681Merge(current, requested!);
       else if (k === 'playprint.backlogHistory.v1') v = pp680MergeBacklogHistory(current, requested!);
       else if (k === 'playprint.achievementStatusHistory.v1') v = pp680MergeStatusHistory(current, requested!);
@@ -392,7 +395,7 @@ async function pp680Flush(k: string) {
     localStorage.setItem(pp680Local(k) + '.syncBase', v!);
     if (pp680Pending.get(k) === requested) {
       pp680Pending.delete(k);
-      if (joinedIdPreferences.has(k) || (k === eventsKey && v !== requested) ||
+      if (joinedIdPreferences.has(k) || k === playPlatformPreferencesKey || (k === eventsKey && v !== requested) ||
           k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts' || k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1')
         localStorage.setItem(pp680Local(k), v!);
     }
@@ -506,6 +509,7 @@ function updateSharedSection(name: ProfileSection) {
 export function initializePreferenceSync() {
   pp680Keys = new Set([
     IGDB_CATALOG_KEY,
+    playPlatformPreferencesKey,
     eventsKey,
     'playprint.artDNA',
     backlogKey,

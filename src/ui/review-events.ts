@@ -16,7 +16,8 @@ import { pp660Search, pp661Rows } from './game-search.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { community } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
-import { persist, reviewLibrary } from '../state/review-library.js';
+import { isPlatformOnlyReviewEdit, persist, reviewLibrary } from '../state/review-library.js';
+import { rememberPlayPlatform } from '../services/play-platform-preferences.js';
 import {
   blank,
   collapseDetail,
@@ -78,9 +79,13 @@ function val(key: string, review: ReviewDraft = reviewSession.d) {
   return reviewRating(key, review);
 }
 
-function persistConfirmedReview() {
-  storeScoreValues(reviewSession.d);
+function persistConfirmedReview(platformOnly = false) {
+  if (!platformOnly) storeScoreValues(reviewSession.d);
   const prior = reviewLibrary.library.find(review => review.id === reviewSession.d.id);
+  const selected = reviewSession.d.platform;
+  // A saved null explicitly clears the platform for older published copies.
+  // A new review with no selection remains backward compatible and omits it.
+  if (selected === null && !prior?.platform && prior?.platform !== null) delete reviewSession.d.platform;
   if (prior) {
     reviewSession.d.saved = prior.saved;
     reviewSession.d.publishedLocalDate = prior.publishedLocalDate;
@@ -95,7 +100,10 @@ function persistConfirmedReview() {
   }
   reviewLibrary.library = reviewLibrary.library.filter((x) => x.id !== reviewSession.d.id);
   reviewLibrary.library.push(JSON.parse(JSON.stringify(reviewSession.d)));
-  persist();
+  const saved = persist(platformOnly);
+  if (saved && (prior ? (selected ?? null) !== (prior.platform ?? null) : selected !== undefined)) {
+    rememberPlayPlatform(gameKey(reviewSession.d), selected ?? undefined);
+  }
   writePref('playprint.draft.v1', null);
   reviewSession.stage = 'summary';
   sync('enter');
@@ -717,16 +725,26 @@ export function attachReviewEventHandlers() {
         reviewSession.g = 0;
         sync('enter');
         break;
-      case 'submitreview':
+      case 'submitreview': {
+        const previous = reviewLibrary.library.find(review => review.id === reviewSession.d.id);
+        if (isPlatformOnlyReviewEdit(reviewSession.d, previous)) {
+          persistConfirmedReview(true);
+          break;
+        }
         if (!complete()) {
           void recordAchievementActivity(invalidReviewAttemptSignal(reviewSession.d.id, reviewSession.d.gameId, reviewSession.d.name));
           ppMissing(true);
           return;
         }
         if (!reviewSession.d.name.trim() || score(reviewSession.d) === null) return;
-        let match = resolveReviewGame(reviewSession.d.name, reviewSession.d.gameId);
-        reviewSession.d.name = match?.name || reviewSession.d.name.trim();
-        reviewSession.d.gameId = match?.id || 'custom:' + canonical(reviewSession.d.name);
+        if (previous?.gameId && previous.name === reviewSession.d.name) {
+          // A metadata edit does not re-resolve a historical edition by title.
+          reviewSession.d.gameId = previous.gameId;
+        } else {
+          const match = resolveReviewGame(reviewSession.d.name, reviewSession.d.gameId);
+          reviewSession.d.name = match?.name || reviewSession.d.name.trim();
+          reviewSession.d.gameId = match?.id || 'custom:' + canonical(reviewSession.d.name);
+        }
         reviewSession.d.id =
           reviewSession.d.id || globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
         reviewSession.stage = 'calculating';
@@ -742,6 +760,7 @@ export function attachReviewEventHandlers() {
           }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 600);
         }
         break;
+      }
       case 'acceptscore':
         reviewSession.d.personalAdjustment = 0;
         persistConfirmedReview();

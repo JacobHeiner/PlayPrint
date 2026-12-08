@@ -18,6 +18,8 @@ import { prioritySliders, priorityWheel } from './settings.js';
 import { navigateBrowserBack, ppMissing, render, replaceBrowserOverlayOnNextRoute, sectionPage } from './shell.js';
 import { tierLists, v624name, v624transition, v6newDraft } from './tier-lists.js';
 import { protectedReviewContent, spoilerReviewKey, spoilerWasRevealed } from './spoilers.js';
+import { bindPlatformSelector, platformContextLabel, platformSelector } from './platform-selector.js';
+import { suggestedPlayPlatform } from '../services/play-platform-preferences.js';
 export const reviewView = { displayed: null, previousPrimaryIndex: null, reviewScroll: 0 };
 function val(key, review = reviewSession.d) {
     return reviewRating(key, review);
@@ -84,7 +86,7 @@ export function writing() {
         ['redo', ppIcon('redo')],
     ]
         .map(([c, l]) => `<button class="tag" data-format="${c}" aria-label="${c}">${l}</button>`)
-        .join('')}<button class="tag ppBook" data-a="journal" aria-label="Play Journal" aria-expanded="${journalState.journalOpen}">${ppIcon('book')}</button></div><div id="journalHost">${journalState.journalOpen ? journalView() : ''}</div><div id="richEditor" class="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Written review">${written(reviewSession.d)}</div><div class="spoilerSetting"><span class="spoilerSettingText"><strong>🤫 Contains spoilers</strong><small>Hide your written review until revealed.</small></span><button type="button" class="spoilerToggle ${reviewSession.d.containsSpoilers === true ? 'on' : ''}" data-review-spoiler role="switch" aria-checked="${reviewSession.d.containsSpoilers === true}" aria-label="Contains spoilers"><span></span></button></div>${btn('submitreview', 'Submit Review', 'primary')}${btn('draft', 'Save Draft')}${btn('discarddraft', 'Discard draft')}</div>`;
+        .join('')}<button class="tag ppBook" data-a="journal" aria-label="Play Journal" aria-expanded="${journalState.journalOpen}">${ppIcon('book')}</button></div><div id="journalHost">${journalState.journalOpen ? journalView() : ''}</div><div id="richEditor" class="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Written review">${written(reviewSession.d)}</div><div class="spoilerSetting"><span class="spoilerSettingText"><strong>🤫 Contains spoilers</strong><small>Hide your written review until revealed.</small></span><button type="button" class="spoilerToggle ${reviewSession.d.containsSpoilers === true ? 'on' : ''}" data-review-spoiler role="switch" aria-checked="${reviewSession.d.containsSpoilers === true}" aria-label="Contains spoilers"><span></span></button></div><div data-review-platform-host>${platformSelector(gameKey(reviewSession.d), reviewSession.d.platform, 'Played on...')}</div>${btn('submitreview', 'Submit Review', 'primary')}${btn('draft', 'Save Draft')}${btn('discarddraft', 'Discard draft')}</div>`;
 }
 export function saveDraft() {
     if (reviewSession.stage === 'summary' || reviewSession.stage === 'select' || !reviewSession.d.name)
@@ -224,13 +226,16 @@ export function pp632Discarded() {
     };
     q.querySelector('[data-cancel]').onclick = () => q.close();
 }
+function reviewPlatformText(review) {
+    return platformContextLabel(review.platform) || '';
+}
 export function savedReviewPage() {
     let x = reviewLibrary.library.find((r) => r.id === navigation.selectedReview);
     if (!x)
         return sectionPage('Reviews', lib());
     const displayGameId = correctedReviewDisplayGameId(x) ?? gameKey(x);
     let h = pp632History(x), i = h.indexOf(x), points = h.map((r, j) => [35 + (j * 260) / Math.max(1, h.length - 1), 110 - (score(r) * 100) / 102]);
-    return `<div class="profileview profileScreen pp632review"><div class="sectionhead"><button class="profileback" data-reviewback aria-label="Back to reviews">${ico('Back')}</button><div class="pp632hero"><div><h2><button type="button" class="review-game-title" data-656game="${esc(displayGameId)}" data-name="${esc(x.name)}">${gameTitle(displayGameId, x.name, true)}</button></h2></div><strong id="historyScore" class="pp632score" style="${scoreStyle(h.reduce((a, r) => a + score(r), 0) / h.length)}">${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}${h.length > 1 ? '<small>Average</small>' : ''}</strong><button type="button" class="detailCover review-game-cover" data-656game="${esc(displayGameId)}" data-name="${esc(x.name)}" aria-label="View game details for ${esc(x.name)}">${pp654Cover(displayGameId, x.name)}</button></div></div><button class="plain pp633written" data-writtenlist>${pp633Icon('book')} Your Reviews</button>${h.length > 1 ? `<div class="pp632sticky"><div class="pp632nav"><button data-pp632step="-1" aria-label="Older review" ${i === 0 ? 'disabled' : ''}>‹</button><div><strong id="pp632number">Review ${i + 1} of ${h.length}</strong><small id="pp632navdate">${pp644date(x.saved)}</small></div><strong id="pp632navscore" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong><button data-pp632step="1" aria-label="Newer review" ${i === h.length - 1 ? 'disabled' : ''}>›</button></div></div><div class="pp632graph"><div class="row"><strong>Score over time</strong><small>Average ${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}</small></div><svg id="historyGraph" viewBox="0 0 320 135" role="img" aria-label="Review history">${[0, 50, 102].map((n) => `<text x="0" y="${114 - (n * 100) / 102}" fill="currentColor" font-size="10">${n}</text><path d="M30 ${110 - (n * 100) / 102}H305" stroke="currentColor" opacity=".15"/>`).join('')}<polyline points="${points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#3478bb" stroke-width="2"/><line id="pp632line" x1="${points[i][0]}" x2="${points[i][0]}" y1="5" y2="120" stroke="var(--themeAccent)" stroke-dasharray="4 4"/>${points.map((p, j) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" data-history-point="${j}" tabindex="0" role="button" aria-label="Review ${j + 1}" fill="#3478bb"/>`).join('')}<circle id="historyMarker" cx="${points[i][0]}" cy="${points[i][1]}" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>` : `<small class="muted">${pp644date(x.saved)}</small>`}<div id="pp632body"><div id="historySocial">${pp679History(x, true)}</div><div id="historyDetails">${reviewDetails(x)}</div></div></div>`;
+    return `<div class="profileview profileScreen pp632review"><div class="sectionhead"><button class="profileback" data-reviewback aria-label="Back to reviews">${ico('Back')}</button><div class="pp632hero"><div><h2><button type="button" class="review-game-title" data-656game="${esc(displayGameId)}" data-name="${esc(x.name)}">${gameTitle(displayGameId, x.name, true)}</button></h2></div><strong id="historyScore" class="pp632score" style="${scoreStyle(h.reduce((a, r) => a + score(r), 0) / h.length)}">${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}${h.length > 1 ? '<small>Average</small>' : ''}</strong><button type="button" class="detailCover review-game-cover" data-656game="${esc(displayGameId)}" data-name="${esc(x.name)}" aria-label="View game details for ${esc(x.name)}">${pp654Cover(displayGameId, x.name)}</button></div></div><button class="plain pp633written" data-writtenlist>${pp633Icon('book')} Your Reviews</button>${h.length > 1 ? `<div class="pp632sticky"><div class="pp632nav"><button data-pp632step="-1" aria-label="Older review" ${i === 0 ? 'disabled' : ''}>‹</button><div><strong id="pp632number">Review ${i + 1} of ${h.length}</strong><small id="pp632navdate">${pp644date(x.saved)}</small></div><strong id="pp632navscore" style="${scoreStyle(score(x))}">${fmt(score(x))}</strong><button data-pp632step="1" aria-label="Newer review" ${i === h.length - 1 ? 'disabled' : ''}>›</button></div></div><div class="pp632graph"><div class="row"><strong>Score over time</strong><small>Average ${fmt(h.reduce((a, r) => a + score(r), 0) / h.length)}</small></div><svg id="historyGraph" viewBox="0 0 320 135" role="img" aria-label="Review history">${[0, 50, 102].map((n) => `<text x="0" y="${114 - (n * 100) / 102}" fill="currentColor" font-size="10">${n}</text><path d="M30 ${110 - (n * 100) / 102}H305" stroke="currentColor" opacity=".15"/>`).join('')}<polyline points="${points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#3478bb" stroke-width="2"/><line id="pp632line" x1="${points[i][0]}" x2="${points[i][0]}" y1="5" y2="120" stroke="var(--themeAccent)" stroke-dasharray="4 4"/>${points.map((p, j) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" data-history-point="${j}" tabindex="0" role="button" aria-label="Review ${j + 1}" fill="#3478bb"/>`).join('')}<circle id="historyMarker" cx="${points[i][0]}" cy="${points[i][1]}" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>` : `<small class="muted">${pp644date(x.saved)}</small>`}<div id="pp632body"><small class="muted" data-review-platform-context${reviewPlatformText(x) ? '' : ' hidden'}>${esc(reviewPlatformText(x))}</small><div id="historySocial">${pp679History(x, true)}</div><div id="historyDetails">${reviewDetails(x)}</div></div></div>`;
 }
 export function scoreStyle(n) {
     if (!num(n))
@@ -574,6 +579,11 @@ function selectHistory(i) {
     }
     root.querySelector('[data-pp632step="-1"]').disabled = i === 0;
     root.querySelector('[data-pp632step="1"]').disabled = i === h.length - 1;
+    const platform = root.querySelector('[data-review-platform-context]');
+    if (platform) {
+        platform.textContent = reviewPlatformText(x);
+        platform.hidden = !platform.textContent;
+    }
     root.querySelector('#historySocial').innerHTML = pp679History(x, true);
     root.querySelector('#historyDetails').innerHTML = reviewDetails(x);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -711,7 +721,7 @@ export function writtenPage() {
         return sectionPage('Reviews', lib());
     let full = navigation.page === 'writtenfull' && r;
     return `<div class="profileview profileScreen"><div class="sectionhead"><button class="profileback" data-writtenback aria-label="Back">${ico('Back')}</button><h2>${full ? 'Written Review' : 'Written Reviews'}</h2></div><h3>${gameTitle(gameKey(x), x.name)}</h3>${full
-        ? `<div class="row"><small>${pp644date(r.saved)}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${publishedWritten(r)}</div>${pp679History(r, true)}${writtenRows(x).length > 1 && !openedWrittenFromList ? `<button class="plain" data-writtenall>All written reviews</button>` : ''}`
+        ? `<div class="row"><small>${pp644date(r.saved)}${reviewPlatformText(r) ? ' · ' + esc(reviewPlatformText(r)) : ''}</small><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong></div><div class="written">${publishedWritten(r)}</div>${pp679History(r, true)}${writtenRows(x).length > 1 && !openedWrittenFromList ? `<button class="plain" data-writtenall>All written reviews</button>` : ''}`
         : writtenRows(x)
             .map((r) => `<article class="reviewentry"><button class="reviewrow writtenRow" data-writtenid="${esc(r.id)}"><strong class="scoretile" style="${scoreStyle(score(r))}">${fmt(score(r))}</strong><span class="reviewtitle"><strong>${pp644date(r.saved)}</strong><small class="writtenPreview">${writtenPreview(r)}</small></span><span>›</span></button>${pp679History(r, false)}</article>`)
             .join('') || '<p class="muted">No written reviews yet.</p>'}</div>`;
@@ -848,6 +858,9 @@ function pp639Choose(game) {
         reviewSession.d = blank();
         reviewSession.d.name = target.name;
         reviewSession.d.gameId = target.id;
+        const suggestedPlatform = suggestedPlayPlatform(gameKey(reviewSession.d));
+        if (suggestedPlatform)
+            reviewSession.d.platform = suggestedPlatform;
         reviewSession.d.reviewLayout = 'guided';
         navigation.page = 'review';
         reviewSession.stage = 'overall';
@@ -871,6 +884,20 @@ function pp639Bonus() {
     return `<div class="panel enter bonusPage">${reviewBack()}<div class="eyebrow">OPTIONAL BONUS POINTS</div><h2>Bonus Points</h2><div class="stickyScore"><div class="score" id="score">${fmt(score(reviewSession.d))}</div>${tracker()}</div><h3 class="pp6310bonusTitle">Award Bonus Points</h3><p class="pp6310bonusTitle">Give this game up to two extra points.</p><div class="pp6310counter"><button data-quickbonus="-1" aria-label="Remove bonus point" ${n === 0 ? 'disabled' : ''}>−</button><output aria-live="polite">${n}</output><button data-quickbonus="1" aria-label="Add bonus point" ${n === 2 ? 'disabled' : ''}>+</button></div>${btn('bonusnext', 'Continue to Written Review', 'primary')}</div>`;
 }
 export function attachReviewEditor() {
+    const mountPlatform = () => {
+        const host = root.querySelector('[data-review-platform-host]');
+        if (!host)
+            return;
+        bindPlatformSelector(host, platform => {
+            if (reviewSession.stage !== 'writing' || !host.isConnected)
+                return;
+            reviewSession.d.platform = platform ?? null;
+            saveDraft();
+        });
+    };
+    // Browser-back and draft restoration can render the editor without sync().
+    new MutationObserver(mountPlatform).observe(root, { childList: true });
+    mountPlatform();
     document.addEventListener('selectionchange', refreshTools);
     root.addEventListener('click', (e) => {
         let a = e.target.closest('#richEditor a');

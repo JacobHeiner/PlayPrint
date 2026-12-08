@@ -1,3 +1,4 @@
+import { checkPlayPlatformPublication, publishedPlayPlatform } from './play-platform-capability.js';
 import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal, readActivityAudience, readProtectedActivity } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
@@ -885,18 +886,27 @@ async function pp652Publish() {
         const sources = new Map([reviewsKey, eventsKey, deletedKey, deletedStatusKey].map(key => [key, session.storage?.read(key) ?? null]));
         const deleted = new Set(readPref(deletedKey, []));
         const removedStatuses = new Set(readPref(deletedStatusKey, []));
+        const privateReviews = readPref(reviewsKey, []);
+        const privateStatuses = pp64events();
+        const platformSupported = (privateReviews.some(row => row?.platform !== undefined) ||
+            privateStatuses.some(row => row.platform !== undefined)) && await checkPlayPlatformPublication(fs, db);
+        // A capability probe may outlast the current account/session.
+        if (scope !== uid || auth.currentUser?.uid !== uid)
+            return;
         const rows = [
-            ...readPref(reviewsKey, []).filter(x => x?.id && typeof x.name === 'string' && Array.isArray(x.weights) && Array.isArray(x.details) &&
+            ...privateReviews.filter(x => x?.id && typeof x.name === 'string' && Array.isArray(x.weights) && Array.isArray(x.details) &&
                 !deleted.has(x.id)).map(x => ({
                 id: 'review:' + x.id, source: reviewsKey, type: 'review',
                 name: x.name, time: x.saved, score: score(x), calculatedScore: calculatedScore(x), personalAdjustment: personalAdjustment(x), finalScore: score(x), note: x.note,
                 ...(x.containsSpoilers === true ? { containsSpoilers: true } : {}),
+                ...publishedPlayPlatform(x.platform, platformSupported),
                 action: 'posted a review', gameId: gameKey(x), breakdown: pp667Breakdown(x),
             })),
-            ...pp64events().filter(x => !removedStatuses.has(pp645id(x))).map(x => ({
+            ...privateStatuses.filter(x => !removedStatuses.has(pp645id(x))).map(x => ({
                 id: pp645id(x), source: eventsKey, type: 'status',
                 name: x.name, time: x.time, score: 0, note: x.note,
                 action: pp64word(x), gameId: x.gameId,
+                ...publishedPlayPlatform(x.platform, platformSupported),
                 ...(hasStatusFeedSharing() && typeof x.feedShared === 'boolean' &&
                     isDeletionAwareStatusPost({ type: 'status', authorId: uid, postId: encodeURIComponent(uid + ':' + pp645id(x)) })
                     ? { feedShared: x.feedShared } : {}),

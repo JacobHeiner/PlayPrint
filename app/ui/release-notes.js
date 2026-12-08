@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.34', 'Track where you played', [
+            'Choose an optional platform when you write a review or log a play update. It appears on your review, shared update, or Journal entry.',
+            'PlayPrint remembers your last choice for each game edition. You can change or clear it any time.',
+        ]],
     ['6.12.33', 'Smoother review stacks', [
             'Stacked reviews unfold and tuck away a little more slowly, so you can see each card move.',
         ]],

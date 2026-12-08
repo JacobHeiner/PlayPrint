@@ -139,9 +139,13 @@ export async function applyActivityChange(transaction, change) {
     const target = archived ? visibility.archive : change.post;
     const existing = await transaction.get(target);
     const saved = existing.data();
-    const payload = change.payload?.type === 'status' && typeof change.payload.feedShared !== 'boolean' &&
+    let payload = change.payload?.type === 'status' && typeof change.payload.feedShared !== 'boolean' &&
         saved?.type === 'status' && saved.authorId === change.payload.authorId && typeof saved.feedShared === 'boolean'
         ? { ...change.payload, feedShared: saved.feedShared } : change.payload;
+    // Omission from an older private copy is not an explicit platform clear.
+    if (payload && saved && saved.authorId === payload.authorId && saved.type === payload.type &&
+        !Object.hasOwn(payload, 'platform') && (typeof saved.platform === 'string' || saved.platform === null))
+        payload = { ...payload, platform: saved.platform };
     if (!payload) {
         if (existing.exists())
             transaction.delete(target);

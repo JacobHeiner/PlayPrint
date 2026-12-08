@@ -175,6 +175,11 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // Capability read only. No document creation or listing is allowed.
+    match /apps/playprint/featureRules/playPlatformV1 {
+      allow get: if signedIn();
+    }
+
     function sectionPath(uid, section) {
       return /databases/$(database)/documents/apps/playprint/profileSections/$(uid)/sections/$(section);
     }
@@ -195,6 +200,16 @@ service cloud.firestore {
 
     function archivedPostPath(uid, section, postId) {
       return /databases/$(database)/documents/apps/playprint/profileSections/$(uid)/sections/$(section)/posts/$(postId);
+    }
+
+    function validPlayPlatform(post) {
+      let value = post.get('platform', null);
+      return !post.keys().hasAny(['platform']) || (
+        post.type in ['review', 'status'] && (value == null || (
+          value is string && value.size() >= 1 && value.size() <= 64 &&
+          value.matches('^[^[:cntrl:]]{1,64}$') && value.matches('.*[^[:space:]].*')
+        ))
+      );
     }
 
     function validStatusFeedSharing(post) {
@@ -240,6 +255,7 @@ service cloud.firestore {
         return owner(uid) && section in ['reviews', 'activity']
         && request.resource.data.authorId == uid && activitySection(request.resource.data.type) == section
         && validStatusFeedSharing(request.resource.data)
+        && validPlayPlatform(request.resource.data)
         && !postsArePublic(uid, section);
       }
       allow create: if validArchivedPost()
@@ -290,10 +306,11 @@ service cloud.firestore {
       allow read: if true;
       function validPost() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','containsSpoilers','action','gameId','breakdown','feedShared'])
+        return d.keys().hasOnly(['authorId','displayName','icon','color','iconColor','ringColor','type','name','time','score','calculatedScore','personalAdjustment','finalScore','note','containsSpoilers','action','gameId','breakdown','feedShared','platform'])
           && d.authorId == request.auth.uid
           && d.type in ['review','status']
           && validStatusFeedSharing(d)
+          && validPlayPlatform(d)
           && d.name is string && d.name.size() <= 160
           && d.displayName is string && d.displayName.size() <= 80
           && d.time is number && d.time <= request.time.toMillis() + 300000

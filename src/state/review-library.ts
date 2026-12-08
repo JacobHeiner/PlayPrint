@@ -6,10 +6,22 @@ import { readPref, writePref } from '../services/preferences.js';
 const reviewsKey = 'playprint.reviews.v1';
 export const reviewLibrary: { library: SavedReview[]; sort: ReviewSort } = { library: [], sort: 'recent' };
 
-export function persist() {
-  reviewLibrary.library.forEach(storeScoreValues);
-  if (!writePref(reviewsKey, reviewLibrary.library))
-    alert('Local storage unavailable. Reviews will not survive closing this page.');
+export function persist(preserveScores = false) {
+  if (!preserveScores) reviewLibrary.library.forEach(storeScoreValues);
+  const saved = writePref(reviewsKey, reviewLibrary.library);
+  if (!saved) alert('Local storage unavailable. Reviews will not survive closing this page.');
+  return saved;
+}
+
+export function isPlatformOnlyReviewEdit(draft: ReviewDraft, previous?: SavedReview) {
+  if (!previous || (previous.platform ?? null) === (draft.platform ?? null)) return false;
+  // Existing edits start from a clone of the stored record. A change limited
+  // to platform metadata must not re-enter the scoring confirmation flow.
+  const { platform: _oldPlatform, ...stored } = previous;
+  const { platform: _newPlatform, ...next } = draft;
+  const stableJSON = (record: typeof stored | typeof next) =>
+    JSON.stringify(Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b))));
+  return stableJSON(stored) === stableJSON(next);
 }
 
 // Ranking projection: one entry per game, derived from individual reviews.

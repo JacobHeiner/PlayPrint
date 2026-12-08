@@ -3,10 +3,23 @@ import { gameKey } from '../services/catalog.js';
 import { readPref, writePref } from '../services/preferences.js';
 const reviewsKey = 'playprint.reviews.v1';
 export const reviewLibrary = { library: [], sort: 'recent' };
-export function persist() {
-    reviewLibrary.library.forEach(storeScoreValues);
-    if (!writePref(reviewsKey, reviewLibrary.library))
+export function persist(preserveScores = false) {
+    if (!preserveScores)
+        reviewLibrary.library.forEach(storeScoreValues);
+    const saved = writePref(reviewsKey, reviewLibrary.library);
+    if (!saved)
         alert('Local storage unavailable. Reviews will not survive closing this page.');
+    return saved;
+}
+export function isPlatformOnlyReviewEdit(draft, previous) {
+    if (!previous || (previous.platform ?? null) === (draft.platform ?? null))
+        return false;
+    // Existing edits start from a clone of the stored record. A change limited
+    // to platform metadata must not re-enter the scoring confirmation flow.
+    const { platform: _oldPlatform, ...stored } = previous;
+    const { platform: _newPlatform, ...next } = draft;
+    const stableJSON = (record) => JSON.stringify(Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b))));
+    return stableJSON(stored) === stableJSON(next);
 }
 export function combined(reviews = reviewLibrary.library) {
     const byGame = new Map();

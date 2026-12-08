@@ -1,5 +1,7 @@
 import { gameTitle } from './game-artwork.js';
 import { pp660Search, pp661Rows } from './game-search.js';
+import { suggestedPlayPlatform, rememberPlayPlatform } from '../services/play-platform-preferences.js';
+import { platformSelector, bindPlatformSelector, readPlatformSelection, platformContextLabel } from './platform-selector.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost, savedActivityStatusId, statusDeletionGuards } from '../services/activity-sync.js';
 import { keepOwnerCurrentStatus, keepSharedCurrentStatus } from '../services/current-status-policy.js';
@@ -88,11 +90,16 @@ export function pp64gameHistory(id) {
     });
 }
 function pp64row(x, current = false) {
-    return `<div class="pp64row">${v6cover(x.gameId)}<div><div class="pp642rowtitle"><strong>${gameTitle(x.gameId, x.name)}</strong><span class="pp641tag">${pp64mark(x.status)}<span>${esc(pp64word(x, current))}</span></span></div><small>${pp64ago(x.time)}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}</div><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3')}</button>${current ? `<button data-64="status" data-id="${esc(x.gameId)}" aria-label="New status">›</button>` : ''}</div>`;
+    const platform = platformContextLabel(x.platform, x.status);
+    return `<div class="pp64row">${v6cover(x.gameId)}<div><div class="pp642rowtitle"><strong>${gameTitle(x.gameId, x.name)}</strong><span class="pp641tag">${pp64mark(x.status)}<span>${esc(pp64word(x, current))}</span></span></div><small>${pp64ago(x.time)}${platform ? ' · ' + esc(platform) : ''}</small>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}</div><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3')}</button>${current ? `<button data-64="status" data-id="${esc(x.gameId)}" aria-label="New status">›</button>` : ''}</div>`;
 }
-export function pp64pick(callback, suggest = false) {
+export function pp64pick(callback, suggest = false, onCancel) {
+    let chosen = false;
     let dlg = v61dialog(`<h3>Select a game</h3><input placeholder="Search for a game..." id="pp64search"><div id="pp64results"></div><button class="ppStandaloneDismiss" data-close>Cancel</button>`);
     dlg.classList.add('pp64dialog');
+    if (onCancel)
+        dlg.addEventListener('close', () => { if (!chosen)
+            onCancel(); }, { once: true });
     let draw = () => {
         let q = dlg.querySelector('input').value.toLowerCase(), a = v6games().filter((x) => x.name.toLowerCase().includes(q)), ids = suggest
             ? pp64currentDisplay()
@@ -131,12 +138,13 @@ export function pp64pick(callback, suggest = false) {
         if (b.hasAttribute('data-close'))
             dlg.close();
         if (b.dataset.game) {
+            chosen = true;
             dlg.close();
             callback(b.dataset.game);
         }
     };
 }
-export function pp64update(id, edit = null, initial = null, draftSharing) {
+export function pp64update(id, edit = null, initial = null, draftSharing, draft) {
     if (!id)
         return pp64pick(pp64update, true);
     const uid = session.uid;
@@ -151,8 +159,12 @@ export function pp64update(id, edit = null, initial = null, draftSharing) {
     const game = v6game(id);
     const sameGame = (event) => catalogCanonicalId(event.gameId, event.name) === catalogCanonicalId(id, game.name);
     const old = pp64current().find(sameGame);
-    let st = initial || edit?.status || old?.status || 'Playing', dlg = v61dialog(`<h3>Update Play Status</h3><button id="pp64change" class="pp64pick">${v6cover(id)}<span>${esc(game.name)}</span>⌄</button><div class="pp64states">${['Playing', 'Paused', 'Completed', 'Dropped'].map((x) => `<button data-state="${x}">${pp64mark(x)}<small>${x}</small></button>`).join('')}</div><textarea placeholder="Anything you'd like to share? (Optional)">${esc(edit?.note || '')}</textarea>${shareToFeed}<button class="pp64primary" id="pp64post">${edit ? 'Save Changes' : 'Update Status'}</button>${edit ? '<button data-remove style="color:#dc2626">Delete Status</button>' : ''}<button data-close>Cancel</button>`);
+    const draftForGame = draft?.gameId === id ? draft : undefined;
+    const selectedPlatform = draftForGame ? draftForGame.platform : edit ? edit.platform ?? undefined : suggestedPlayPlatform(id);
+    let platformTouched = draftForGame?.platformTouched ?? false;
+    let st = draft?.status || initial || edit?.status || old?.status || 'Playing', dlg = v61dialog(`<h3>Update Play Status</h3><button id="pp64change" class="pp64pick">${v6cover(id)}<span>${esc(game.name)}</span>⌄</button><div class="pp64states">${['Playing', 'Paused', 'Completed', 'Dropped'].map((x) => `<button data-state="${x}">${pp64mark(x)}<small>${x}</small></button>`).join('')}</div>${platformSelector(id, selectedPlatform, 'Played on...')}<textarea placeholder="Anything you'd like to share? (Optional)">${esc(draft?.note ?? edit?.note ?? '')}</textarea>${shareToFeed}<button class="pp64primary" id="pp64post">${edit ? 'Save Changes' : 'Update Status'}</button>${edit ? '<button data-remove style="color:#dc2626">Delete Status</button>' : ''}<button data-close>Cancel</button>`);
     dlg.classList.add('pp64dialog');
+    bindPlatformSelector(dlg, () => { platformTouched = true; });
     let refresh = () => dlg
         .querySelectorAll('[data-state]')
         .forEach((b) => b.classList.toggle('chosen', b.dataset.state === st));
@@ -169,8 +181,12 @@ export function pp64update(id, edit = null, initial = null, draftSharing) {
             dlg.close();
         if (b.id === 'pp64change') {
             const choice = dlg.querySelector('[data-status-share-to-feed]')?.checked;
+            const state = { gameId: id, platform: readPlatformSelection(dlg), platformTouched, status: st,
+                note: dlg.querySelector('textarea').value };
             dlg.close();
-            pp64pick((next) => pp64update(next, edit, null, choice), true);
+            pp64pick((next) => { if (session.uid === uid)
+                pp64update(next, edit, initial, choice, state); }, true, () => { if (session.uid === uid)
+                pp64update(id, edit, initial, choice, state); });
         }
         if (b.hasAttribute('data-remove') && edit) {
             dlg.close();
@@ -196,36 +212,68 @@ export function pp64update(id, edit = null, initial = null, draftSharing) {
             // Re-read immediately before saving: a second dialog or device may have
             // already renewed the old entry while this dialog was open.
             const latest = pp64current().find(sameGame);
-            const plan = planStatusUpdate(st, latest, !!edit, !!latest && hasCurrentIdentity(latest) && keepOwnerCurrentStatus(latest, undefined, ownerPlayingGuards()));
+            const platform = readPlatformSelection(dlg);
+            const platformChanged = !!latest && (platformTouched || platform !== selectedPlatform) && platform !== (latest.platform ?? undefined);
+            const plan = planStatusUpdate(st, latest, !!edit, !!latest && hasCurrentIdentity(latest) &&
+                keepOwnerCurrentStatus(latest, undefined, ownerPlayingGuards()), platformChanged);
+            const checkbox = dlg.querySelector('[data-status-share-to-feed]');
+            const note = dlg.querySelector('textarea').value.trim();
+            const explicitPlatformEdit = edit && edit.gameId === id && edit.status === st &&
+                platform !== (edit.platform ?? undefined) && note === (edit.note || '').trim() &&
+                (!checkbox || checkbox.checked === (edit.feedShared === true));
+            const platformTarget = explicitPlatformEdit ? edit : plan.updatePlatformOnly ? latest : undefined;
+            if (platformTarget) {
+                // Keep the existing identity, journal contents and sharing flag when editing only metadata.
+                const exact = pp645id(platformTarget);
+                const rows = pp64events();
+                if (!rows.some(row => pp645id(row) === exact)) {
+                    dlg.close();
+                    render();
+                    return;
+                }
+                if (writePref('playprint.activity.v1', rows.map(row => pp645id(row) === exact ? { ...row, platform: platform ?? null } : row)))
+                    rememberPlayPlatform(id, platform);
+                dlg.close();
+                render();
+                return;
+            }
             if (plan.save) {
                 let prior = edit ? pp64events().find(x => sameGame(x) && x.time < edit.time) : latest;
                 let action = st === 'Playing'
                     ? { Paused: 'Resumed playing', Dropped: 'Started playing again', Completed: 'Started replaying' }[prior?.status] || (plan.renewPlaying ? 'Started playing again' : 'Started playing')
                     : pp64word({ status: st });
                 const eventTime = edit?.time || Date.now();
-                const checkbox = dlg.querySelector('[data-status-share-to-feed]');
-                const note = dlg.querySelector('textarea').value.trim();
                 const share = statusFeedChoice(st, note, checkbox && sharingAvailable() ? checkbox.checked : edit?.feedShared);
                 const statusEvent = {
                     id: edit ? pp645id(edit) : pp645newId(),
                     gameId: id,
                     name: game.name,
                     status: st,
-                    action,
+                    action: edit?.status === st && edit.action ? edit.action : action,
                     time: eventTime,
                     note,
+                    ...(platform ? { platform } : edit?.platform !== undefined ? { platform: null } : {}),
                     ...(typeof share === 'boolean' ? { feedShared: share } : {}),
                 };
-                writePref('playprint.activity.v1', [
+                const saved = writePref('playprint.activity.v1', [
                     statusEvent,
                     ...pp64events().filter((x) => !edit || pp645id(x) !== pp645id(edit)),
                 ]);
+                if (!saved)
+                    return;
+                if (platformTouched || platform !== selectedPlatform || (!edit && platform))
+                    rememberPlayPlatform(id, platform);
                 invalidateOwnerPrimaryAfterStatusChange(pp64events());
                 if (plan.achievementTransition) {
                     const history = readPref('playprint.achievementStatusHistory.v1', []);
                     if (!history.some(event => (event.id || `${event.gameId}:${event.time}`) === statusEvent.id))
                         writePref('playprint.achievementStatusHistory.v1', [...history, statusEvent]);
                 }
+            }
+            if (edit?.status === st) {
+                dlg.close();
+                render();
+                return;
             }
             if (st === 'Playing' || st === 'Paused') {
                 let a = pp654Backlog();
@@ -545,7 +593,8 @@ function pp643open(id) {
     root.querySelector('#historyMarker')?.classList.add('pp643flash');
 }
 export function pp645statusCard(x) {
-    return `<article class="journalEntry pp645statuscard" style="--status:${pp64meta(x.status)[0]}"><header>${pp64mark(x.status)}<div><strong>${esc(pp64word(x))}</strong><small>${pp644date(x.time)} · ${pp644time(x.time)}</small></div></header>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}<div class="pp64actions"><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button></div></article>`;
+    const platform = platformContextLabel(x.platform, x.status);
+    return `<article class="journalEntry pp645statuscard" style="--status:${pp64meta(x.status)[0]}"><header>${pp64mark(x.status)}<div><strong>${esc(pp64word(x))}</strong><small>${pp644date(x.time)} · ${pp644time(x.time)}${platform ? ' · ' + esc(platform) : ''}</small></div></header>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}<div class="pp64actions"><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button></div></article>`;
 }
 let pp646busy = false;
 async function pp646pin(b) {

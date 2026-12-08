@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.33 review stack animation timing
+## Current release: V6.12.34 platform tracking
+- Optional platform choices for reviews and play statuses, with subtle labels and remembered suggestions by game edition. Existing records need no migration.
+- Recovery baseline: V6.12.33 at `23451f0eed24d18ff13444da76949bd9cc52036a`. See [platform tracking handoff](docs/V6_PLATFORM_STAGE1.md).
+
+## Previous release: V6.12.33 review stack animation timing
 - Slower opening and closing with clearer staggering; the card path, leading card, bottom reveal and reduced-motion behavior are unchanged.
 - Recovery baseline: V6.12.32 at `468bd1ac7dba5c2a3494fbc1c1ac59ce13c3100e`.
 
