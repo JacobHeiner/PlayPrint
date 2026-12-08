@@ -97,7 +97,7 @@ function pp670Data() {
 export function recommendationRail(rows) {
     const cards = rows.map(({ game, reason }) => {
         const cover = coverUrl(game.meta?.image) || coverUrl(game.cover);
-        const artwork = cover ? pp666Image(game.id, game.name, cover) : '';
+        const artwork = pp666Image(game.id, game.name, cover);
         return '<button type="button" data-652gameview="' + esc(game.id) +
             '" aria-label="' + esc(reason ? game.name + '. ' + reason : game.name) +
             '"><span class="pp654cover" data-cached-artwork><span>' + esc(game.name) + '</span>' + artwork +

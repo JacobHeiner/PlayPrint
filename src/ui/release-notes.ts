@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.19', 'Smoother Browsing and Cover Loading', [
+    'Return to Home and Explore without starting their initial loads over.',
+    'Explore can prepare discovery shelves while the app opens and now distinguishes unavailable results from empty shelves.',
+    'Game covers show a soft loading shimmer and keep their place as the image arrives.',
+  ]],
   ['6.12.18', 'Home and Explore Refinements', [
     'See friends’ activity before your own on Home, without an extra Friends button.',
     'Swipe through Friends Are Playing with game covers and no Show More button.',

@@ -408,11 +408,14 @@ export function recoverGameMetadata(id, fallback = id, needPopularity = false, r
     return job;
 }
 function recoverLegacyGameMetadata(id, fallback, refreshFailedArtwork = false) {
-    const current = gameFor(id);
-    if (!current || !fallback.trim() || /^(?:game-\d+|rawg:|custom:|\d+)$/i.test(fallback.trim()))
-        return Promise.resolve(current);
-    if (!refreshFailedArtwork && !needsGameMetadata(current))
-        return Promise.resolve(current);
+    const saved = gameFor(id);
+    const canRecoverLegacy = /^(?:game-\d+|rawg:[1-9]\d*)$/.test(id) ||
+        id === 'custom:' + canonical(fallback);
+    if ((!saved && !canRecoverLegacy) || !validTitle(fallback, id) || /^(?:game-\d+|rawg:|custom:|\d+)$/i.test(fallback.trim()))
+        return Promise.resolve(saved);
+    const current = saved || { id, name: fallback };
+    if (saved && !refreshFailedArtwork && !needsGameMetadata(saved))
+        return Promise.resolve(saved);
     const existing = recoveryJobs.get(id);
     if (existing)
         return existing;
@@ -440,8 +443,8 @@ function recoverLegacyGameMetadata(id, fallback, refreshFailedArtwork = false) {
                 const legacyMatch = { ...match, id, name: current.name };
                 const base = refreshFailedArtwork ? { ...current, cover: '', meta: { ...current.meta, image: '' } } : current;
                 const merged = mergeGameMetadata(base, legacyMatch);
-                if (JSON.stringify(current) !== JSON.stringify(merged))
-                    pp660Register(merged);
+                if (!saved || JSON.stringify(current) !== JSON.stringify(merged))
+                    pp660Register(merged, refreshFailedArtwork);
             }
             const stored = gameFor(id);
             const previousImage = coverUrl(current.meta?.image) || coverUrl(current.cover);

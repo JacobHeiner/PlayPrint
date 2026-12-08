@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.12.18 V7 creator testing corrections
+## Current release: V6.12.19 V7 creator refinement Stage 1
+
+- Startup coordinates the initial Home feed, Friends Are Playing first paint, and Explore discovery against bounded budgets. Historical metadata recovery is deferred until after the startup cartridge.
+- Returning to Home reuses the initial feed and keeps per-tab scroll. Explore shares pending and successfully loaded discovery results inside the active account session. Privacy and follow changes invalidate protected results.
+- Current game cover dimensions and layout are unchanged; a reduced-motion-aware placeholder distinguishes recoverable loading from artwork absence or failure. See [Loading and artwork strategy](docs/V7_CREATOR_LOADING_V6.12.19.md).
+- Recovery baseline: verified V6.12.18 commit `0ad7fbf879b51f3483aad18177421006f493bb6d`. No rules, indexes, auth configuration or data changes. V7.0.0 is not launched.
+
+## Previous release: V6.12.18 V7 creator testing corrections
 
 - Home begins with Friends Are Playing when there is qualifying activity. The rail loads additional permitted results as needed, keeps Primary Game and game/player navigation, and no longer shows a Show More button or a redundant Friends tab. Friends’ cards remain chronological and precede the viewer’s existing own-review preview.
 - The pull-to-refresh controller uses a collapsible space between the rail and the activity list, rather than drawing over the page. Pulling, loading, and settling share the feed displacement; the carousel is refreshed afterward.

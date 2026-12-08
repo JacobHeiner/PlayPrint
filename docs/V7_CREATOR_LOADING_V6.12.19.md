@@ -1,0 +1,15 @@
+# Creator refinements, stage 1: loading and artwork
+
+Recovery checkpoint: PlayPrint V6.12.18, `main` at `0ad7fbf879b51f3483aad18177421006f493bb6d`. A frontend revert needs no changes to Firestore rules, stored posts, or account preferences. V7.0.0 remains reserved for the creator's final approval.
+
+## Confirmed problems and approach
+
+- Explore attached async work to a replaceable DOM node. Leaving and returning could discard an active query and launch another; initial startup could not reuse it. Use a single per-context lease shared by prewarming and remounts. The account, follow graph, provider identity, and privacy revision guard reads and paints. Do not persist personalized ranks. Server-page failure is distinct from no activity.
+- Discovery friend-specific reads were blocked on reaction-count queries that only Community needs. Run these independent branches after the authorized public sample is available. Candidate ordering, time window, weighting and edition identity have not changed. Concurrent audience reads for the same viewer, subject and section share one request; settled permission checks are not memoized.
+- A newly mounted Home feed attempted a fresh mixed query even after a successful page load. Reuse the current page for one minute, paint it directly from memory, and keep the existing privacy checks around background refresh. Preserve scroll within the primary browsing tabs; history/deep-link behavior remains in the existing route handlers.
+- Initial account restoration retains its existing timeout and retry. Initial Home retains its existing fallback, and the first useful Friends Are Playing / Explore preparation can complete alongside it, with a two-second bound for optional warm-up. Not an imposed delay: tasks that finish early release their portion of the startup immediately. Historical library metadata recovery starts once the first surface is usable rather than competing with it.
+- Public cover bytes use the browser's normal HTTP cache; persistent game metadata uses the existing bounded catalog storage. Do not cache private records in a service worker (this repository does not register a service worker). Failed image URLs are not stored as successfully loaded artwork; cover recovery stays keyed to the exact game, with separate known-missing and failed states. Shimmer is limited to genuinely pending images and is static under reduced motion.
+
+## Measurement scope
+
+Six controlled Explore mounts made six sample requests before and one after, with the server privacy stream live. The controlled audience-read fixture starts three consumers at once and records one server request instead of three. The discovery fixture delays reaction counts until friend reads begin: the new code requests and processes friend results independently rather than waiting for that reaction response. These are request counts and dependency observations, not a measured promise about production latency. Production accounts, physical-device behavior, and third-party artwork availability can differ.

@@ -4,7 +4,14 @@ import { esc } from './dom.js';
 import { fitTitleFontSize } from '../domain/title-fit.js';
 import { v6game } from './tier-lists.js';
 
-const failedImages = new Set<string>();
+const failedImages = new Map<string, number>();
+const imageRetryDelay = 90_000;
+const keyFor = (id: string, url: string) => JSON.stringify([id, url]);
+const imageDeferred = new WeakMap<Element, HTMLImageElement>();
+const scheduledImages = new WeakSet<HTMLImageElement>();
+const states = new WeakMap<HTMLImageElement, { visible: boolean; busy: boolean; expiry?: number; recoveryFor?: string; recoverAfter?: boolean }>();
+let artworkObserver: IntersectionObserver | undefined;
+let artworkObserving = false;
 
 export function gameDisplayName(id: string, fallback = id) {
   const title = gameFor(id)?.name;
@@ -65,17 +72,12 @@ export function pp666Resolve(id: string, name: string, refreshFailedArtwork = fa
 }
 
 export function pp666Image(id: string, name: string, url: string) {
-  return (
-    '<img loading="lazy" alt="' +
-    esc(name) +
-    '" data-pp666-id="' +
-    esc(id) +
-    '" data-pp666-name="' +
-    esc(name) +
-    '" ' +
-    (url ? 'src="' + esc(url) + '"' : 'hidden') +
-    '>'
-  );
+  const safe = coverUrl(url);
+  const source = safe && !recentFailure(id, safe) ? safe : '';
+  return '<img loading="lazy" decoding="async" alt="' + esc(name) +
+    '" data-pp666-id="' + esc(id) + '" data-pp666-name="' + esc(name) +
+    '" data-pp666-state="idle"' +
+    (source ? ' src="' + esc(source) + '"' : safe ? ' data-pp666-rejected="' + esc(safe) + '"' : '') + '>';
 }
 
 export function pp654Cover(id: string, fallback?: string, defer = false) {
@@ -83,47 +85,129 @@ export function pp654Cover(id: string, fallback?: string, defer = false) {
   return '<span class="pp654cover"' + (defer ? ' data-defer-artwork' : '') + '><span>' + gameTitle(id, name) + '</span>' + pp666Image(id, name, url) + '</span>';
 }
 
-function pp666Hydrate(img: HTMLImageElement, failed = false) {
-  if (img.dataset.pp666Busy) return;
-  const id = img.dataset.pp666Id,
-    name = img.dataset.pp666Name;
-  if (!id) return;
-  if (failed) {
-    img.hidden = true;
-    const failedUrl = img.getAttribute('src');
-    if (failedUrl) {
-      failedImages.add(failedUrl);
-      if (failedImages.size > 200) failedImages.delete(failedImages.values().next().value!);
-    }
-  }
-  if (img.getAttribute('src') && !failed) return;
-  img.dataset.pp666Busy = '1';
-  pp666Resolve(id, name || id, failed)
-    .then((url) => {
-      if (url && !failedImages.has(url) && img.isConnected) {
-        img.src = url;
-        img.hidden = false;
-      }
-    })
-    .finally(() => {
-      delete img.dataset.pp666Busy;
-    });
+function recentFailure(id: string, url: string) {
+  const key = keyFor(id, url);
+  const until = failedImages.get(key) || 0;
+  if (until > Date.now()) return true;
+  failedImages.delete(key);
+  return false;
 }
 
-const deferredArtwork = new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (!entry.target.isConnected || entry.isIntersecting) deferredArtwork.unobserve(entry.target);
-    if (entry.isIntersecting && entry.target.isConnected) {
-      const img = entry.target.querySelector<HTMLImageElement>('img[data-pp666-id]');
-      if (img) pp666Hydrate(img);
-    }
+function state(img: HTMLImageElement) {
+  let value = states.get(img);
+  if (!value) {
+    value = { visible: false, busy: false };
+    states.set(img, value);
   }
-}, { rootMargin: '200px' });
+  return value;
+}
+
+function showState(img: HTMLImageElement, next: 'idle' | 'loading' | 'ready' | 'unavailable') {
+  const current = state(img);
+  if (next !== 'loading') {
+    window.clearTimeout(current.expiry);
+    current.expiry = undefined;
+  } else if (!current.expiry) {
+    // Don't keep an indefinite shimmer on a stalled image/metadata transport.
+    current.expiry = window.setTimeout(() => showState(img, 'unavailable'), 8000);
+  }
+  img.dataset.pp666State = next;
+}
+
+function applyImage(img: HTMLImageElement, url: string) {
+  if (!url || recentFailure(img.dataset.pp666Id || '', url) || !img.isConnected) return false;
+  const old = img.getAttribute('src');
+  if (old !== url) {
+    showState(img, state(img).visible ? 'loading' : 'idle');
+    img.src = url;
+    delete img.dataset.pp666Rejected;
+  }
+  if (img.complete && img.naturalWidth > 0) imageLoaded(img);
+  else if (state(img).visible && img.dataset.pp666State === 'idle') showState(img, 'loading');
+  return true;
+}
+
+function imageLoaded(img: HTMLImageElement) {
+  const id = img.dataset.pp666Id, url = img.getAttribute('src');
+  if (!id || !url || !img.complete || !img.naturalWidth) return;
+  failedImages.delete(keyFor(id, url));
+  delete img.dataset.pp666Rejected;
+  showState(img, 'ready');
+}
+
+function imageFailed(img: HTMLImageElement) {
+  const id = img.dataset.pp666Id, url = img.getAttribute('src');
+  if (!id || !url) return;
+  const key = keyFor(id, url);
+  const repeated = recentFailure(id, url);
+  if (!repeated) {
+    failedImages.set(key, Date.now() + imageRetryDelay);
+    if (failedImages.size > 200) failedImages.delete(failedImages.keys().next().value!);
+  }
+  img.dataset.pp666Rejected = url;
+  img.removeAttribute('src');
+  showState(img, 'unavailable');
+  if (!repeated && state(img).visible && navigator.onLine) hydrate(img, true);
+}
+
+function hydrate(img: HTMLImageElement, failed = false) {
+  const id = img.dataset.pp666Id;
+  const current = state(img);
+  if (!id || !img.isConnected) return;
+  if (current.busy) { if (failed) current.recoverAfter = true; return; }
+  const name = img.dataset.pp666Name || id;
+  const src = img.getAttribute('src');
+  if (src) {
+    if (img.complete && !img.naturalWidth) imageFailed(img);
+    else applyImage(img, src);
+    return;
+  }
+  const rejected = img.dataset.pp666Rejected;
+  if (!failed && rejected && !recentFailure(id, rejected) && applyImage(img, rejected)) return;
+  if (!navigator.onLine || !failed && rejected && recentFailure(id, rejected)) {
+    showState(img, 'unavailable');
+    return;
+  }
+  if (failed && rejected) {
+    if (current.recoveryFor === rejected) return;
+    current.recoveryFor = rejected;
+  }
+  current.busy = true;
+  showState(img, 'loading');
+  void pp666Resolve(id, name, failed).then(url => {
+    if (!applyImage(img, url) && !img.getAttribute('src')) showState(img, 'unavailable');
+  }).catch(() => {
+    if (!img.getAttribute('src')) showState(img, 'unavailable');
+  }).finally(() => {
+    current.busy = false;
+    if (current.recoverAfter) {
+      current.recoverAfter = false;
+      hydrate(img, true);
+    }
+  });
+}
+
+function awaken(img: HTMLImageElement) {
+  state(img).visible = true;
+  const id = img.dataset.pp666Id;
+  if (id) {
+    const latest = pp666Info(id, img.dataset.pp666Name).url;
+    const existing = img.getAttribute('src');
+    if (latest !== existing && applyImage(img, latest)) return;
+  }
+  hydrate(img, !!img.dataset.pp666Rejected && recentFailure(img.dataset.pp666Id || '', img.dataset.pp666Rejected));
+}
 
 function scheduleArtwork(img: HTMLImageElement) {
-  const cover = img.closest('[data-defer-artwork]');
-  if (cover && !img.getAttribute('src')) deferredArtwork.observe(cover);
-  else pp666Hydrate(img);
+  if (scheduledImages.has(img)) return;
+  scheduledImages.add(img);
+  state(img);
+  if (img.complete && img.naturalWidth) imageLoaded(img);
+  const frame = img.parentElement;
+  if (artworkObserver && frame) {
+    imageDeferred.set(frame, img);
+    artworkObserver.observe(frame);
+  } else awaken(img);
 }
 
 function pp666Scan(root: Node) {
@@ -133,11 +217,21 @@ function pp666Scan(root: Node) {
 }
 
 export function observeGameArtwork() {
+  if (artworkObserving) return;
+  artworkObserving = true;
+  if (typeof IntersectionObserver !== 'undefined') artworkObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.target.isConnected || entry.isIntersecting) artworkObserver?.unobserve(entry.target);
+      const img = imageDeferred.get(entry.target);
+      if (entry.isIntersecting && img?.isConnected) awaken(img);
+    }
+  }, { rootMargin: '200px' });
   onGameMetadata(game => {
     const id = game.id;
     const { name, url } = pp666Info(id);
     if (validTitle(name, id)) {
-      for (const title of document.querySelectorAll<HTMLElement>(`[data-game-title="${id}"]`)) {
+      for (const title of document.querySelectorAll<HTMLElement>('[data-game-title]')) {
+        if (title.dataset.gameTitle !== id) continue;
         title.textContent = name;
         title.title = name;
         title.dataset.titleLength = String([...name].length);
@@ -145,7 +239,8 @@ export function observeGameArtwork() {
         title.style.setProperty('--title-fit', `${Math.max(1, Math.min(1.55, 1.55 - Math.max(0, [...name].length - 18) * 0.018)).toFixed(2)}rem`);
       }
     }
-    for (const img of document.querySelectorAll<HTMLImageElement>(`img[data-pp666-id="${id}"]`)) {
+    for (const img of document.querySelectorAll<HTMLImageElement>('img[data-pp666-id]')) {
+      if (img.dataset.pp666Id !== id) continue;
       if (validTitle(name, id)) {
         img.alt = name;
         const button = img.closest('button');
@@ -153,21 +248,34 @@ export function observeGameArtwork() {
           button.setAttribute('aria-label', name);
         img.dataset.pp666Name = name;
       }
-      if (url && !failedImages.has(url) && img.getAttribute('src') !== url) {
-        img.src = url;
-        img.hidden = false;
-      }
+      if (url && img.getAttribute('src') !== url && state(img).visible) applyImage(img, url);
     }
   });
-  document.addEventListener(
-    'error',
-    (e) => {
-      if ((e.target as HTMLElement).matches?.('img[data-pp666-id]'))
-        pp666Hydrate(e.target as HTMLImageElement, true);
-    },
-    true,
-  );
-  new MutationObserver((records) => {
-    for (const r of records) for (const n of r.addedNodes) pp666Scan(n);
+  document.addEventListener('load', e => {
+    if ((e.target as HTMLElement).matches?.('img[data-pp666-id]')) imageLoaded(e.target as HTMLImageElement);
+  }, true);
+  document.addEventListener('error', e => {
+    if ((e.target as HTMLElement).matches?.('img[data-pp666-id]')) imageFailed(e.target as HTMLImageElement);
+  }, true);
+  window.addEventListener('online', () => {
+    failedImages.clear();
+    document.querySelectorAll<HTMLImageElement>('img[data-pp666-state="unavailable"]').forEach(img => {
+      if (state(img).visible) hydrate(img);
+    });
+  });
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) pp666Scan(node);
+      for (const node of record.removedNodes) {
+        if (!(node instanceof Element) || node.isConnected) continue;
+        artworkObserver?.unobserve(node);
+        if (node.matches('img[data-pp666-id]')) scheduledImages.delete(node as HTMLImageElement);
+        node.querySelectorAll<HTMLImageElement>('img[data-pp666-id]').forEach(img => {
+          scheduledImages.delete(img);
+          if (img.parentElement) artworkObserver?.unobserve(img.parentElement);
+        });
+      }
+    }
   }).observe(document.documentElement, { childList: true, subtree: true });
+  pp666Scan(document.documentElement);
 }

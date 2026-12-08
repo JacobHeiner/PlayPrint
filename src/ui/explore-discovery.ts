@@ -22,9 +22,116 @@ import { pp653Credit } from './game-search.js';
 
 const selector = '[data-explore-discovery-root]';
 const timeout = 12000;
+const refreshAfter = 30000;
+const cacheWindow = 60000;
+const unavailableWindow = 3000;
+const maximumOutstanding = 2;
 type Card = { game: Game; reason?: string };
-type Rails = { community: RankedDiscoveryGame[]; friends: RankedDiscoveryGame[]; unavailable: boolean };
-const mounted = new WeakMap<HTMLElement, { key: string; feed?: CollectionReference; timeoutId?: ReturnType<typeof setTimeout> }>();
+type Rails = {
+  community: RankedDiscoveryGame[];
+  friends: RankedDiscoveryGame[];
+  unavailable: boolean;
+  friendsUnavailable?: boolean;
+};
+type DiscoveryKey = { signature: string; feed?: CollectionReference };
+type MountedDiscovery = DiscoveryKey & { revision: number; timeoutId?: ReturnType<typeof setTimeout> };
+type CachedDiscovery = DiscoveryKey & { data: Rails; expires: number; refreshAt: number };
+type PendingDiscovery = DiscoveryKey & { cancel: () => void; result: Promise<Rails | undefined> };
+
+const mounted = new WeakMap<HTMLElement, MountedDiscovery>();
+const unavailable = (): Rails => ({ community: [], friends: [], unavailable: true, friendsUnavailable: true });
+const sameContext = (a: DiscoveryKey | undefined, b: DiscoveryKey) =>
+  a?.signature === b.signature && a.feed === b.feed;
+let revision = 0;
+let visibilityStreamLive = false;
+let latestMount: MountedDiscovery | undefined;
+let cache: CachedDiscovery | undefined;
+let pending: PendingDiscovery | undefined;
+// Firestore server reads cannot be aborted. Retain their slots until the SDK
+// settles even if our visible deadline expires, rather than piling up retries.
+const outstanding = new Set<Promise<Rails>>();
+
+function viewerSignature() {
+  const viewer = scope || undefined;
+  const signedIn = !!viewer && viewer === session.uid && !session.guest;
+  const graph = signedIn && isInitialFollowGraphSettled() && socialState
+    ? [[...socialState.following].sort(), [...socialState.followers].sort()] : null;
+  return JSON.stringify([viewer || null, session.uid, session.guest, graph]);
+}
+
+function discoveryAccountReady() {
+  return scope ? scope === session.uid && !session.guest && isInitialFollowGraphSettled() :
+    !session.uid || session.guest;
+}
+
+/** Drop privacy-sensitive ranked results and revoke any obsolete server work. */
+export function invalidateExploreDiscovery() {
+  revision++;
+  cache = undefined;
+  pending?.cancel();
+  pending = undefined;
+  if (latestMount?.timeoutId !== undefined) clearTimeout(latestMount.timeoutId);
+  latestMount = undefined;
+  if (navigation.page === 'browse') {
+    const host = document.querySelector<HTMLElement>(selector);
+    if (host) host.innerHTML = '';
+  }
+}
+
+/** Reuse ranks only while an authoritative visibility invalidation stream is live. */
+export function setExploreVisibilityLive(live: boolean) {
+  if (!live && (visibilityStreamLive || cache || pending || latestMount)) invalidateExploreDiscovery();
+  visibilityStreamLive = live;
+}
+
+function requestDiscovery(key: DiscoveryKey, viewer?: string) {
+  const activeFeed = key.feed;
+  if (!activeFeed || !fs) return Promise.resolve(undefined);
+  const previous = pending;
+  if (previous && sameContext(previous, key)) return previous.result;
+  previous?.cancel();
+  if (outstanding.size >= maximumOutstanding) return Promise.resolve(unavailable());
+
+  const captured = revision;
+  const ready = viewer && isInitialFollowGraphSettled() && socialState;
+  const friends = ready ? [...socialState.following] : [];
+  let valid = true;
+  let complete: (data?: Rails) => void = () => {};
+  const active = () => valid && revision === captured && viewerSignature() === key.signature;
+  const result = new Promise<Rails | undefined>(resolve => { complete = resolve; });
+  const store = (data: Rails) => {
+    if (!active() || (!visibilityStreamLive && (data.community.length || data.friends.length))) return;
+    const now = Date.now();
+    const failed = data.unavailable || data.friendsUnavailable;
+    cache = { ...key, data, expires: now + (failed ? unavailableWindow : cacheWindow),
+      refreshAt: now + (failed ? unavailableWindow : refreshAfter) };
+  };
+  const settle = (data?: Rails) => {
+    if (!valid) return;
+    if (data) store(data);
+    valid = false;
+    clearTimeout(timer);
+    if (pending === lease) pending = undefined;
+    complete(data);
+  };
+  const timer = setTimeout(() => settle(active() ? unavailable() : undefined), timeout);
+  const lease: PendingDiscovery = { ...key, result, cancel: () => settle() };
+  pending = lease;
+  const work = loadExploreDiscovery(fs, activeFeed, {
+    active, viewer, friends,
+    relation: uid => active() && ready && socialState.following.has(uid)
+      ? socialState.followers.has(uid) ? 'mutual' : 'followed' : null,
+  });
+  outstanding.add(work);
+  void work.then(data => {
+    outstanding.delete(work);
+    settle(active() ? data : undefined);
+  }, () => {
+    outstanding.delete(work);
+    settle(active() ? unavailable() : undefined);
+  });
+  return result;
+}
 
 export function exploreDiscoveryMount() {
   return '<div data-explore-discovery-root></div>';
@@ -95,7 +202,8 @@ function renderRails(host: HTMLElement, data: Rails, personalized: boolean, load
   host.innerHTML = rail('Popular on PlayPrint', community,
     loading ? 'Checking recent activity…' : data.unavailable ? 'Community activity unavailable.' :
     'Not enough recent public activity.') +
-    rail('Popular with Friends', friends, loading && personalized ? 'Checking recent activity…' : friendEmpty) +
+    rail('Popular with Friends', friends, loading && personalized ? 'Checking recent activity…' :
+      personalized && data.friendsUnavailable ? 'Friend activity unavailable.' : friendEmpty) +
     rail(suggested.personalized ? 'Games You Might Like' : 'Games to Discover',
       suggested.items, 'No games to suggest yet.',
       suggested.personalized ? 'Games You Might Like' : 'Games to Discover, general picks') +
@@ -125,44 +233,71 @@ function renderRails(host: HTMLElement, data: Rails, personalized: boolean, load
   }
 }
 
-/** Fresh on each mount; no retained protected results across visits or accounts. */
+function ensureDiscoveryContext(key: DiscoveryKey) {
+  if ((cache && !sameContext(cache, key)) || (pending && !sameContext(pending, key))) {
+    // A different viewer, follow graph or Firestore provider must not inherit
+    // previously authorized ranks or complete an earlier request.
+    invalidateExploreDiscovery();
+  }
+}
+
+/** Optional boot warm-up. It shares the exact same bounded, account-scoped job as the visible rail. */
+export async function prepareExploreDiscovery(feed?: CollectionReference, refresh = false): Promise<void> {
+  if (refresh) invalidateExploreDiscovery();
+  const key: DiscoveryKey = { signature: viewerSignature(), feed };
+  ensureDiscoveryContext(key);
+  const signedIn = !!scope && scope === session.uid && !session.guest;
+  if (!feed || !fs || !discoveryAccountReady() || globalThis.navigator?.onLine === false) return;
+  if (cache && sameContext(cache, key) && cache.refreshAt > Date.now()) return;
+  await requestDiscovery(key, signedIn ? scope! : undefined);
+}
+
+/** Bind the current mount to the account-scoped cache/in-flight sample. */
 export function paintExploreDiscovery(feed?: CollectionReference, refresh = false) {
+  if (refresh) invalidateExploreDiscovery();
   const host = document.querySelector<HTMLElement>(selector);
   if (!host || navigation.page !== 'browse') return;
+  const key: DiscoveryKey = { signature: viewerSignature(), feed };
   const viewer = scope || undefined;
   const signedIn = !!viewer && viewer === session.uid && !session.guest;
-  const ready = signedIn && isInitialFollowGraphSettled();
-  const following = ready ? [...socialState.following] : [];
-  const signature = () => {
-    const graph = signedIn && isInitialFollowGraphSettled() ? {
-      following: [...socialState.following].sort(), followers: [...socialState.followers].sort(),
-    } : null;
-    return JSON.stringify([scope || null, session.uid, graph]);
-  };
-  const key = signature();
+  ensureDiscoveryContext(key);
   const previous = mounted.get(host);
-  if (!refresh && previous?.key === key && previous.feed === feed) return;
-  if (previous?.timeoutId !== undefined) clearTimeout(previous.timeoutId);
-  const state: NonNullable<ReturnType<typeof mounted.get>> = { key, feed };
+  if (previous?.revision === revision && sameContext(previous, key)) return;
+  if (latestMount?.timeoutId !== undefined) clearTimeout(latestMount.timeoutId);
+  const state: MountedDiscovery = { ...key, revision };
+  latestMount = state;
   mounted.set(host, state);
-  const guard = () => host.isConnected && navigation.page === 'browse' && mounted.get(host) === state &&
-    (scope || undefined) === viewer && signature() === key;
-  const relation = (uid: string) => guard() && ready && socialState.following.has(uid)
-    ? socialState.followers.has(uid) ? 'mutual' : 'followed' : null;
-  const empty = { community: [], friends: [], unavailable: false };
-  renderRails(host, empty, signedIn, true, guard);
-  let running = true;
-  const expire = state.timeoutId = setTimeout(() => {
-    if (!guard()) return;
-    running = false;
-    renderRails(host, { ...empty, unavailable: true }, signedIn, false, guard);
-  }, timeout);
-  if (!feed || !fs) return;
-  void loadExploreDiscovery(fs, feed, {
-    active: () => running && guard(), viewer: signedIn ? viewer : undefined, friends: following, relation,
-  }).then(data => {
-    if (running && guard()) renderRails(host, data, signedIn, false, guard);
-  }).catch(() => {
-    if (running && guard()) renderRails(host, { ...empty, unavailable: true }, signedIn, false, guard);
-  }).finally(() => clearTimeout(expire));
+  const bound = () => host.isConnected && navigation.page === 'browse' && mounted.get(host) === state;
+  const guard = () => bound() && state.revision === revision && viewerSignature() === key.signature;
+  const retained = cache && sameContext(cache, key) && cache.expires > Date.now() ? cache : undefined;
+  if (retained) {
+    renderRails(host, retained.data, signedIn, false, guard);
+    if (retained.refreshAt > Date.now()) return;
+  } else {
+    cache = undefined;
+    renderRails(host, { community: [], friends: [], unavailable: false }, signedIn, true, guard);
+  }
+  if (globalThis.navigator?.onLine === false) {
+    renderRails(host, unavailable(), signedIn, false, guard);
+    return;
+  }
+  if (!feed || !fs || !discoveryAccountReady()) {
+    state.timeoutId = setTimeout(() => {
+      if (!bound()) return;
+      if (!guard()) { paintExploreDiscovery(feed); return; }
+      renderRails(host, unavailable(), signedIn, false, guard);
+    }, timeout);
+    return;
+  }
+  if (retained) state.timeoutId = setTimeout(() => {
+    if (guard() && cache === retained) {
+      renderRails(host, { community: [], friends: [], unavailable: false }, signedIn, true, guard);
+    }
+  }, Math.max(0, retained.expires - Date.now()));
+  void requestDiscovery(key, signedIn ? viewer : undefined).then(data => {
+    if (state.timeoutId !== undefined) clearTimeout(state.timeoutId);
+    if (!bound()) return;
+    if (!guard()) { paintExploreDiscovery(feed); return; }
+    renderRails(host, data ?? unavailable(), signedIn, false, guard);
+  });
 }

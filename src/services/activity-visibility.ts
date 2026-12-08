@@ -1,3 +1,5 @@
+import { coalesceRead } from '../state/in-flight.js';
+import { session } from './runtime.js';
 import { errorCode } from './firebase-types.js';
 import { readPrimaryGame } from '../domain/primary-game.js';
 import type { ActivityPost } from '../domain/models.js';
@@ -24,12 +26,23 @@ export async function activityVisibilityAvailable(fs: FirestoreApi, db: Firestor
   }
 }
 
-export async function readActivityAudience(fs: FirestoreApi, db: Firestore, uid: string, name: ActivitySection) {
-  const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
-  const audience = audienceOf(data?.audience);
-  const moving = data?.content?.moving === true;
-  const marker = name === 'activity' && audience !== 'private' && !moving ? readPrimaryGame(data?.content?.primaryGame) : null;
-  return { audience, moving, ...(marker ? { primaryGame: marker } : {}) };
+type ActivityAudience = { audience: Audience; moving: boolean; primaryGame?: NonNullable<ReturnType<typeof readPrimaryGame>> };
+const pendingAudiences = new WeakMap<Firestore, Map<string, Promise<ActivityAudience>>>();
+export function readActivityAudience(fs: FirestoreApi, db: Firestore, uid: string, name: ActivitySection) {
+  const viewer = session.uid;
+  const read = async () => {
+    if (session.uid !== viewer) throw new Error('Account changed');
+    const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
+    if (session.uid !== viewer) throw new Error('Account changed');
+    const audience = audienceOf(data?.audience);
+    const moving = data?.content?.moving === true;
+    const marker = name === 'activity' && audience !== 'private' && !moving ? readPrimaryGame(data?.content?.primaryGame) : null;
+    return { audience, moving, ...(marker ? { primaryGame: marker } : {}) };
+  };
+  if (!db || typeof db !== 'object') return read();
+  let pending = pendingAudiences.get(db);
+  if (!pending) pendingAudiences.set(db, pending = new Map());
+  return coalesceRead(pending, JSON.stringify([viewer, uid, name]), read);
 }
 
 export async function readProtectedActivity(fs: FirestoreApi, db: Firestore, uid: string, name: ActivitySection) {

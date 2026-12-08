@@ -70,7 +70,15 @@ export function startApplication() {
     attachActivityNavigation();
     attachJournalNavigation();
     attachActivityActions();
-    recoverSavedGameMetadata();
+    // Existing historical metadata recovery is useful, but does not compete with
+    // the first visible cards. A timer fallback keeps it working on mobile Safari.
+    const recover = () => recoverSavedGameMetadata();
+    window.addEventListener('playprint:startup-ready', () => {
+        if (typeof requestIdleCallback === 'function')
+            requestIdleCallback(recover, { timeout: 2_500 });
+        else
+            requestAnimationFrame(() => setTimeout(recover, 250));
+    }, { once: true });
 }
 function restoreDraft() {
     const draft = loadReviewDraft();

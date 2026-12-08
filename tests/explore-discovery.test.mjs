@@ -44,15 +44,16 @@ test('30 days, deletion-aware status eligibility and exact edition keys', () => 
 
 function fixture({ publicRows, archives, audiences, reactions = {} }) {
   const reads = [];
+  const feed = { path: 'feed', firestore: {} };
   const collection = (path, name) => path + '/' + name;
   const pathFor = (uid,type) => 'apps/playprint/profileSections/' + uid + '/sections/' + type;
   const fs = {
-    doc: (...parts) => parts.slice(parts[0] === undefined || typeof parts[0] === 'object' ? 1 : 0).join('/'),
+    doc: (first, ...parts) => [typeof first === 'string' ? first : first?.path, ...parts].filter(Boolean).join('/'),
     collection,
     where: (...args) => ['where', ...args],
     orderBy: (...args) => ['order', ...args],
     limit: size => ['limit', size],
-    query: (path, ...filters) => ({ path, filters }),
+    query: (path, ...filters) => ({ path: path?.path || path, filters }),
     async getDocFromServer(path) {
       reads.push({ settings: path });
       const items = audiences[path] ?? [{audience:'public'}];
@@ -74,7 +75,7 @@ function fixture({ publicRows, archives, audiences, reactions = {} }) {
       return {data:()=>({count:reactions[query.path] || 0})};
     },
   };
-  return { fs, reads, pathFor };
+  return { fs, reads, pathFor, feed };
 }
 
 test('authenticated seed: unshared/missing statuses may count under their audience; never private or wrong-share fallback', async () => {
@@ -103,7 +104,7 @@ test('authenticated seed: unshared/missing statuses may count under their audien
   const friends = ['private','archive-friend','followed','one-way-restricted','during-move'];
   const relation = uid => ['archive-friend','during-move','private'].includes(uid) ? 'mutual' :
     friends.includes(uid) ? 'followed' : null;
-  const result = await loadExploreDiscovery(data.fs, 'feed', {active:()=>true,viewer:'viewer', friends, relation}, now);
+  const result = await loadExploreDiscovery(data.fs, data.feed, {active:()=>true,viewer:'viewer', friends, relation}, now);
   assert.deepEqual(result.community.map(row=>row.id).sort(), ['public-exact','solo-with-reactions']);
   assert.deepEqual(result.friends.map(row=>row.id).sort(), ['friend-exact','public-exact']);
   assert(!data.reads.some(read=>read.path === name('one-way-restricted','activity')+'/posts'));
@@ -120,13 +121,13 @@ test('privacy migration or cross-account change cannot paint protected archived 
   const data = fixture({ publicRows:[], archives:{[path+'/posts']:[status('friend','hidden-after-read',now)]},
     audiences:{ [path]: [{audience:'friends'}, {audience:'private'}] } });
   const view = { active:()=>true,viewer:'viewer',friends:['friend'], relation:()=> 'mutual' };
-  assert.deepEqual((await loadExploreDiscovery(data.fs, 'feed', view, now)).friends, []);
+  assert.deepEqual((await loadExploreDiscovery(data.fs, data.feed, view, now)).friends, []);
   assert(data.reads.some(read => read.path === path + '/posts'));
   const stale = fixture({ publicRows:[review('a','same',now),review('b','same',now)], archives:{}, audiences:{} });
   let alive = true;
   const read = stale.fs.getDocsFromServer;
   stale.fs.getDocsFromServer = async query => { const result = await read(query); alive = false; return result; };
-  assert.deepEqual(await loadExploreDiscovery(stale.fs, 'feed', { ...view, active:()=>alive }, now),
+  assert.deepEqual(await loadExploreDiscovery(stale.fs, stale.feed, { ...view, active:()=>alive }, now),
     { friends:[], community:[], unavailable:false });
   assert.equal(stale.reads.length, 1, 'obsolete viewer breaks future reads');
 });
@@ -164,4 +165,42 @@ test('compact Explore rails preserve exact artwork hydration even when uncached'
   assert.match(ui, /'Games to Discover, general picks'/);
   assert.doesNotMatch(ui, /ppExploreDiscoveryNote|ppExploreDiscoveryReason|data-cached-artwork/);
   assert.match(css, /touch-action: pan-x pan-y pinch-zoom/);
+});
+
+test('slow review reaction counts do not block the friend sample; failures are not empty states', async () => {
+  const base = fixture({
+    publicRows: [review('friend','igdb:101',now), review('other','igdb:101',now-2)],
+    archives: {}, audiences: {},
+  });
+  let finishReactions, beginFriendQuery;
+  const friendQuery = new Promise(resolve => { beginFriendQuery = resolve; });
+  const reactionGate = new Promise(resolve => { finishReactions = resolve; });
+  const read = base.fs.getDocsFromServer;
+  base.fs.getDocsFromServer = async query => {
+    if (query.filters.some(filter => filter[1] === 'authorId')) {
+      beginFriendQuery();
+      if (query.filters.some(filter => filter[1] === 'type' && filter[3] === 'status'))
+        throw { code: 'failed-precondition' };
+    }
+    return read(query);
+  };
+  base.fs.getCountFromServer = () => reactionGate;
+  const result = loadExploreDiscovery(base.fs, base.feed, {
+    active: () => true, viewer: 'viewer', friends: ['friend'], relation: () => 'followed',
+  }, now);
+  let timer;
+  try {
+    // Before this correction, the reaction gate had to complete before
+    // either friend query was issued.
+    await Promise.race([friendQuery, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('friend sample blocked by reaction lookup')), 200);
+    })]);
+  } finally {
+    clearTimeout(timer);
+    finishReactions({ data: () => ({ count: 0 }) });
+  }
+  const rails = await result;
+  assert.equal(rails.friendsUnavailable, true);
+  assert.deepEqual(rails.friends.map(game => game.id), ['igdb:101']);
+  assert.equal(rails.unavailable, false);
 });

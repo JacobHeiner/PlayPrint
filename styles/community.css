@@ -1310,3 +1310,27 @@ html[data-theme='light'] .privacy-dialog {
 .pp657arrivalIcon {
   display: inline-flex;
 }
+
+/* Keep the same reserved cover box while shared artwork resolves. */
+.v61previewCover { position: relative; }
+.v61previewCover > img[data-pp666-state] { position: absolute; inset: 0; }
+:is(.pp654cover, .v6cover, .v61previewCover) > img[data-pp666-state]:not([data-pp666-state='ready']) {
+  visibility: hidden;
+}
+:is(.pp654cover, .v6cover, .v61previewCover):has(> img[data-pp666-state='loading'])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 24%, color-mix(in srgb, currentColor 20%, transparent) 48%, transparent 71%);
+  background-size: 240% 100%;
+  animation: ppCoverShimmer 1.3s linear infinite;
+}
+@keyframes ppCoverShimmer { from { background-position: 140% 0; } to { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.pp654cover, .v6cover, .v61previewCover):has(> img[data-pp666-state='loading'])::after {
+    animation: none;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}

@@ -1,3 +1,4 @@
+import { pp652FeedRender } from '../services/community-feed.js';
 import { notificationBellMarkup } from './feed.js';
 import { activityView, pp656Posts } from './activity.js';
 import { attachFeedbackHandler, feedbackButton } from './feedback.js';
@@ -271,6 +272,12 @@ export function render(anim = '') {
   const previousTabName = previousTab?.dataset.shell;
   const previousTabRect = previousTab?.getBoundingClientRect();
   renderPage(anim);
+  // Paint a valid in-memory Home page before the browser can display a new loader.
+  const homeFeed = navigation.page === 'home' && root.querySelector<HTMLElement>('#pp652feed');
+  if (homeFeed) {
+    homeFeed.dataset.loaded = '1';
+    pp652FeedRender();
+  }
   if (navigation.page === 'browse') mountExploreHub(root);
   else {
     unmountExploreSearch();

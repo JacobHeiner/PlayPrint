@@ -1,3 +1,5 @@
+import { coalesceRead } from '../state/in-flight.js';
+import { session } from './runtime.js';
 import { errorCode } from './firebase-types.js';
 import { readPrimaryGame } from '../domain/primary-game.js';
 import { audienceOf } from './profile-sections.js';
@@ -19,12 +21,26 @@ export async function activityVisibilityAvailable(fs, db) {
         throw error;
     }
 }
-export async function readActivityAudience(fs, db, uid, name) {
-    const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
-    const audience = audienceOf(data?.audience);
-    const moving = data?.content?.moving === true;
-    const marker = name === 'activity' && audience !== 'private' && !moving ? readPrimaryGame(data?.content?.primaryGame) : null;
-    return { audience, moving, ...(marker ? { primaryGame: marker } : {}) };
+const pendingAudiences = new WeakMap();
+export function readActivityAudience(fs, db, uid, name) {
+    const viewer = session.uid;
+    const read = async () => {
+        if (session.uid !== viewer)
+            throw new Error('Account changed');
+        const data = (await fs.getDocFromServer(activitySectionRef(fs, db, uid, name))).data();
+        if (session.uid !== viewer)
+            throw new Error('Account changed');
+        const audience = audienceOf(data?.audience);
+        const moving = data?.content?.moving === true;
+        const marker = name === 'activity' && audience !== 'private' && !moving ? readPrimaryGame(data?.content?.primaryGame) : null;
+        return { audience, moving, ...(marker ? { primaryGame: marker } : {}) };
+    };
+    if (!db || typeof db !== 'object')
+        return read();
+    let pending = pendingAudiences.get(db);
+    if (!pending)
+        pendingAudiences.set(db, pending = new Map());
+    return coalesceRead(pending, JSON.stringify([viewer, uid, name]), read);
 }
 export async function readProtectedActivity(fs, db, uid, name) {
     const archive = fs.collection(activitySectionRef(fs, db, uid, name), 'posts');

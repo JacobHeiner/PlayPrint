@@ -61,6 +61,10 @@ function tallyCalculatedScore() {
     };
     requestAnimationFrame(tick);
 }
+const tabScroll = new Map();
+function remembersScroll(page) {
+    return page === 'home' || page === 'browse' || page === 'profile';
+}
 export function attachReviewEventHandlers() {
     root.addEventListener('click', (e) => {
         let b = e.target.closest('button');
@@ -264,11 +268,14 @@ export function attachReviewEventHandlers() {
                 tierLists.v6tab = 'auto';
                 tierLists.v6pick = null;
             }
-            navigation.page = b.dataset.shell;
+            const target = b.dataset.shell;
+            if (remembersScroll(navigation.page))
+                tabScroll.set(navigation.page, window.scrollY);
+            navigation.page = target;
             navigation.section = '';
             navigation.routeKey = '';
             sync();
-            window.scrollTo(0, 0);
+            window.scrollTo(0, tabScroll.get(target) ?? 0);
         }
         else if (b.dataset.section) {
             e.stopImmediatePropagation();

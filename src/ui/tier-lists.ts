@@ -262,13 +262,13 @@ function v61tierPreview(list: TierList) {
     const games = list.tiers?.[t] || [];
     return `<div class="v61previewRow"><b style="--tier:${v6colors[t]}">${t}</b><div class="v61previewCovers">${games.slice(0, 3).map(id => {
       const { name, url } = pp666Info(id);
-      return `<span class="v61previewCover">${url ? pp666Image(id, name, url) : v623svg('gamepad')}</span>`;
+      return `<span class="v61previewCover">${v623svg('gamepad')}${pp666Image(id, name, url)}</span>`;
     }).join('')}${games.length > 3 ? `<small>+${games.length - 3}</small>` : ''}</div></div>`;
   }).join('');
   const pool = list.pool || [];
   return `<div class="v61tierPreview" aria-label="Tier list preview">${tiers}${pool.length ? `<div class="v61previewRow v61previewUnassigned"><b>+</b><div class="v61previewCovers">${pool.slice(0, 3).map(id => {
     const { name, url } = pp666Info(id);
-    return `<span class="v61previewCover">${url ? pp666Image(id, name, url) : v623svg('gamepad')}</span>`;
+    return `<span class="v61previewCover">${v623svg('gamepad')}${pp666Image(id, name, url)}</span>`;
   }).join('')}${pool.length > 3 ? `<small>+${pool.length - 3}</small>` : ''}</div></div>` : ''}</div>`;
 }
 

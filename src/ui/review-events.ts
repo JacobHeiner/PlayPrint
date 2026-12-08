@@ -115,6 +115,11 @@ function tallyCalculatedScore() {
   requestAnimationFrame(tick);
 }
 
+const tabScroll = new Map<Page, number>();
+function remembersScroll(page: Page) {
+  return page === 'home' || page === 'browse' || page === 'profile';
+}
+
 export function attachReviewEventHandlers() {
   root.addEventListener(
     'click',
@@ -307,11 +312,14 @@ export function attachReviewEventHandlers() {
           tierLists.v6tab = 'auto';
           tierLists.v6pick = null;
         }
-        navigation.page = b.dataset.shell as Page;
+        const target = b.dataset.shell as Page;
+        if (remembersScroll(navigation.page))
+          tabScroll.set(navigation.page, window.scrollY);
+        navigation.page = target;
         navigation.section = '';
         navigation.routeKey = '';
         sync();
-        window.scrollTo(0, 0);
+        window.scrollTo(0, tabScroll.get(target) ?? 0);
       } else if (b.dataset.section) {
         e.stopImmediatePropagation();
         if (b.dataset.section === 'Reviews') {

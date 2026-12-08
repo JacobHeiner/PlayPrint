@@ -3,7 +3,7 @@ import { root } from '../ui/dom.js';
 import { startApplication } from '../application.js';
 import { pp680Prepare, pp680Write } from './account-sync.js';
 import { pp653Load } from '../ui/game-search.js';
-import { pp652FeedRender, pp652Schedule, waitForInitialHomeFeed, settleInitialHomeFeedFailure } from './community-feed.js';
+import { pp652FeedRender, pp652Schedule, waitForInitialHomeFeed, settleInitialHomeFeedFailure, waitForInitialDiscovery } from './community-feed.js';
 import { pp651Init, pp651Refresh, pp651Schedule } from './profiles.js';
 import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
@@ -13,6 +13,8 @@ import { hideAuthScreen, screen, show, showStartupScreen, showConnectionFailure 
 import { pp654Community } from '../ui/game-community.js';
 import { hasRestoredBrowserRoute, render, showVersionWelcome } from '../ui/shell.js';
 import { startupDeadline } from '../state/startup.js';
+import { waitForInitialFriendsPlaying } from '../ui/friends-are-playing.js';
+import { invalidateExploreDiscovery } from '../ui/explore-discovery.js';
 export const authState = {};
 export let auth;
 export let api;
@@ -22,6 +24,7 @@ export let scope = null;
 let guestMemory;
 const accountStartupMs = 10_000;
 const initialPageMs = 6_000;
+const initialSecondaryMs = 2_000;
 let starting = null;
 let connectionExpired = false;
 const connectionMessage = 'Unable to connect. Check your internet connection and try again.';
@@ -125,6 +128,12 @@ export async function start(u) {
     // Start optional services in the background; only the first route's useful content
     // gets a bounded part of the startup budget, while the same cartridge remains mounted.
     const communityReady = (!auth && !u) ? Promise.resolve() : pp651Init();
+    // The rails may finish behind the cartridge, but may not hold a ready route
+    // beyond the short, shared optional budget. Start them alongside the feed.
+    const warmDiscovery = auth && (initialPage === 'home' || initialPage === 'browse')
+        ? startupDeadline(waitForInitialDiscovery, initialSecondaryMs) : undefined;
+    const warmPlaying = scope && initialPage === 'home'
+        ? startupDeadline(waitForInitialFriendsPlaying, initialSecondaryMs) : undefined;
     if (initialPage === 'home' && root.querySelector('#pp652feed')) {
         if (!auth && !u)
             settleInitialHomeFeedFailure();
@@ -148,9 +157,11 @@ export async function start(u) {
                 publicProfile.showInitialProfileFailure(id);
         }
     }
+    await Promise.all([warmDiscovery, warmPlaying]);
     document.documentElement.classList.add('pp650ready');
     root.inert = false;
     hideAuthScreen(showVersionWelcome);
+    window.dispatchEvent(new Event('playprint:startup-ready'));
     pp653Load();
 }
 export function guest() {
@@ -222,6 +233,9 @@ export async function connectFirebaseAuth() {
                                 show();
                         }
                         else {
+                            invalidateExploreDiscovery();
+                            root.inert = true;
+                            root.replaceChildren();
                             sessionSet(false);
                             location.reload();
                         }

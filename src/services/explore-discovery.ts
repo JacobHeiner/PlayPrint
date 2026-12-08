@@ -2,7 +2,7 @@ import { discoveryActivity, discoveryWindow, rankDiscoveryActivity,
   type DiscoveryActivity } from '../domain/explore-discovery.js';
 import type { ActivityPost } from '../domain/models.js';
 import { activitySectionRef, readActivityAudience, type ActivitySection } from './activity-visibility.js';
-import type { CollectionReference, FirestoreApi } from './firebase-types.js';
+import { errorCode, type CollectionReference, type FirestoreApi } from './firebase-types.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 
 export const discoverySampling = { communityPosts: 72, publicAudiences: 24, reactionPosts: 9,
@@ -24,12 +24,18 @@ async function inDiscoveryGroups<T, R>(items: readonly T[], active: () => boolea
 
 export async function loadExploreDiscovery(fs: FirestoreApi, feed: CollectionReference, view: View, now = Date.now()) {
   const db = feed.firestore;
-  const section = async (uid: string, type: ActivitySection) => {
+  // Absence or a privacy denial is not the same as a failed network/index read.
+  let communityUnavailable = false;
+  let friendsUnavailable = false;
+  const section = async (uid: string, type: ActivitySection, onFailure: () => void) => {
     if (!view.active()) return null;
     try {
       const result = await readActivityAudience(fs, db, uid, type);
       return !result.moving && result.audience !== 'private' && view.active() ? result.audience : null;
-    } catch { return null; }
+    } catch (error) {
+      if (errorCode(error) !== 'permission-denied') onFailure();
+      return null;
+    }
   };
   const dateFilters = [fs.where('time', '>=', now - discoveryWindow), fs.where('time', '<=', now), fs.orderBy('time', 'desc')];
   const recent = (docs: readonly Snapshot[]) => docs.flatMap(doc => {
@@ -47,8 +53,11 @@ export async function loadExploreDiscovery(fs: FirestoreApi, feed: CollectionRef
       if (!candidates.has(key) && candidates.size < discoverySampling.publicAudiences) candidates.set(key, { uid: post.authorId!, type });
     }
     const authorized = new Set((await inDiscoveryGroups([...candidates], view.active, async ([key, { uid, type }]) =>
-      await section(uid, type) === 'public' ? key : null)).filter(key => key !== null));
+      await section(uid, type, () => { communityUnavailable = true; }) === 'public' ? key : null)).filter(key => key !== null));
     const publicRows = rows.filter(row => authorized.has(groupKey(row.authorId!, sectionFor(row))));
+    return publicRows;
+  }
+  async function withReactions(publicRows: readonly DiscoveryActivity[]) {
     const used = new Set<string>();
     const reactionCandidates = publicRows.filter(row => {
       const key = JSON.stringify([row.authorId, row.gameId]);
@@ -76,28 +85,34 @@ export async function loadExploreDiscovery(fs: FirestoreApi, feed: CollectionRef
       .map(type => ({ uid, type }))), view.active, async ({ uid, type }) => {
       const allowed = (audience: 'public' | 'friends') => view.active() &&
         (audience === 'public' ? !!view.relation(uid) : view.relation(uid) === 'mutual');
-      const initial = await section(uid, type);
+      const fail = () => { friendsUnavailable = true; };
+      const initial = await section(uid, type, fail);
       if (!initial || !allowed(initial)) return [];
       const kind = type === 'reviews' ? 'review' : 'status';
       try {
         const source = initial === 'friends' ? fs.collection(activitySectionRef(fs, db, uid, type), 'posts') : feed;
         const filters = initial === 'public' ? [fs.where('authorId', '==', uid), fs.where('type', '==', kind)] : [];
         const page = await fs.getDocsFromServer(fs.query(source, ...filters, ...dateFilters, fs.limit(discoverySampling.eachFriendSection)));
-        if (!allowed(initial) || await section(uid, type) !== initial || !allowed(initial)) return [];
+        if (!allowed(initial) || await section(uid, type, fail) !== initial || !allowed(initial)) return [];
         return recent(page.docs).filter(post => post.authorId === uid && post.type === kind)
           .map(post => ({ post, audience: initial }));
-      } catch { return []; }
+      } catch (error) {
+        if (errorCode(error) !== 'permission-denied') fail();
+        return [];
+      }
     });
     return view.active() ? accepted.flat().filter(({ post, audience }) =>
       audience === 'public' ? !!view.relation(post.authorId!) : view.relation(post.authorId!) === 'mutual')
       .map(({ post }) => post) : [];
   }
   let community: DiscoveryActivity[] = [];
-  let unavailable = false;
   try { community = await communitySample(); }
-  catch { unavailable = true; }
-  const friends = await friendSample(community);
+  catch { communityUnavailable = true; }
+  // Friend candidate ordering only needs authorized public posts, not reaction
+  // counts. Overlap those two independent phases without changing either sample.
+  const [counted, friends] = await Promise.all([withReactions(community), friendSample(community)]);
   if (!view.active()) return { community: [], friends: [], unavailable: false };
-  return { community: rankDiscoveryActivity(community, 'community', now),
-    friends: rankDiscoveryActivity(friends, 'friends', now), unavailable };
+  return { community: rankDiscoveryActivity(counted, 'community', now),
+    friends: rankDiscoveryActivity(friends, 'friends', now),
+    unavailable: communityUnavailable, friendsUnavailable };
 }

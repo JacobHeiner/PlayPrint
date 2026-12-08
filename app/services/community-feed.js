@@ -32,7 +32,7 @@ import { pp633Icon } from '../ui/icons.js';
 import { esc, v61dialog } from '../ui/dom.js';
 import { pp656Card, pp667Breakdown } from '../ui/feed.js';
 import { paintFriendsArePlaying } from '../ui/friends-are-playing.js';
-import { paintExploreDiscovery } from '../ui/explore-discovery.js';
+import { invalidateExploreDiscovery, paintExploreDiscovery, prepareExploreDiscovery, setExploreVisibilityLive } from '../ui/explore-discovery.js';
 import { refreshExploreReviews } from '../ui/explore-reviews.js';
 import { pp645id } from '../ui/journal.js';
 import { refreshPublicExplore } from '../ui/explore.js';
@@ -200,10 +200,12 @@ export async function pp652Add(n, done) {
 }
 const caches = new Map();
 let initialFeedFallback = null;
+let initialSharingCheck = false;
 let initialFeedRetriedAt = -Infinity;
 const initialFeedWaiters = new Set();
 function waitingForInitialFriends(tab) {
-    return tab === 'Friends' && !!scope && initialFeedWaiters.size > 0 && !isInitialFollowGraphSettled();
+    return tab === 'Friends' && !!scope && initialFeedWaiters.size > 0 &&
+        (!isInitialFollowGraphSettled() || initialSharingCheck);
 }
 export function waitForInitialHomeFeed(signal) {
     return new Promise(resolve => {
@@ -251,19 +253,22 @@ function cacheFor(tab) {
     return caches.get(tab);
 }
 function makeFeedCache(tab) {
-    return { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers, tab === 'Friends' && hasStatusFeedSharing()), rows: new Map(), loading: false, loaded: false, more: true, error: false };
+    return { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers, tab === 'Friends' && hasStatusFeedSharing()), rows: new Map(), loading: false, loaded: false, more: true, error: false, refreshedAt: null };
 }
 let mixedRefresh;
 let lastMixedRefresh = 0;
 const mixedMounts = new WeakSet();
+const homeFreshMs = 60_000;
 async function refreshMixedHome() {
     if (!hasStatusFeedSharing() || !publicFeed || navigation.page !== 'home' || pp655Tab !== 'Friends' ||
         document.hidden || Date.now() < lastMixedRefresh)
         return;
     const current = cacheFor('Friends');
-    if (!current.loaded || current.loading || mixedRefresh || homePullTab === 'Friends' || applying.has('Friends'))
+    if (!current.loaded ||
+        (current.refreshedAt !== null && Date.now() - current.refreshedAt < homeFreshMs) ||
+        current.loading || mixedRefresh || homePullTab === 'Friends' || applying.has('Friends'))
         return;
-    lastMixedRefresh = Date.now() + 1000;
+    lastMixedRefresh = Date.now() + 15_000;
     const viewer = scope;
     const next = makeFeedCache('Friends');
     mixedRefresh = current;
@@ -279,6 +284,7 @@ async function refreshMixedHome() {
         if (viewer !== scope || current !== cacheFor('Friends'))
             return;
         next.loaded = true;
+        next.refreshedAt = Date.now();
         const shown = accepted.get('Friends') ?? new Set();
         for (const id of next.rows.keys())
             if (arrivals.has(id))
@@ -329,6 +335,7 @@ export async function refreshHomeFeed() {
             !document.getElementById('pp652feed') || current !== cacheFor(tab))
             return false;
         next.loaded = true;
+        next.refreshedAt = Date.now();
         const shown = accepted.get(tab) ?? new Set();
         for (const id of next.rows.keys())
             if (arrivals.has(id))
@@ -426,6 +433,8 @@ async function loadFeedPage(tab, cache) {
             }
             return true;
         });
+        if (!cache.loaded)
+            cache.refreshedAt = Date.now();
         cache.loaded = true;
     }
     catch (error) {
@@ -929,7 +938,8 @@ export function refreshPublishedActivity() {
     invalidateGameReviews();
     refreshPublicExplore();
     refreshExploreReviews();
-    refreshExploreDiscovery();
+    invalidateExploreDiscovery();
+    refreshExploreDiscovery(false);
     if (navigation.page === 'browse' && profileConnection.activeTab === 'Games')
         void pp651SearchRun();
     if (navigation.page === 'gameprofile')
@@ -946,6 +956,32 @@ export function refreshPublishedActivity() {
 export function refreshExploreDiscovery(force = true) {
     if (navigation.page === 'browse')
         paintExploreDiscovery(publicFeed, force);
+    if (publicFeed && (!scope || isInitialFollowGraphSettled()))
+        for (const prepare of initialDiscoveryWaiters)
+            prepare();
+}
+const initialDiscoveryWaiters = new Set();
+export function waitForInitialDiscovery(signal) {
+    return new Promise(resolve => {
+        if (signal.aborted) {
+            resolve();
+            return;
+        }
+        const finish = () => {
+            initialDiscoveryWaiters.delete(prepare);
+            signal.removeEventListener('abort', finish);
+            resolve();
+        };
+        const prepare = () => {
+            initialDiscoveryWaiters.delete(prepare);
+            void prepareExploreDiscovery(publicFeed).then(finish, finish);
+        };
+        signal.addEventListener('abort', finish, { once: true });
+        if (publicFeed && (!scope || isInitialFollowGraphSettled()))
+            prepare();
+        else
+            initialDiscoveryWaiters.add(prepare);
+    });
 }
 async function verifyExpandedReview() {
     const selected = activityView.pp656Selected;
@@ -1045,12 +1081,15 @@ export function pp652Init() {
     pp677PickerInit();
     sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
     publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
+    initialSharingCheck = !!scope;
     refreshExploreDiscovery(false);
     refreshExploreReviews();
     const detectSharing = async () => {
         const before = hasStatusFeedSharing();
         const after = await checkStatusFeedSharing(fs, db);
-        if (before !== after) {
+        const initial = initialSharingCheck;
+        initialSharingCheck = false;
+        if (initial || before !== after) {
             pp652FeedRender();
             if (scope && after)
                 pp652Schedule();
@@ -1066,14 +1105,32 @@ export function pp652Init() {
         if (!available)
             return;
         let last;
-        fs.onSnapshot(activityVisibilitySignal(fs, db), snapshot => {
+        fs.onSnapshot(activityVisibilitySignal(fs, db), { includeMetadataChanges: true }, snapshot => {
+            if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || !navigator.onLine) {
+                if (last !== undefined || !navigator.onLine)
+                    setExploreVisibilityLive(false);
+                return;
+            }
             const timestamp = snapshot.data()?.changedAt;
             const current = timestamp ? timestamp.seconds + ':' + timestamp.nanoseconds : '';
+            setExploreVisibilityLive(true);
             if (last !== undefined && current !== last)
                 refreshPublishedActivity();
+            else if (last === undefined || navigation.page === 'browse')
+                refreshExploreDiscovery(false);
             last = current;
-        }, error => console.warn('Activity visibility updates', errorCode(error)));
-    }).catch(error => console.warn('Activity visibility availability', errorCode(error)));
+        }, error => {
+            setExploreVisibilityLive(false);
+            console.warn('Activity visibility updates', errorCode(error));
+        });
+    }).catch(error => {
+        setExploreVisibilityLive(false);
+        console.warn('Activity visibility availability', errorCode(error));
+    });
+    window.addEventListener('offline', () => {
+        setExploreVisibilityLive(false);
+        refreshExploreDiscovery(false);
+    });
     if (navigation.page === 'gameprofile')
         void pp654Community();
     let reactionFrame = 0;
@@ -1089,6 +1146,8 @@ export function pp652Init() {
     window.addEventListener('online', () => {
         if (!hasStatusFeedSharing())
             void detectSharing();
+        if (navigation.page === 'browse')
+            refreshExploreDiscovery();
         pp652Schedule();
         if (navigation.page !== 'home')
             return;

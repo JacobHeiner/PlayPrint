@@ -15,6 +15,27 @@ const mount = '[data-friends-playing-root]';
 type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean; timer?: number; markup?: string };
 const states = new WeakMap<HTMLElement, RailState>();
 
+/** Observe only the initial paint; the ordinary page owns retrieval and retries. */
+export function waitForInitialFriendsPlaying(signal: AbortSignal): Promise<void> {
+  return new Promise(resolve => {
+    const host = document.querySelector<HTMLElement>(mount);
+    if (!host || signal.aborted) { resolve(); return; }
+    const finish = () => {
+      observer.disconnect();
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const check = () => {
+      if (!host.isConnected || host.dataset.initialPlayingReady === 'true' ||
+          (isInitialFollowGraphSettled() && !socialState?.following.size)) finish();
+    };
+    const observer = new MutationObserver(check);
+    signal.addEventListener('abort', finish, { once: true });
+    observer.observe(host, { attributes: true, attributeFilter: ['data-initial-playing-ready'] });
+    check();
+  });
+}
+
 export function friendsArePlayingMount() {
   return '<div data-friends-playing-root hidden></div>';
 }
@@ -108,9 +129,11 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
   if (old?.key === key && (!refresh || old.loading)) return;
   if (old?.timer !== undefined) window.clearTimeout(old.timer);
   host.hidden = true;
+  delete host.dataset.initialPlayingReady;
   host.replaceChildren();
   if (!viewingHome() || !publicFeed || !fs || !db || !followIds.length) {
     states.delete(host);
+    if (followGraphReady && !followIds.length) host.dataset.initialPlayingReady = 'true';
     return;
   }
   const pages = new FriendsArePlayingPages(friendsArePlayingCandidates(followIds, preferredAuthors), {
@@ -163,6 +186,7 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
         }
       }
     }
+    if (markup || !pages.more) host.dataset.initialPlayingReady = 'true';
     schedule();
   };
   void advance();

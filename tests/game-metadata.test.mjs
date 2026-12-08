@@ -333,3 +333,23 @@ test('an exact uncached edition never borrows a known sibling cover while legacy
   assert.match(gameMetadataFor('igdb:9502', title)?.image || '', /co9502\.jpg$/);
   assert.equal(gameMetadataFor('igdb:9501', title)?.image, cover);
 });
+
+test('historical covers absent from the local catalog recover only for a unique exact title and keep the saved ID', async t => {
+  const preferences = new Map();
+  session.storage = { read: k => preferences.get(k) ?? null, write: (k, v) => preferences.set(k, v) };
+  loadGameCatalog();
+  const uncached = 'A unique historical title';
+  const shared = 'Two historical editions';
+  t.mock.method(globalThis, 'fetch', async value => {
+    assert.match(String(value), /\/search\?/);
+    return Response.json(String(value).includes('unique')
+      ? [workerRow(991231, { name: uncached })]
+      : [workerRow(991232, { name: shared }), workerRow(991233, { name: shared })]);
+  });
+  const recovered = await recoverGameMetadata('rawg:989691', uncached);
+  assert.equal(recovered.id, 'rawg:989691');
+  assert.equal(recovered.cover, cover);
+  assert.equal(await recoverGameMetadata('rawg:989692', shared), undefined);
+  assert.equal(gameFor('rawg:989692'), undefined);
+  assert.equal(preferences.has(catalogKey), false, 'historical enrichment stays in memory');
+});
