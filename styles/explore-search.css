@@ -76,7 +76,7 @@
   padding-inline: 8px 14px;
 }
 .ppExploreSearching [data-explore-search-results] {
-  padding-top: calc(var(--pp-explore-search-height) + var(--pp-explore-search-top));
+  padding-top: calc(var(--pp-explore-search-height) + var(--pp-explore-search-top) + var(--pp-explore-vv-top, 0px));
   padding-bottom: var(--pp-explore-keyboard, 0px);
 }
 .ppExploreSearchActivate:focus-visible,

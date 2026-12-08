@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.17', 'Clearer Search with the Keyboard Open', [
+    'Keep the Games and Users tabs clear of the search bar when the keyboard shifts the visible screen.',
+  ]],
   ['6.12.16', 'Explore Search Polish', [
     'Keep the search bar aligned as the keyboard opens and return focus to Search when you go back.',
   ]],

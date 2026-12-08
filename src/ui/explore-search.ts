@@ -64,7 +64,9 @@ export function mountExploreSearch(hub: HTMLElement) {
     const activeViewport = Math.abs((viewport?.scale ?? 1) - 1) < .02;
     const offsetTop = activeViewport ? viewport?.offsetTop ?? 0 : 0;
     const viewportBottom = viewport && activeViewport ? offsetTop + viewport.height : view.innerHeight;
-    bar.style.setProperty('--pp-explore-vv-top', Math.max(0, offsetTop) + 'px');
+    const topInset = Math.max(0, offsetTop) + 'px';
+    bar.style.setProperty('--pp-explore-vv-top', topInset);
+    hub.style.setProperty('--pp-explore-vv-top', topInset);
     hub.style.setProperty('--pp-explore-keyboard', Math.max(0, view.innerHeight - viewportBottom) + 'px');
   };
   viewport?.addEventListener('resize', remeasure);

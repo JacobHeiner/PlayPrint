@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.16 V7 Explore Search Polish
+## Current release: V6.12.17 V7 prelaunch keyboard correction
+
+- The active Explore search and its results use the same visible viewport top inset so the keyboard pan no longer places the search bar over the Games and Users tabs. Reduced motion, Back and game/player search behavior are unchanged.
+- Recovery baseline: verified V6.12.16 commit `6fc05a75138d8fd7122ad4d8a29b2c5325562eba`.
+
+## Previous release: V6.12.16 V7 Explore Search Polish
 
 - Synchronizes the shipped Explore search with the verified source for keyboard positioning and return focus. No other feature, design, scoring, rules, indexes or data changes.
 - Stable pre-Explore recovery checkpoint: V6.12.14 commit `568fd57bc055b31f9aed1f12c4aa141ae7c78703`.
