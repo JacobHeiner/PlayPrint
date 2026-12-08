@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.32', 'More ways to discover friends’ reviews', [
+            'Home shows each friend’s latest review first. Tap the edges beneath a review to deal out their other recent cards.',
+            'At the end of Home, pull up or tap to reveal any reviews you haven’t opened yet, without jumping back up the feed.',
+        ]],
     ['6.12.31', 'One startup animation', [
             'The startup cartridge stays centered as PlayPrint opens. Home no longer restarts the full-size animation while its feed finishes loading.',
         ]],

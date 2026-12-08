@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.31 centered single startup
+## Current release: V6.12.32 Home review stacks and bottom reveal
+- Home shows one leading review per friend, retaining mixed statuses, existing cards and friends-before-own ordering. Accessible edges open at most two exposed layers and reveal loaded cards with a short dealing animation and Close; only the true end of existing pagination arms pull/tap-to-reveal.
+- The account-scoped session tracks stable IDs for previously presented, expanded, hidden and appended reviews. Each paint uses authorized pager input only; no added reads or writes. A stationary, visible sentinel cannot repeatedly preload hidden-only pages. Cached deletions/visibility changes take effect when the existing pager invalidates or refreshes.
+- Chromium fixtures verified two-layer geometry, independent card controls, short/slow gestures, reduced motion, status ordering, no duplicates and a zero-pixel anchor change on bottom append. Native mobile browser touch was simulated in Chromium; no physical or production-account verification.
+- Recovery baseline: V6.12.31 at `22504e93177f5d4bacb28e2fe2f679f0f74185f5`.
+
+## Previous release: V6.12.31 centered single startup
 - Home prepaint and pending feed renders share one inline loading status. Only the existing authentication overlay owns the full-size startup cartridge; it stays mounted across account and first-page readiness without creating another loader after handoff.
 - Startup uses symmetric safe-area padding, a small optical offset and a dynamic viewport-aware limit for short landscape screens. This does not change the SVG, keyframes, miniature pagination feedback, startup deadlines, caches, or optional warm-up strategy.
 - Chromium layout fixtures verified stationary SVG bounds when the header and navigation appear, including 360 × 620, 390 × 844 and 850 × 350 viewports with light/dark and reduced-motion coverage. Physical browsers and PWA toolbar behavior still need manual evaluation.

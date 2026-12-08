@@ -26,3 +26,8 @@ export function friendsFirstHomeActivity(rows, viewer, now = Date.now()) {
         return ordered;
     return [...ordered.filter(row => row.authorId !== viewer), ...ordered.filter(row => row.authorId === viewer)];
 }
+/** Collapsed stacks can grow without pushing the visible pagination sentinel
+ * down. Permit one automatic page, then wait for real scroll progress. */
+export function canAutoPageHomeFeed(previousScroll, currentScroll) {
+    return Number.isFinite(currentScroll) && (previousScroll === undefined || currentScroll > previousScroll + 12);
+}

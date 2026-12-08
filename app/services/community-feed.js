@@ -2,9 +2,12 @@ import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySign
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, deletedKey, deletedStatusKey, eventsKey, receiptKey, reviewsKey, savedActivityStatusId } from './activity-sync.js';
-import { additionalFriendReviews, filterUnseenAdditionalReviews, friendsOrder, globalRecentReviews, newest } from '../domain/feed-order.js';
+import { filterUnseenAdditionalReviews, globalRecentReviews, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
-import { friendsFirstHomeActivity } from '../domain/home-activity.js';
+import { canAutoPageHomeFeed } from '../domain/home-activity.js';
+import { HomeReviewStacks } from '../domain/home-review-stacks.js';
+import { attachHomeBottomReveal, homeBottomRevealMarkup } from '../ui/home-bottom-reveal.js';
+import { animateHomeReviewAppended, animateHomeStackClose, animateHomeStackOpen, homeReviewAppendedMarkup, homeReviewStackMarkup } from '../ui/home-review-stacks.js';
 import { checkStatusFeedSharing, hasStatusFeedSharing } from './status-feed-capability.js';
 import { clearViewedFeedHighlights, isUnseenReview, pulseFeedReviews, unseenForPulse } from '../ui/feed-highlights.js';
 import { errorCode } from './firebase-types.js';
@@ -235,9 +238,112 @@ let recentActivity = [];
 const accepted = new Map();
 let friendKey = '';
 let contentObserver;
+const homeAutoPageAt = new WeakMap();
 const applying = new Set();
 let homePullTab;
 const recentReviewPresentations = new Map();
+let homeReviewSession;
+let homeReviewMount;
+let homeRevealBinding;
+const closingHomeStacks = new WeakSet();
+function homeReviewModel(element) {
+    if (!homeReviewSession || homeReviewSession.viewer !== scope)
+        homeReviewSession = { viewer: scope, model: new HomeReviewStacks() };
+    // Cards explored through a stack don't reopen as new when the route remounts.
+    if (element !== homeReviewMount) {
+        homeReviewSession.model.collapseAll();
+        homeReviewMount = element;
+    }
+    return homeReviewSession.model;
+}
+function homeBottomReady(element, model) {
+    const cache = caches.get('Friends');
+    return navigation.page === 'home' && pp655Tab === 'Friends' && element.isConnected &&
+        homeReviewMount === element && homeReviewSession?.viewer === scope && homeReviewSession.model === model &&
+        !!cache?.loaded && !cache.more && !cache.loading && !cache.error && !mixedRefresh &&
+        homePullTab !== 'Friends' && !applying.has('Friends') && !!element.querySelector('[data-home-bottom-reveal]');
+}
+function holdHomePosition(element, anchor, action) {
+    const id = anchor?.dataset.homePost;
+    const top = anchor?.getBoundingClientRect().top;
+    const previous = window.scrollY;
+    action();
+    const after = id ? [...element.querySelectorAll('[data-home-post]')].find(card => card.dataset.homePost === id) : undefined;
+    if (after && top !== undefined)
+        window.scrollTo({ top: window.scrollY + after.getBoundingClientRect().top - top, behavior: 'instant' });
+    else
+        window.scrollTo({ top: previous, behavior: 'instant' });
+}
+function revealHomeBottom(element, model) {
+    if (!homeBottomReady(element, model))
+        return;
+    const trigger = element.querySelector('[data-home-bottom-reveal]');
+    const focused = trigger === document.activeElement;
+    const anchor = [...element.querySelectorAll('[data-home-post]')].at(-1);
+    const added = model.reveal();
+    if (!added)
+        return;
+    holdHomePosition(element, anchor, pp652FeedRender);
+    animateHomeReviewAppended(element, added);
+    if (focused) {
+        const cards = [...element.querySelectorAll('[data-home-review-appended] [data-home-post]')];
+        const first = cards.at(-added);
+        first?.querySelector('[data-656game]')?.focus({ preventScroll: true });
+    }
+}
+function bindHomeBottom(element) {
+    if (homeRevealBinding?.element === element)
+        return;
+    homeRevealBinding?.cleanup();
+    const cleanup = attachHomeBottomReveal({
+        root: element,
+        isReady: () => !!homeReviewSession && homeBottomReady(element, homeReviewSession.model),
+        reveal: () => { if (homeReviewSession)
+            revealHomeBottom(element, homeReviewSession.model); },
+    });
+    homeRevealBinding = { element, cleanup };
+}
+function selectHomeStack(button, close) {
+    const element = button.closest('#pp652feed');
+    const wrapper = button.closest('[data-home-review-stack]');
+    const author = close ? button.dataset.homeReviewStackClose : button.dataset.homeReviewStackOpen;
+    if (!element || !wrapper || !author || navigation.page !== 'home' || pp655Tab !== 'Friends' || homeReviewMount !== element ||
+        !homeReviewSession || homeReviewSession.viewer !== scope)
+        return;
+    const model = homeReviewSession.model;
+    const focused = document.activeElement === button;
+    const currentWrapper = () => [...element.querySelectorAll('[data-home-review-stack]')]
+        .find(stack => stack.dataset.homeReviewStack === author);
+    const anchor = wrapper.querySelector('[data-home-post]') || undefined;
+    if (!close) {
+        if (!model.open(author))
+            return;
+        holdHomePosition(element, anchor, pp652FeedRender);
+        const next = currentWrapper();
+        if (next)
+            animateHomeStackOpen(next);
+        if (focused)
+            next?.querySelector('[data-home-review-stack-close]')?.focus({ preventScroll: true });
+        return;
+    }
+    if (closingHomeStacks.has(wrapper))
+        return;
+    closingHomeStacks.add(wrapper);
+    button.disabled = true;
+    void animateHomeStackClose(wrapper).finally(() => {
+        if (element !== homeReviewMount || !element.isConnected || homeReviewSession?.model !== model)
+            return;
+        if (!model.close(author))
+            return;
+        holdHomePosition(element, anchor, pp652FeedRender);
+        if (focused) {
+            const next = currentWrapper();
+            (next?.querySelector('[data-home-review-stack-open], .pp656author') ??
+                [...element.querySelectorAll('[data-home-post]')].find(card => card.dataset.homePost === anchor?.dataset.homePost)
+                    ?.querySelector('.pp656author'))?.focus({ preventScroll: true });
+        }
+    });
+}
 function cacheFor(tab) {
     if (tab === 'Friends') {
         const key = JSON.stringify([scope, hasStatusFeedSharing(), [...socialState.following].sort(), [...socialState.followers].sort()]);
@@ -524,8 +630,8 @@ export function pp652FeedRender() {
     const showError = cache.error || initialFeedFallback === tab;
     el.dataset.feedTab = tab;
     const rows = [...cache.rows.values()];
-    const divider = '<hr class="feed-divider">';
     let cards;
+    let bottom = '';
     if (tab === 'Friends') {
         // Keep a recent sample available while the Friends index is being built.
         const fallback = cache.error && !rows.length;
@@ -540,24 +646,22 @@ export function pp652FeedRender() {
         // Keep the existing latest-own-review preview, after friends instead of
         // comparing its timestamp with the first page of friends' activity.
         const ownRecent = cache.loaded || source.length ? own.sort(newest).slice(0, 1) : [];
-        if (mixed) {
-            cards = friendsFirstHomeActivity([
-                ...source.filter(row => row.type !== 'status' || cache !== mixedRefresh), ...ownRecent,
-            ], scope).map(row => pp656Card(row, false, false, '', tab, row.type === 'status')).join('');
-        }
-        else {
-            const { latest, older } = friendsOrder(source);
-            const tail = fallback || cache.pager.friendHeadsDone ? older : [];
-            const groupCandidates = tail.length ? tail : older.filter(row => accepted.get(tab)?.has(row.postId));
-            const renderReviews = recentReviewCards(tab, additionalFriendReviews(latest, groupCandidates, Date.now()));
-            const grouped = new Set(renderReviews.revealedIds);
-            const remaining = tail.filter(row => !grouped.has(row.postId));
-            cards = latest.map(renderReviews.card).join('');
-            if (remaining.length)
-                cards += (latest.length ? divider : '') +
-                    remaining.map(row => pp656Card(row, false, false, '', tab)).join('');
-            cards += ownRecent.map(row => pp656Card(row, false, false, '', tab)).join('');
-        }
+        const model = homeReviewModel(el);
+        const layout = model.layout([
+            ...source.filter(row => row.type !== 'status' || (mixed && cache !== mixedRefresh)), ...(scope ? ownRecent : []),
+        ], scope);
+        const card = (post) => pp656Card(post, false, false, '', tab, mixed && post.type === 'status', true);
+        cards = layout.primary.map(row => {
+            const stack = row.type === 'review' && row.authorId ? layout.stacks.get(row.authorId) : undefined;
+            // Wrapping a review never changes the existing card or its hit targets.
+            return stack && row.authorId && (stack.available.length || stack.expanded.length)
+                ? homeReviewStackMarkup(row.authorId, card(row), stack.available.length, stack.expanded.map(card)) : card(row);
+        }).join('') + (scope ? '' : ownRecent.map(card).join('')) + homeReviewAppendedMarkup(layout.appended.map(card));
+        const end = cache.loaded && !cache.more && !cache.loading && !showError &&
+            !mixedRefresh && homePullTab !== 'Friends' && !awaitingFriends;
+        const hasPosts = layout.primary.length + layout.appended.length + (scope ? 0 : ownRecent.length) > 0;
+        bottom = homeBottomRevealMarkup(end && layout.hidden.length > 0, end && hasPosts && !layout.hidden.length);
+        bindHomeBottom(el);
     }
     else if (tab === 'Global') {
         const { primary, groups } = globalRecentReviews(rows, Date.now());
@@ -580,7 +684,7 @@ export function pp652FeedRender() {
             : '<p class="muted">' + message + '</p>');
     const html = sortButton + empty +
         (showError ? '<button type="button" data-feed-page>Try again</button>' :
-            cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more ' + (mixed ? 'activity' : 'reviews') + '</button>' : '');
+            cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more ' + (mixed ? 'activity' : 'reviews') + '</button>' : bottom);
     if (el.dataset.feedMarkup !== html) {
         replaceLoadingContent(el, html);
         el.dataset.feedMarkup = html;
@@ -591,7 +695,15 @@ export function pp652FeedRender() {
                 for (const entry of entries) {
                     if (entry.isIntersecting && entry.target.isConnected && !applying.has(pp655Tab)) {
                         const active = pp655Tab;
-                        void loadFeedPage(active, cacheFor(active));
+                        const current = cacheFor(active);
+                        if (active === 'Friends') {
+                            const root = entry.target.closest('#pp652feed');
+                            const scroll = Math.max(0, window.scrollY);
+                            if (!root || current.loading || !current.more || !canAutoPageHomeFeed(homeAutoPageAt.get(root), scroll))
+                                continue;
+                            homeAutoPageAt.set(root, scroll);
+                        }
+                        void loadFeedPage(active, current);
                     }
                 }
             }, { rootMargin: '0px 0px 180px 0px' });
@@ -1204,6 +1316,10 @@ export function attachFeedSyncAndDelete() {
         const target = event.target;
         if (target.closest('[data-popular-sort]'))
             openPopularSort();
+        const openStack = target.closest('[data-home-review-stack-open]');
+        const closeStack = target.closest('[data-home-review-stack-close]');
+        if (openStack || closeStack)
+            selectHomeStack((openStack || closeStack), !!closeStack);
         const moreReviews = target.closest('[data-more-reviews]');
         if (moreReviews)
             revealRecentReviews(moreReviews);

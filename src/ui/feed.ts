@@ -367,7 +367,7 @@ function pp679Extras(id: string, comments = false) {
   );
 }
 
-export function pp656Card(x: ActivityPost, expanded = false, history = false, footer = '', feedTab?: string, homeStatus = false) {
+export function pp656Card(x: ActivityPost, expanded = false, history = false, footer = '', feedTab?: string, homeStatus = false, homeAnchor = false) {
   let id = x.local
     ? x.type === 'review'
       ? x.id
@@ -386,7 +386,7 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
   const statusIcon = status ? pp64mark(status === 'Stopped' ? 'Dropped' : status) : '';
   const allowSocial = x.type !== 'status' || x.local || x.feedShared !== false;
   return (
-    '<article class="pp64post pp656card ' +
+    '<article ' + (homeAnchor && x.postId ? 'data-home-post="' + esc(x.postId) + '" ' : '') + 'class="pp64post pp656card ' +
     (expanded ? 'pp665expanded' : 'pp665compact') +
     (!expanded && !history && highlightReview(x, id!, feedTab) ? ' pp686new" data-686new="' + esc(id) : '') +
     '"><div class="pp656head"><button class="pp656author" ' +

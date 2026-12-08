@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chronologicalHomeActivity, friendsFirstHomeActivity, isSharedHomeStatus } from '../app/domain/home-activity.js';
+import { canAutoPageHomeFeed, chronologicalHomeActivity, friendsFirstHomeActivity, isSharedHomeStatus } from '../app/domain/home-activity.js';
 
 const status = (id, data = {}) => ({
   postId: encodeURIComponent(`friend:status:v7-delete-aware:${id}`),
@@ -39,4 +39,12 @@ test('friends precede the viewer even when the viewer posted most recently, with
   const friends = [review('friend-later', 800), status('friend-status', { time: 700 }), review('friend-earlier', 600)];
   assert.deepEqual(friendsFirstHomeActivity([freshOwn, ...friends.slice().reverse(), oldOwn], 'viewer', 1000), [...friends, freshOwn, oldOwn]);
   assert.deepEqual(friendsFirstHomeActivity([freshOwn, oldOwn], 'viewer', 1000), [freshOwn, oldOwn]);
+});
+
+test('collapsed-only pages cannot cause unlimited automatic startup pagination', () => {
+  assert.equal(canAutoPageHomeFeed(undefined, 0), true);
+  for (let i = 0; i < 50; i++) assert.equal(canAutoPageHomeFeed(0, 0), false);
+  assert.equal(canAutoPageHomeFeed(0, 6), false);
+  assert.equal(canAutoPageHomeFeed(0, 100), true);
+  assert.equal(canAutoPageHomeFeed(100, 70), false);
 });

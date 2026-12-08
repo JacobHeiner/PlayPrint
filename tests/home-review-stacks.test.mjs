@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { HomeReviewStacks } from '../app/domain/home-review-stacks.js';
+
+const review = (authorId, time, local = false) =>
+  ({ type:'review', authorId, time, postId:`review-${authorId}-${time}`, gameId:'g', local });
+const status = (authorId, time) =>
+  ({ type:'status', authorId, time, postId:encodeURIComponent(authorId + ':status:v7-delete-aware:' + time),
+     gameId:'g', status:'Playing', feedShared:true });
+const ids = rows => rows.map(row => row.postId);
+const a = review('a', 90), a2 = review('a', 80), a3 = review('a', 10);
+const b = review('b', 100), b2 = review('b', 70);
+const me = review('me', 130, true), meStatus = status('me', 150);
+const aStatus = status('a', 99), bStatus = status('b', 85);
+const rows = [a3,a,me,a2,b2,b,aStatus,meStatus,bStatus,{...a, name:'duplicate'}];
+
+test('newest friend reviews lead without taking statuses out of the chronological feed', () => {
+  const layout = new HomeReviewStacks().layout(rows, 'me');
+  assert.deepEqual(ids(layout.primary), ids([b,aStatus,a,bStatus,meStatus,me]));
+  assert.deepEqual(ids(layout.stacks.get('a').available), ids([a2,a3]));
+  assert.deepEqual(ids(layout.stacks.get('b').available), ids([b2]));
+  assert.deepEqual(ids(layout.hidden), ids([a2,b2,a3]));
+  assert.equal(layout.primary[2], a, 'render uses the original authorized review');
+});
+
+test('opening, closing and revisiting do not re-introduce explored reviews as new', () => {
+  const state = new HomeReviewStacks();
+  state.layout(rows, 'me');
+  assert.equal(state.open('a'), true);
+  assert.equal(state.open('a'), false);
+  assert.deepEqual(ids(state.layout(rows,'me').stacks.get('a').expanded), ids([a2,a3]));
+  assert.equal(state.close('a'), true);
+  assert.equal(state.close('a'), false);
+  const closed = state.layout(rows,'me');
+  assert.equal(closed.stacks.has('a'), false);
+  assert.deepEqual(ids(closed.hidden), ids([b2]));
+  assert.equal(state.open('b'), true);
+  state.collapseAll();
+  assert.equal(state.layout(rows,'me').stacks.size, 0);
+  assert.equal(new HomeReviewStacks().layout(rows,'me').hidden.length, 3, 'a new session can discover them');
+});
+
+test('bottom reveal appends only remaining hidden reviews in order and consumes the affordance', () => {
+  const state = new HomeReviewStacks();
+  state.layout(rows, 'me');
+  assert.equal(state.reveal(), 3);
+  assert.equal(state.reveal(), 0);
+  const revealed = state.layout(rows.concat(a2), 'me');
+  assert.deepEqual(ids(revealed.appended), ids([a2,b2,a3]));
+  assert.deepEqual(ids(revealed.primary), ids([b,aStatus,a,bStatus,meStatus,me]));
+  assert.equal(revealed.hidden.length, 0);
+  assert.equal(revealed.stacks.size, 0);
+  const appendedAfterLeadDeleted = state.layout(rows.filter(row => row.postId !== a.postId), 'me');
+  assert.deepEqual(ids(appendedAfterLeadDeleted.appended), ids([a2,b2,a3]));
+  assert.ok(!appendedAfterLeadDeleted.primary.some(row => row.postId === a2.postId));
+});
+
+test('revoking rows immediately removes open and appended records; a new leading review remains eligible', () => {
+  const state = new HomeReviewStacks();
+  state.layout(rows, 'me');
+  state.open('b');
+  state.reveal();
+  const newA = review('a', 150), moreB = review('b', 60);
+  const permitted = rows.filter(row => row.postId !== b2.postId && row.postId !== a2.postId).concat(newA,moreB);
+  const next = state.layout(permitted,'me');
+  assert.equal(next.primary[0], newA);
+  assert.deepEqual(ids(next.appended), ids([a3]));
+  assert.deepEqual(ids(next.hidden), ids([moreB]));
+  assert.deepEqual(next.stacks.get('b').expanded, []);
+  const reinstated = state.layout(rows.concat(newA,moreB),'me');
+  assert.deepEqual(ids(reinstated.appended), ids([a3]));
+  assert.deepEqual(ids(reinstated.hidden), ids([moreB]));
+  assert.equal(state.reveal(),1);
+  assert.deepEqual(ids(state.layout(rows.concat(newA,moreB),'me').appended), ids([a3,moreB]));
+});
+
+test('account switch clears grouping history so one account cannot hide another’s unseen reviews', () => {
+  const state = new HomeReviewStacks();
+  state.layout(rows,'me');
+  state.open('a');
+  state.reveal();
+  const fresh = state.layout(rows, 'b');
+  assert.equal(fresh.appended.length,0);
+  assert.deepEqual(ids(fresh.stacks.get('a').available), ids([a2,a3]));
+  assert.ok(fresh.primary.includes(b2), 'viewer’s own cards are not stacked');
+});

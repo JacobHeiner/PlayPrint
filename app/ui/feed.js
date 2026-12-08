@@ -302,7 +302,7 @@ function pp679Extras(id, comments = false) {
                 '"><span class="commentPreviewHeading">Comments <span class="commentPreviewCount">' + commentIcon() + '</span></span><span class="pp679preview"><span class="commentPreviewAvatar" hidden></span><span class="commentPreviewText">Share your thoughts</span></span></button>'
             : ''));
 }
-export function pp656Card(x, expanded = false, history = false, footer = '', feedTab, homeStatus = false) {
+export function pp656Card(x, expanded = false, history = false, footer = '', feedTab, homeStatus = false, homeAnchor = false) {
     let id = x.local
         ? x.type === 'review'
             ? x.id
@@ -313,7 +313,7 @@ export function pp656Card(x, expanded = false, history = false, footer = '', fee
     const status = homeStatus && x.type === 'status' ? friendGameStatus(x) : null;
     const statusIcon = status ? pp64mark(status === 'Stopped' ? 'Dropped' : status) : '';
     const allowSocial = x.type !== 'status' || x.local || x.feedShared !== false;
-    return ('<article class="pp64post pp656card ' +
+    return ('<article ' + (homeAnchor && x.postId ? 'data-home-post="' + esc(x.postId) + '" ' : '') + 'class="pp64post pp656card ' +
         (expanded ? 'pp665expanded' : 'pp665compact') +
         (!expanded && !history && highlightReview(x, id, feedTab) ? ' pp686new" data-686new="' + esc(id) : '') +
         '"><div class="pp656head"><button class="pp656author" ' +
