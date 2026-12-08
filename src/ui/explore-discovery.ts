@@ -8,7 +8,7 @@ import { deletedStatusKey, eventsKey, savedActivityStatusId } from '../services/
 import { readPref, savedFavorites } from '../services/preferences.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { scope } from '../services/auth.js';
-import { catalog, gameFor, gameKey } from '../services/catalog.js';
+import { catalog, catalogCanonicalId, gameKey, onGameMetadata } from '../services/catalog.js';
 import { loadExploreDiscovery } from '../services/explore-discovery.js';
 import type { CollectionReference } from '../services/firebase-types.js';
 import { isInitialFollowGraphSettled, socialState, fs } from '../services/profiles.js';
@@ -32,12 +32,15 @@ type Rails = {
   friends: RankedDiscoveryGame[];
   unavailable: boolean;
   friendsUnavailable?: boolean;
+  rankVerifiedIdentities?: () => Pick<Rails, 'community' | 'friends'>;
 };
 type DiscoveryKey = { signature: string; feed?: CollectionReference };
 type MountedDiscovery = DiscoveryKey & { revision: number; timeoutId?: ReturnType<typeof setTimeout> };
 type CachedDiscovery = DiscoveryKey & { data: Rails; expires: number; refreshAt: number };
 type PendingDiscovery = DiscoveryKey & { cancel: () => void; result: Promise<Rails | undefined> };
 
+const displayed = new WeakMap<HTMLElement, { data: Rails; personalized: boolean; loading: boolean; guard: () => boolean }>();
+let identityRefreshQueued = false;
 const mounted = new WeakMap<HTMLElement, MountedDiscovery>();
 const unavailable = (): Rails => ({ community: [], friends: [], unavailable: true, friendsUnavailable: true });
 const sameContext = (a: DiscoveryKey | undefined, b: DiscoveryKey) =>
@@ -149,14 +152,18 @@ function editionLabel(game: Game) {
   return [specific, year].filter(Boolean).join(' · ');
 }
 
+function cardSummary(game: Game, reason?: string) {
+  return [game.name, editionLabel(game), reason].filter(Boolean).join('. ');
+}
+
 function rail(heading: string, cards: Card[], empty: string, accessibleHeading = heading) {
   return `<section class="ppExploreDiscoveryShelf" aria-label="${esc(accessibleHeading)}">
     <h3>${esc(heading)}</h3>
     ${cards.length ? `<div class="pp662rail ppExploreDiscoveryRail" role="region" aria-label="${esc(heading)} game covers" tabindex="0">${cards.map(({ game, reason }) => {
       const cover = coverUrl(game.meta?.image) || coverUrl(game.cover);
       const edition = editionLabel(game);
-      const summary = [game.name, edition, reason].filter(Boolean).join('. ');
-      return `<button type="button" data-explore-discovery-game="${esc(game.id)}" aria-label="View ${esc(summary)}">
+      const summary = cardSummary(game, reason);
+      return `<button type="button" data-explore-discovery-game="${esc(game.id)}"${reason ? ` data-explore-discovery-reason="${esc(reason)}"` : ''} aria-label="View ${esc(summary)}">
         <span class="pp654cover" data-defer-artwork aria-hidden="true"><span class="ppExploreCoverFallback">
           <span>${esc(game.name)}</span><small>Cover unavailable</small></span>
           ${pp666Image(game.id, game.name, cover)}</span>
@@ -167,16 +174,63 @@ function rail(heading: string, cards: Card[], empty: string, accessibleHeading =
   </section>`;
 }
 
+// Metadata is filled lazily by the existing artwork queue. Update labels in
+// place so a cold-load year does not remain missing until the next visit.
+onGameMetadata(game => {
+  if (typeof document === 'undefined' || navigation.page !== 'browse') return;
+  for (const card of document.querySelectorAll<HTMLButtonElement>(selector + ' [data-explore-discovery-game]')) {
+    const id = card.dataset.exploreDiscoveryGame;
+    if (id !== game.id) continue;
+    const current = exactGame(id, game.name);
+    const edition = editionLabel(current);
+    let label = card.querySelector<HTMLElement>('.ppExploreDiscoveryEdition');
+    if (edition && !label) {
+      label = document.createElement('small');
+      label.className = 'muted ppExploreDiscoveryEdition';
+      label.setAttribute('aria-hidden', 'true');
+      card.append(label);
+    }
+    if (label && !edition) label.remove();
+    else if (label && label.textContent !== edition) label.textContent = edition;
+    card.setAttribute('aria-label', 'View ' + cardSummary(current, card.dataset.exploreDiscoveryReason));
+  }
+  if (identityRefreshQueued || catalogCanonicalId(game.id, game.name) === game.id) return;
+  identityRefreshQueued = true;
+  requestAnimationFrame(() => {
+    identityRefreshQueued = false;
+    const host = document.querySelector<HTMLElement>(selector);
+    const bound = host && displayed.get(host);
+    if (!host || !bound?.guard()) return;
+    const offset = [...host.querySelectorAll<HTMLElement>('.ppExploreDiscoveryRail')].map(list => ({
+      shelf: list.closest('section')?.getAttribute('aria-label'), scrollLeft: list.scrollLeft,
+    }));
+    const focused = host.contains(document.activeElement) && document.activeElement instanceof HTMLElement
+      ? document.activeElement.dataset.exploreDiscoveryGame : undefined;
+    renderRails(host, bound.data, bound.personalized, bound.loading, bound.guard);
+    for (const list of host.querySelectorAll<HTMLElement>('.ppExploreDiscoveryRail')) {
+      const old = offset.find(item => item.shelf === list.closest('section')?.getAttribute('aria-label'));
+      if (old) list.scrollLeft = old.scrollLeft;
+    }
+    if (focused) {
+      const id = catalogCanonicalId(focused);
+      [...host.querySelectorAll<HTMLButtonElement>('[data-explore-discovery-game]')]
+        .find(card => card.dataset.exploreDiscoveryGame === id)?.focus({ preventScroll: true });
+    }
+  });
+});
+
 function exploreRecommendations(popular: readonly RankedDiscoveryGame[], personalized: boolean) {
   const pool = new Map<string, Game>();
   for (const game of [...searchableRecommendations, ...(catalog || [])]) {
-    const merged = catalog && recommendationGame(game.id);
-    pool.set(game.id, merged?.id === game.id ? merged : game);
+    const id = catalogCanonicalId(game.id, game.name);
+    const merged = recommendationGame(id);
+    if (id === game.id || !pool.has(id)) pool.set(id, merged?.id === id ? merged : id === game.id ? game : { id, name: game.name });
   }
   for (const { id, name } of popular) if (!pool.has(id)) pool.set(id, { id, name });
-  const favorites = new Set(personalized ? savedFavorites().map(favoriteId) : []);
+  const favorites = new Set(personalized ? savedFavorites().map(favorite =>
+    catalogCanonicalId(favoriteId(favorite), typeof favorite === 'string' ? undefined : favorite.name)) : []);
   const reviews = personalized ? reviewLibrary.library.map(review => ({
-    id: gameKey(review), score: score(review),
+    id: catalogCanonicalId(gameKey(review), review.name), score: score(review),
   })) : [];
   const completed = new Set<string>();
   if (personalized) {
@@ -185,17 +239,19 @@ function exploreRecommendations(popular: readonly RankedDiscoveryGame[], persona
     const rows = readPref<ActivityEvent[]>(eventsKey, []);
     if (Array.isArray(rows)) for (const event of rows) {
       if (!event || typeof event.name !== 'string' || deleted.has(savedActivityStatusId(event, gameKey))) continue;
-      if (friendGameStatus({ ...event, type: 'status' }) === 'Completed') completed.add(gameKey(event));
+      if (friendGameStatus({ ...event, type: 'status' }) === 'Completed') completed.add(catalogCanonicalId(gameKey(event), event.name));
     }
   }
   return exactDiscoveryRecommendations([...pool.values()], favorites, reviews, completed, popular);
 }
 
 function renderRails(host: HTMLElement, data: Rails, personalized: boolean, loading: boolean, guard: () => boolean) {
-  const suggested = exploreRecommendations(data.community, personalized);
+  displayed.set(host, { data, personalized, loading, guard });
+  const ranked = data.rankVerifiedIdentities?.() ?? data;
+  const suggested = exploreRecommendations(ranked.community, personalized);
   const toCards = (rows: RankedDiscoveryGame[]) => rows.map(({ id, name }) => ({ game: exactGame(id, name) }));
-  const community = toCards(data.community);
-  const friends = toCards(data.friends);
+  const community = toCards(ranked.community);
+  const friends = toCards(ranked.friends);
   const games = new Map([...community, ...friends, ...suggested.items]
     .map(({ game }) => [game.id, game]));
   const friendEmpty = personalized ? 'Not enough recent friend activity.' : 'Sign in to see what friends are playing.';
@@ -227,8 +283,7 @@ function renderRails(host: HTMLElement, data: Rails, personalized: boolean, load
           (e.detail > 0 && (dragged || (start && Math.abs(list.scrollLeft - start.scrollLeft) > 8)))) return;
       const game = games.get(button.dataset.exploreDiscoveryGame || '');
       if (!game) return;
-      const exact = gameFor(game.id);
-      pp654Open(exact?.id === game.id ? exact : game);
+      pp654Open(exactGame(game.id, game.name));
     });
   }
 }

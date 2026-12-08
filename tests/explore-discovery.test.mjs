@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   discoveryActivity, discoveryWindow, exactDiscoveryRecommendations, rankDiscoveryActivity,
 } from '../app/domain/explore-discovery.js';
+import { catalogCanonicalId, loadGameCatalog, mapGameMatches, pp660Register, recoverGameMetadata } from '../app/services/catalog.js';
 import { discoverySampling, loadExploreDiscovery } from '../app/services/explore-discovery.js';
 
 const now = Date.UTC(2026, 11, 8);
@@ -114,6 +115,69 @@ test('authenticated seed: unshared/missing statuses may count under their audien
   assert(data.reads.filter(read=>read.count).length<=discoverySampling.reactionPosts);
   assert(data.reads.filter(read=>read.path&&read!==sample).every(read=>read.filters
     .some(f=>f[0]==='limit'&&f[1]===discoverySampling.eachFriendSection)));
+});
+
+test('verified identity collapses legacy Boomerang Fu but not matching edition titles', async () => {
+  loadGameCatalog();
+  const [verified] = mapGameMatches([{ id: 111529, name: 'Boomerang Fu', releaseLabel: 'Main Game' }]);
+  pp660Register(verified);
+  const publicRows = [
+    review('friend','game-14',now-1,{name:'Boomerang Fu'}),
+    review('friend','igdb:111529',now-2,{name:'Boomerang Fu'}),
+    status('other','igdb:111529',now-3,{name:'Boomerang Fu'}),
+    review('friend','igdb:1029',now-4,{name:'The Legend of Zelda: Ocarina of Time'}),
+    review('friend','igdb:405460',now-5,{name:'The Legend of Zelda: Ocarina of Time'}),
+    review('friend','igdb:1039',now-6,{name:'The Legend of Zelda: Ocarina of Time 3D'}),
+    review('friend','custom:boomerang fu',now-7,{name:'Boomerang Fu'}),
+  ];
+  const data = fixture({ publicRows, archives:{}, audiences:{},
+    reactions:{['feed/'+publicRows[0].postId+'/reactions']:2} });
+  const view = { active:()=>true,viewer:'viewer',friends:['friend'],relation:()=> 'followed' };
+  const result = await loadExploreDiscovery(data.fs, data.feed, view, now);
+  assert.deepEqual(result.friends.map(row => row.id).sort(),
+    ['custom:boomerang fu','igdb:1029','igdb:1039','igdb:111529','igdb:405460']);
+  assert.equal(result.friends.find(row=>row.id==='igdb:111529').weight, 4);
+  assert.deepEqual(result.community.map(row => [row.id,row.participants,row.weight]),
+    [['igdb:111529',2,7.3]]);
+  const reactions = data.reads.flatMap(read => read.count ? [read.count.path] : []);
+  assert(reactions.includes('feed/'+publicRows[0].postId+'/reactions'));
+  assert(!reactions.includes('feed/'+publicRows[1].postId+'/reactions'));
+  assert.equal(publicRows[0].gameId,'game-14');
+});
+
+test('off-rail Lethal Company starts exact proof and reranks the existing authorized sample', async () => {
+  loadGameCatalog();
+  const originalFetch = globalThis.fetch;
+  const fetches = [];
+  globalThis.fetch = async url => {
+    fetches.push(String(url));
+    return Response.json({ id: 212089, name: 'Lethal Company', releaseLabel: 'Main Game',
+      first_release_date: 1697932800, cover: { image_id: 'co5ive' },
+      platforms: [{ name: 'PC (Microsoft Windows)' }] });
+  };
+  try {
+    const leading = Array.from({length:8}, (_, i) =>
+      [review('friend','igdb:'+i,now-5-i), review('other','igdb:'+i,now-5-i)]).flat();
+    const publicRows = [...leading,
+      review('last','game-15',now-200,{name:'Lethal Company'}),
+      review('last','igdb:212089',now-201,{name:'Lethal Company'}),
+    ];
+    const data = fixture({ publicRows, archives:{}, audiences:{} });
+    const result = await loadExploreDiscovery(data.fs, data.feed,
+      { active:()=>true,viewer:'viewer',friends:['friend','other','last'],relation:()=> 'followed' }, now);
+    assert(!result.community.some(row=>row.id==='game-15' || row.id==='igdb:212089'));
+    assert(result.friends.some(row=>row.id==='game-15'));
+    assert.equal(catalogCanonicalId('game-15','Lethal Company'),'game-15');
+    const count = data.reads.length;
+    await recoverGameMetadata('game-15','Lethal Company');
+    assert.equal(fetches.length, 1, 'background and foreground share one exact recovery request');
+    assert.match(fetches[0], /\/game\?id=212089$/);
+    assert(!result.rankVerifiedIdentities().friends.some(row=>row.id==='game-15'));
+    assert.equal(result.rankVerifiedIdentities().friends.find(row=>row.id==='igdb:212089').weight,4);
+    assert.equal(data.reads.length, count);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('privacy migration or cross-account change cannot paint protected archived data', async () => {

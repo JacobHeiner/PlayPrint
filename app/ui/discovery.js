@@ -10,7 +10,7 @@ import { rankGames } from '../domain/search.js';
 import { coverUrl, formatGameRelease } from '../domain/game-metadata.js';
 import { num } from '../domain/scoring.js';
 import { groups, pp670Average, score } from '../domain/scoring.js';
-import { canonical, catalog, gameFor, gameKey, gameMetadataFor, onGameMetadata, recoverGameMetadata } from '../services/catalog.js';
+import { canonical, catalog, catalogCanonicalId, gameFor, gameKey, gameMetadataFor, onGameMetadata, recoverGameMetadata } from '../services/catalog.js';
 import { gameTitle, pp654Cover, pp666Image, pp666Info } from './game-artwork.js';
 import { pp653Credit, pp661Rows } from './game-search.js';
 import { navigation } from '../state/navigation.js';
@@ -270,8 +270,9 @@ export function paintGameMetadata(details, metadata) {
 export function observeGameDetails() {
     onGameMetadata(game => {
         for (const details of document.querySelectorAll('[data-game-details]')) {
-            if (details.dataset.gameDetails === game.id)
-                paintGameMetadata(details, game.meta);
+            const id = details.dataset.gameDetails || '';
+            if (id === game.id || catalogCanonicalId(id, navigation.pp654Game?.name) === game.id)
+                paintGameMetadata(details, gameMetadataFor(id, navigation.pp654Game?.name));
         }
     });
 }

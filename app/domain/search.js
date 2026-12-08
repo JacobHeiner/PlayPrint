@@ -181,13 +181,21 @@ export function rankGames(games, q, trustedQueryMatches = new Set()) {
     }).filter(row => row.match > 0 && row.score > 0).sort((a, b) => b.score - a.score || Number(b.exact) - Number(a.exact) ||
         Number(b.game.id.startsWith('igdb:')) - Number(a.game.id.startsWith('igdb:')) ||
         a.game.name.length - b.game.name.length || a.game.name.localeCompare(b.game.name));
-    const displayed = new Set();
-    return ranked.flatMap(({ game }) => {
+    const titleKey = (game) => {
         const label = normalizeSearch(game.meta?.label || '');
-        const key = numberForm(game.name) + (distinctEdition(label, '') ? ':' + label : '');
-        if (displayed.has(key))
+        return numberForm(game.name) + (distinctEdition(label, '') ? ':' + label : '');
+    };
+    // Search can prefer catalog results over unqualified fallback titles without
+    // treating independently cataloged releases with the same title as duplicates.
+    const catalogTitles = new Set(ranked.flatMap(({ game }) => /^igdb:[1-9]\d*$/.test(game.id) ? [titleKey(game)] : []));
+    const displayedFallbacks = new Set();
+    return ranked.flatMap(({ game }) => {
+        if (/^igdb:[1-9]\d*$/.test(game.id))
+            return [game];
+        const key = titleKey(game);
+        if (catalogTitles.has(key) || displayedFallbacks.has(key))
             return [];
-        displayed.add(key);
+        displayedFallbacks.add(key);
         return [game];
     });
 }

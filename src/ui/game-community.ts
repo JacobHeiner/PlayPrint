@@ -134,7 +134,7 @@ export async function pp654Community() {
   if (support) support.textContent = '\u00a0';
   replaceLoadingContent(el, cartridgeLoading('Loading community reviews'));
   try {
-    const { ids, metadataGame, posts: all, statusPosts } = await reviewsForGame(game);
+    const { ids, metadataGame, posts: all, statusPosts } = await reviewsForGame(game, true);
     if (epoch !== pp654Epoch || !el.isConnected) return;
     gameIds = ids;
     void loadFriendGameActivity(ids, statusPosts).then(rows => {

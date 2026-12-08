@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.23 V7 creator refinement Stage 5
+## Current release: V6.12.24 V7 final reliability Stage 1
+
+- Explore groups verified aliases without changing any saved identity or joining distinct editions. Covers and release details fill in when exact metadata arrives; separate catalog entries stay searchable.
+- See [game identity and artwork by surface](docs/V7_GAME_IDENTITY_V6.12.24.md). Recovery baseline is V6.12.23 at `9c0d4abdff3f3ce8e3c0e573f298c073c8372909`. No production data or rules changed.
+
+## Previous release: V6.12.23 V7 creator refinement Stage 5
 
 - Home refresh uses a smaller version of the existing illustration. Distance, resistance, the disconnect snap, and the in-flow feed displacement share the same pull. It remains hidden idle and separated from the playing shelf.
 - A single optional haptic signals when release can start the refresh. Suppress unchanged history writes to avoid the observed WebKit rate limit during animated updates. The success check appears only on reconnection after a successful refresh. Cancel and failure return to the normal layout, and reduced motion keeps the interaction without the embellishments.

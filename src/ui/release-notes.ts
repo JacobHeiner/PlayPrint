@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.24', 'More Reliable Game Covers and Discovery', [
+    'Verified copies of the same game now appear together in Explore instead of taking up multiple spots.',
+    'Game covers and release details can fill in without a reload. Originals, remakes, and other editions still stay separate.',
+  ]],
   ['6.12.23', 'More Responsive Home Refresh', [
     'Pull Home to reveal a smaller controller. The feed follows your finger and gradually resists as the cable stretches.',
     'Feel one subtle click on supported devices when the cable disconnects. The green check appears only after a successful refresh.',

@@ -1,7 +1,7 @@
 import { searchableRecommendations } from '../services/recommendation-catalog.js';
 import { rankGames, searchQueries } from '../domain/search.js';
 import { community } from '../services/runtime.js';
-import { demoGames, gameFor, gameMetadataFor } from '../services/catalog.js';
+import { gameFor, gameMetadataFor } from '../services/catalog.js';
 import { ico } from './icons.js';
 import type { Game } from '../domain/models.js';
 import {
@@ -9,8 +9,8 @@ import {
   catalog,
   fetchGameMatches,
   mapGameMatches,
-  pp653Meta,
   pp660Register,
+  rememberBundledRawg,
   pp660Save,
 } from '../services/catalog.js';
 import { reviewLibrary } from '../state/review-library.js';
@@ -206,14 +206,12 @@ async function pp653LegacyLoad() {
           if (!res.ok) return;
           const m = await res.json();
           if (m.rawgId !== x.rawgId) return;
-          pp653Meta.set(canonical(x.name), m);
-          if (!gameFor(x.name)) {
-            const id =
-              reviewLibrary.library.find((y) => canonical(y.name) === canonical(x.name))?.gameId ||
-              'rawg:' + x.rawgId;
-            catalog.push({ id, name: x.name });
-            demoGames.push(x.name);
-          }
+          // A bundled record describes its own exact edition, not the first
+          // account review with the same title.
+          const rawg = { id: 'rawg:' + x.rawgId, name: x.name, meta: m,
+            exactOnly: Boolean(gameFor(x.name)) };
+          rememberBundledRawg(rawg);
+          pp660Register(rawg);
         } catch {}
       }),
     );

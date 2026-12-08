@@ -1,5 +1,6 @@
+import { recommendationSeeds } from './recommendation-seeds.js';
 import { distinctEdition, eligibleRelease } from '../domain/search.js';
-import { IGDB_CATALOG_KEY, coverUrl, igdbId, mergeCatalogPreferences, mergeGameMetadata, needsAchievementMetadata, needsGameMetadata, validTitle } from '../domain/game-metadata.js';
+import { IGDB_CATALOG_KEY, coverUrl, igdbId, mergeCatalogPreferences, mergeGameMetadata, needsAchievementMetadata, needsGameMetadata, sameDatedPlatformRelease, validTitle } from '../domain/game-metadata.js';
 const worker = 'https://playprint-api.jaheiner18.workers.dev';
 import { readPref, writePref } from './preferences.js';
 export let catalog;
@@ -7,8 +8,62 @@ export let demoGames;
 export let pp653Meta;
 let pp660Cache;
 const metadataListeners = new Set();
+// Read-only identity projections. Do not change saved IDs or account preferences.
+const legacyIgdbIds = new Map([['game-14', 111529], ['game-15', 212089]]);
+const legacyIdentities = new Map();
+const provedExactGames = new Map();
+const providerRows = new WeakSet();
+const bundledRawg = new Map();
+export function catalogCanonicalId(id, name) {
+    const proof = legacyIdentities.get(id);
+    return proof && (!name || !validTitle(name, id) || canonical(name) === proof.title) ? proof.id : id;
+}
+export function catalogAliases(id, name) {
+    const exact = catalogCanonicalId(id, name);
+    if (igdbId(exact) === undefined)
+        return [id];
+    return [exact, ...[...legacyIdentities].filter(([, proof]) => proof.id === exact).map(([alias]) => alias)];
+}
+export function canVerifyGameIdentity(id, name) {
+    if (catalogCanonicalId(id, name) !== id)
+        return false;
+    const source = bundledRawg.get(id) || (legacyIgdbIds.has(id) ? catalog.find(item => item.id === id) : undefined);
+    return Boolean(source && (!name || canonical(name) === canonical(source.name)));
+}
+/** Only the bundled provider record, looked up and checked by its own ID, is identity evidence. */
+export function rememberBundledRawg(game) {
+    const id = /^rawg:([1-9]\d*)$/.exec(game.id);
+    if (!id || game.meta?.rawgId !== Number(id[1]) || !validTitle(game.name, game.id))
+        return;
+    bundledRawg.set(game.id, game);
+}
+function notifyGameMetadata(game) {
+    for (const listener of metadataListeners)
+        listener(game);
+}
+function rememberLegacyIdentity(legacy, target) {
+    if (igdbId(target.id) === undefined || canonical(legacy.name) !== canonical(target.name) ||
+        target.meta?.excludedFromSearch || !eligibleRelease(target.meta?.label || '', target.name))
+        return;
+    const previous = legacyIdentities.get(legacy.id);
+    legacyIdentities.set(legacy.id, { title: canonical(legacy.name), id: target.id });
+    const current = provedExactGames.get(target.id);
+    provedExactGames.set(target.id, current ? mergeGameMetadata(current, target) : target);
+    if (previous?.id !== target.id)
+        notifyGameMetadata({ ...legacy, meta: target.meta, cover: target.cover });
+}
 export function onGameMetadata(listener) {
     metadataListeners.add(listener);
+}
+function rememberProviderMappings(game) {
+    if (!providerRows.has(game))
+        return;
+    const numericId = igdbId(game.id);
+    for (const [legacyId, providerId] of legacyIgdbIds) {
+        const legacy = catalog.find(item => item.id === legacyId);
+        if (providerId === numericId && legacy)
+            rememberLegacyIdentity(legacy, game);
+    }
 }
 export function pp660Restore() {
     if (!catalog)
@@ -34,9 +89,11 @@ export function pp660Register(x, replaceArtwork = false) {
         ? { ...x, meta: { ...x.meta, artworkUpdatedAt: Math.max(Date.now(), previousArtworkUpdatedAt + 1) } }
         : x;
     const previous = old && replaceArtwork ? { ...old, cover: '', meta: { ...old.meta, image: '' } } : old;
-    const next = previous && igdbId(x.id) !== undefined ? mergeGameMetadata(previous, incoming) : incoming;
-    if (old && JSON.stringify(old) === JSON.stringify(next))
+    const next = previous ? mergeGameMetadata(previous, incoming) : incoming;
+    if (old && JSON.stringify(old) === JSON.stringify(next)) {
+        rememberProviderMappings(x);
         return old;
+    }
     if (old)
         Object.assign(old, next);
     else
@@ -52,8 +109,15 @@ export function pp660Register(x, replaceArtwork = false) {
     for (const name of new Set([previousName, next.name].filter((value) => Boolean(value))))
         syncCanonicalMetadata(name, previousMeta);
     const game = old || next;
-    for (const listener of metadataListeners)
-        listener(game);
+    rememberProviderMappings(x);
+    notifyGameMetadata(game);
+    for (const [legacyId, proof] of legacyIdentities) {
+        if (proof.id !== game.id)
+            continue;
+        const legacy = gameFor(legacyId);
+        if (legacy)
+            notifyGameMetadata({ ...legacy, meta: game.meta, cover: game.cover });
+    }
     return game;
 }
 export function pp660Save() {
@@ -79,7 +143,7 @@ function syncCanonicalMetadata(name, previousMeta) {
 export function gameFor(n) {
     const byId = catalog.find((x) => x.id === n);
     if (byId || /^igdb:/i.test(n))
-        return byId;
+        return byId || provedExactGames.get(n);
     const matches = catalog.filter((x) => !x.exactOnly && canonical(x.name) === canonical(n));
     const authoritative = matches.filter(game => game.id.startsWith('igdb:'));
     if (authoritative.length > 1)
@@ -97,6 +161,15 @@ export function resolveReviewGame(name, preferredId) {
 }
 /** Metadata keyed by a stable game ID wins; title-keyed fallback is safe only when unique. */
 export function gameMetadataFor(id, name) {
+    const exactId = catalogCanonicalId(id, name);
+    const proof = provedExactGames.get(exactId);
+    if (proof) {
+        const live = catalog.find(item => item.id === exactId);
+        return live ? mergeGameMetadata(live, proof).meta : proof.meta;
+    }
+    const legacySource = bundledRawg.get(id);
+    if (legacySource)
+        return legacySource.meta;
     const direct = pp653Meta.get(id);
     if (direct)
         return direct;
@@ -112,8 +185,14 @@ export function gameMetadataFor(id, name) {
     const authoritative = matches.filter(candidate => candidate.id.startsWith('igdb:'));
     if (authoritative.length > 1)
         return undefined;
-    if (authoritative.length === 1 && authoritative[0].meta)
-        return authoritative[0].meta;
+    if (authoritative.length === 1 && authoritative[0].meta) {
+        const exact = authoritative[0];
+        // An unqualified original starter entry cannot inherit an independently
+        // cataloged remake merely because its title matches the only cached row.
+        if (/^game-\d+$/.test(id) && distinctEdition(exact.meta?.label || '', ''))
+            return undefined;
+        return exact.meta;
+    }
     if (matches.length === 1 && matches[0].meta)
         return matches[0].meta;
     return pp653Meta.get(canonical(title));
@@ -124,6 +203,10 @@ export function gameKey(x) {
         'custom:' + canonical(x.name);
 }
 export function loadGameCatalog() {
+    legacyIdentities.clear();
+    provedExactGames.clear();
+    bundledRawg.clear();
+    retryAfter.clear();
     catalog = [
         { id: 'game-01', name: 'The Legend of Zelda: Ocarina of Time' },
         { id: 'game-02', name: 'The Legend of Zelda: Twilight Princess' },
@@ -153,6 +236,10 @@ export function loadGameCatalog() {
     demoGames = catalog.map((x) => x.name);
     pp653Meta = new Map();
     pp660Cache = new Map();
+    for (const row of recommendationSeeds) {
+        if ([...legacyIgdbIds.values()].includes(row.id))
+            rememberProviderMappings(mapGame(row));
+    }
 }
 const pendingMatches = new Map();
 export function fetchGameMatches(q, key, signal, forceRefresh = false) {
@@ -242,7 +329,7 @@ function mapGame(row) {
         : []);
     const releaseDate = typeof row.first_release_date === 'number' && Number.isFinite(date.getTime())
         ? date.toISOString().slice(0, 10) : '';
-    return {
+    const game = {
         id,
         name: validTitle(row.name, id) ? row.name : id,
         cover,
@@ -281,6 +368,8 @@ function mapGame(row) {
             ...(excludedRelease(row) ? { excludedFromSearch: true } : {}),
         },
     };
+    providerRows.add(game);
+    return game;
 }
 const recoveryJobs = new Map();
 const queue = [];
@@ -290,7 +379,6 @@ let recoveryResumeAt = 0;
 const retryAfter = new Map();
 const cooldownKey = 'playprint.igdbRecovery.v1';
 const day = 24 * 60 * 60 * 1000;
-const legacyIgdbIds = new Map([['game-14', 111529], ['game-15', 212089]]);
 function saveRecoveryCooldown(id, delay) {
     const until = Date.now() + delay;
     retryAfter.set(id, until);
@@ -414,30 +502,52 @@ function recoverLegacyGameMetadata(id, fallback, refreshFailedArtwork = false) {
     if ((!saved && !canRecoverLegacy) || !validTitle(fallback, id) || /^(?:game-\d+|rawg:|custom:|\d+)$/i.test(fallback.trim()))
         return Promise.resolve(saved);
     const current = saved || { id, name: fallback };
-    if (saved && !refreshFailedArtwork && !needsGameMetadata(saved))
+    const mappedId = legacyIgdbIds.get(id);
+    const source = bundledRawg.get(id);
+    const proved = catalogCanonicalId(id, fallback);
+    if (proved !== id && refreshFailedArtwork) {
+        return recoverGameMetadata(proved, fallback, false, false, true).then(() => gameFor(id) || saved);
+    }
+    if (saved && !refreshFailedArtwork && !needsGameMetadata(saved) &&
+        (proved !== id || (mappedId === undefined && !source)))
         return Promise.resolve(saved);
     const existing = recoveryJobs.get(id);
     if (existing)
         return existing;
-    const mappedId = legacyIgdbIds.get(id);
     const cooldowns = readPref(cooldownKey, {});
     const key = canonical(fallback);
-    const retryId = refreshFailedArtwork ? 'artwork:' + id : mappedId !== undefined ? 'identity:' + id : id;
+    const retryId = refreshFailedArtwork ? 'artwork:' + id : (mappedId !== undefined || source) ? 'identity:' + id : id;
     if (Date.now() < Math.max(retryAfter.get(retryId) || 0, cooldowns[retryId] || 0))
         return Promise.resolve(current);
     const job = (async () => {
         try {
             let match;
             if (mappedId !== undefined) {
-                const direct = await lookupExact(mappedId);
-                if (direct && canonical(direct.name) === key && eligibleRelease(direct.meta?.label || '', direct.name))
+                const known = provedExactGames.get('igdb:' + mappedId);
+                const direct = known && !needsGameMetadata(known) ? known : await lookupExact(mappedId) || known;
+                if (direct && canonical(direct.name) === key && !direct.meta?.excludedFromSearch &&
+                    eligibleRelease(direct.meta?.label || '', direct.name)) {
                     match = direct;
+                    rememberLegacyIdentity(current, direct);
+                }
             }
             if (!match && mappedId === undefined) {
                 const rows = await queueRecovery(() => fetchGameMatches(fallback, key, AbortSignal.timeout(8000), refreshFailedArtwork));
                 const matches = mapGameMatches(rows).filter(row => canonical(row.name) === key);
-                if (matches.length === 1)
+                if (source && canonical(source.name) === key) {
+                    const qualified = new Map([...catalog, ...matches].filter(row => igdbId(row.id) !== undefined &&
+                        canonical(row.name) === key && sameDatedPlatformRelease(source.meta, row.meta)).map(row => [row.id, row]));
+                    if (qualified.size === 1) {
+                        match = matches.find(row => qualified.has(row.id));
+                        if (match)
+                            rememberLegacyIdentity(current, match);
+                    }
+                }
+                else if (!source && matches.length === 1 &&
+                    (!/^game-\d+$/.test(id) || !distinctEdition(matches[0].meta?.label || '', ''))) {
+                    // Historical title-only compatibility for display. Never use it to merge records.
                     match = matches[0];
+                }
             }
             if (match) {
                 const legacyMatch = { ...match, id, name: current.name };
@@ -453,7 +563,7 @@ function recoverLegacyGameMetadata(id, fallback, refreshFailedArtwork = false) {
             if (refreshFailedArtwork) {
                 saveRecoveryCooldown(retryId, artworkStillStale ? 5 * 60 * 1000 : 60 * 60 * 1000);
             }
-            else if (!stored || needsGameMetadata(stored)) {
+            else if (!stored || needsGameMetadata(stored) || (source && catalogCanonicalId(id, fallback) === id)) {
                 saveRecoveryCooldown(retryId, match ? day : 5 * 60 * 1000);
             }
             return stored;

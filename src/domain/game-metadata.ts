@@ -53,6 +53,20 @@ export function mergeGameMetadata(current: Game, incoming: Game): Game {
   };
 }
 
+/** Match a source-bound historical edition, never an unqualified title. */
+export function sameDatedPlatformRelease(a?: GameMetadata, b?: GameMetadata) {
+  const date = a?.released;
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date !== b?.released) return false;
+  const key = (name: string) => {
+    const platform = name.trim().toLowerCase().replace(/[^a-z0-9 ]/g, '');
+    return ['windows', 'pc', 'pc microsoft windows', 'microsoft windows'].includes(platform)
+      ? 'windows' : platform;
+  };
+  const stable = (values?: string[]) => (Array.isArray(values) ? values : []).filter(value => typeof value === 'string').map(key).filter(Boolean);
+  const candidates = new Set(stable(a.platforms));
+  return stable(b.platforms).some(value => candidates.has(value));
+}
+
 export function needsGameMetadata(game: Game) {
   const m = game.meta;
   return !validTitle(game.name, game.id) || !(coverUrl(m?.image) || coverUrl(game.cover)) ||

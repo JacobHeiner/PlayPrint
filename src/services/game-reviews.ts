@@ -1,14 +1,20 @@
 import { score } from '../domain/scoring.js';
 import type { ActivityPost, Game, SavedReview } from '../domain/models.js';
 import { reviewGameIds, sameGameTitle } from '../domain/game-reviews.js';
-import { catalog, canonical, fetchGameMatches, gameKey, mapGameMatches } from './catalog.js';
+import { catalog, canonical, catalogAliases, fetchGameMatches, gameKey, mapGameMatches } from './catalog.js';
 import { publicFeed } from './community-feed.js';
 import { errorCode } from './firebase-types.js';
 import { fs } from './profiles.js';
 import { activityPost } from './review-feeds.js';
 
+// Keep saved/post IDs immutable. Only the game page uses these additional
+// proven associations; existing achievement comparison inputs are unchanged.
+function displayReviewIds(game: Game, ids: readonly string[]) {
+  return [...new Set([...ids, ...catalogAliases(game.id, game.name)])];
+}
+
 export function gameReviewsFor(game: Game, reviews: SavedReview[], ids = reviewGameIds(game, catalog, canonical)) {
-  const matchingIds = new Set(ids);
+  const matchingIds = new Set(displayReviewIds(game, ids));
   const ambiguous = catalog.filter(candidate => candidate.id.startsWith('igdb:') && sameGameTitle(candidate.name, game.name))
     .some(candidate => !matchingIds.has(candidate.id));
   return reviews.filter(review => {
@@ -36,10 +42,11 @@ export function invalidateGameReviews() {
   cache.clear();
 }
 
-export function reviewsForGame(game: Game) {
-  const known = reviewGameIds(game, catalog, canonical);
+export function reviewsForGame(game: Game, forDisplay = false) {
+  const legacy = reviewGameIds(game, catalog, canonical);
+  const known = forDisplay ? displayReviewIds(game, legacy) : legacy;
   const lookup = !known.some(id => id.startsWith('igdb:')) && Boolean(game.name.trim()) && game.name !== game.id;
-  const key = JSON.stringify(known.slice().sort());
+  const key = JSON.stringify([forDisplay, ...known.slice().sort()]);
   const previous = cache.get(key);
   if (previous && Date.now() < previous.expires) return previous.request;
   const request = (async () => {
@@ -50,7 +57,8 @@ export function reviewsForGame(game: Game) {
         const matches = mapGameMatches(await fetchGameMatches(game.name, game.name.trim().toLowerCase()))
           .filter(candidate => sameGameTitle(candidate.name, game.name));
         candidates = [...catalog, ...matches];
-        ids = reviewGameIds(game, candidates, canonical);
+        const resolved = reviewGameIds(game, candidates, canonical);
+        ids = forDisplay ? displayReviewIds(game, resolved) : resolved;
       } catch (error) {
         console.warn('Game identity lookup', errorCode(error));
       }

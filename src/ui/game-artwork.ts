@@ -1,5 +1,5 @@
 import { coverUrl, igdbId, validTitle } from '../domain/game-metadata.js';
-import { gameFor, gameMetadataFor, onGameMetadata, recoverGameMetadata } from '../services/catalog.js';
+import { catalogCanonicalId, gameFor, gameMetadataFor, onGameMetadata, recoverGameMetadata } from '../services/catalog.js';
 import { esc } from './dom.js';
 import { fitTitleFontSize } from '../domain/title-fit.js';
 import { v6game } from './tier-lists.js';
@@ -240,15 +240,18 @@ export function observeGameArtwork() {
       }
     }
     for (const img of document.querySelectorAll<HTMLImageElement>('img[data-pp666-id]')) {
-      if (img.dataset.pp666Id !== id) continue;
-      if (validTitle(name, id)) {
-        img.alt = name;
+      const storedId = img.dataset.pp666Id || '';
+      const fallback = img.dataset.pp666Name || storedId;
+      if (storedId !== id && catalogCanonicalId(storedId, fallback) !== id) continue;
+      const info = storedId === id ? { name, url } : pp666Info(storedId, fallback);
+      if (validTitle(info.name, storedId)) {
+        img.alt = info.name;
         const button = img.closest('button');
         if (button && button.getAttribute('aria-label') === img.dataset.pp666Name)
-          button.setAttribute('aria-label', name);
-        img.dataset.pp666Name = name;
+          button.setAttribute('aria-label', info.name);
+        img.dataset.pp666Name = info.name;
       }
-      if (url && img.getAttribute('src') !== url && state(img).visible) applyImage(img, url);
+      if (info.url && img.getAttribute('src') !== info.url && state(img).visible) applyImage(img, info.url);
     }
   });
   document.addEventListener('load', e => {

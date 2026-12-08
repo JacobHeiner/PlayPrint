@@ -1,12 +1,13 @@
 import { discoveryActivity, discoveryWindow, rankDiscoveryActivity,
   type DiscoveryActivity } from '../domain/explore-discovery.js';
+import { canVerifyGameIdentity, catalogCanonicalId, recoverGameMetadata } from './catalog.js';
 import type { ActivityPost } from '../domain/models.js';
 import { activitySectionRef, readActivityAudience, type ActivitySection } from './activity-visibility.js';
 import { errorCode, type CollectionReference, type FirestoreApi } from './firebase-types.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 
 export const discoverySampling = { communityPosts: 72, publicAudiences: 24, reactionPosts: 9,
-  reactionDocs: 6, friends: 6, eachFriendSection: 8, concurrency: 6 } as const;
+  reactionDocs: 6, friends: 6, eachFriendSection: 8, concurrency: 6, identityChecks: 4 } as const;
 type Relation = 'followed' | 'mutual' | null;
 type View = { active: () => boolean; viewer?: string; friends: readonly string[]; relation: (uid: string) => Relation };
 type Snapshot = QueryDocumentSnapshot<DocumentData>;
@@ -24,6 +25,24 @@ async function inDiscoveryGroups<T, R>(items: readonly T[], active: () => boolea
 
 export async function loadExploreDiscovery(fs: FirestoreApi, feed: CollectionReference, view: View, now = Date.now()) {
   const db = feed.firestore;
+  // Canonical game identity is a discovery projection only. A review's
+  // document ID still identifies its reaction subcollection and interactions.
+  const forDiscovery = (rows: readonly DiscoveryActivity[]) => rows.map(row => {
+    const gameId = catalogCanonicalId(row.gameId!, row.name);
+    return gameId === row.gameId ? row : { ...row, gameId };
+  });
+  // A candidate can be below the carousel cutoff, or its legacy cover may
+  // already load without running lazy artwork recovery. Verify a few plausible
+  // aliases from the authorized sample without holding up the shelves.
+  const warming = new Set<string>();
+  const warmIdentities = (rows: readonly DiscoveryActivity[]) => {
+    for (const row of rows) {
+      if (!view.active() || warming.size >= discoverySampling.identityChecks) break;
+      if (!row.gameId || !row.name || warming.has(row.gameId) || !canVerifyGameIdentity(row.gameId, row.name)) continue;
+      warming.add(row.gameId);
+      void recoverGameMetadata(row.gameId, row.name).catch(() => undefined);
+    }
+  };
   // Absence or a privacy denial is not the same as a failed network/index read.
   let communityUnavailable = false;
   let friendsUnavailable = false;
@@ -110,9 +129,18 @@ export async function loadExploreDiscovery(fs: FirestoreApi, feed: CollectionRef
   catch { communityUnavailable = true; }
   // Friend candidate ordering only needs authorized public posts, not reaction
   // counts. Overlap those two independent phases without changing either sample.
-  const [counted, friends] = await Promise.all([withReactions(community), friendSample(community)]);
+  warmIdentities(community);
+  const [counted, friends] = await Promise.all([withReactions(forDiscovery(community)), friendSample(community).then(rows => {
+    warmIdentities(rows);
+    return rows;
+  })]);
   if (!view.active()) return { community: [], friends: [], unavailable: false };
-  return { community: rankDiscoveryActivity(counted, 'community', now),
-    friends: rankDiscoveryActivity(friends, 'friends', now),
+  // Keep only this bounded, already authorized sample for local reranking
+  // when artwork hydration proves a legacy alias. No new Firestore reads.
+  const rankVerifiedIdentities = () => ({
+    community: rankDiscoveryActivity(forDiscovery(counted), 'community', now),
+    friends: rankDiscoveryActivity(forDiscovery(friends), 'friends', now),
+  });
+  return { ...rankVerifiedIdentities(), rankVerifiedIdentities,
     unavailable: communityUnavailable, friendsUnavailable };
 }

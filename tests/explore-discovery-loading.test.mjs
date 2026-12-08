@@ -20,9 +20,10 @@ async function fixture(tag) {
     export function setSettled(value){settled=value}
     export function setOwner(id){ scope=id; session.uid=id; }
     export function setAuthScope(id){ scope=id; }
-    export const savedFavorites=()=>[], readPref=(_,empty)=>empty, reviewLibrary={library:[]};
+    export const favorites=[], savedFavorites=()=>favorites, readPref=(_,empty)=>empty, reviewLibrary={library:[]};
     export const gameKey=game=>game.id, catalog=[], searchableRecommendations=[];
-    export const recommendationGame=()=>undefined, gameFor=()=>undefined;
+    export const recommendationGame=id=>[...catalog,...searchableRecommendations].find(game=>game.id===id);
+    export const aliases=new Map(), catalogCanonicalId=id=>aliases.get(id) ?? id, onGameMetadata=()=>{};
     export const requests=[];
     export function loadExploreDiscovery(_fs,feed,view){
       return new Promise(resolve=>requests.push({feed,view,resolve}));
@@ -204,4 +205,29 @@ test('age refresh reuses still-current ranks without flashing empty and does not
     assert.match(host.innerHTML, /Friend activity unavailable/);
     assert.match(host.innerHTML, /Not enough recent public activity/);
   } finally { f.clean(); Date.now = now; }
+});
+
+
+test('Explore does not recommend a saved legacy favorite under its verified canonical ID', async () => {
+  const f = await fixture('verified-favorite');
+  try {
+    const game = (id, name) => ({ id, name, cover: 'https://example.com/game.jpg', meta: {genres:['Adventure'], label:'Main Game'} });
+    f.platform.catalog.push(game('legacy-a','Old Name'));
+    f.platform.searchableRecommendations.push(
+      game('igdb:501','Known Favorite'),
+      game('igdb:502','Independent Edition'),
+      game('igdb:503','Another Adventure'),
+    );
+    f.platform.aliases.set('legacy-a','igdb:501');
+    f.platform.favorites.push('legacy-a');
+    const host = f.show();
+    f.paintExploreDiscovery(f.feed);
+    f.platform.requests[0].resolve({ community: [], friends: [], unavailable: false });
+    await flush();
+    assert.match(host.innerHTML, /Games You Might Like/);
+    assert.doesNotMatch(host.innerHTML, /data-explore-discovery-game="(?:legacy-a|igdb:501)"/);
+    assert.match(host.innerHTML, /data-explore-discovery-game="igdb:502"/);
+    assert.match(host.innerHTML, /data-explore-discovery-game="igdb:503"/);
+    assert.deepEqual(f.platform.favorites, ['legacy-a']);
+  } finally { f.clean(); }
 });

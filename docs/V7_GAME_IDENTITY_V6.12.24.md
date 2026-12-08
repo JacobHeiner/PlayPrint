@@ -1,0 +1,16 @@
+# V7 final refinements: stage 1 game identity
+
+Baseline: V6.12.23, commit `9c0d4abdff3f3ce8e3c0e573f298c073c8372909`. No Firebase rules, schema, user data, or release gate changes.
+
+## Findings and scope
+
+- Discovery ranked stored game IDs independently, including a historical PlayPrint seed and its newer IGDB record. Normalizing after ranking is too late: duplicates displace other games, and a single author's review and reaction samples may count twice. The verified projection now runs before ranking and does not modify any post's document ID or interaction path.
+- Search already retrieves exact records, but old artwork recovery copied metadata onto mutable display records without publishing evidence of their catalog identities. Bundled RAWG metadata was also keyed by title and could be attached to an unrelated saved review's game ID. The bundle is now identity-scoped. Incomplete metadata cannot replace complete fields from the same proven identity. Delayed cover and release fields update within existing UI; styling and layout are unchanged.
+- Verified provider records: Boomerang Fu 111529 (2020, cocwpd), Lethal Company 212089 (2023, co5ive), Ocarina of Time 1029 (1998), Ocarina of Time 3D 1039 (2011), another same-title release 405460 (2026). The bundled same-date RAWG record disagrees on the platform and remains unlinked. Provider responses are allowed from playprint.app. The 2026 title and the original are not interchangeable. Same-title exact provider records stay searchable despite matching classification labels.
+- Existing pinned mappings corroborated by provider data may be used in presentation and discovery. Otherwise a bundled provider record needs an exact title, exact date, matching platform and a unique corroborating match. Title-only/custom records are not grouped from similarity. Ambiguous legacy IDs and historically misfiled reviews remain unresolved, not deleted or silently moved.
+- Existing reviews, review drafts, status events, favorites, collections, rankings and tiers retain original IDs and write paths. Exact metadata is available to their shared cover resolver. Game detail includes verified aliases for review presentation where applicable, not for recomputing earned achievements. Recommendations use verified IDs for deduplication and exclusions but write no saved preferences on this basis.
+- Cache scope is unchanged. Explore checks the bounded authorized sample, opportunistically starts a capped number of corroboration lookups, and reranks that retained sample in memory. No extra Firestore reads are needed for reranking. Shimmer, cooldown, background refresh, and stale privacy guards remain. Unresolved records may still appear separately when the required identity proof is unavailable or ambiguous.
+
+## Migration gate
+
+No production migration is required for the read-only verified cases. To reassign an ambiguous historic review would require separate approval and an inventory of its exact saved review ID and corresponding activity copies, independently proven intended edition, rollback copies and dry run. No migration or affected account count is inferred from the fixtures. Do not use title or an unrelated current play status to move historical data.
