@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.15 V7 Explore
+## Current release: V6.12.16 V7 Explore Search Polish
+
+- Synchronizes the shipped Explore search with the verified source for keyboard positioning and return focus. No other feature, design, scoring, rules, indexes or data changes.
+- Stable pre-Explore recovery checkpoint: V6.12.14 commit `568fd57bc055b31f9aed1f12c4aa141ae7c78703`.
+
+## Previous release: V6.12.15 V7 Explore
 
 - The existing Find destination is now Explore. Three discovery rails sit above the five unchanged category ranking buttons and the Popular/Global Reviews panel. Home remains focused on friends; existing review cards, interactions, and the dedicated Review action are unchanged.
 - The floating search enters the current game/player search at the top and returns to the previous Explore position. Existing game identity and edition handling stay in the search pipeline.

@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.16', 'Explore Search Polish', [
+    'Keep the search bar aligned as the keyboard opens and return focus to Search when you go back.',
+  ]],
   ['6.12.15', 'Explore Games and Reviews', [
     'Open Explore to see popular games, games your friends are into, and suggestions based on your tastes.',
     'Find Popular Reviews and Global Reviews together in Explore, with the same review cards and interactions.',

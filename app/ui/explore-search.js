@@ -57,7 +57,7 @@ export function mountExploreSearch(hub) {
         const navHeight = nav?.getBoundingClientRect().height;
         if (navHeight)
             bar.style.setProperty('--pp-explore-search-dock', Math.ceil(navHeight) + 8 + 'px');
-        const activeViewport = viewport?.scale === 1 || viewport?.scale == null;
+        const activeViewport = Math.abs((viewport?.scale ?? 1) - 1) < .02;
         const offsetTop = activeViewport ? viewport?.offsetTop ?? 0 : 0;
         const viewportBottom = viewport && activeViewport ? offsetTop + viewport.height : view.innerHeight;
         bar.style.setProperty('--pp-explore-vv-top', Math.max(0, offsetTop) + 'px');
@@ -80,6 +80,7 @@ export function mountExploreSearch(hub) {
     }
     function apply(open, options = {}) {
         const changed = applied !== open;
+        const refocusOpener = !open && (restoreFocus || applied === true && doc.activeElement === input);
         const previous = changed && options.animate ? bar.getBoundingClientRect() : null;
         if (changed) {
             motion?.cancel();
@@ -118,7 +119,7 @@ export function mountExploreSearch(hub) {
                 });
             }
         }
-        if (!open && restoreFocus) {
+        if (refocusOpener) {
             restoreFocus = false;
             openButton.focus({ preventScroll: true });
         }
