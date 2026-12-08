@@ -54,26 +54,30 @@
   font-weight: 600;
 }
 
-/* The preview is laid underneath, never interactive until it becomes the front. */
+/* Only the incoming card is clipped to the deck. The outgoing card may lift
+   over adjacent rows, but its temporary layer stays below app chrome. */
 .ppCardShuffleStage {
   position: relative;
-  isolation: isolate;
   touch-action: pan-y pinch-zoom;
 }
-[data-card-shuffle-active] { overflow: clip; }
+[data-card-shuffle-active] { z-index: 8; }
+#app:has(.pp642home [data-card-shuffle-active]) { overflow-x: clip; }
+.pp642home:has([data-card-shuffle-active]) { overflow-x: visible; }
 [data-card-shuffle-front], [data-card-shuffle-preview] {
   display: flow-root;
   position: relative;
   transform-origin: center 68%;
 }
-[data-card-shuffle-front] { z-index: 2; }
-[data-card-shuffle-preview] {
+[data-card-shuffle-active] [data-card-shuffle-front] { z-index: 2; }
+[data-card-shuffle-preview-window] {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   z-index: 1;
+  overflow: clip;
+  border-radius: 16px;
   pointer-events: none;
-  background: var(--pp646card);
 }
+/* Only the existing rounded review article paints a background. */
 #pp652feed .ppCardShuffleDots {
   display: flex;
   flex-wrap: wrap;

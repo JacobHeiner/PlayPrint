@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.1.1', 'Cleaner review card shuffles', [
+    'The card you swipe now lifts over the review above it before sliding back behind its stack.',
+    'Rounded review cards show clean edges while shuffling, without a square background behind them.',
+  ]],
   ['7.1.0', 'A better record of what you play', [
     'See game details, your status, scores, and key actions in a more compact layout.',
     'Mark games you return to as Playing Regularly. Each status update goes into your Journal, even if it stays off Home.',

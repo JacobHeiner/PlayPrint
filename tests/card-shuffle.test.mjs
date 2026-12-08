@@ -20,7 +20,7 @@ import { bindCardShuffle } from '../app/ui/card-shuffle.js';
 
 function fixture(reduced = false) {
   const handlers = new Map(), effects = [], commits = [];
-  let preview;
+  let preview, previewWindow;
   const styles = () => ({ removeProperty(key) { delete this[key]; } });
   const animate = (frames, options) => {
     let finish;
@@ -33,9 +33,9 @@ function fixture(reduced = false) {
   const stage = {
     dataset: {}, isConnected: true, offsetWidth: 360,
     getBoundingClientRect: () => ({ width: 360, height: 150 }),
-    setPointerCapture() {}, animate, prepend(node) { preview = node; },
+    setPointerCapture() {}, animate, prepend(node) { previewWindow = node; preview = node.child; },
     querySelector(selector) {
-      return selector.includes('front') ? front : selector.includes('next') ? template : preview;
+      return selector.includes('front') ? front : selector.includes('next') ? template : selector.includes('window') ? previewWindow : preview;
     },
   };
   const target = { closest: selector => selector === '[data-card-shuffle]' ? stage : null };
@@ -46,9 +46,9 @@ function fixture(reduced = false) {
     ownerDocument: {
       defaultView: { matchMedia: () => ({ matches: reduced }) },
       createElement: () => ({
-        dataset: {}, style: styles(), setAttribute() {}, append() {}, querySelectorAll: () => [],
+        dataset: {}, style: styles(), setAttribute() {}, append(child) { this.child = child; }, querySelectorAll: () => [],
         getBoundingClientRect: () => ({ height: 178 }), animate,
-        remove() { preview = undefined; },
+        remove() { preview = undefined; previewWindow = undefined; },
       }),
     },
   };
@@ -79,12 +79,17 @@ test('drag moves the outer card, hides the inert preview from gestures and puts 
     f.fire('pointerup', direction * 110);
     assert.equal(f.fire('click', direction * 110).stopped, true);
     assert.deepEqual(f.effects[0].frames.map(k => k.zIndex), [2,2,0,0]);
+    assert.deepEqual(f.effects[2].frames.map(k => k.zIndex), [8,8,0,0]);
+    assert.equal(f.effects[2].frames[2].offset, f.effects[0].frames[2].offset);
+    assert.ok(f.stage.querySelector('preview-window'));
     assert.equal(f.effects[0].options.duration, 520);
     f.fire('click', 0, 0, f.dot, 0);
     assert.equal(f.effects.length, 3, 'a second action cannot restart the active animation');
     await f.settle();
     assert.deepEqual(f.commits, [f.stage]);
     assert.equal(f.stage.querySelector('preview'), undefined);
+    assert.equal(f.stage.querySelector('preview-window'), undefined);
+    assert.equal(f.stage.dataset.cardShuffleActive,undefined);
   }
 });
 

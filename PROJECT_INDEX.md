@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.0
+## Current release: V7.1.1
+- Home’s moving review lifts above adjacent reviews until the existing shuffle handoff, then returns behind the deck and below app navigation.
+- The incoming review stays inside a transparent rounded preview window; no painted rectangular background, no change to the card’s existing styles or timing.
+- Recovery baseline: V7.1.0 at `f7fdc0845c3cd6db10106a373016f280c5ce8a65`. No Firebase, account, or review data changes.
+
+## Previous release: V7.1.0
 - Game information page and Play Activity are easier to scan, including Playing Regularly, contextual status updates, private Journal history and owner-only automatic pin overrides.
 - Review, Completed and Dropped submissions can report approximate hours. The game page averages each eligible player's newest public reported total for that exact edition. No completion estimate or inactivity inference.
 - The creator published the additive posted-hours rules. See [V7.1 verification and recovery](docs/V7_1_GAME_EXPERIENCE_ARCHITECTURE.md).

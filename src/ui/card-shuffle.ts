@@ -40,6 +40,8 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
     if (prior) return prior;
     const template = stage.querySelector<HTMLTemplateElement>('template[data-card-shuffle-next]');
     if (!template) return;
+    const window = root.ownerDocument.createElement('div');
+    window.dataset.cardShufflePreviewWindow = '';
     const under = root.ownerDocument.createElement('div');
     under.dataset.cardShufflePreview = '';
     under.inert = true;
@@ -47,7 +49,8 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
     under.append(template.content.cloneNode(true));
     under.querySelectorAll('[data-home-post]').forEach(card => card.removeAttribute('data-home-post'));
     stage.dataset.cardShuffleActive = '';
-    stage.prepend(under);
+    window.append(under);
+    stage.prepend(window);
     return under;
   }
 
@@ -88,13 +91,17 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
               { transform: 'translateY(0px) scale(1)', zIndex: 1, offset: 1 },
             ], { duration, easing: ease, fill: 'forwards' }),
           );
-          if (incomingHeight && Math.abs(incomingHeight - primaryHeight) > 1) {
-            animations.push(stage.animate([
-              { height: `${primaryHeight}px`, offset: 0 },
-              { height: `${primaryHeight}px`, offset: handoff, easing: ease },
-              { height: `${incomingHeight}px`, offset: 1 },
-            ], { duration, fill: 'forwards' }));
-          }
+          // Lift the stack’s own context during the outward motion. Drop it
+          // at the same instant the outgoing card slips behind the preview.
+          const changeHeight = incomingHeight && Math.abs(incomingHeight - primaryHeight) > 1;
+          const before = changeHeight ? { height: `${primaryHeight}px` } : {};
+          const after = changeHeight ? { height: `${incomingHeight}px` } : {};
+          animations.push(stage.animate([
+            { ...before, zIndex: 8, offset: 0 },
+            { ...before, zIndex: 8, offset: handoff - .01 },
+            { ...before, zIndex: 0, offset: handoff, easing: ease },
+            { ...after, zIndex: 0, offset: 1 },
+          ], { duration, fill: 'forwards' }));
         } else if (front.style.transform) {
           animations.push(front.animate([{ transform: from }, { transform: idle }], {
             duration: 185, easing: ease, fill: 'forwards',
@@ -106,7 +113,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
     } finally {
       animations.forEach(animation => animation.cancel());
       front.style.removeProperty('transform');
-      under?.remove();
+      stage.querySelector('[data-card-shuffle-preview-window]')?.remove();
       delete stage.dataset.cardShuffleActive;
       busy = false;
     }
