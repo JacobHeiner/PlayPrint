@@ -1,4 +1,4 @@
-import { currentlyPlayingGames, isPlayingStatus, latestActivityByGame } from '../domain/currently-playing.js';
+import { currentlyPlayingGames, isPlayingRegularlyStatus, isPlayingStatus, latestActivityByGame } from '../domain/currently-playing.js';
 import { publishedPrimaryEventId, verifiedPrimaryGame } from '../domain/primary-game.js';
 import { catalogCanonicalId } from './catalog.js';
 import { isDeletionAwareStatusPost } from './activity-sync.js';
@@ -17,22 +17,28 @@ export function groupPlayingByGame(groups) {
         for (const game of group.games) {
             const gameId = catalogCanonicalId(game.gameId, game.name);
             const tile = result.get(gameId);
-            const player = { uid: group.uid, player: group.player, primary: game.primary, time: game.time };
+            const player = { uid: group.uid, player: group.player, primary: game.primary, time: game.time,
+                ...(game.regularly ? { regularly: true } : {}) };
             if (tile) {
                 if (!tile.name || (game.name && game.time > tile.time))
                     tile.name = game.name;
                 tile.primary ||= game.primary;
-                tile.time = Math.max(tile.time, game.time);
+                if (tile.regularly && !game.regularly)
+                    tile.time = game.time;
+                else if (Boolean(tile.regularly) === Boolean(game.regularly))
+                    tile.time = Math.max(tile.time, game.time);
+                if (!game.regularly)
+                    delete tile.regularly;
                 if (!tile.players.some(item => item.uid === group.uid))
                     tile.players.push(player);
             }
             else
                 result.set(gameId, { ...game, gameId, players: [player] });
         }
-    return [...result.values()].sort((a, b) => Number(b.primary) - Number(a.primary) || b.time - a.time ||
+    return [...result.values()].sort((a, b) => Number(Boolean(a.regularly)) - Number(Boolean(b.regularly)) || Number(b.primary) - Number(a.primary) || b.time - a.time ||
         a.gameId.localeCompare(b.gameId)).map(tile => ({
         ...tile,
-        players: tile.players.sort((a, b) => Number(b.primary) - Number(a.primary) || b.time - a.time || a.uid.localeCompare(b.uid)),
+        players: tile.players.sort((a, b) => Number(Boolean(a.regularly)) - Number(Boolean(b.regularly)) || Number(b.primary) - Number(a.primary) || b.time - a.time || a.uid.localeCompare(b.uid)),
     }));
 }
 function selectPlayingStatuses(uid, rows, primary, guards) {
@@ -41,18 +47,22 @@ function selectPlayingStatuses(uid, rows, primary, guards) {
     const exact = latestActivityByGame(source, identity);
     // At a same-time tie there is no trustworthy newer record. Suppress a game
     // if any tied row would not itself be valid evidence of active play.
+    const eligible = (row) => isDeletionAwareStatusPost(row) &&
+        (isPlayingStatus(row) || isPlayingRegularlyStatus(row)) &&
+        keepSharedCurrentStatus(row, undefined, guards) &&
+        !guards?.has(publishedPrimaryEventId(uid, row.postId));
     const conflictingTimes = new Map();
     for (const row of source) {
-        if (!Number.isFinite(row.time) || (isDeletionAwareStatusPost(row) && isPlayingStatus(row) && keepSharedCurrentStatus(row, undefined, guards)))
+        if (!Number.isFinite(row.time) || eligible(row))
             continue;
         const set = conflictingTimes.get(identity(row)) ?? new Set();
         set.add(row.time);
         conflictingTimes.set(identity(row), set);
     }
-    const playing = currentlyPlayingGames(exact, row => isDeletionAwareStatusPost(row) && keepSharedCurrentStatus(row, undefined, guards) && !conflictingTimes.get(identity(row))?.has(row.time));
+    const playing = exact.filter(row => eligible(row) && !conflictingTimes.get(identity(row))?.has(row.time));
     const main = verifiedPrimaryGame(exact, primary, post => publishedPrimaryEventId(uid, post.postId));
     const hasUnverifiedPlaying = currentlyPlayingGames(exact, row => !isDeletionAwareStatusPost(row)).length > 0;
-    return { playing, hasUnverifiedPlaying, main: main && isDeletionAwareStatusPost(main) && playing.includes(main) ? main : undefined };
+    return { playing, hasUnverifiedPlaying, main: main && isDeletionAwareStatusPost(main) && playing.includes(main) && isPlayingStatus(main) ? main : undefined };
 }
 /** Keep filling an empty or short rail; request another packet before the horizontal end. */
 export function shouldScanFriendsPlaying(more, rail) {
@@ -143,7 +153,8 @@ export class FriendsArePlayingPages {
                 };
                 this.groups.set(uid, {
                     uid, audience: page.audience, player,
-                    games: playing.map(row => ({ gameId: row.gameId, name: row.gameName || row.name, time: row.time, primary: row === main })),
+                    games: playing.map(row => ({ gameId: row.gameId, name: row.gameName || row.name, time: row.time, primary: row === main,
+                        ...(isPlayingRegularlyStatus(row) ? { regularly: true } : {}) })),
                 });
                 return page.more ? { uid, page } : undefined;
             }

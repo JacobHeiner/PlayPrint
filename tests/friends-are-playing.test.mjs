@@ -258,3 +258,48 @@ test('a suppressed current candidate cannot expose any older Playing or primary 
   await restored.next();
   assert.deepEqual(restored.visible().map(row => [row.gameId, row.primary]), [[game, false], ['igdb:414', false]]);
 });
+
+test('regularly played games appear after active games, with one mixed game tile and intact audience checks', async () => {
+  const following = new Set(['recurring','current','friend-only','former']);
+  const mutual = new Set(['recurring','current','former']);
+  const data = new Map([
+    ['recurring',[page([
+      status('recurring','igdb:200','regular',80,'Playing Regularly'),
+      {...status('recurring','igdb:100','same-edition',90,undefined),action:'Playing regularly'},
+      status('recurring','igdb:300','unsafe-legacy',95,'Playing Regularly',false),
+    ])]],
+    ['current',[page([
+      status('current','igdb:101','primary',10,'Playing'),
+      status('current','igdb:100','playing',11,'Playing'),
+    ], {primaryGame:{gameId:'igdb:101',eventId:'status:v7-delete-aware:primary'}})]],
+    ['friend-only',[page([status('friend-only','igdb:401','restricted',110,'Playing Regularly')],{audience:'friends'})]],
+    ['former',[page([
+      status('former','igdb:402','was-playing',8,'Playing'),
+      status('former','igdb:402','done',90,'Completed'),
+    ])]],
+  ]);
+  const pages=new FriendsArePlayingPages([...following],fixture(data,following,mutual).sources);
+  await pages.next();
+  assert.deepEqual(pages.visible().map(tile=>[tile.gameId,Boolean(tile.regularly)]),[
+    ['igdb:101',false], ['igdb:100',false], ['igdb:200',true],
+  ]);
+  assert.deepEqual(pages.visible()[1].players.map(p=>[p.uid,Boolean(p.regularly)]),[['current',false],['recurring',true]]);
+  assert.equal(pages.visible()[1].time,11,'recurring play cannot inflate active-game priority');
+  assert.equal(pages.visible()[2].primary,false);
+  following.delete('recurring');
+  assert.deepEqual(pages.visible().map(tile=>tile.gameId),['igdb:101','igdb:100']);
+});
+
+test('deleting a newer entry must not revive an older recurring shelf tile', async () => {
+  const { statusDeletionGuards } = await import('../app/services/activity-sync.js');
+  const regular = { id:'status:v7-delete-aware:regular', gameId:'igdb:404', time:10, status:'Playing Regularly' };
+  const complete = { id:'status:v7-delete-aware:done', gameId:'igdb:404', time:20, status:'Completed' };
+  const guards = new Set(statusDeletionGuards([regular,complete],new Set([complete.id]),row=>row.id,id=>id));
+  assert.deepEqual([...guards], [regular.id]);
+  const following=new Set(['viewer']);
+  const pages=new FriendsArePlayingPages(['viewer'],fixture(new Map([['viewer',[page([
+    status('viewer','igdb:404','regular',10,'Playing Regularly'),
+  ],{supersededPlayingIds:guards})]]]),following).sources);
+  await pages.next();
+  assert.deepEqual(pages.visible(),[]);
+});

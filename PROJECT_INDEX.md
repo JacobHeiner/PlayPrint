@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.1
+## Current release: V7.1.2
+- Friends Are Playing and personal/public profile shelves show eligible Playing Regularly games after actual Playing games. The existing purple repeat artwork and visibility rules are reused.
+- Primary and automatic Journal pins still apply only to actual Playing. Existing deletion guards also prevent old recurring statuses from resurfacing.
+- Recovery baseline: V7.1.1 at `35892badd621822c646063aa6474bca0d528ed65`. No Firebase rules or user data changed by the release.
+
+## Previous release: V7.1.1
 - Home’s moving review lifts above adjacent reviews until the existing shuffle handoff, then returns behind the deck and below app navigation.
 - The incoming review stays inside a transparent rounded preview window; no painted rectangular background, no change to the card’s existing styles or timing.
 - Recovery baseline: V7.1.0 at `f7fdc0845c3cd6db10106a373016f280c5ce8a65`. No Firebase, account, or review data changes.

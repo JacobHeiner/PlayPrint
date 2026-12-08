@@ -1,3 +1,4 @@
+import { isPlayingRegularlyStatus } from '../domain/currently-playing.js';
 import { esc } from './dom.js';
 import { gameTitle } from './game-artwork.js';
 import { pp64mark } from './profile.js';
@@ -7,7 +8,8 @@ export function currentlyPlayingShelf(games, options = {}) {
     <h3><button type="button" class="ppProfilePlayingHeading" data-currently-playing-open>Currently Playing</button></h3>
     ${games.length ? `<div class="ppProfileShelfRail" role="region" aria-label="Currently Playing games" tabindex="0">${games.map(item => {
         const name = item.name || v6game(item.gameId).name;
-        return `<button type="button" class="pp64gameTile ppProfilePlayingTile ppProfileShelfItem" data-currently-playing-open aria-label="View Play Activity for ${esc(name)}"><span class="pp64gameCover">${v6cover(item.gameId)}</span><span class="pp64gameCaption"><span title="${esc(name)}">${gameTitle(item.gameId, name)}</span></span><span class="pp64gameStatus" aria-hidden="true">${pp64mark('Playing')}</span></button>`;
+        const status = isPlayingRegularlyStatus(item) ? 'Playing Regularly' : 'Playing';
+        return `<button type="button" class="pp64gameTile ppProfilePlayingTile ppProfileShelfItem" data-currently-playing-open aria-label="View Play Activity for ${esc(name)}, ${status}"><span class="pp64gameCover">${v6cover(item.gameId)}</span><span class="pp64gameCaption"><span title="${esc(name)}">${gameTitle(item.gameId, name)}</span></span><span class="pp64gameStatus" aria-hidden="true">${pp64mark(status)}</span></button>`;
     }).join('')}</div>` : options.loading ? '<p class="muted" role="status">Loading currently playing…</p>' :
         options.error ? '' : '<p class="muted">No games currently playing.</p>'}
     ${options.error ? '<p class="muted">Currently Playing is unavailable.</p>' : ''}

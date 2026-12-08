@@ -29,6 +29,7 @@ import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
 import { latestActivityByGame } from '../domain/currently-playing.js';
+import { profilePlayingShelfGames } from '../domain/profile-playing-shelf.js';
 import { currentlyPlayingShelf } from './currently-playing.js';
 import { priorityPlayingGames, priorityProfileActivity, verifiedPrimaryGame } from '../domain/primary-game.js';
 import { ensureOwnerPrimaryGame, ownerPlayingGuards, ownerPrimaryBusy, effectiveOwnerPrimaryGame, setOwnerPrimaryGame, storedOwnerPrimaryGame } from '../services/primary-game.js';
@@ -684,7 +685,7 @@ export function profilePage() {
     return `<div class="profileview"><h2>Search</h2><p class="muted">Reserved for a future development phase.</p></div>`;
   const progression = getCachedAchievementState();
   const xp = session.uid ? progression?.lifetimeXP : undefined;
-  return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(priorityPlayingGames(pp64currentDisplay(), effectiveOwnerPrimaryGame(pp64events()), activityStatusId))}</div>`;
+  return `<div class="profileview"><div class="row pp64profileHeader"><button class="pp64avatarButton ppAchievementAvatarButton" data-64="profile" aria-label="Edit profile">${avatarProgressMarkup(pp64avatar(pp64profile()), xp)}</button><div class="pp64profileIdentity"><div class="ppAchievementProfileName"><h2>${esc(pp64profile().name)}</h2></div><div class="pp643bio">${esc(pp64profile().bio || '')}</div><div class="ppAchievementProfileLevel">${levelIndicatorMarkup(xp)}</div></div><div class="ppProfileTools"><button class="gear" data-section="Settings" aria-label="Settings" title="Settings">${ico('Settings')}</button>${session.uid ? `<button class="gear pp64qrButton" data-64="qr" aria-label="Share profile" title="Share profile">${pp64qrIcon()}</button>` : ''}</div></div>${profileStatus()}${profileCounters()}${sharedProfileNavigation(true)}${favoriteView()}${currentlyPlayingShelf(profilePlayingShelfGames(pp64currentDisplay(), effectiveOwnerPrimaryGame(pp64events()), activityStatusId))}</div>`;
 }
 
 export function observeProfileStatus() {

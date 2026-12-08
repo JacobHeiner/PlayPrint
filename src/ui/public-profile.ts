@@ -18,8 +18,9 @@ import { pp656Card } from './feed.js';
 import { ico, pp64icons, pp64svg } from './icons.js';
 import { pp64mark, pp64word, sharedProfileNavigation } from './profile.js';
 import { favoriteView } from './favorites.js';
+import { profilePlayingShelfGames } from '../domain/profile-playing-shelf.js';
 import { currentlyPlayingShelf } from './currently-playing.js';
-import { priorityPlayingGames, priorityProfileActivity, publishedPrimaryEventId } from '../domain/primary-game.js';
+import { priorityProfileActivity, publishedPrimaryEventId } from '../domain/primary-game.js';
 import { keepSharedCurrentStatus } from '../services/current-status-policy.js';
 import { readActivityAudience } from '../services/activity-visibility.js';
 import { isDeletionAwareStatusPost } from '../services/activity-sync.js';
@@ -434,7 +435,7 @@ function pp689Page() {
   const statusLoading = statusVisible && s.statusPreviewLoading && !s.statusPreview ? '<p class="muted">Loading Currently Playing…</p>' : '';
   const statusFailure = statusVisible && s.statusPreviewError && !s.statusPreview ? `<p class="muted">Currently Playing is unavailable. ${pp689Retry('Current Play')}</p>` : '';
   const playingShelf = statusVisible ? currentlyPlayingShelf(
-    priorityPlayingGames(statusEvents, s.statusPage?.primaryGame, identify, eligible),
+    profilePlayingShelfGames(statusEvents, s.statusPage?.primaryGame, identify, eligible),
     { more: s.statusPage?.more, loading: s.statusPreviewLoading, error: s.statusPreviewError },
   ) : '';
   const achievementShared = s.sharedBySection?.achievements;

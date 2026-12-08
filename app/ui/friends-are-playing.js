@@ -8,6 +8,7 @@ import { pp655Tab } from './activity.js';
 import { pp654Open } from './discovery.js';
 import { esc } from './dom.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
+import { pp64mark } from './profile.js';
 import { pp651Open } from './public-profile.js';
 const mount = '[data-friends-playing-root]';
 const loadingLimit = 12_000;
@@ -92,10 +93,11 @@ export function friendsArePlayingMarkup(games) {
           <span class="pp64gameCaption" aria-hidden="true">${gameTitle(game.gameId, title)}</span>
         </button>
         <div class="ppFriendsPlayingPlayers">
-          ${game.players.map(({ uid, player }) => {
+          ${game.players.map(({ uid, player, regularly }) => {
             const name = player.displayName || 'Player';
-            return `<button type="button" class="ppFriendsPlayingPlayer" data-playing-friend="${esc(uid)}" aria-label="View ${esc(name)}'s profile" title="${esc(name)}">
-              <span aria-hidden="true">${pp651Avatar(player)}</span><span class="ppFriendsPlayingName">${esc(name)}</span>
+            const status = regularly ? ' · Playing Regularly' : '';
+            return `<button type="button" class="ppFriendsPlayingPlayer" data-playing-friend="${esc(uid)}" aria-label="View ${esc(name)}'s profile${status}" title="${esc(name)}${status}">
+              <span aria-hidden="true">${pp651Avatar(player)}</span><span class="ppFriendsPlayingName">${esc(name)}</span>${regularly ? `<span class="ppFriendsRegularlyMark" aria-hidden="true">${pp64mark('Playing Regularly')}</span>` : ''}
             </button>`;
         }).join('')}
         </div>
@@ -214,9 +216,10 @@ export function paintFriendsArePlaying(publicFeed, preferredAuthors = [], refres
         if (!mounted() || state.loading || state.timer !== undefined || !pages.more)
             return;
         const rail = host.querySelector('.ppFriendsPlayingRail:not(.ppFriendsPlayingSkeleton)');
-        if (!shouldScanFriendsPlaying(pages.more, rail && {
+        const hasActual = pages.visible().some(tile => !tile.regularly);
+        if (!shouldScanFriendsPlaying(pages.more, hasActual && rail ? {
             viewport: rail.clientWidth, width: rail.scrollWidth, offset: Math.abs(rail.scrollLeft),
-        }))
+        } : null))
             return;
         // Yield between packets, especially when traversing friends without active games.
         state.timer = window.setTimeout(() => {

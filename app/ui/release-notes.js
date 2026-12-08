@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.2', 'See regularly played games', [
+            'Home and profile shelves now include Playing Regularly games, marked with the purple repeat icon.',
+            'Currently Playing games still come first. Regularly played games don’t become Primary or get pinned automatically.',
+        ]],
     ['7.1.1', 'Cleaner review card shuffles', [
             'The card you swipe now lifts over the review above it before sliding back behind its stack.',
             'Rounded review cards show clean edges while shuffling, without a square background behind them.',

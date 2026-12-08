@@ -1,5 +1,5 @@
 import { isPostedHoursTenths, statusOffersPlayedHours, validHoursTimestamp } from '../domain/playtime.js';
-import { isPlayingStatus } from '../domain/currently-playing.js';
+import { isPlayingRegularlyStatus, isPlayingStatus } from '../domain/currently-playing.js';
 import { clearPrimaryForDeletedEvent } from './primary-game-state.js';
 export const reviewsKey = 'playprint.reviews.v1';
 export const eventsKey = 'playprint.activity.v1';
@@ -35,7 +35,7 @@ export function statusDeletionGuards(rows, deleted, identify, canonical, publish
         const key = canonical(row.gameId, row.name);
         latestRemoved.set(key, Math.max(latestRemoved.get(key) ?? -Infinity, row.time));
     }
-    return rows.filter(row => row.gameId && !deleted.has(identify(row)) && isPlayingStatus(row) &&
+    return rows.filter(row => row.gameId && !deleted.has(identify(row)) && (isPlayingStatus(row) || isPlayingRegularlyStatus(row)) &&
         isDeletionAwareStatusId(row.id) && row.id.length <= 120 &&
         row.time <= (latestRemoved.get(canonical(row.gameId, row.name)) ?? -Infinity)).map(row => row.id);
 }

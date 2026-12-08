@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { currentlyPlayingGames } from '../app/domain/currently-playing.js';
+import { profilePlayingShelfGames } from '../app/domain/profile-playing-shelf.js';
 
 test('playing shelf uses the most recent state per game across all personal events', () => {
   const playing = (gameId, time) => ({ gameId, time, status: 'Playing' });
@@ -61,7 +62,34 @@ test('visitor shares the bounded preview read and hides cached header and shelf 
   assert.match(profile, /statusVisible \? currentlyPlayingShelf/);
   assert.match(profile, /const statusGuards = s\.statusPage\?\.supersededPlayingIds/);
   assert.match(profile, /const eligible = .*isDeletionAwareStatusPost\(post\) && keepStatus\(post\)/);
-  assert.match(profile, /priorityPlayingGames\(statusEvents, s\.statusPage\?\.primaryGame, identify, eligible\)/);
+  assert.match(profile, /profilePlayingShelfGames\(statusEvents, s\.statusPage\?\.primaryGame, identify, eligible\)/);
   assert.match(profile, /favoriteView\(v\.favorites \|\| \[\], false\) \+ playingShelf/);
   assert.match(profile, /\.profilegrid \[data-689section="Play Activity"\]/);
+});
+
+test('profile shelf puts verified Primary and other active runs before recurring games without pinning recurring games', () => {
+  const rows = [
+    {id:'regular', gameId:'a', time:9, status:'Playing Regularly'},
+    {id:'fresh', gameId:'b', time:5, status:'Playing'},
+    {id:'primary', gameId:'c', time:2, status:'Playing'},
+    {id:'regular2', gameId:'d', time:6, action:'Playing regularly'},
+    {id:'ended', gameId:'e', time:8, status:'Dropped'},
+    {id:'older', gameId:'e', time:7, status:'Playing Regularly'},
+    {id:'blocked', gameId:'f', time:7, status:'Playing Regularly'},
+    {id:'blocked-older', gameId:'f', time:4, status:'Playing'},
+  ];
+  const identify = row => row.id;
+  const eligible = row => row.id !== 'blocked';
+  assert.deepEqual(profilePlayingShelfGames(rows, {gameId:'c',eventId:'primary'}, identify, eligible).map(identify),
+    ['primary','fresh','regular','regular2']);
+  assert.deepEqual(profilePlayingShelfGames(rows, {gameId:'a',eventId:'regular'}, identify, eligible).map(identify),
+    ['fresh','primary','regular','regular2']);
+  assert.deepEqual(currentlyPlayingGames(rows).map(identify), ['fresh','primary']);
+});
+
+test('shelf tiles keep the existing play-activity route and present the real status icon', () => {
+  const render = readFileSync(new URL('../src/ui/currently-playing.ts', import.meta.url), 'utf8');
+  assert.match(render, /isPlayingRegularlyStatus\(item\) \? 'Playing Regularly' : 'Playing'/);
+  assert.match(render, /pp64mark\(status\)/);
+  assert.match(render, /View Play Activity for \$\{esc\(name\)\}, \$\{status\}/);
 });

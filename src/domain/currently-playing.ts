@@ -15,6 +15,12 @@ export function isPlayingStatus(event: Pick<PlayingRecord, 'status' | 'action'>)
   return status ? status === 'playing' || status === 'currently playing' : playingActions.has(normalized(event.action));
 }
 
+/** Recurring play is a shelf label, not active Playing, Primary, or auto-pin eligibility. */
+export function isPlayingRegularlyStatus(event: Pick<PlayingRecord,'status'|'action'>) {
+  if (event.status != null && typeof event.status !== 'string') return false;
+  return (normalized(event.status) || normalized(event.action)) === 'playing regularly';
+}
+
 /** Choose the latest entry first so an ineligible or stopped entry cannot
  * expose older activity for the same verified game. Preserve the record IDs. */
 export function latestActivityByGame<T extends PlayingRecord>(events: readonly T[],

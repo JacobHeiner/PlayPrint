@@ -134,3 +134,7 @@
     background-image: none;
   }
 }
+
+.ppFriendsRegularlyMark { flex: 0 0 auto; display: inline-flex; }
+.ppFriendsRegularlyMark .pp64mark { width: 13px; height: 13px; margin: 0; padding: 1px; }
+.ppFriendsRegularlyMark .pp64mark svg { width: 100%; height: 100%; }
