@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.22', 'Balanced Profile Sharing Card', [
+            'Profile sharing cards have more even spacing above the logo and below the stats, in the preview and saved image.',
+        ]],
     ['6.12.21', 'A Smaller Explore Sort Menu', [
             'Tap the rounded sort button in Popular Reviews to choose Most Reactions or Highest Overall Score.',
         ]],

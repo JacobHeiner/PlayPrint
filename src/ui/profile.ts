@@ -244,6 +244,10 @@ async function ppProfileCard(uid: string) {
   ctx.stroke();
   ctx.globalAlpha = 1;
 
+  // Center the existing artwork and statistics as one group. The border,
+  // relative positions, sizes and source image stay identical in every output.
+  ctx.save();
+  ctx.translate(0, 57);
   const [symbol, play, print] = await Promise.all([
     ppProfileAsset('./assets/playprint-symbol.png'),
     ppProfileAsset('./assets/playprint-word-play.png'),
@@ -331,6 +335,7 @@ async function ppProfileCard(uid: string) {
     ctx.font = '500 25px system-ui, sans-serif';
     ctx.fillText(stat.label, x, 1042, 340);
   });
+  ctx.restore();
   return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not create the profile card image.')), 'image/png'));
 }
 

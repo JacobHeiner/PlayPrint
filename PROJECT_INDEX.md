@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.21 V7 creator refinement Stage 3
+## Current release: V6.12.22 V7 creator refinement Stage 4
+
+- The contents of the existing profile sharing card move together by 57 canvas pixels. The border, logo, QR, avatar, name, divider, statistics, and output dimensions retain their existing layout and styles. Preview, share, and download use the same aligned image.
+- Recovery baseline: verified V6.12.21 commit `5fb6ceaee4dc3cb2cd65ac787c7371e95f1447e2`.
+
+## Previous release: V6.12.21 V7 creator refinement Stage 3
 
 - Popular Reviews uses a compact PlayPrint button and anchored popup in Explore. It retains both sort orders, marks the selected option, and dismisses on selection, tap outside, Escape, or browser Back. Ranking calculations, card designs, discovery shelves and review tab transitions are unchanged.
 - Recovery baseline: verified V6.12.20 commit `16c98f6bf3a97370d0f57dcba9b8da3894a52576`.
