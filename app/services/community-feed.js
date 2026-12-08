@@ -1130,6 +1130,7 @@ export function pp652Init() {
     window.addEventListener('offline', () => {
         setExploreVisibilityLive(false);
         refreshExploreDiscovery(false);
+        refreshHomeFriendsCarousel();
     });
     if (navigation.page === 'gameprofile')
         void pp654Community();
@@ -1151,6 +1152,7 @@ export function pp652Init() {
         pp652Schedule();
         if (navigation.page !== 'home')
             return;
+        refreshHomeFriendsCarousel();
         const tab = pp655Tab;
         const cache = cacheFor(tab);
         if (cache.error)

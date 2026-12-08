@@ -139,3 +139,82 @@ test('lazy scan fills the horizontal peek and waits for scrolling before scannin
   assert.equal(shouldScanFriendsPlaying(true, { viewport: 360, width: 800, offset: 405 }), true);
   assert.equal(shouldScanFriendsPlaying(false, { viewport: 360, width: 360, offset: 0 }), false);
 });
+
+test('fresh deletion-aware playing variants qualify, but explicit non-playing and unsafe legacy do not', async () => {
+  const uid = 'friend-normalized';
+  const detected = status(uid, 'igdb:101', 'fresh', 8, '  currently   PLAYING ');
+  const stopped = status(uid, 'igdb:102', 'stop', 9, '  PAUSED  ');
+  const actionOnly = status(uid, 'igdb:103', 'resume', 7);
+  const legacy = status(uid, 'igdb:104', 'unverified', 6, ' playing ', false);
+  const f = fixture(new Map([[uid,[page([
+    { ...detected, action: 'Paused playing' },
+    { ...stopped, action: 'Started playing' },
+    { ...actionOnly, action: ' ReSuMed  pLaYinG ' },
+    legacy,
+  ])]]]), new Set([uid]));
+  const pages = new FriendsArePlayingPages([uid], f.sources);
+  await pages.next();
+  assert.deepEqual(pages.visible().map(row => row.gameId), ['igdb:101','igdb:103']);
+  assert.equal(pages.hasUnverifiedPlaying, true);
+  assert.equal(pages.hasFailures, false);
+});
+
+test('a timed-out status read settles, aborts follow-up work and retries only the failed author', async () => {
+  const calls = [];
+  const following = new Set(['late','empty','private']);
+  let hanging = true;
+  const source = {
+    canView: uid => following.has(uid),
+    async readPage(uid, _, previous, signal) {
+      calls.push({ uid, previous, signal });
+      if (uid === 'private') return null;
+      if (uid === 'empty') return page([]);
+      if (hanging) return new Promise(() => {});
+      return page([status(uid, 'igdb:801','fresh',10,'Playing')]);
+    },
+    readProfile: async () => new Promise(() => {}),
+  };
+  const pages = new FriendsArePlayingPages([...following], source, 10, 10);
+  await pages.next();
+  assert.equal(pages.more, false);
+  assert.equal(pages.hasFailures, true);
+  assert.equal(calls[0].signal.aborted, true);
+  assert.deepEqual(pages.visible(), []);
+  hanging = false;
+  pages.retryFailed();
+  pages.retryFailed();
+  const attempt = pages.next();
+  assert.equal(attempt, pages.next());
+  await attempt;
+  assert.equal(pages.hasFailures, false);
+  assert.deepEqual(calls.map(x => [x.uid,x.previous]), [
+    ['late',undefined],['empty',undefined],['private',undefined],['late',undefined],
+  ]);
+  assert.deepEqual(pages.visible().map(row => row.gameId), ['igdb:801']);
+});
+
+test('manual retry after a failed continuation reads fresh and cannot restore earlier cached posts', async () => {
+  const uid = 'deleted-during-retry';
+  const f = fixture(new Map(), new Set([uid]));
+  const cached = status(uid,'igdb:60','initial',10,'Playing');
+  let count=0;
+  f.sources.readPage = async (_uid,_canView,previous) => {
+    if (++count === 1) return page([cached], {more:true});
+    if (count === 2) {
+      assert.ok(previous);
+      throw {code:'unavailable'};
+    }
+    assert.equal(previous,undefined);
+    return page([]);
+  };
+  const pages = new FriendsArePlayingPages([uid], f.sources);
+  await pages.next();
+  assert.equal(pages.visible().length,1);
+  await pages.next();
+  assert.equal(pages.hasFailures,true);
+  assert.deepEqual(pages.visible(),[]);
+  pages.retryFailed();
+  await pages.next();
+  assert.equal(pages.hasFailures,false);
+  assert.deepEqual(pages.visible(),[]);
+});

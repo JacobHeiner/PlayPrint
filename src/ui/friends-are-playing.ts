@@ -3,7 +3,7 @@ import { scope } from '../services/auth.js';
 import { gameFor } from '../services/catalog.js';
 import { loadProfileStatusPage } from '../services/currently-playing-cursor.js';
 import { friendsArePlayingCandidates, FriendsArePlayingPages, shouldScanFriendsPlaying, type FriendsPlayingByGame } from '../services/friends-are-playing.js';
-import { db, fs, isInitialFollowGraphSettled, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
+import { db, fs, initialFollowGraphFailed, isInitialFollowGraphSettled, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
 import { navigation } from '../state/navigation.js';
 import { pp655Tab } from './activity.js';
 import { pp654Open } from './discovery.js';
@@ -12,6 +12,7 @@ import { gameTitle, pp654Cover } from './game-artwork.js';
 import { pp651Open } from './public-profile.js';
 
 const mount = '[data-friends-playing-root]';
+const failureNotice = '<div class="ppFriendsPlayingNotice"><span class="muted" role="status">Couldn’t check what friends are playing.</span> <button type="button" class="plain" data-playing-retry>Try again</button></div>';
 type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean; timer?: number; markup?: string };
 const states = new WeakMap<HTMLElement, RailState>();
 
@@ -123,27 +124,39 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
   const canView = (uid: string, audience: 'public' | 'friends') => viewingHome() && uid !== viewer &&
     !!socialState?.following.has(uid) && (audience === 'public' || socialState.followers.has(uid));
   const followGraphReady = isInitialFollowGraphSettled() && socialState;
+  const graphFailed = initialFollowGraphFailed();
+  const offline = navigator.onLine === false;
   const followIds = followGraphReady ? [...socialState.following].filter(uid => canView(uid, 'public')) : [];
-  const key = JSON.stringify([viewer, [...followIds].sort().map(uid => [uid, canView(uid, 'friends')])]);
+  const key = JSON.stringify([viewer, graphFailed, offline, [...followIds].sort().map(uid => [uid, canView(uid, 'friends')])]);
   const old = states.get(host);
-  if (old?.key === key && (!refresh || old.loading)) return;
+  // A privacy or explicit refresh must revoke even a still-pending old scan.
+  if (old?.key === key && !refresh) return;
   if (old?.timer !== undefined) window.clearTimeout(old.timer);
   host.hidden = true;
   delete host.dataset.initialPlayingReady;
   host.replaceChildren();
-  if (!viewingHome() || !publicFeed || !fs || !db || !followIds.length) {
+  if (!viewingHome() || !publicFeed || !fs || !db || !followIds.length || offline) {
     states.delete(host);
-    if (followGraphReady && !followIds.length) host.dataset.initialPlayingReady = 'true';
+    if (viewingHome() && (graphFailed || offline)) {
+      host.hidden = false;
+      host.innerHTML = failureNotice;
+      // Snapshot permission/fatal errors end the SDK subscription. Reconnect
+      // only if the viewer opts in, instead of looping or claiming no results.
+      host.querySelector('[data-playing-retry]')?.addEventListener('click', () => {
+        if (navigator.onLine) location.reload();
+      });
+    }
+    if (graphFailed || offline || (followGraphReady && !followIds.length)) host.dataset.initialPlayingReady = 'true';
     return;
   }
+  const mounted = () => states.get(host) === state && viewingHome();
   const pages = new FriendsArePlayingPages(friendsArePlayingCandidates(followIds, preferredAuthors), {
-    canView,
-    readPage: (uid, allowed, previous) => loadProfileStatusPage(fs, db, publicFeed, uid, allowed, previous),
+    canView: (uid, audience) => mounted() && canView(uid, audience),
+    readPage: (uid, allowed, previous, signal) => loadProfileStatusPage(fs, db, publicFeed, uid, allowed, previous, signal),
     readProfile: uid => loadPublicProfile(uid),
   });
   const state: RailState = { key, pages, loading: false };
   states.set(host, state);
-  const mounted = () => states.get(host) === state && viewingHome();
   const schedule = () => {
     if (!mounted() || state.loading || state.timer !== undefined || !pages.more) return;
     const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
@@ -162,7 +175,16 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
     try { await pages.next(); }
     finally { state.loading = false; }
     if (!mounted()) return;
-    const markup = friendsArePlayingMarkup(pages.visible());
+    const games = pages.visible();
+    // An empty result is only silent if the reads succeeded or were not authorized.
+    const failure = pages.hasFailures
+      ? failureNotice
+      : '';
+    const legacy = !failure && !games.length && !pages.more && pages.hasUnverifiedPlaying
+      ? '<p class="muted ppFriendsPlayingNotice" role="status">Friends Are Playing will appear as friends update Play Activity.</p>'
+      : '';
+    const markup = friendsArePlayingMarkup(games) + failure + legacy;
+
     if (markup !== state.markup) {
       const oldRail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
       const scroll = oldRail?.scrollLeft || 0;
@@ -171,6 +193,13 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
       host.innerHTML = markup;
       state.markup = markup;
       host.hidden = !markup;
+      const retry = host.querySelector<HTMLButtonElement>('[data-playing-retry]');
+      retry?.addEventListener('click', () => {
+        if (!mounted() || state.loading) return;
+        retry.disabled = true;
+        pages.retryFailed();
+        void advance().finally(() => { if (retry.isConnected) retry.disabled = false; });
+      });
       const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
       if (rail) {
         rail.scrollLeft = scroll;
@@ -186,7 +215,7 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
         }
       }
     }
-    if (markup || !pages.more) host.dataset.initialPlayingReady = 'true';
+    if (games.length || !pages.more) host.dataset.initialPlayingReady = 'true';
     schedule();
   };
   void advance();

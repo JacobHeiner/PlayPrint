@@ -25,6 +25,8 @@ export let socialState: { following: Set<string>; followers: Set<string> };
 let knownMutualFriends = new Set<string>();
 let followingGraphReady = false;
 let followerGraphReady = false;
+let followingGraphFailed = false;
+let followerGraphFailed = false;
 let mutualBaselineEstablished = false;
 let followerBaselineEstablished = false;
 let knownFollowers = new Set<string>();
@@ -311,13 +313,22 @@ export async function pp651Init() {
         (s) => {
           if (scope !== graphUid) return;
           socialState.following = new Set(s.docs.map((x) => x.data().to));
+          followingGraphFailed = false;
           followingGraphReady = true;
           trackMutualFriends();
           pp651Refresh();
           pp652FeedRender();
           refreshExploreDiscovery(false);
         },
-        () => pp651Status('Following unavailable. Check Firestore rules.'),
+        () => {
+          if (scope !== graphUid) return;
+          followingGraphFailed = true;
+          followingGraphReady = false;
+          socialState.following.clear();
+          pp651Status('Following unavailable. Check Firestore rules.');
+          pp652FeedRender();
+          refreshExploreDiscovery(false);
+        },
       );
       fs.onSnapshot(
         fs.query(edges, fs.where('to', '==', graphUid)),
@@ -332,6 +343,7 @@ export async function pp651Init() {
           }
           knownFollowers = new Set(socialState.followers);
           followerBaselineEstablished = true;
+          followerGraphFailed = false;
           followerGraphReady = true;
           trackMutualFriends();
           pp652FeedRender();
@@ -360,7 +372,15 @@ export async function pp651Init() {
             .catch(() => {});
           pp651Refresh();
         },
-        () => pp651Status('Followers unavailable. Check Firestore rules.'),
+        () => {
+          if (scope !== graphUid) return;
+          followerGraphFailed = true;
+          followerGraphReady = false;
+          socialState.followers.clear();
+          pp651Status('Followers unavailable. Check Firestore rules.');
+          pp652FeedRender();
+          refreshExploreDiscovery(false);
+        },
       );
     }
     pp651SearchRun();
@@ -399,7 +419,10 @@ export function isInitialFollowGraphSettled() {
   return followingGraphReady && followerGraphReady;
 }
 
+export function initialFollowGraphFailed() { return followingGraphFailed || followerGraphFailed; }
+
 export function initializeFollowGraph() {
+  followingGraphFailed = followerGraphFailed = false;
   socialState = community.followGraph = { following: new Set(), followers: new Set() };
   knownMutualFriends = new Set();
   followingGraphReady = false;

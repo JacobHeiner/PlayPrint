@@ -1,7 +1,8 @@
-import { currentlyPlayingGames } from '../domain/currently-playing.js';
+import { currentlyPlayingGames, isPlayingStatus } from '../domain/currently-playing.js';
 import type { ActivityPost, PublicPlayerProfile } from '../domain/models.js';
 import { publishedPrimaryEventId, verifiedPrimaryGame, type PrimaryGame } from '../domain/primary-game.js';
 import { isDeletionAwareStatusPost } from './activity-sync.js';
+import { errorCode } from './firebase-types.js';
 import type { ProfileStatusPage } from './currently-playing-cursor.js';
 
 export const friendsArePlayingBatch = 4;
@@ -17,7 +18,7 @@ export type FriendPlayingGroup = {
 
 export type FriendsArePlayingSources = {
   canView(uid: string, audience: Audience): boolean;
-  readPage(uid: string, canView: (audience: Audience) => boolean, previous?: ProfileStatusPage): Promise<ProfileStatusPage | null>;
+  readPage(uid: string, canView: (audience: Audience) => boolean, previous?: ProfileStatusPage, signal?: AbortSignal): Promise<ProfileStatusPage | null>;
   readProfile(uid: string): Promise<PublicPlayerProfile | null>;
 };
 
@@ -61,7 +62,7 @@ function selectPlayingStatuses(uid: string, rows: readonly ActivityPost[], prima
   // if any tied row would not itself be valid evidence of active play.
   const conflictingTimes = new Map<string, Set<number>>();
   for (const row of exact) {
-    if (!Number.isFinite(row.time) || (isDeletionAwareStatusPost(row) && currentlyPlayingGames([row]).length)) continue;
+    if (!Number.isFinite(row.time) || (isDeletionAwareStatusPost(row) && isPlayingStatus(row))) continue;
     const set = conflictingTimes.get(row.gameId) ?? new Set<number>();
     set.add(row.time);
     conflictingTimes.set(row.gameId, set);
@@ -69,7 +70,8 @@ function selectPlayingStatuses(uid: string, rows: readonly ActivityPost[], prima
   const playing = currentlyPlayingGames(exact,
     row => isDeletionAwareStatusPost(row) && !conflictingTimes.get(row.gameId)?.has(row.time));
   const main = verifiedPrimaryGame(exact, primary, post => publishedPrimaryEventId(uid, post.postId));
-  return { playing, main: main && isDeletionAwareStatusPost(main) && playing.includes(main) ? main : undefined };
+  const hasUnverifiedPlaying = currentlyPlayingGames(exact, row => !isDeletionAwareStatusPost(row)).length > 0;
+  return { playing, hasUnverifiedPlaying, main: main && isDeletionAwareStatusPost(main) && playing.includes(main) ? main : undefined };
 }
 
 /** Keep filling an empty or short rail; request another packet before the horizontal end. */
@@ -77,18 +79,46 @@ export function shouldScanFriendsPlaying(more: boolean, rail?: { viewport: numbe
   return more && (!rail || (rail.viewport > 0 && rail.width - rail.offset - rail.viewport <= 40));
 }
 
+function boundedRead<T>(milliseconds: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error('Friends activity read exceeded its time budget');
+      controller.abort(error);
+      reject(error);
+    }, milliseconds);
+  });
+  return Promise.race([Promise.resolve().then(() => run(controller.signal)), expired])
+    .finally(() => clearTimeout(timer));
+}
+
 /** Data stays within the mounted Friends shelf. Every next batch is
  * bounded, while round-robin cursors permit older pages without a total cap. */
 export class FriendsArePlayingPages {
   private pending: FriendCursor[];
   private groups = new Map<string, FriendPlayingGroup>();
+  private failed = new Set<string>();
+  private unverified = new Map<string, Audience>();
   private loading: Promise<void> | undefined;
 
-  constructor(candidates: readonly string[], private sources: FriendsArePlayingSources) {
+  constructor(candidates: readonly string[], private sources: FriendsArePlayingSources,
+    private statusTimeoutMs = 8000, private profileTimeoutMs = 1200) {
     this.pending = [...new Set(candidates)].map(uid => ({ uid }));
   }
 
   get more() { return !!this.pending.length; }
+  get hasFailures() { return this.failed.size > 0; }
+  get hasUnverifiedPlaying() {
+    return [...this.unverified].some(([uid, audience]) => this.sources.canView(uid, audience));
+  }
+
+  /** Retry from the first page; carrying pre-error rows forward could revive stale activity. */
+  retryFailed() {
+    const retry = [...this.failed].filter(uid => this.sources.canView(uid, 'public'));
+    this.failed.clear();
+    this.pending.unshift(...retry.map(uid => ({ uid })));
+  }
 
   visible() {
     return groupPlayingByGame([...this.groups.values()]
@@ -101,19 +131,22 @@ export class FriendsArePlayingPages {
     const work = Promise.all(queue.map(async cursor => {
       const { uid } = cursor;
       const entitled = (audience: Audience) => this.sources.canView(uid, audience);
+      this.unverified.delete(uid);
       if (!entitled('public')) return;
       try {
-        const page = await this.sources.readPage(uid, entitled, cursor.page);
+        const page = await boundedRead(this.statusTimeoutMs,
+          signal => this.sources.readPage(uid, entitled, cursor.page, signal));
         if (!page || !entitled(page.audience)) {
           this.groups.delete(uid);
           return;
         }
-        const { playing, main } = selectPlayingStatuses(uid, page.rows, page.primaryGame);
+        const { playing, main, hasUnverifiedPlaying } = selectPlayingStatuses(uid, page.rows, page.primaryGame);
+        if (hasUnverifiedPlaying) this.unverified.set(uid, page.audience);
         if (!playing.length) {
           this.groups.delete(uid);
           return page.more ? { uid, page } : undefined;
         }
-        const cached = await this.sources.readProfile(uid).catch(() => null);
+        const cached = await boundedRead(this.profileTimeoutMs, () => this.sources.readProfile(uid)).catch(() => null);
         if (!entitled(page.audience) || cached?.visibility?.activity === 'private' ||
             (cached?.visibility?.activity === 'friends' && !entitled('friends'))) {
           this.groups.delete(uid);
@@ -133,9 +166,10 @@ export class FriendsArePlayingPages {
           games: playing.map(row => ({ gameId: row.gameId, name: row.gameName || row.name, time: row.time, primary: row === main })),
         });
         return page.more ? { uid, page } : undefined;
-      } catch {
+      } catch (error) {
         // Never substitute stale or public activity after a failed/revoked read.
         this.groups.delete(uid);
+        if (entitled('public') && errorCode(error) !== 'permission-denied') this.failed.add(uid);
         return;
       }
     })).then(next => {

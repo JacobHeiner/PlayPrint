@@ -1,9 +1,11 @@
 import { activitySectionRef, readActivityAudience } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
 export const profileStatusPageSize = 24;
-export async function loadProfileStatusPage(fs, db, publicFeed, author, canView, previous) {
+export async function loadProfileStatusPage(fs, db, publicFeed, author, canView, previous, signal) {
     async function settings() {
+        signal?.throwIfAborted();
         const current = await readActivityAudience(fs, db, author, 'activity');
+        signal?.throwIfAborted();
         if (current.moving || current.audience === 'private' || !canView(current.audience))
             return null;
         return { audience: current.audience, primaryGame: current.primaryGame };
@@ -20,6 +22,7 @@ export async function loadProfileStatusPage(fs, db, publicFeed, author, canView,
         const query = allowed === 'friends' ? fs.query(source, ...ordered) :
             fs.query(source, fs.where('authorId', '==', author), fs.where('type', '==', 'status'), ...ordered);
         const snapshot = await fs.getDocsFromServer(query);
+        signal?.throwIfAborted();
         const rows = new Map((append ? previous.rows : []).map(row => [row.postId, row]));
         for (const doc of snapshot.docs) {
             const post = { ...doc.data(), postId: doc.id };

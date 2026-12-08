@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.20', 'Friends Are Playing Reliability', [
+    'See currently playing games from friends when their activity is available, with the same covers and links.',
+    'If the shelf can’t load, try again without losing the rest of your feed.',
+    'Older activity that can’t be verified won’t bring removed games back.',
+  ]],
   ['6.12.19', 'Smoother Browsing and Cover Loading', [
     'Return to Home and Explore without starting their initial loads over.',
     'Explore can prepare discovery shelves while the app opens and now distinguishes unavailable results from empty shelves.',

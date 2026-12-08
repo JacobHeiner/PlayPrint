@@ -23,9 +23,12 @@ export async function loadProfileStatusPage(
   author: string,
   canView: (audience: Audience) => boolean,
   previous?: ProfileStatusPage,
+  signal?: AbortSignal,
 ): Promise<ProfileStatusPage | null> {
   async function settings(): Promise<{ audience: Audience; primaryGame?: PrimaryGame } | null> {
+    signal?.throwIfAborted();
     const current = await readActivityAudience(fs, db, author, 'activity');
+    signal?.throwIfAborted();
     if (current.moving || current.audience === 'private' || !canView(current.audience)) return null;
     return { audience: current.audience, primaryGame: current.primaryGame };
   }
@@ -40,6 +43,7 @@ export async function loadProfileStatusPage(
     const query = allowed === 'friends' ? fs.query(source, ...ordered) :
       fs.query(source, fs.where('authorId', '==', author), fs.where('type', '==', 'status'), ...ordered);
     const snapshot = await fs.getDocsFromServer(query);
+    signal?.throwIfAborted();
     const rows = new Map((append ? previous.rows : []).map(row => [row.postId, row]));
     for (const doc of snapshot.docs) {
       const post = { ...doc.data(), postId: doc.id } as ActivityPost;

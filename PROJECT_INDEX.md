@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V6.12.19 V7 creator refinement Stage 1
+## Current release: V6.12.20 V7 creator refinement Stage 2
+
+- Recognize playing statuses with equivalent capitalization and spacing, keeping Primary Game and edition keys exact. Slow profile lookups no longer block the shelf. Status reads have a bounded failure state and an explicit retry; a confirmed empty or unauthorized shelf remains hidden without taking space.
+- A privacy signal now revokes an in-flight shelf scan as well as a completed scan. Reopening the shelf never substitutes a stale public copy for denied activity. Existing Friends feed ordering, cards, and controls are unchanged.
+- Recent public activity may still be legacy-only. Such records lack the deletion guarantees of newer status entries and are not treated as current evidence. The shelf explains this without publishing or changing old records. See [Friends Are Playing verification](docs/V7_CREATOR_FRIENDS_V6.12.20.md).
+- Recovery baseline: verified V6.12.19 commit `dff2f97bb9342181727ef4f7877cb84eb9f841f2`. No production rules, indexes or data changes.
+
+## Previous release: V6.12.19 V7 creator refinement Stage 1
 
 - Startup coordinates the initial Home feed, Friends Are Playing first paint, and Explore discovery against bounded budgets. Historical metadata recovery is deferred until after the startup cartridge.
 - Returning to Home reuses the initial feed and keeps per-tab scroll. Explore shares pending and successfully loaded discovery results inside the active account session. Privacy and follow changes invalidate protected results.

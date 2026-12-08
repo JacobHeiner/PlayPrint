@@ -90,3 +90,25 @@ test('an audience change discards the old cache and restarts from the permitted 
   assert.deepEqual(result.rows.map(post => post.gameId), ['fresh-friends-copy']);
   assert.ok(reads[1].filters.every(([op]) => op !== 'after'));
 });
+
+test('transport failures are not mistaken for genuine empty/privacy and abort prevents follow-up reads', async () => {
+  const failure = { code: 'unavailable' };
+  const first = fixture([]);
+  first.fs.getDocsFromServer = async () => { throw failure; };
+  await assert.rejects(loadProfileStatusPage(first.fs, {}, 'public', uid, () => true), error => error === failure);
+
+  const second = fixture([]);
+  const controller = new AbortController();
+  let reads = 0;
+  second.fs.getDocsFromServer = async () => {
+    reads++;
+    controller.abort();
+    return {docs:[],size:0};
+  };
+  let settings = 0;
+  const readSettings = second.fs.getDocFromServer;
+  second.fs.getDocFromServer = path => { settings++; return readSettings(path); };
+  await assert.rejects(loadProfileStatusPage(second.fs, {}, 'public', uid, () => true, undefined, controller.signal), {name:'AbortError'});
+  assert.equal(reads,1);
+  assert.equal(settings,1,'no second settings read after the budget expires');
+});
