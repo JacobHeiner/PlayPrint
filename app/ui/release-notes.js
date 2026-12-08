@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.3', 'Tidier game information', [
+            'Platform icons get smaller on games with lots of platforms so details stay aligned with the cover.',
+            'About the Game starts with a short preview. Tap Read more or Read less to slide the rest open or closed.',
+        ]],
     ['7.1.2', 'See regularly played games', [
             'Home and profile shelves now include Playing Regularly games, marked with the purple repeat icon.',
             'Currently Playing games still come first. Regularly played games don’t become Primary or get pinned automatically.',

@@ -72,7 +72,7 @@ test('missing or differently cataloged data leaves the existing empty-score and 
 test('the asynchronous metadata painter fills summary with text, not markup', () => {
   const {paintGameMetadata} = fixture();
   const summary = {};
-  const about = { hidden: true, querySelector: () => summary };
+  const about = { hidden: true, querySelector: selector => selector === '[data-game-summary]' ? summary : null };
   const details = {
     querySelectorAll: () => [], querySelector: () => undefined,
     closest: () => ({querySelector: () => about}),
@@ -80,4 +80,23 @@ test('the asynchronous metadata painter fills summary with text, not markup', ()
   paintGameMetadata(details, {summary: '<em>literal markup</em>'});
   assert.equal(about.hidden, false);
   assert.equal(summary.textContent, '<em>literal markup</em>');
+});
+
+test('many platforms are compact without losing any accessible platform names', () => {
+  const platforms = ['PC', 'PS4', 'PS5', 'Xbox', 'Switch', 'Switch 2', 'Linux'];
+  const html = fixture({meta:{platforms}}).pp654GamePage();
+  assert.match(html, /data-platforms-dense data-game-platforms/);
+  assert.equal((html.match(/data-platform-name=/g) || []).length, platforms.length);
+  for (const name of platforms) assert.ok(html.includes('aria-label="' + name + '"'));
+  assert.doesNotMatch(fixture({meta:{platforms:['PC']}}).pp654GamePage(), /data-platforms-dense/);
+});
+
+test('About starts with four complete sentences when possible, and short or missing entries do not offer a toggle', () => {
+  const summary = 'Dr. Malik arrives. The clock reads 2.5 hours. Can you help? “Go now!” Then the valley changes. A sixth sentence.';
+  const html = fixture({meta:{summary}}).pp654GamePage();
+  assert.ok(html.includes('data-game-summary>Dr. Malik arrives. The clock reads 2.5 hours. Can you help? “Go now!”</span>'));
+  assert.match(html, /data-game-summary-rest>Then the valley changes\. A sixth sentence\./);
+  assert.match(html, /data-game-summary-content aria-hidden="true" inert/);
+  assert.match(html, /data-game-summary-toggle aria-expanded="false" aria-controls="pp654aboutMore">/);
+  assert.match(fixture({meta:{summary:'One. Two. Three. Four.'}}).pp654GamePage(), /data-game-summary-toggle[^>]* hidden>/);
 });

@@ -88,9 +88,13 @@
 .pp654page .pp654information .pp665meta {
   align-self: stretch;
   min-width: 0;
+  min-height: 0;
+  /* Keep the cover as the row's height reference; overflow remains readable. */
+  contain: size;
+  overflow: auto;
   padding: clamp(7px, 2.5vw, 13px);
   gap: clamp(5px, 1.8vw, 9px);
-  align-content: center;
+  align-content: safe center;
 }
 .pp654information .pp665meta > div {
   min-width: 0;
@@ -116,6 +120,26 @@
 .pp654information .platform-icons > .platform-icon {
   min-width: 32px;
   min-height: 34px;
+}
+.pp654information .pp665meta:focus-visible {
+  outline: 2px solid var(--themeAccent);
+  outline-offset: -2px;
+}
+.pp654information .platform-icons[data-platforms-dense] {
+  gap: 0 1px;
+}
+.pp654information .platform-icons[data-platforms-dense] > .platform-icon {
+  min-width: 26px;
+  min-height: 28px;
+  gap: 1px;
+  padding: 1px 2px;
+}
+.pp654information .platform-icons[data-platforms-dense] .platform-symbol {
+  width: 19px;
+  height: 19px;
+}
+.pp654information .platform-icons[data-platforms-dense] .platform-mark {
+  font-size: 9px;
 }
 .pp654page #pp654friendActivity:empty {
   display: none;
@@ -149,10 +173,61 @@
 .pp654actions :is(button[aria-pressed="true"], button[data-active="true"]) {
   box-shadow: inset 0 0 0 1px var(--themeAccent);
 }
-.pp654page .pp654about > p {
+.pp654page .pp654about p {
   text-align: left;
   overflow-wrap: anywhere;
   white-space: pre-line;
+  margin-bottom: 0;
+}
+.pp654aboutMore {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms ease;
+}
+.pp654aboutMore > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.pp654aboutMore p {
+  margin-top: 8px;
+}
+.pp654aboutExpanded .pp654aboutMore {
+  grid-template-rows: 1fr;
+}
+.pp654aboutExpanded [data-game-summary-ellipsis] {
+  visibility: hidden;
+}
+.pp654page .pp654aboutToggle:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 0;
+  padding: 4px 6px;
+  min-height: 30px;
+  border: 1px solid #8885;
+  border-radius: 999px;
+  background: var(--pp631dialog);
+  color: inherit;
+  font-size: .8rem;
+}
+.pp654aboutToggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 280ms ease;
+}
+.pp654aboutToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp654aboutMore,
+  .pp654aboutToggle svg {
+    transition: none;
+  }
 }
 .pp654grid button:active {
   transform: scale(0.96);

@@ -183,12 +183,12 @@ export function pp654Open(game) {
 }
 function gamePlatforms(metadata) {
     const icons = platformIcons(metadata?.platformDetails?.length ? metadata.platformDetails : metadata?.platforms ?? []);
-    return icons.length ? icons.map(({ name, asset, mark }) => '<button type="button" class="platform-icon" data-platform-name="' + esc(name) +
-        '" aria-label="' + esc(name) + '" aria-haspopup="dialog">' +
-        (asset ? '<span class="platform-symbol" aria-hidden="true" style="mask-image:url(assets/platforms/' +
-            asset + '.svg)"></span>' : '') +
-        (mark ? '<span class="platform-mark" aria-hidden="true">' + esc(mark) + '</span>' : '') +
-        '</button>').join('') : '<span>Unknown</span>';
+    return { count: icons.length, markup: icons.length ? icons.map(({ name, asset, mark }) => '<button type="button" class="platform-icon" data-platform-name="' + esc(name) +
+            '" aria-label="' + esc(name) + '" aria-haspopup="dialog">' +
+            (asset ? '<span class="platform-symbol" aria-hidden="true" style="mask-image:url(assets/platforms/' +
+                asset + '.svg)"></span>' : '') +
+            (mark ? '<span class="platform-mark" aria-hidden="true">' + esc(mark) + '</span>' : '') +
+            '</button>').join('') : '<span>Unknown</span>' };
 }
 const gamePageStatuses = new Set(['Playing', 'Playing Regularly', 'Completed', 'Paused', 'Dropped']);
 function gameStatusPill(game) {
@@ -201,7 +201,42 @@ function gameStatusPill(game) {
         : '';
 }
 function gamePageSummary(metadata) {
-    return typeof metadata?.summary === 'string' ? metadata.summary.trim() : '';
+    const summary = typeof metadata?.summary === 'string' ? metadata.summary.trim() : '';
+    const abbreviations = /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Gen|St|vs)\.|\b(?:e\.g|i\.e)\.|\b(?:[A-Z]\.){2,})$/i;
+    const segments = typeof Intl.Segmenter === 'function'
+        ? Array.from(new Intl.Segmenter('en', { granularity: 'sentence' }).segment(summary), item => ({ segment: item.segment, end: item.index + item.segment.length }))
+        : Array.from(summary.matchAll(/[^.!?]+[.!?](?=\s|$)|[^.!?]+$/g), item => ({ segment: item[0], end: item.index + item[0].length }));
+    let complete = 0;
+    for (const { segment, end } of segments) {
+        const sentence = segment.trimEnd();
+        if (abbreviations.test(sentence) || !/[.!?][\u2019\u201d"')\]]*$/u.test(sentence))
+            continue;
+        if (++complete === 4)
+            return { preview: summary.slice(0, end).trimEnd(), rest: summary.slice(end).trimStart() };
+    }
+    return { preview: summary, rest: '' };
+}
+function gameAboutMarkup(summary) {
+    return '<section class="pp654about" data-game-about' + (summary.preview ? '' : ' hidden') + '><h3>About the Game</h3>' +
+        '<p><span data-game-summary>' + esc(summary.preview) + '</span><span data-game-summary-ellipsis aria-hidden="true"' +
+        (summary.rest ? '' : ' hidden') + '>…</span></p>' +
+        '<div class="pp654aboutMore" id="pp654aboutMore" data-game-summary-content aria-hidden="true" inert>' +
+        '<div><p data-game-summary-rest>' + esc(summary.rest) + '</p></div></div>' +
+        '<button type="button" class="plain pp654aboutToggle" data-game-summary-toggle aria-expanded="false" aria-controls="pp654aboutMore"' +
+        (summary.rest ? '' : ' hidden') + '><span>Read more</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></section>';
+}
+function setGameAboutExpanded(about, expanded) {
+    const toggle = about.querySelector('[data-game-summary-toggle]');
+    const content = about.querySelector('[data-game-summary-content]');
+    if (!toggle || !content || (expanded && toggle.hidden))
+        return;
+    about.classList.toggle('pp654aboutExpanded', expanded);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    const label = toggle.querySelector('span');
+    if (label)
+        label.textContent = expanded ? 'Read less' : 'Read more';
+    content.setAttribute('aria-hidden', String(!expanded));
+    content.inert = !expanded;
 }
 export function pp654GamePage() {
     let x = navigation.pp654Game;
@@ -210,12 +245,13 @@ export function pp654GamePage() {
     let m = gameMetadataFor(x.id, x.name) || x.meta, mine = gameReviewsFor(x, reviewLibrary.library), saved = pp654Backlog().includes(x.id);
     const personal = personalGameScore(mine);
     const summary = gamePageSummary(m);
+    const platforms = gamePlatforms(m);
     const onShelf = v6collections.some(collection => collection.games.includes(x.id));
     return ('<div class="profileview pp654page"><button class="profileback" data-654action="back" aria-label="Back">' +
         ico('Back') +
         '</button><h2 class="pp654title">' + gameTitle(x.id, x.name) + '</h2>' +
         gameStatusPill(x) +
-        '<div class="pp654information"><div class="pp665meta" data-game-details="' + esc(x.id) + '">' +
+        '<div class="pp654information"><div class="pp665meta" role="region" aria-label="Game metadata" tabindex="0" data-game-details="' + esc(x.id) + '">' +
         [
             ['Released', 'released', formatGameRelease(m?.released)],
             ['Developer', 'developers', m?.developers?.filter(Boolean).join(', ')],
@@ -224,8 +260,8 @@ export function pp654GamePage() {
             .map(([label, field, value]) => '<div><small>' + label + '</small><span data-game-field="' +
             field + '">' + esc(value || 'Unknown') + '</span></div>')
             .join('') +
-        '<div class="game-platforms"><small>Platforms</small><div class="platform-icons" data-game-platforms>' +
-        gamePlatforms(m) +
+        '<div class="game-platforms"><small>Platforms</small><div class="platform-icons"' +
+        (platforms.count >= 5 ? ' data-platforms-dense' : '') + ' data-game-platforms>' + platforms.markup +
         '</div></div></div><div class="pp654hero"><button type="button" class="pp10viewerTrigger" data-pp10open data-name="' + esc(x.name) + '" data-cover="' + esc(pp666Info(x.id, x.name).url) + '" aria-label="Open interactive game case viewer">' +
         pp654Cover(x.id, x.name) +
         '</button></div></div><div id="pp654friendActivity"></div><div class="pp656scores pp665scores">' +
@@ -250,8 +286,7 @@ export function pp654GamePage() {
             '"' + attrs + '>' + (icon === 'play' ? pp64mark('Playing') : v623svg(icon)) +
             '<span>' + label + '</span></button>')
             .join('') +
-        '</div><section class="pp654about" data-game-about' + (summary ? '' : ' hidden') +
-        '><h3>About the Game</h3><p data-game-summary>' + esc(summary) + '</p></section>' +
+        '</div>' + gameAboutMarkup(summary) +
         '<button type="button" class="plain pp662mine" data-654action="mine">View my reviews (' +
         mine.length +
         ')</button>' +
@@ -278,18 +313,39 @@ export function paintGameMetadata(details, metadata) {
     const about = details.closest('.pp654page')?.querySelector('[data-game-about]');
     const summaryNode = about?.querySelector('[data-game-summary]');
     const summary = gamePageSummary(metadata);
-    if (about && summaryNode && summary) {
-        summaryNode.textContent = summary;
+    if (about && summaryNode && summary.preview) {
+        if (summaryNode.textContent !== summary.preview)
+            summaryNode.textContent = summary.preview;
+        const rest = about.querySelector('[data-game-summary-rest]');
+        const toggle = about.querySelector('[data-game-summary-toggle]');
+        const ellipsis = about.querySelector('[data-game-summary-ellipsis]');
+        if (rest && rest.textContent !== summary.rest)
+            rest.textContent = summary.rest;
+        if (!summary.rest && toggle?.getAttribute('aria-expanded') === 'true')
+            setGameAboutExpanded(about, false);
+        if (toggle)
+            toggle.hidden = !summary.rest;
+        if (ellipsis)
+            ellipsis.hidden = !summary.rest;
         about.hidden = false;
     }
     const platforms = details.querySelector('[data-game-platforms]');
     if (platforms && (metadata?.platformDetails?.length || metadata?.platforms?.length)) {
-        const markup = gamePlatforms(metadata);
-        if (platforms.innerHTML !== markup)
-            platforms.innerHTML = markup;
+        const next = gamePlatforms(metadata);
+        platforms.toggleAttribute('data-platforms-dense', next.count >= 5);
+        if (platforms.innerHTML !== next.markup)
+            platforms.innerHTML = next.markup;
     }
 }
 export function observeGameDetails() {
+    document.addEventListener('click', event => {
+        if (!(event.target instanceof Element))
+            return;
+        const toggle = event.target.closest('[data-game-summary-toggle]');
+        const about = toggle?.closest('[data-game-about]');
+        if (toggle && about)
+            setGameAboutExpanded(about, toggle.getAttribute('aria-expanded') !== 'true');
+    });
     onGameMetadata(game => {
         for (const details of document.querySelectorAll('[data-game-details]')) {
             const id = details.dataset.gameDetails || '';

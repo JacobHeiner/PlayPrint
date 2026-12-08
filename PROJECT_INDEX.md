@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.2
+## Current release: V7.1.3
+- The game metadata column is bounded by the existing cover height, with compact platform icons for larger lists and an accessible overflow fallback.
+- About previews four complete sentences when available and uses one accessible toggle to animate the rest open and closed, with reduced-motion support.
+- Recovery baseline: V7.1.2 at `e42e35a2ff99b704464a5a58cca030f619c4b569`. No Firebase rules, account, or game data changes.
+
+## Previous release: V7.1.2
 - Friends Are Playing and personal/public profile shelves show eligible Playing Regularly games after actual Playing games. The existing purple repeat artwork and visibility rules are reused.
 - Primary and automatic Journal pins still apply only to actual Playing. Existing deletion guards also prevent old recurring statuses from resurfacing.
 - Recovery baseline: V7.1.1 at `35892badd621822c646063aa6474bca0d528ed65`. No Firebase rules or user data changed by the release.
