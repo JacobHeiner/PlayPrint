@@ -11,7 +11,7 @@ import { community, session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { detailView, groupReady, key, reviewSession, set } from '../state/review-session.js';
-import { mountExploreHub, selectionPage } from './discovery.js';
+import { mountExploreHub, mountGameAbout, selectionPage } from './discovery.js';
 import { esc, root, v61dialog } from './dom.js';
 import { attachExploreHandlers, explorePage, mountExplorePage } from './explore.js';
 import { ico, ppMissingKeys } from './icons.js';
@@ -272,6 +272,7 @@ export function render(anim = '') {
   const previousTabName = previousTab?.dataset.shell;
   const previousTabRect = previousTab?.getBoundingClientRect();
   renderPage(anim);
+  mountGameAbout(root);
   // Paint a valid in-memory Home page before the browser can display a new loader.
   const homeFeed = navigation.page === 'home' && root.querySelector<HTMLElement>('#pp652feed');
   if (homeFeed) {

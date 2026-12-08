@@ -257,40 +257,56 @@ function gameStatusPill(game: Game) {
 }
 
 function gamePageSummary(metadata?: GameMetadata) {
-  const summary = typeof metadata?.summary === 'string' ? metadata.summary.trim() : '';
-  const abbreviations = /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Gen|St|vs)\.|\b(?:e\.g|i\.e)\.|\b(?:[A-Z]\.){2,})$/i;
-  const segments = typeof Intl.Segmenter === 'function'
-    ? Array.from(new Intl.Segmenter('en', { granularity: 'sentence' }).segment(summary), item => ({ segment: item.segment, end: item.index + item.segment.length }))
-    : Array.from(summary.matchAll(/[^.!?]+[.!?](?=\s|$)|[^.!?]+$/g), item => ({ segment: item[0], end: item.index + item[0].length }));
-  let complete = 0;
-  for (const { segment, end } of segments) {
-    const sentence = segment.trimEnd();
-    if (abbreviations.test(sentence) || !/[.!?][\u2019\u201d"')\]]*$/u.test(sentence)) continue;
-    if (++complete === 4) return { preview: summary.slice(0, end).trimEnd(), rest: summary.slice(end).trimStart() };
-  }
-  return { preview: summary, rest: '' };
+  return typeof metadata?.summary === 'string' ? metadata.summary.trim() : '';
 }
 
-function gameAboutMarkup(summary: ReturnType<typeof gamePageSummary>) {
-  return '<section class="pp654about" data-game-about' + (summary.preview ? '' : ' hidden') + '><h3>About the Game</h3>' +
-    '<p><span data-game-summary>' + esc(summary.preview) + '</span><span data-game-summary-ellipsis aria-hidden="true"' +
-    (summary.rest ? '' : ' hidden') + '>…</span></p>' +
-    '<div class="pp654aboutMore" id="pp654aboutMore" data-game-summary-content aria-hidden="true" inert>' +
-    '<div><p data-game-summary-rest>' + esc(summary.rest) + '</p></div></div>' +
-    '<button type="button" class="plain pp654aboutToggle" data-game-summary-toggle aria-expanded="false" aria-controls="pp654aboutMore"' +
-    (summary.rest ? '' : ' hidden') + '><span>Read more</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></section>';
+function gameAboutMarkup(summary: string) {
+  const text = esc(summary);
+  return '<section class="pp654about" data-game-about' + (summary ? '' : ' hidden') + '><h3>About the Game</h3>' +
+    '<div class="pp654aboutText" id="pp654aboutText"><p data-game-summary>' + text + '</p>' +
+    '<p data-game-summary-preview aria-hidden="true">' + text + '</p></div>' +
+    '<button type="button" class="plain pp654aboutToggle" data-game-summary-toggle aria-expanded="false" aria-controls="pp654aboutText" hidden>' +
+    '<span>Read more</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></section>';
 }
 
 function setGameAboutExpanded(about: HTMLElement, expanded: boolean) {
   const toggle = about.querySelector<HTMLButtonElement>('[data-game-summary-toggle]');
-  const content = about.querySelector<HTMLElement>('[data-game-summary-content]');
-  if (!toggle || !content || (expanded && toggle.hidden)) return;
+  if (!toggle || (expanded && toggle.hidden)) return;
   about.classList.toggle('pp654aboutExpanded', expanded);
   toggle.setAttribute('aria-expanded', String(expanded));
   const label = toggle.querySelector('span');
   if (label) label.textContent = expanded ? 'Read less' : 'Read more';
-  content.setAttribute('aria-hidden', String(!expanded));
-  content.inert = !expanded;
+}
+
+function measureGameAbout(about: HTMLElement) {
+  const summary = about.querySelector<HTMLElement>('[data-game-summary]');
+  const preview = about.querySelector<HTMLElement>('[data-game-summary-preview]');
+  const toggle = about.querySelector<HTMLButtonElement>('[data-game-summary-toggle]');
+  if (!summary || !preview || !toggle || about.hidden) return;
+  const fullHeight = parseFloat(getComputedStyle(summary).height);
+  const previewHeight = parseFloat(getComputedStyle(preview).height);
+  const overflows = fullHeight > previewHeight + 1;
+  about.style.setProperty('--pp-about-full-height', fullHeight + 'px');
+  about.style.setProperty('--pp-about-preview-height', previewHeight + 'px');
+  about.classList.toggle('pp654aboutOverflow', overflows);
+  if (!overflows && toggle.getAttribute('aria-expanded') === 'true') setGameAboutExpanded(about, false);
+  toggle.hidden = !overflows;
+}
+
+let gameAboutObserver: ResizeObserver | undefined;
+
+export function mountGameAbout(scope: ParentNode) {
+  gameAboutObserver?.disconnect();
+  const about = scope.querySelector<HTMLElement>('[data-game-about]');
+  if (!about) return;
+  measureGameAbout(about);
+  // Observe the text, not the animated wrapper, to catch wrapping and font changes
+  // without measuring on every frame of the disclosure animation.
+  gameAboutObserver ??= new ResizeObserver(entries => {
+    const section = entries[0]?.target.closest<HTMLElement>('[data-game-about]');
+    if (section?.isConnected) measureGameAbout(section);
+  });
+  about.querySelectorAll('[data-game-summary], [data-game-summary-preview]').forEach(node => gameAboutObserver?.observe(node));
 }
 
 export function pp654GamePage() {
@@ -376,16 +392,14 @@ export function paintGameMetadata(details: Element, metadata?: GameMetadata) {
   const about = details.closest('.pp654page')?.querySelector<HTMLElement>('[data-game-about]');
   const summaryNode = about?.querySelector('[data-game-summary]');
   const summary = gamePageSummary(metadata);
-  if (about && summaryNode && summary.preview) {
-    if (summaryNode.textContent !== summary.preview) summaryNode.textContent = summary.preview;
-    const rest = about.querySelector<HTMLElement>('[data-game-summary-rest]');
-    const toggle = about.querySelector<HTMLButtonElement>('[data-game-summary-toggle]');
-    const ellipsis = about.querySelector<HTMLElement>('[data-game-summary-ellipsis]');
-    if (rest && rest.textContent !== summary.rest) rest.textContent = summary.rest;
-    if (!summary.rest && toggle?.getAttribute('aria-expanded') === 'true') setGameAboutExpanded(about, false);
-    if (toggle) toggle.hidden = !summary.rest;
-    if (ellipsis) ellipsis.hidden = !summary.rest;
-    about.hidden = false;
+  if (about && summaryNode && summary) {
+    if (summaryNode.textContent !== summary) {
+      summaryNode.textContent = summary;
+      const preview = about.querySelector('[data-game-summary-preview]');
+      if (preview) preview.textContent = summary;
+      about.hidden = false;
+      measureGameAbout(about);
+    }
   }
   const platforms = details.querySelector('[data-game-platforms]');
   if (platforms && (metadata?.platformDetails?.length || metadata?.platforms?.length)) {

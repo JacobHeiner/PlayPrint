@@ -91,12 +91,10 @@ test('many platforms are compact without losing any accessible platform names', 
   assert.doesNotMatch(fixture({meta:{platforms:['PC']}}).pp654GamePage(), /data-platforms-dense/);
 });
 
-test('About starts with four complete sentences when possible, and short or missing entries do not offer a toggle', () => {
+test('About leaves wrapping to the browser and does not split or duplicate its accessible text', () => {
   const summary = 'Dr. Malik arrives. The clock reads 2.5 hours. Can you help? “Go now!” Then the valley changes. A sixth sentence.';
   const html = fixture({meta:{summary}}).pp654GamePage();
-  assert.ok(html.includes('data-game-summary>Dr. Malik arrives. The clock reads 2.5 hours. Can you help? “Go now!”</span>'));
-  assert.match(html, /data-game-summary-rest>Then the valley changes\. A sixth sentence\./);
-  assert.match(html, /data-game-summary-content aria-hidden="true" inert/);
-  assert.match(html, /data-game-summary-toggle aria-expanded="false" aria-controls="pp654aboutMore">/);
-  assert.match(fixture({meta:{summary:'One. Two. Three. Four.'}}).pp654GamePage(), /data-game-summary-toggle[^>]* hidden>/);
+  assert.ok(html.includes('data-game-summary>' + summary + '</p>'));
+  assert.ok(html.includes('data-game-summary-preview aria-hidden="true">' + summary + '</p>'));
+  assert.match(html, /data-game-summary-toggle aria-expanded="false" aria-controls="pp654aboutText" hidden>/);
 });

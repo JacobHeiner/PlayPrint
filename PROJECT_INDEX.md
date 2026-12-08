@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V7.1.3
+## Current release: V7.1.4
+- About the Game previews up to four wrapped lines before the centered half-width disclosure pill. Short descriptions have no pill; opening and closing still animate.
+- Recovery baseline: V7.1.3 at `de5c9e451265adec989d3e073f8ea250926578c3`. No Firebase or game data changes.
+
+## Previous release: V7.1.3
 - The game metadata column is bounded by the existing cover height, with compact platform icons for larger lists and an accessible overflow fallback.
 - About previews four complete sentences when available and uses one accessible toggle to animate the rest open and closed, with reduced-motion support.
 - Recovery baseline: V7.1.2 at `e42e35a2ff99b704464a5a58cca030f619c4b569`. No Firebase rules, account, or game data changes.
