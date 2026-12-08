@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.35 compact Explore
+## Current release: V6.12.36 Explore search history
+- Dedicated Search centers the empty view and recent-history list, moves the controls above live results while typing, and retains the existing search matching and back route. History is kept per account, on-device only. Guests use session memory.
+- No blank search queries or duplicate discovery shelves. The exact game-review reaction ranking is deferred at the creator’s direction.
+- Recovery baseline: V6.12.35 at `a831397cd14e3b39e07d0550b1a1c7df1245a461`.
+
+## Previous release: V6.12.35 compact Explore
 - Explore puts the two popularity shelves first, then category shortcuts, recommendations, and IGDB attribution. The floating search, game-page reviews, and Home feed are unchanged.
 - Popular Reviews and Global Reviews are temporarily disabled only in Explore. Their UI, sorting, and readers remain in source but are not started. See [review panel handoff](docs/V6_EXPLORE_STAGE2.md).
 - Recovery baseline: V6.12.34 at `2d0996bd343fa7f2ff107dfcefc163cf397f75a7`.

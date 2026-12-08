@@ -1,4 +1,7 @@
 import { ico } from './icons.js';
+import { esc } from './dom.js';
+import { cancelGameSearch } from './game-search.js';
+import { createSearchHistory, type SearchCategory } from '../state/search-history.js';
 import { session } from '../services/runtime.js';
 import { exploreSearchResultKey, pp651SearchRun, profileConnection } from '../services/profiles.js';
 import { setExploreReviewsVisible } from './explore-reviews.js';
@@ -8,6 +11,14 @@ const searchIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 let active = false;
 let lastQuery = '';
 let queryOwner = '';
+const currentOwner = () => JSON.stringify([session.uid, session.guest]);
+const history = createSearchHistory(() => globalThis.localStorage);
+const category = (): SearchCategory => profileConnection.activeTab === 'Users' ? 'Users' : 'Games';
+const historyOwner = () => session.guest ? null : session.uid;
+
+export function searchEmptyTop(visibleHeight: number, searchHeight: number, bodyHeight: number, minimum = 12) {
+  return Math.max(minimum, Math.floor((visibleHeight - searchHeight - bodyHeight) / 2));
+}
 let hubState: { hub: HTMLElement; apply(open: boolean, options?: { focus?: boolean; scroll?: number; animate?: boolean }): void; close(): void; dispose(): void } | null = null;
 
 export function exploreSearchBarMarkup() {
@@ -43,6 +54,8 @@ export function mountExploreSearch(hub: HTMLElement) {
   const openButton = hub.querySelector<HTMLButtonElement>('[data-explore-search-open]')!;
   const back = hub.querySelector<HTMLButtonElement>('[data-explore-search-back]')!;
   const results = hub.querySelector<HTMLElement>('[data-explore-search-results]')!;
+  const historyPanel = results.querySelector<HTMLElement>('[data-explore-search-history]')!;
+  const body = results.querySelector<HTMLElement>('.ppExploreSearchBody')!;
   const resultList = results.querySelector<HTMLElement>('#pp651results')!;
   // The hub itself slides during shell navigation. A sibling keeps fixed
   // search geometry tied to the viewport, not that temporarily animated box.
@@ -63,16 +76,46 @@ export function mountExploreSearch(hub: HTMLElement) {
     if (navHeight) bar.style.setProperty('--pp-explore-search-dock', Math.ceil(navHeight) + 8 + 'px');
     const activeViewport = Math.abs((viewport?.scale ?? 1) - 1) < .02;
     const offsetTop = activeViewport ? viewport?.offsetTop ?? 0 : 0;
-    const viewportBottom = viewport && activeViewport ? offsetTop + viewport.height : view.innerHeight;
+    const visibleHeight = viewport && activeViewport ? viewport.height : view.innerHeight;
+    const viewportBottom = offsetTop + visibleHeight;
     const topInset = Math.max(0, offsetTop) + 'px';
     bar.style.setProperty('--pp-explore-vv-top', topInset);
     hub.style.setProperty('--pp-explore-vv-top', topInset);
     hub.style.setProperty('--pp-explore-keyboard', Math.max(0, view.innerHeight - viewportBottom) + 'px');
+    hub.style.setProperty('--pp-explore-history-cap', Math.max(52, Math.min(270, Math.floor(visibleHeight * .42))) + 'px');
+    const screenTop = openSearchIsEmpty() ? searchEmptyTop(visibleHeight, field.offsetHeight || 48, body.offsetHeight,
+      Math.max(12, navHeight && viewportBottom >= view.innerHeight - 10 ? Math.floor(navHeight / 4) : 12)) : null;
+    for (const surface of [hub, bar]) {
+      if (screenTop === null) surface.style.removeProperty('--pp-explore-empty-top');
+      else surface.style.setProperty('--pp-explore-empty-top', screenTop + 'px');
+    }
   };
   viewport?.addEventListener('resize', remeasure);
   viewport?.addEventListener('scroll', remeasure);
   view.addEventListener('resize', remeasure);
 
+  function openSearchIsEmpty() { return active && !input.value.trim(); }
+  function renderHistory() {
+    const tab = category();
+    const terms = history.list(historyOwner(), tab);
+    historyPanel.innerHTML = '<div class="ppExploreHistoryHeading"><h3 tabindex="-1">Recent searches</h3>' +
+      (terms.length ? '<button type="button" class="tag" data-search-history-clear>Clear all</button>' : '') +
+      '</div>' + (terms.length ? '<ul class="ppExploreHistoryList">' + terms.map(term =>
+        '<li><button type="button" class="tag ppExploreHistoryTerm" data-search-history-use="' + esc(term) + '">' +
+        searchIcon + '<span>' + esc(term) + '</span></button><button type="button" class="tag ppExploreHistoryRemove" ' +
+        'data-search-history-remove="' + esc(term) + '" aria-label="Remove ' + esc(term) + ' from recent searches">×</button></li>',
+      ).join('') + '</ul>' : '<p class="muted">No recent ' + (tab === 'Games' ? 'game' : 'user') + ' searches.</p>');
+  }
+  function syncQuery(animate = false) {
+    const empty = openSearchIsEmpty();
+    for (const surface of [hub, bar]) {
+      surface.classList.toggle('ppExploreSearchMove', animate);
+    }
+    historyPanel.hidden = !empty;
+    resultList.hidden = empty;
+    if (empty) renderHistory();
+    remeasure();
+  }
   function updateTabPresentation() {
     const users = profileConnection.activeTab === 'Users';
     const placeholder = users ? 'Search usernames' : 'Search games';
@@ -99,6 +142,7 @@ export function mountExploreSearch(hub: HTMLElement) {
     hub.classList.toggle('ppExploreSearching', open);
     bar.classList.toggle('ppExploreSearchExpanded', open);
     if (!open) { input.blur(); closing = false; }
+    for (const surface of [hub, bar]) surface.classList.remove('ppExploreSearchMove');
     field.hidden = !open;
     openButton.hidden = open;
     discovery.hidden = open;
@@ -107,10 +151,14 @@ export function mountExploreSearch(hub: HTMLElement) {
     if (changed) setExploreReviewsVisible(!open, hub);
     if (open) {
       updateTabPresentation();
-      if (resultList.dataset.ppSearchRequest !== exploreSearchResultKey(profileConnection.activeTab, input.value)) void pp651SearchRun();
+      syncQuery();
+      if (input.value.trim() && resultList.dataset.ppSearchRequest !== exploreSearchResultKey(category(), input.value)) void pp651SearchRun();
+    } else {
+      if (changed) { cancelGameSearch(resultList); delete resultList.dataset.ppSearchRequest; }
+      historyPanel.replaceChildren();
+      remeasure();
     }
     if (options.scroll !== undefined) view.scrollTo({ top: options.scroll, behavior: 'instant' });
-    remeasure();
     if (open && options.focus) input.focus({ preventScroll: true });
     if (previous && typeof bar.animate === 'function' && !view.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const next = bar.getBoundingClientRect();
@@ -131,6 +179,10 @@ export function mountExploreSearch(hub: HTMLElement) {
     opening = true;
     returnScroll = view.scrollY;
     pushNextBrowserRoute();
+    input.value = lastQuery = '';
+    resultList.replaceChildren();
+    delete resultList.dataset.ppSearchRequest;
+    delete resultList.dataset.ppSearchRendered;
     // Explicit focus must stay in the trusted tap stack for the mobile keyboard.
     apply(true, { focus: true, scroll: 0, animate: true });
     syncExploreSearchBrowserRoute();
@@ -149,22 +201,88 @@ export function mountExploreSearch(hub: HTMLElement) {
 
   };
 
+  function remember() {
+    if (active && queryOwner === currentOwner()) history.remember(historyOwner(), category(), input.value);
+  }
   function onKey(event: KeyboardEvent) {
-    if (event.key === 'Escape' && active) {
+    if (event.key === 'Escape' && active && !event.isComposing) {
       event.preventDefault();
       close();
+    } else if (event.key === 'Enter' && event.target === input && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      remember();
+      if (input.value.trim() && resultList.dataset.ppSearchRequest !== exploreSearchResultKey(category(), input.value))
+        void pp651SearchRun();
     }
   }
-  const account = JSON.stringify([session.uid, session.guest]);
+  const account = currentOwner();
   if (queryOwner !== account) {
     queryOwner = account;
     lastQuery = '';
+    history.resetGuest();
   }
-  const onInput = () => { if (queryOwner === account) lastQuery = input.value; };
+  const onInput = () => {
+    if (queryOwner !== currentOwner()) return;
+    const wasEmpty = !lastQuery.trim();
+    lastQuery = input.value;
+    const nowEmpty = !lastQuery.trim();
+    if (resultList.dataset.ppSearchRendered !== exploreSearchResultKey(category(), input.value)) {
+      cancelGameSearch(resultList);
+      resultList.replaceChildren();
+      delete resultList.dataset.ppSearchRendered;
+      delete resultList.dataset.ppSearchRequest;
+    }
+    if (wasEmpty !== nowEmpty) {
+      syncQuery(true);
+      view.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  };
+  const onHistory = (event: MouseEvent) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!button || !openSearchIsEmpty() || queryOwner !== currentOwner()) return;
+    const use = button.dataset.searchHistoryUse;
+    const remove = button.dataset.searchHistoryRemove;
+    if (use) {
+      input.value = use;
+      onInput();
+      remember();
+      void pp651SearchRun();
+      input.focus({ preventScroll: true });
+    } else if (remove || button.hasAttribute('data-search-history-clear')) {
+      if (remove) history.remove(historyOwner(), category(), remove);
+      else history.clear(historyOwner(), category());
+      syncQuery();
+      const first = historyPanel.querySelector<HTMLButtonElement>('[data-search-history-remove]');
+      // Avoid summoning a keyboard after an explicit history-management action.
+      if (first) first.focus({ preventScroll: true });
+      else historyPanel.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
+    }
+  };
+  // Run before the existing document-level navigation handlers.
+  const onSearchClick = (event: MouseEvent) => {
+    if (!active || queryOwner !== currentOwner() || !(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>('button');
+    if (!button) return;
+    if (results.contains(button) && button.hasAttribute('data-651tab')) {
+      if (button.dataset['651tab'] !== category()) {
+        resultList.replaceChildren();
+        delete resultList.dataset.ppSearchRendered;
+        delete resultList.dataset.ppSearchRequest;
+      }
+      queueMicrotask(() => {
+        if (active && hub.isConnected) syncQuery();
+      });
+    } else if (resultList.contains(button) && (button.hasAttribute('data-652gameview') || button.hasAttribute('data-651open')) &&
+        resultList.dataset.ppSearchRendered === exploreSearchResultKey(category(), input.value)) {
+      remember();
+    }
+  };
   openButton.addEventListener('click', start);
   back.addEventListener('click', close);
   hub.addEventListener('keydown', onKey);
   bar.addEventListener('keydown', onKey);
+  view.addEventListener('click', onSearchClick, true);
+  historyPanel.addEventListener('click', onHistory);
   input.addEventListener('input', onInput);
   input.value = lastQuery;
   hubState = {
@@ -180,6 +298,8 @@ export function mountExploreSearch(hub: HTMLElement) {
       openButton.removeEventListener('click', start);
       back.removeEventListener('click', close);
       input.removeEventListener('input', onInput);
+      historyPanel.removeEventListener('click', onHistory);
+      view.removeEventListener('click', onSearchClick, true);
       hubState = null;
     },
   };

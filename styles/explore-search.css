@@ -85,3 +85,60 @@
   outline: 2px solid var(--themeAccent, currentColor);
   outline-offset: -2px;
 }
+
+/* The empty panel is centered within the visible (keyboard-adjusted) viewport.
+   Only the change between empty and live results moves the fixed input. */
+.ppExploreSearchBar.ppExploreSearchExpanded {
+  top: calc(var(--pp-explore-empty-top, var(--pp-explore-search-top)) + var(--pp-explore-vv-top, 0px));
+}
+.ppExploreSearching [data-explore-search-results] {
+  padding-top: calc(var(--pp-explore-search-height) + var(--pp-explore-empty-top, var(--pp-explore-search-top)) + var(--pp-explore-vv-top, 0px));
+}
+.ppExploreSearchBar.ppExploreSearchMove.ppExploreSearchExpanded {
+  transition: top 210ms cubic-bezier(.2,.85,.35,1);
+}
+.ppExploreSearchMove [data-explore-search-results] {
+  transition: padding-top 210ms cubic-bezier(.2,.85,.35,1);
+}
+.ppExploreSearchBody [hidden] { display: none !important; }
+.ppExploreHistoryHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+}
+.ppExploreHistoryHeading h3 { margin: 0; }
+.ppExploreHistoryList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: var(--pp-explore-history-cap, 240px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ppExploreHistoryList li {
+  display: flex;
+  gap: 6px;
+  margin-block: 4px;
+}
+.ppExploreHistoryList .ppExploreHistoryTerm {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 8px;
+}
+.ppExploreHistoryTerm svg { width: 16px; height: 16px; flex: none; }
+.ppExploreHistoryTerm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppExploreHistoryList .ppExploreHistoryRemove {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding-inline: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ppExploreSearchBar.ppExploreSearchMove.ppExploreSearchExpanded,
+  .ppExploreSearchMove [data-explore-search-results] { transition: none; }
+}

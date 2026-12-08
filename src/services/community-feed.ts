@@ -20,7 +20,6 @@ import type { ActivityPost, Game, SavedReview } from '../domain/models.js';
 import { calculatedScore, personalAdjustment, score } from '../domain/scoring.js';
 import { auth, gate, scope } from './auth.js';
 import { catalogCanonicalId, canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.js';
-import { pp654Cover } from '../ui/game-artwork.js';
 import { pp660Search, pp661Rows } from '../ui/game-search.js';
 import type { CollectionReference } from './firebase-types.js';
 import { readPref, writePref } from './preferences.js';
@@ -39,9 +38,7 @@ import { community, session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
 import { activityView, pp655Tab } from '../ui/activity.js';
-import { recommendationRail } from '../ui/discovery.js';
 import { cartridgeLoading, homeFeedPending, replaceLoadingContent } from '../ui/cartridge-loading.js';
-import { personalizedRecommendations } from './recommendation-catalog.js';
 import { communityReviewAchievementSignal, friendReviewComparisonSignal } from '../domain/social-achievements.js';
 import { recordAchievementActivity } from './achievement-store.js';
 import { reviewGameIds } from '../domain/game-reviews.js';
@@ -58,7 +55,6 @@ import { refreshPublicExplore } from '../ui/explore.js';
 import { refreshVisibleProfile } from '../ui/public-profile.js';
 import { pp64events, pp64profile, pp64word } from '../ui/profile.js';
 import { render } from '../ui/shell.js';
-import { v6game } from '../ui/tier-lists.js';
 
 let sharedGames: CollectionReference;
 
@@ -143,49 +139,10 @@ export async function pp652EvaluateFriendReviewComparisons(friendId: string, ret
 export function pp652GameSearch(el: HTMLElement) {
   const input = document.querySelector<HTMLInputElement>('#pp651query'),
     q = input?.value.trim() || '';
-  if (!q) {
-    watchDiscoveryActivity();
-    const row = (title: string, posts: ActivityPost[]) => {
-      let counts = new Map();
-      for (const x of posts) {
-        if (!x.gameId) continue;
-        let a = counts.get(x.gameId) || new Set();
-        a.add(x.authorId);
-        counts.set(x.gameId, a);
-      }
-      let ids = [...counts]
-        .sort((a, b) => b[1].size - a[1].size)
-        .map((x) => x[0])
-        .filter((id) => catalog.some((g) => g.id === id));
-      return (
-        '<h3>' +
-        title +
-        '</h3><div class="pp662rail">' +
-        ids
-          .map(
-            (id) =>
-              '<button data-652gameview="' +
-              esc(id) +
-              '" aria-label="' +
-              esc(v6game(id).name) +
-              '">' +
-              pp654Cover(id) +
-              '</button>',
-          )
-          .join('') +
-        '</div>' +
-        (!ids.length ? '<p class="muted">No game activity with available artwork yet.</p>' : '')
-      );
-    };
-    el.innerHTML =
-      row(
-        'Popular with friends',
-        feedRows.filter((x) => socialState.following.has(x.authorId!)),
-      ) +
-      recommendationRail(personalizedRecommendations(feedRows, scope || undefined));
-  }
+  if (!q) return;
   pp660Search(input, el, (rows) => {
     el.innerHTML = pp661Rows(rows, 'data-652gameview', true);
+    el.dataset.ppSearchRendered = 'Games:' + q;
   });
 }
 
@@ -1120,9 +1077,6 @@ function watchDiscoveryActivity() {
   void fs.getDocs(fs.query(publicFeed, fs.orderBy('time', 'desc'), fs.limit(100))).then(snap => {
     feedRows = snap.docs.map(activityPost);
     if (pp655Tab === 'Friends' && caches.get('Friends')?.error) pp652FeedRender();
-    if (profileConnection.activeTab === 'Games' &&
-        document.querySelector<HTMLInputElement>('#pp651query')?.value === '' &&
-        document.querySelector('#pp651results')) pp651SearchRun();
   }).catch(error => console.warn('Discovery activity unavailable', errorCode(error)));
 }
 

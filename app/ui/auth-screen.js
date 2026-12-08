@@ -190,6 +190,7 @@ export function attachAuthActions() {
             b.hasAttribute('data-651open') ||
             b.matches('[data-popular-sort], [data-popular-choice], [data-654tab], [data-665history], [data-game-more], [data-platform-name]') ||
             b.matches('[data-pp10open], [data-pp10front], [data-pp10back], [data-pp10exit]') ||
+            b.matches('[data-search-history-use], [data-search-history-remove], [data-search-history-clear]') ||
             b.hasAttribute('data-651tab') ||
             b.hasAttribute('data-651list') ||
             b.hasAttribute('data-651back') ||

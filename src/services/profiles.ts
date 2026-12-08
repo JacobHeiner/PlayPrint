@@ -96,10 +96,18 @@ export async function pp651SearchRun() {
   const el = document.querySelector<HTMLElement>('#pp651results');
   if (!el || el.closest<HTMLElement>('[data-explore-search-results]')?.hidden) return;
   const input = document.querySelector<HTMLInputElement>('#pp651query');
-  const key = exploreSearchResultKey(profileConnection.activeTab, input?.value || '');
+  const term = input?.value.trim() || '';
+  const key = exploreSearchResultKey(profileConnection.activeTab, term);
+  const seq = ++searchEpoch;
+  delete el.dataset.ppSearchRendered;
+  if (!term) {
+    cancelGameSearch(el);
+    delete el.dataset.ppSearchRequest;
+    el.replaceChildren();
+    return;
+  }
   // A disconnected user directory can be retried when its existing service becomes ready.
   if (profileConnection.activeTab === 'Games' || db) el.dataset.ppSearchRequest = key;
-  const seq = ++searchEpoch;
   if (profileConnection.activeTab === 'Games') {
     pp652GameSearch(el);
     return;
@@ -109,20 +117,28 @@ export async function pp651SearchRun() {
     el.textContent = socialError || 'Connecting to Firestore…';
     return;
   }
-  const q = (input?.value || '').trim().toLowerCase();
+  if (term.length < 2) {
+    el.textContent = 'Enter at least two characters.';
+    return;
+  }
+  const uid = session.uid, guest = session.guest;
+  const current = () => seq === searchEpoch && el.isConnected && !!input?.isConnected &&
+    !el.closest<HTMLElement>('[data-explore-search-results]')?.hidden &&
+    input.value.trim() === term && profileConnection.activeTab === 'Users' &&
+    uid === session.uid && guest === session.guest;
+  const q = term.toLowerCase();
   try {
-    const query = q
-      ? fs.query(profiles, fs.orderBy('searchName'), fs.startAt(q), fs.endAt(q + '\uf8ff'), fs.limit(50))
-      : fs.query(profiles, fs.orderBy('searchName'), fs.limit(50));
+    const query = fs.query(profiles, fs.orderBy('searchName'), fs.startAt(q), fs.endAt(q + '\uf8ff'), fs.limit(50));
     const snap = await fs.getDocs(query);
-    if (seq !== searchEpoch || !el.isConnected) return;
+    if (!current()) return;
     el.innerHTML =
       snap.docs
         .filter((d) => d.id !== scope)
         .map((d) => pp651Row(d.id, d.data()))
         .join('') || '<p class="muted">No users found.</p>';
+    el.dataset.ppSearchRendered = key;
   } catch (e) {
-    if (seq === searchEpoch && el.isConnected) {
+    if (current()) {
       delete el.dataset.ppSearchRequest;
       el.textContent = 'Unable to load users. Check Firestore setup and published rules.';
     }

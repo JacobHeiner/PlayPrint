@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.36', 'Recent searches in Explore', [
+    'Open Search to see your recent Games or Users searches, then tap one to run it again.',
+    'Remove individual searches or clear a tab’s history. Your history stays on this device.',
+  ]],
   ['6.12.35', 'A more focused Explore', [
     'Browse popular games, discovery categories, and recommendations in a more compact layout.',
     'Popular Reviews and Global Reviews are hidden on Explore. Reviews are still available on Home, game pages, and profiles.',

@@ -351,11 +351,12 @@ export function pp651Search() {
       <footer class="ppExploreAttribution">${pp653Credit()}</footer>
     </div>
     <div id="ppExploreSearchResults" data-explore-search-results hidden>
-      <div class="pp64tabs pp642feedtabs find-tabs" style="--feed-index:${users ? 1 : 0}">
+      <div class="ppExploreSearchBody"><div class="pp64tabs pp642feedtabs find-tabs" style="--feed-index:${users ? 1 : 0}">
         <button type="button" data-651tab="Games"${users ? '' : ' class="chosen"'} aria-pressed="${!users}">Games</button>
         <button type="button" data-651tab="Users"${users ? ' class="chosen"' : ''} aria-pressed="${users}">Users</button>
       </div>
-      <div id="pp651results" aria-live="polite"></div>
+      <div data-explore-search-history hidden></div>
+      <div id="pp651results" aria-live="polite"></div></div>
     </div>
   </div>`;
 }
