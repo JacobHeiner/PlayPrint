@@ -2,7 +2,13 @@ import { newest } from './feed-order.js';
 import { friendsFirstHomeActivity } from './home-activity.js';
 import type { ActivityPost } from './models.js';
 
-export type HomeReviewStack = { available: ActivityPost[]; expanded: ActivityPost[] };
+export type HomeReviewStack = {
+  available: ActivityPost[];
+  expanded: ActivityPost[];
+  front?: ActivityPost;
+  next?: ActivityPost;
+  index?: number;
+};
 export type HomeReviewLayout = {
   primary: ActivityPost[];
   stacks: ReadonlyMap<string, HomeReviewStack>;
@@ -18,6 +24,9 @@ export class HomeReviewStacks {
   private readonly explored = new Set<string>();
   private readonly opened = new Map<string, Set<string>>();
   private readonly available = new Map<string, string[]>();
+  private readonly decks = new Map<string, { leader: string; ids: string[] }>();
+  private readonly frontByAuthor = new Map<string, { leader: string; id: string }>();
+  private readonly shuffledSeen = new Set<string>();
   private appended: string[] = [];
   private hidden: string[] = [];
 
@@ -27,6 +36,8 @@ export class HomeReviewStacks {
       this.primarySeen.clear();
       this.explored.clear();
       this.opened.clear();
+      this.frontByAuthor.clear();
+      this.shuffledSeen.clear();
       this.appended = [];
     }
     const ordered = friendsFirstHomeActivity(rows, viewer);
@@ -36,11 +47,12 @@ export class HomeReviewStacks {
       return !!row && row.type === 'review' && !row.local && row.authorId !== viewer;
     });
     const appendedIds = new Set(this.appended);
-    const heads = new Set<string>();
+    const heads = new Map<string, ActivityPost>();
     const primary: ActivityPost[] = [];
     const stacks = new Map<string, HomeReviewStack>();
     const hidden: ActivityPost[] = [];
     this.available.clear();
+    this.decks.clear();
 
     for (const row of ordered) {
       const id = row.postId!, author = row.authorId!;
@@ -48,7 +60,7 @@ export class HomeReviewStacks {
       if (row.type !== 'review' || row.local || author === viewer || !heads.has(author)) {
         primary.push(row);
         if (row.type === 'review') this.primarySeen.add(id);
-        if (row.type === 'review' && !row.local && author !== viewer) heads.add(author);
+        if (row.type === 'review' && !row.local && author !== viewer) heads.set(author, row);
         continue;
       }
 
@@ -61,11 +73,29 @@ export class HomeReviewStacks {
       if (isOpen) stack.expanded.push(row);
       else {
         stack.available.push(row);
-        hidden.push(row);
+        if (!this.shuffledSeen.has(id)) hidden.push(row);
       }
     }
     for (const [author, stack] of stacks) {
-      if (stack.available.length) this.available.set(author, stack.available.map(row => row.postId!));
+      const leader = heads.get(author)!;
+      const rows = [leader, ...(stack.expanded.length ? stack.expanded : stack.available)].sort(newest);
+      const ids = rows.map(row => row.postId!);
+      const selected = this.frontByAuthor.get(author);
+      const found = selected && selected.leader === leader.postId ? ids.indexOf(selected.id) : -1;
+      const index = Math.max(0, found);
+      if (found < 0) this.frontByAuthor.delete(author);
+      stack.front = rows[index];
+      if (stack.expanded.length) {
+        stack.expanded = rows.filter(row => row !== stack.front);
+      } else if (stack.available.length) {
+        stack.index = index;
+        stack.next = rows[(index + 1) % rows.length];
+        this.decks.set(author, { leader: leader.postId!, ids });
+        this.available.set(author, ids.filter(id => id !== stack.front?.postId));
+      }
+    }
+    for (const author of this.frontByAuthor.keys()) {
+      if (!stacks.has(author)) this.frontByAuthor.delete(author);
     }
     // Drop stale IDs and IDs that moved to a primary placement. Do not
     // reinstate them if the old layout returns after a privacy/data refresh.
@@ -79,23 +109,45 @@ export class HomeReviewStacks {
     return { primary, stacks, appended: this.appended.map(id => authorized.get(id)!), hidden };
   }
 
+  rotate(author: string, expectedFront: string): boolean {
+    const deck = this.decks.get(author);
+    if (!deck || deck.ids.length < 2 || this.opened.has(author)) return false;
+    const current = this.frontByAuthor.get(author)?.id ?? deck.leader;
+    if (expectedFront !== current) return false;
+    const index = deck.ids.indexOf(current);
+    if (index < 0) return false;
+    const next = deck.ids[(index + 1) % deck.ids.length];
+    this.frontByAuthor.set(author, { leader: deck.leader, id: next });
+    this.shuffledSeen.add(next);
+    this.hidden = this.hidden.filter(id => id !== next);
+    return true;
+  }
+
   open(author: string): boolean {
     const ids = this.available.get(author);
     if (!ids?.length) return false;
-    this.opened.set(author, new Set([...(this.opened.get(author) ?? []), ...ids]));
-    for (const id of ids) this.explored.add(id);
-    const opened = new Set(ids);
+    // Keep the displayed card stationary for the existing dealing animation.
+    const deck = this.decks.get(author);
+    if (!deck) return false;
+    this.opened.set(author, new Set(deck.ids.filter(id => id !== deck.leader)));
+    for (const id of deck.ids) this.explored.add(id);
+    const opened = new Set(deck.ids);
     this.hidden = this.hidden.filter(id => !opened.has(id));
     this.available.delete(author);
+    this.decks.delete(author);
     return true;
   }
 
   close(author: string) {
+    this.frontByAuthor.delete(author);
     return this.opened.delete(author);
   }
 
   collapseAll() {
     this.opened.clear();
+    // Do not present already swiped reviews as a new stack on route remount.
+    for (const id of this.shuffledSeen) this.explored.add(id);
+    this.frontByAuthor.clear();
   }
 
   reveal() {

@@ -1,6 +1,13 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.0.0', 'Welcome to PlayPrint V7', [
+    'Unlock achievements, earn XP and level up as you build your PlayPrint.',
+    'Swipe either way to cycle through stacked reviews from the same friend, or tap to unfold the stack.',
+    'Showcase your favorites and what you’re currently playing, and share your profile with a QR code.',
+    'Choose where you played when writing a review or updating your play status.',
+    'Discover games in a cleaner Explore, revisit recent searches, and find recommendations based on what you enjoy.',
+  ]],
   ['6.12.37', 'Better game recommendations', [
     'Recommendations lean on your favorites and highly rated games, with more weight on similar gameplay and related series.',
     'Games you’ve reviewed, completed, dropped, or added to your Backlog no longer appear as new recommendations.',
@@ -987,6 +994,15 @@ export const pp635log: [string, string, string[]][] = [
 ];
 
 export const pp635welcome: Record<string, { title: string; message: string[] }> = {
+  '7.0.0': {
+    title: 'Welcome to PlayPrint V7',
+    message: [
+      'Unlock achievements, earn XP and level up as you build your PlayPrint. Swipe through stacked reviews from friends right on Home.',
+      'Showcase your favorites and what you’re playing, and add an optional platform to reviews and play updates.',
+      'Find more games with a cleaner Explore, recent searches and recommendations shaped by what you play.',
+      'Thanks for being part of PlayPrint. Tell us what’s working and what could be better.',
+    ],
+  },
   '6.12.0': {
     title: 'Achievement System Preview',
     message: [

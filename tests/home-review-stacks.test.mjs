@@ -84,3 +84,55 @@ test('account switch clears grouping history so one account cannot hide anotherâ
   assert.deepEqual(ids(fresh.stacks.get('a').available), ids([a2,a3]));
   assert.ok(fresh.primary.includes(b2), 'viewerâ€™s own cards are not stacked');
 });
+
+test('shuffle always advances in cyclic order, retains the author slot, and excludes seen cards from bottom reveal', () => {
+  const state = new HomeReviewStacks();
+  let layout = state.layout(rows, 'me');
+  assert.equal(layout.stacks.get('a').front, a);
+  for (const [from, to, index] of [[a,a2,1],[a2,a3,2],[a3,a,0]]) {
+    assert.equal(state.rotate('a', from.postId), true);
+    assert.equal(state.rotate('a', from.postId), false, 'stale gesture cannot advance again');
+    layout = state.layout(rows, 'me');
+    assert.equal(layout.stacks.get('a').front, to);
+    assert.equal(layout.stacks.get('a').index, index);
+    assert.equal(layout.primary[2], a, 'the chronological feed slot is unchanged');
+    assert.equal(layout.stacks.get('b').front, b);
+  }
+  assert.deepEqual(ids(layout.hidden), ids([b2]));
+  assert.equal(state.reveal(), 1);
+  assert.deepEqual(ids(state.layout(rows, 'me').appended), ids([b2]));
+});
+
+test('expand from a swiped card without replacing the front or showing any review twice', () => {
+  const state = new HomeReviewStacks();
+  state.layout(rows, 'me');
+  assert.ok(state.rotate('a', a.postId));
+  state.layout(rows, 'me');
+  assert.ok(state.open('a'));
+  const expanded = state.layout(rows.concat(review('a', 2)), 'me').stacks.get('a');
+  assert.equal(expanded.front, a2);
+  assert.deepEqual(ids(expanded.expanded), ids([a,a3]));
+  assert.equal(state.rotate('a', a2.postId), false);
+  assert.ok(state.close('a'));
+  const fresh = state.layout(rows.concat(review('a', 2)), 'me');
+  assert.equal(fresh.stacks.get('a').front, a);
+  assert.deepEqual(ids(fresh.stacks.get('a').available), ids([review('a',2)]));
+});
+
+test('deletion, new leaders, route changes and account changes cannot resurrect a shuffled card', () => {
+  const state = new HomeReviewStacks();
+  state.layout(rows, 'me');
+  assert.ok(state.rotate('a', a.postId));
+  const revoked = state.layout(rows.filter(row => row !== a2), 'me').stacks.get('a');
+  assert.equal(revoked.front, a);
+  assert.equal(revoked.next, a3);
+  assert.equal(state.rotate('a', a2.postId), false);
+  state.collapseAll();
+  const newLead = review('a', 101);
+  const updated = state.layout(rows.concat(newLead), 'me');
+  assert.equal(updated.stacks.get('a').front, newLead);
+  assert.equal(updated.hidden.includes(a2), false);
+  const switched = state.layout(rows, 'someone-else');
+  assert.equal(switched.stacks.get('a').front, a);
+  assert.equal(switched.hidden.includes(a2), true);
+});

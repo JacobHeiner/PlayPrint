@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V6.12.37 better game recommendations
+## Current release: V7.0.0
+- The V7 welcome and release notes are live with the once-per-version behavior. The version badge says Beta.
+- Home review stacks can cycle through reviews by the same author in either swipe direction, with compact position indicators. Existing card actions, expansion and additional review discovery remain in place.
+- Game-page reaction ranking was deferred; All Reviews retains its existing chronological order.
+- Recovery baseline: V6.12.37 at `5fcfa28b2cdd1932893304a75c63cd0af9b014d6`. See [release verification](docs/V7_BETA_RELEASE_CANDIDATE.md).
+
+## Previous release: V6.12.37 better game recommendations
 - Explore recommends based on exact game preferences, meaningful gameplay and franchise evidence, and catalog quality. A 72-hour account-scoped cache avoids rescoring on ordinary navigation. Exact titles already reviewed, completed, dropped, or in Backlog are excluded.
 - No new database or catalog requests for ranking. See [recommendation assessment](docs/V6_RECOMMENDATIONS_STAGE5.md).
 - Recovery baseline: V6.12.36 at `d49f872c1f3ed8ee141c82a31cbad6461c28a435`.

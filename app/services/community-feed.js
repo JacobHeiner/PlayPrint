@@ -1,3 +1,4 @@
+import { bindCardShuffle } from '../ui/card-shuffle.js';
 import { checkPlayPlatformPublication, publishedPlayPlatform } from './play-platform-capability.js';
 import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal, readActivityAudience, readProtectedActivity } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
@@ -268,6 +269,29 @@ function bindHomeBottom(element) {
             revealHomeBottom(element, homeReviewSession.model); },
     });
     homeRevealBinding = { element, cleanup };
+}
+const shuffleMounts = new WeakSet();
+function bindHomeShuffle(element) {
+    if (shuffleMounts.has(element))
+        return;
+    shuffleMounts.add(element);
+    bindCardShuffle(element, stage => {
+        const wrapper = stage.closest('[data-home-review-stack]');
+        const author = wrapper?.dataset.homeReviewStack;
+        const front = stage.dataset.cardShuffle;
+        const session = homeReviewSession;
+        if (!author || !front || navigation.page !== 'home' || pp655Tab !== 'Friends' ||
+            homeReviewMount !== element || !session || session.viewer !== scope)
+            return;
+        const focused = wrapper?.querySelector('[data-card-shuffle-advance]') === document.activeElement;
+        if (!session.model.rotate(author, front))
+            return;
+        pp652FeedRender();
+        if (focused)
+            [...element.querySelectorAll('[data-home-review-stack]')]
+                .find(node => node.dataset.homeReviewStack === author)
+                ?.querySelector('[data-card-shuffle-advance]')?.focus({ preventScroll: true });
+    });
 }
 function selectHomeStack(button, close) {
     const element = button.closest('#pp652feed');
@@ -621,13 +645,16 @@ export function pp652FeedRender() {
             const stack = row.type === 'review' && row.authorId ? layout.stacks.get(row.authorId) : undefined;
             // Wrapping a review never changes the existing card or its hit targets.
             return stack && row.authorId && (stack.available.length || stack.expanded.length)
-                ? homeReviewStackMarkup(row.authorId, card(row), stack.available.length, stack.expanded.map(card)) : card(row);
+                ? homeReviewStackMarkup(row.authorId, card(stack.front ?? row), stack.available.length, stack.expanded.map(card), stack.next && stack.front?.postId ? {
+                    frontId: stack.front.postId, nextCard: card(stack.next), index: stack.index ?? 0,
+                } : undefined) : card(row);
         }).join('') + (scope ? '' : ownRecent.map(card).join('')) + homeReviewAppendedMarkup(layout.appended.map(card));
         const end = cache.loaded && !cache.more && !cache.loading && !showError &&
             !mixedRefresh && homePullTab !== 'Friends' && !awaitingFriends;
         const hasPosts = layout.primary.length + layout.appended.length + (scope ? 0 : ownRecent.length) > 0;
         bottom = homeBottomRevealMarkup(end && layout.hidden.length > 0, end && hasPosts && !layout.hidden.length);
         bindHomeBottom(el);
+        bindHomeShuffle(el);
     }
     else if (tab === 'Global') {
         const { primary, groups } = globalRecentReviews(rows, Date.now());

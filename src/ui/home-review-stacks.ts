@@ -3,13 +3,16 @@ import { esc } from './dom.js';
 /** Reuse full review-card markup. Only the card edges and Close are deck actions. */
 export function homeReviewStackMarkup(
   author: string, lead: string, availableCount: number, expandedCards: readonly string[] = [],
+  shuffle?: { frontId: string; nextCard: string; index: number },
 ) {
   const count = Number.isFinite(availableCount) ? Math.max(0, Math.floor(availableCount)) : 0;
   if (!count && !expandedCards.length) return lead;
   const key = esc(author);
   const edges = count ? `<button type="button" class="ppHomeReviewEdges" data-home-review-stack-open="${key}" aria-expanded="false" aria-label="Show ${count} more ${count === 1 ? 'review' : 'reviews'}"><span class="ppHomeReviewEdge" aria-hidden="true"></span>${count > 1 ? '<span class="ppHomeReviewEdge" aria-hidden="true"></span>' : ''}</button>` : '';
   const expanded = expandedCards.length ? `<div class="ppHomeReviewDealt" data-home-review-stack-dealt>${expandedCards.map(card => `<div data-home-review-stack-card>${card}</div>`).join('')}<button type="button" class="plain ppHomeReviewClose" data-home-review-stack-close="${key}" aria-label="Close additional reviews">Close</button></div>` : '';
-  return `<div class="ppHomeReviewStack" data-home-review-stack="${key}">${lead}${expanded || edges}</div>`;
+  const front = shuffle ? `<div class="ppCardShuffleStage" data-card-shuffle="${esc(shuffle.frontId)}"><div data-card-shuffle-front>${lead}</div><template data-card-shuffle-next>${shuffle.nextCard}</template></div>` : lead;
+  const dots = shuffle ? `<button type="button" class="plain ppCardShuffleDots" data-card-shuffle-advance aria-label="Review ${shuffle.index + 1} of ${count + 1}. Show next review.">${Array.from({ length: count + 1 }, (_, index) => `<span aria-hidden="true"${index === shuffle.index ? ' data-active' : ''}></span>`).join('')}</button>` : '';
+  return `<div class="ppHomeReviewStack" data-home-review-stack="${key}">${front}${expanded || edges}${dots}</div>`;
 }
 
 export function homeReviewAppendedMarkup(cards: readonly string[]) {

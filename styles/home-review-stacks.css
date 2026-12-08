@@ -53,3 +53,46 @@
   font-size: .75rem;
   font-weight: 600;
 }
+
+/* The preview is laid underneath, never interactive until it becomes the front. */
+.ppCardShuffleStage {
+  position: relative;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+}
+[data-card-shuffle-active] { overflow: clip; }
+[data-card-shuffle-front], [data-card-shuffle-preview] {
+  display: flow-root;
+  position: relative;
+  transform-origin: center 68%;
+}
+[data-card-shuffle-front] { z-index: 2; }
+[data-card-shuffle-preview] {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--pp646card);
+}
+#pp652feed .ppCardShuffleDots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: -6px auto 2px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ppCardShuffleDots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 29%, transparent);
+}
+.ppCardShuffleDots [data-active] {
+  background: light-dark(#175cb8, #98c5ff);
+}

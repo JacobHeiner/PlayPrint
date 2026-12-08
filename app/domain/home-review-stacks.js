@@ -8,6 +8,9 @@ export class HomeReviewStacks {
     explored = new Set();
     opened = new Map();
     available = new Map();
+    decks = new Map();
+    frontByAuthor = new Map();
+    shuffledSeen = new Set();
     appended = [];
     hidden = [];
     layout(rows, viewer) {
@@ -16,6 +19,8 @@ export class HomeReviewStacks {
             this.primarySeen.clear();
             this.explored.clear();
             this.opened.clear();
+            this.frontByAuthor.clear();
+            this.shuffledSeen.clear();
             this.appended = [];
         }
         const ordered = friendsFirstHomeActivity(rows, viewer);
@@ -25,11 +30,12 @@ export class HomeReviewStacks {
             return !!row && row.type === 'review' && !row.local && row.authorId !== viewer;
         });
         const appendedIds = new Set(this.appended);
-        const heads = new Set();
+        const heads = new Map();
         const primary = [];
         const stacks = new Map();
         const hidden = [];
         this.available.clear();
+        this.decks.clear();
         for (const row of ordered) {
             const id = row.postId, author = row.authorId;
             if (appendedIds.has(id))
@@ -39,7 +45,7 @@ export class HomeReviewStacks {
                 if (row.type === 'review')
                     this.primarySeen.add(id);
                 if (row.type === 'review' && !row.local && author !== viewer)
-                    heads.add(author);
+                    heads.set(author, row);
                 continue;
             }
             // A card that was a lead is not new again when a newer review arrives.
@@ -54,12 +60,33 @@ export class HomeReviewStacks {
                 stack.expanded.push(row);
             else {
                 stack.available.push(row);
-                hidden.push(row);
+                if (!this.shuffledSeen.has(id))
+                    hidden.push(row);
             }
         }
         for (const [author, stack] of stacks) {
-            if (stack.available.length)
-                this.available.set(author, stack.available.map(row => row.postId));
+            const leader = heads.get(author);
+            const rows = [leader, ...(stack.expanded.length ? stack.expanded : stack.available)].sort(newest);
+            const ids = rows.map(row => row.postId);
+            const selected = this.frontByAuthor.get(author);
+            const found = selected && selected.leader === leader.postId ? ids.indexOf(selected.id) : -1;
+            const index = Math.max(0, found);
+            if (found < 0)
+                this.frontByAuthor.delete(author);
+            stack.front = rows[index];
+            if (stack.expanded.length) {
+                stack.expanded = rows.filter(row => row !== stack.front);
+            }
+            else if (stack.available.length) {
+                stack.index = index;
+                stack.next = rows[(index + 1) % rows.length];
+                this.decks.set(author, { leader: leader.postId, ids });
+                this.available.set(author, ids.filter(id => id !== stack.front?.postId));
+            }
+        }
+        for (const author of this.frontByAuthor.keys()) {
+            if (!stacks.has(author))
+                this.frontByAuthor.delete(author);
         }
         // Drop stale IDs and IDs that moved to a primary placement. Do not
         // reinstate them if the old layout returns after a privacy/data refresh.
@@ -74,23 +101,49 @@ export class HomeReviewStacks {
         this.hidden = hidden.map(row => row.postId);
         return { primary, stacks, appended: this.appended.map(id => authorized.get(id)), hidden };
     }
+    rotate(author, expectedFront) {
+        const deck = this.decks.get(author);
+        if (!deck || deck.ids.length < 2 || this.opened.has(author))
+            return false;
+        const current = this.frontByAuthor.get(author)?.id ?? deck.leader;
+        if (expectedFront !== current)
+            return false;
+        const index = deck.ids.indexOf(current);
+        if (index < 0)
+            return false;
+        const next = deck.ids[(index + 1) % deck.ids.length];
+        this.frontByAuthor.set(author, { leader: deck.leader, id: next });
+        this.shuffledSeen.add(next);
+        this.hidden = this.hidden.filter(id => id !== next);
+        return true;
+    }
     open(author) {
         const ids = this.available.get(author);
         if (!ids?.length)
             return false;
-        this.opened.set(author, new Set([...(this.opened.get(author) ?? []), ...ids]));
-        for (const id of ids)
+        // Keep the displayed card stationary for the existing dealing animation.
+        const deck = this.decks.get(author);
+        if (!deck)
+            return false;
+        this.opened.set(author, new Set(deck.ids.filter(id => id !== deck.leader)));
+        for (const id of deck.ids)
             this.explored.add(id);
-        const opened = new Set(ids);
+        const opened = new Set(deck.ids);
         this.hidden = this.hidden.filter(id => !opened.has(id));
         this.available.delete(author);
+        this.decks.delete(author);
         return true;
     }
     close(author) {
+        this.frontByAuthor.delete(author);
         return this.opened.delete(author);
     }
     collapseAll() {
         this.opened.clear();
+        // Do not present already swiped reviews as a new stack on route remount.
+        for (const id of this.shuffledSeen)
+            this.explored.add(id);
+        this.frontByAuthor.clear();
     }
     reveal() {
         const ids = this.hidden;
