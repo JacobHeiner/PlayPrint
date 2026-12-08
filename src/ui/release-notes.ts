@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.25', 'Achievement Progress Safeguard', [
+    'Improved game matching in Explore and on game pages without changing which reviews count toward achievements.',
+  ]],
   ['6.12.24', 'More Reliable Game Covers and Discovery', [
     'Verified copies of the same game now appear together in Explore instead of taking up multiple spots.',
     'Game covers and release details can fill in without a reload. Originals, remakes, and other editions still stay separate.',

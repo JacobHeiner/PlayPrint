@@ -134,7 +134,7 @@ export async function pp654Community() {
         support.textContent = '\u00a0';
     replaceLoadingContent(el, cartridgeLoading('Loading community reviews'));
     try {
-        const { ids, metadataGame, posts: all, statusPosts } = await reviewsForGame(game, true);
+        const { ids, evidenceIds, metadataGame, posts: all, statusPosts } = await reviewsForGame(game, true);
         if (epoch !== pp654Epoch || !el.isConnected)
             return;
         gameIds = ids;
@@ -148,21 +148,25 @@ export async function pp654Community() {
         if (scope) {
             const achievementUid = scope;
             const mutualFriends = new Set([...socialState.following].filter(uid => uid !== scope && socialState.followers.has(uid)));
-            for (const review of mine) {
+            // A newly verified display alias must not award credit on different evidence.
+            const eligibleIds = new Set(evidenceIds);
+            const evidencePosts = all.filter(post => eligibleIds.has(post.gameId));
+            const evidenceMine = gameReviewsFor(game, reviewLibrary.library, evidenceIds, false);
+            for (const review of evidenceMine) {
                 const personalScore = score(review);
                 if (personalScore === null)
                     continue;
-                const communitySignal = communityReviewAchievementSignal(scope, review.id, game.id, personalScore, all, review.saved, true);
+                const communitySignal = communityReviewAchievementSignal(scope, review.id, game.id, personalScore, evidencePosts, review.saved, true);
                 if (communitySignal)
                     void recordAchievementActivity(communitySignal);
-                for (const friendReview of all) {
+                for (const friendReview of evidencePosts) {
                     if (!friendReview.authorId || !mutualFriends.has(friendReview.authorId) || !Number.isFinite(friendReview.score))
                         continue;
                     const comparison = friendReviewComparisonSignal(scope, friendReview.authorId, game.id, review.id, personalScore, friendReview.score, true, Math.max(review.saved, friendReview.time), true);
                     if (comparison)
                         void recordAchievementActivity(comparison);
                 }
-                void pp652PermittedFriendReviewsForGame(game, ids).then(friendReviews => {
+                void pp652PermittedFriendReviewsForGame(game, evidenceIds).then(friendReviews => {
                     if (scope !== achievementUid || navigation.pp654Game?.id !== game.id)
                         return;
                     for (const friendReview of friendReviews) {

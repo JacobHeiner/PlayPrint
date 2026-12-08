@@ -1,6 +1,10 @@
 # PlayPrint project index
 
-## Current release: V6.12.24 V7 final reliability Stage 1
+## Current release: V6.12.25 V7 game identity follow-up
+- Display aliases remain separate from the existing review evidence used for achievements in game pages. The same fetched sample is filtered, with no additional Firestore reads or data changes.
+- Recovery baseline: V6.12.24 at `f92645242dd0b5c8f495d98ab4e5e3d31beec543`.
+
+## Previous release: V6.12.24 V7 final reliability Stage 1
 
 - Explore groups verified aliases without changing any saved identity or joining distinct editions. Covers and release details fill in when exact metadata arrives; separate catalog entries stay searchable.
 - See [game identity and artwork by surface](docs/V7_GAME_IDENTITY_V6.12.24.md). Recovery baseline is V6.12.23 at `9c0d4abdff3f3ce8e3c0e573f298c073c8372909`. No production data or rules changed.

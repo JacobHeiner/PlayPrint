@@ -208,10 +208,9 @@ async function pp653LegacyLoad() {
           if (m.rawgId !== x.rawgId) return;
           // A bundled record describes its own exact edition, not the first
           // account review with the same title.
-          const rawg = { id: 'rawg:' + x.rawgId, name: x.name, meta: m,
-            exactOnly: Boolean(gameFor(x.name)) };
+          const rawg = { id: 'rawg:' + x.rawgId, name: x.name, meta: m };
           rememberBundledRawg(rawg);
-          pp660Register(rawg);
+          if (!gameFor(x.name)) pp660Register(rawg);
         } catch {}
       }),
     );

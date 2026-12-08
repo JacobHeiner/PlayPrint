@@ -13,8 +13,8 @@ function displayReviewIds(game: Game, ids: readonly string[]) {
   return [...new Set([...ids, ...catalogAliases(game.id, game.name)])];
 }
 
-export function gameReviewsFor(game: Game, reviews: SavedReview[], ids = reviewGameIds(game, catalog, canonical)) {
-  const matchingIds = new Set(displayReviewIds(game, ids));
+export function gameReviewsFor(game: Game, reviews: SavedReview[], ids = reviewGameIds(game, catalog, canonical), forDisplay = true) {
+  const matchingIds = new Set(forDisplay ? displayReviewIds(game, ids) : ids);
   const ambiguous = catalog.filter(candidate => candidate.id.startsWith('igdb:') && sameGameTitle(candidate.name, game.name))
     .some(candidate => !matchingIds.has(candidate.id));
   return reviews.filter(review => {
@@ -30,6 +30,7 @@ export function personalGameScore(reviews: SavedReview[]) {
 
 export interface GameReviews {
   ids: string[];
+  evidenceIds: string[];
   posts: ActivityPost[];
   statusPosts: ActivityPost[];
   metadataGame?: Game;
@@ -45,11 +46,12 @@ export function invalidateGameReviews() {
 export function reviewsForGame(game: Game, forDisplay = false) {
   const legacy = reviewGameIds(game, catalog, canonical);
   const known = forDisplay ? displayReviewIds(game, legacy) : legacy;
-  const lookup = !known.some(id => id.startsWith('igdb:')) && Boolean(game.name.trim()) && game.name !== game.id;
-  const key = JSON.stringify([forDisplay, ...known.slice().sort()]);
+  const lookup = !legacy.some(id => id.startsWith('igdb:')) && Boolean(game.name.trim()) && game.name !== game.id;
+  const key = JSON.stringify([forDisplay, legacy.slice().sort(), known.slice().sort()]);
   const previous = cache.get(key);
   if (previous && Date.now() < previous.expires) return previous.request;
   const request = (async () => {
+    let evidenceIds = legacy;
     let ids = known;
     let candidates = catalog;
     if (lookup) {
@@ -57,8 +59,8 @@ export function reviewsForGame(game: Game, forDisplay = false) {
         const matches = mapGameMatches(await fetchGameMatches(game.name, game.name.trim().toLowerCase()))
           .filter(candidate => sameGameTitle(candidate.name, game.name));
         candidates = [...catalog, ...matches];
-        const resolved = reviewGameIds(game, candidates, canonical);
-        ids = forDisplay ? displayReviewIds(game, resolved) : resolved;
+        evidenceIds = reviewGameIds(game, candidates, canonical);
+        ids = forDisplay ? displayReviewIds(game, evidenceIds) : evidenceIds;
       } catch (error) {
         console.warn('Game identity lookup', errorCode(error));
       }
@@ -83,6 +85,7 @@ export function reviewsForGame(game: Game, forDisplay = false) {
       ids.includes(candidate.id) && candidate.meta);
     return {
       ids,
+      evidenceIds,
       metadataGame,
       posts: [...posts.values()].sort((a, b) => b.time - a.time || (a.postId ?? '').localeCompare(b.postId ?? '')),
       statusPosts: [...statusPosts.values()],
