@@ -152,7 +152,6 @@ export function attachAuthActions() {
             if (b.dataset['651jump'] === '0') {
                 navigation.page = 'browse';
                 render();
-                setTimeout(() => document.querySelector('[data-651tab="Games"]')?.click(), 0);
             }
             else if (b.dataset['651jump'] === '1' && user) {
                 navigation.page = 'profile';
@@ -186,6 +185,7 @@ export function attachAuthActions() {
             b.hasAttribute('data-652gameview') ||
             b.matches('[data-feed-page], [data-689retry]') ||
             b.matches('[data-explore], [data-explore-back], [data-explore-more], [data-explore-game]') ||
+            b.matches('[data-explore-search-open], [data-explore-search-back], [data-explore-discovery-game], [data-explore-reviews-tab], [data-explore-reviews-more]') ||
             (b.dataset['654action'] === 'back' || b.dataset['654action'] === 'personal-score') ||
             b.hasAttribute('data-651open') ||
             b.matches('[data-popular-sort], [data-popular-choice], [data-654tab], [data-665history], [data-game-more], [data-platform-name]') ||

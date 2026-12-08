@@ -1,0 +1,87 @@
+[data-explore-hub], .ppExploreSearchBar {
+  --pp-explore-search-dock: calc(65px + env(safe-area-inset-bottom));
+  --pp-explore-search-height: 48px;
+  --pp-explore-search-top: max(10px, env(safe-area-inset-top));
+}
+[data-explore-hub]:not(.ppExploreSearching) {
+  padding-bottom: calc(var(--pp-explore-search-height) + 16px);
+}
+.ppExploreSearchBar {
+  position: fixed;
+  z-index: 54;
+  left: 50%;
+  translate: -50% 0;
+  bottom: var(--pp-explore-search-dock);
+  width: min(calc(100% - 32px), 450px);
+  box-sizing: border-box;
+}
+.ppExploreSearchActivate,
+.ppExploreSearchField {
+  width: 100%;
+  min-height: var(--pp-explore-search-height);
+  border-radius: 25px;
+  border: 1px solid var(--line, #aaa4);
+  background: var(--pp646card, #242424);
+  color: var(--pp646ink, #f4f4f4);
+  box-shadow: 0 5px 18px rgb(0 0 0 / .22);
+}
+.ppExploreSearchBar .ppExploreSearchActivate {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 16px;
+  text-align: start;
+  font: inherit;
+}
+.ppExploreSearchActivate svg,
+.ppExploreSearchBack svg { width: 21px; height: 21px; flex: none; }
+.ppExploreSearchField {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  padding: 2px 5px 2px 3px;
+}
+.ppExploreSearchBar [hidden],
+[data-explore-discovery-content][hidden],
+[data-explore-search-results][hidden] { display: none !important; }
+.ppExploreSearchBar.ppExploreSearchExpanded {
+  top: calc(var(--pp-explore-search-top) + var(--pp-explore-vv-top, 0px));
+  bottom: auto;
+  width: min(calc(100% - 24px), 520px);
+}
+.ppExploreSearchBar .ppExploreSearchBack {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 50%;
+  color: inherit;
+  padding: 0;
+  width: 42px;
+  min-height: 42px;
+}
+.ppExploreSearchBar .ppExploreSearchField #pp651query {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline-offset: -2px;
+  box-shadow: none;
+  padding-inline: 8px 14px;
+}
+.ppExploreSearching [data-explore-search-results] {
+  padding-top: calc(var(--pp-explore-search-height) + var(--pp-explore-search-top));
+  padding-bottom: var(--pp-explore-keyboard, 0px);
+}
+.ppExploreSearchActivate:focus-visible,
+.ppExploreSearchBack:focus-visible,
+.ppExploreSearchField #pp651query:focus-visible {
+  outline: 2px solid var(--themeAccent, currentColor);
+  outline-offset: -2px;
+}

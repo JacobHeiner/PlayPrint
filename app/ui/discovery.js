@@ -1,5 +1,10 @@
 import { platformIcons } from '../domain/platform-icons.js';
 import { exploreButtons } from './explore.js';
+import { exploreDiscoveryMount, paintExploreDiscovery } from './explore-discovery.js';
+import { exploreReviewsMarkup, mountExploreReviews } from './explore-reviews.js';
+import { exploreSearchBarMarkup, mountExploreSearch } from './explore-search.js';
+import { publicFeed } from '../services/community-feed.js';
+import { profileConnection } from '../services/profiles.js';
 import { gameReviewsFor, personalGameScore } from '../services/game-reviews.js';
 import { rankGames } from '../domain/search.js';
 import { coverUrl, formatGameRelease } from '../domain/game-metadata.js';
@@ -274,5 +279,26 @@ export function selectionPage() {
     return `<div class="panel pp652select"><h2>Select a game</h2><div class="review-game-search"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></span><input type="text" id="gamesearch" placeholder="Search games" autocomplete="off" aria-label="Search games"></div><div id="gameresults">${gameResults()}</div></div>`;
 }
 export function pp651Search() {
-    return '<div class="profileview pp651search"><div class="find-controls"><input id="pp651query" class="pp669search" type="search" placeholder="Search games" autocomplete="off"><div class="pp64tabs pp642feedtabs find-tabs"><button data-651tab="Games" class="chosen" aria-pressed="true">Games</button><button data-651tab="Users" aria-pressed="false">Users</button></div></div><div id="find-explore">' + exploreButtons() + '</div><div id="pp651results" aria-live="polite">' + cartridgeLoading('Loading players') + '</div></div>';
+    const users = profileConnection.activeTab === 'Users';
+    return `<div class="profileview pp651search" data-explore-hub>${exploreSearchBarMarkup()}
+    <div data-explore-discovery-content>${exploreDiscoveryMount()}
+      <div id="find-explore">${exploreButtons()}</div>
+      ${exploreReviewsMarkup()}
+    </div>
+    <div id="ppExploreSearchResults" data-explore-search-results hidden>
+      <div class="pp64tabs pp642feedtabs find-tabs" style="--feed-index:${users ? 1 : 0}">
+        <button type="button" data-651tab="Games"${users ? '' : ' class="chosen"'} aria-pressed="${!users}">Games</button>
+        <button type="button" data-651tab="Users"${users ? ' class="chosen"' : ''} aria-pressed="${users}">Users</button>
+      </div>
+      <div id="pp651results" aria-live="polite"></div>
+    </div>
+  </div>`;
+}
+export function mountExploreHub(parent = document) {
+    const hub = parent.querySelector('[data-explore-hub]');
+    if (!hub)
+        return;
+    mountExploreSearch(hub);
+    paintExploreDiscovery(publicFeed);
+    mountExploreReviews(hub);
 }

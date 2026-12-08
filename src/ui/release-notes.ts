@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['6.12.15', 'Explore Games and Reviews', [
+    'Open Explore to see popular games, games your friends are into, and suggestions based on your tastes.',
+    'Find Popular Reviews and Global Reviews together in Explore, with the same review cards and interactions.',
+    'Search for games or players from the floating search bar, then return to where you left off.',
+  ]],
   ['6.12.14', 'Friends Are Playing and Home Refresh', [
     'See what friends are playing on Home, grouped by game.',
     'Star a Primary Game in Play Activity to show it first on your profile.',

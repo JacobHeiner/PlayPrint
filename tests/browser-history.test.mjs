@@ -119,3 +119,18 @@ test('committing a review type replaces the picker entry and Back restores the o
   h.coordinator.pop(h.history.state);
   assert.equal(h.restored.at(-1).data.selectedReview, 'saved-review');
 });
+
+test('Explore search is an in-page history entry that restores discovery scroll and stores no query', () => {
+  const h = harness();
+  const discovery = route('browse', { page: 'browse', exploreSearchOpen: false }, 420);
+  const search = route('browse:explore-search', { page: 'browse', exploreSearchOpen: true });
+  h.coordinator.start(discovery);
+  h.coordinator.sync(search, true);
+  assert.equal(h.stack.length, 2);
+  assert.equal(h.coordinator.back(), true);
+  h.coordinator.pop(h.history.state);
+  assert.deepEqual(h.restored.at(-1).data, discovery.data);
+  assert.equal(h.restored.at(-1).scroll, 420);
+  h.coordinator.pop(h.stack[1].state);
+  assert.deepEqual(h.restored.at(-1).data, { page: 'browse', exploreSearchOpen: true });
+});

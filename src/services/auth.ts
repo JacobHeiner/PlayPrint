@@ -5,7 +5,7 @@ import { pp680Prepare, pp680Write } from './account-sync.js';
 import { pp653Load } from '../ui/game-search.js';
 import { pp652FeedRender, pp652Schedule, waitForInitialHomeFeed, settleInitialHomeFeedFailure } from './community-feed.js';
 import type { Account, FirebaseAuth, FirebaseAuthApi } from './firebase-types.js';
-import { pp651Init, pp651Refresh, pp651Schedule, pp651SearchRun, profileConnection } from './profiles.js';
+import { pp651Init, pp651Refresh, pp651Schedule } from './profiles.js';
 import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
@@ -113,12 +113,6 @@ export async function start(u: Account | null) {
   render();
   const initialPage = navigation.page;
   new MutationObserver(() => {
-    const el = document.querySelector<HTMLElement>('#pp651results');
-    if (el && !el.dataset.loaded) {
-      el.dataset.loaded = '1';
-      profileConnection.activeTab = 'Games';
-      pp651SearchRun();
-    }
     const f = document.querySelector<HTMLElement>('#pp652feed');
     if (f && !f.dataset.loaded) {
       f.dataset.loaded = '1';

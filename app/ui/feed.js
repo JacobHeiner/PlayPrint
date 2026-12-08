@@ -9,7 +9,7 @@ import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { reviewSession } from '../state/review-session.js';
-import { activityView, pp643slide, pp655Icon, pp655Tab, pp656Posts, pp657Burst } from './activity.js';
+import { activityView, pp643slide, pp655Icon, pp656Posts, pp657Burst } from './activity.js';
 import { pp654Open } from './discovery.js';
 import { esc, pp64ago, v61dialog } from './dom.js';
 import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
@@ -490,9 +490,7 @@ function pp656Refresh() {
     window.scrollTo(0, y);
 }
 export function pp64home() {
-    const feed = pp655Tab;
-    const tabs = ['Friends', 'Popular', 'Global'];
-    return `<div class="profileview pp642home"><div class="pp642feedbar"><div class="pp64tabs pp642feedtabs" role="tablist" style="--feed-index:${tabs.indexOf(feed)}">${tabs.map((x) => `<button role="tab" aria-selected="${feed === x}" data-64="feed" data-id="${x}" class="${feed === x ? 'chosen' : ''}">${pp655Icon(x)}<span>${x}</span></button>`).join('')}</div><div class="feed-new-wrap"><button type="button" data-feed-new hidden></button></div></div>${friendsArePlayingMount()}<div class="pp655body"><div id="pp652feed">${cartridgeLoading('Loading community reviews')}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
+    return `<div class="profileview pp642home"><div class="pp642feedbar"><div class="pp64tabs pp642feedtabs ppHomeFriendsOnly" role="tablist" style="--feed-tabs:1;--feed-index:0"><button type="button" role="tab" aria-selected="true" aria-controls="pp652feed" data-64="feed" data-id="Friends" class="chosen">${pp655Icon('Friends')}<span>Friends</span></button></div><div class="feed-new-wrap"><button type="button" data-feed-new hidden></button></div></div>${friendsArePlayingMount()}<div class="pp655body"><div id="pp652feed">${cartridgeLoading('Loading community reviews')}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
 }
 // Local social data boundary; future account integration belongs here.
 export function social(x) {

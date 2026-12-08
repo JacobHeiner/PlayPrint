@@ -32,6 +32,8 @@ import { pp633Icon } from '../ui/icons.js';
 import { esc, v61dialog } from '../ui/dom.js';
 import { pp656Card, pp667Breakdown } from '../ui/feed.js';
 import { paintFriendsArePlaying } from '../ui/friends-are-playing.js';
+import { paintExploreDiscovery } from '../ui/explore-discovery.js';
+import { refreshExploreReviews } from '../ui/explore-reviews.js';
 import { pp645id } from '../ui/journal.js';
 import { refreshPublicExplore } from '../ui/explore.js';
 import { refreshVisibleProfile } from '../ui/public-profile.js';
@@ -921,6 +923,8 @@ export function refreshPublishedActivity() {
     discoveryRefresh = 0;
     invalidateGameReviews();
     refreshPublicExplore();
+    refreshExploreReviews();
+    refreshExploreDiscovery();
     if (navigation.page === 'browse' && profileConnection.activeTab === 'Games')
         void pp651SearchRun();
     if (navigation.page === 'gameprofile')
@@ -933,6 +937,10 @@ export function refreshPublishedActivity() {
         paintFriendsArePlaying(publicFeed, [], true);
     pp652FeedRender();
     pp652Schedule();
+}
+export function refreshExploreDiscovery(force = true) {
+    if (navigation.page === 'browse')
+        paintExploreDiscovery(publicFeed, force);
 }
 async function verifyExpandedReview() {
     const selected = activityView.pp656Selected;
@@ -1032,6 +1040,8 @@ export function pp652Init() {
     pp677PickerInit();
     sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
     publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
+    refreshExploreDiscovery(false);
+    refreshExploreReviews();
     const detectSharing = async () => {
         const before = hasStatusFeedSharing();
         const after = await checkStatusFeedSharing(fs, db);

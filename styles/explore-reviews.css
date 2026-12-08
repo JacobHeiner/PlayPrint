@@ -1,0 +1,30 @@
+.ppExploreReviews {
+  min-width: 0;
+  overflow: clip;
+  margin-block-start: 16px;
+}
+.pp651search .ppExploreReviews > .pp642feedtabs {
+  --feed-tabs: 2;
+  width: 100%;
+  margin-block-end: 12px;
+}
+.ppExploreReviews [data-explore-reviews-pane] {
+  min-width: 0;
+}
+.ppExploreReviews [data-explore-reviews-pane][hidden] {
+  display: none;
+}
+.ppExploreReviews .ppExploreReviewsSort {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 0 12px;
+}
+.ppExploreReviews .ppExploreReviewsSort select {
+  width: auto;
+  max-width: 100%;
+}
+.ppExploreReviews .ppExploreReviewsMore {
+  margin-block-start: 10px;
+}

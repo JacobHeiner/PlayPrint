@@ -3,7 +3,7 @@ import { errorCode } from './firebase-types.js';
 import type { PublicPlayerProfile } from '../domain/models.js';
 import { auth, gate, scope } from './auth.js';
 import { cancelGameSearch } from '../ui/game-search.js';
-import { pp652EvaluateFriendReviewComparisons, pp652FeedRender, pp652GameSearch, pp652Init } from './community-feed.js';
+import { pp652EvaluateFriendReviewComparisons, pp652FeedRender, pp652GameSearch, pp652Init, refreshExploreDiscovery } from './community-feed.js';
 import type { CollectionReference, Firestore, FirestoreApi } from './firebase-types.js';
 import { readPref, writePref } from './preferences.js';
 import { community, session } from './runtime.js';
@@ -50,7 +50,8 @@ let socialError = '';
 function pp651Status(msg: string) {
   socialError = msg;
   const el = document.querySelector<HTMLElement>('#pp651results');
-  if (el) el.textContent = msg;
+  if (el && profileConnection.activeTab === 'Users' && !el.closest<HTMLElement>('[data-explore-search-results]')?.hidden)
+    el.textContent = msg;
 }
 
 export function pp651Avatar(p: PublicPlayerProfile) {
@@ -85,9 +86,17 @@ function pp651Row(id: string, p: PublicPlayerProfile) {
   );
 }
 
+export function exploreSearchResultKey(tab: string, query: string) {
+  return tab + ':' + query.trim();
+}
+
 export async function pp651SearchRun() {
   const el = document.querySelector<HTMLElement>('#pp651results');
-  if (!el) return;
+  if (!el || el.closest<HTMLElement>('[data-explore-search-results]')?.hidden) return;
+  const input = document.querySelector<HTMLInputElement>('#pp651query');
+  const key = exploreSearchResultKey(profileConnection.activeTab, input?.value || '');
+  // A disconnected user directory can be retried when its existing service becomes ready.
+  if (profileConnection.activeTab === 'Games' || db) el.dataset.ppSearchRequest = key;
   const seq = ++searchEpoch;
   if (profileConnection.activeTab === 'Games') {
     pp652GameSearch(el);
@@ -98,7 +107,7 @@ export async function pp651SearchRun() {
     el.textContent = socialError || 'Connecting to Firestore…';
     return;
   }
-  const q = (document.querySelector<HTMLInputElement>('#pp651query')?.value || '').trim().toLowerCase();
+  const q = (input?.value || '').trim().toLowerCase();
   try {
     const query = q
       ? fs.query(profiles, fs.orderBy('searchName'), fs.startAt(q), fs.endAt(q + '\uf8ff'), fs.limit(50))
@@ -111,8 +120,10 @@ export async function pp651SearchRun() {
         .map((d) => pp651Row(d.id, d.data()))
         .join('') || '<p class="muted">No users found.</p>';
   } catch (e) {
-    if (seq === searchEpoch && el.isConnected)
+    if (seq === searchEpoch && el.isConnected) {
+      delete el.dataset.ppSearchRequest;
       el.textContent = 'Unable to load users. Check Firestore setup and published rules.';
+    }
   }
 }
 
@@ -304,6 +315,7 @@ export async function pp651Init() {
           trackMutualFriends();
           pp651Refresh();
           pp652FeedRender();
+          refreshExploreDiscovery(false);
         },
         () => pp651Status('Following unavailable. Check Firestore rules.'),
       );
@@ -323,6 +335,7 @@ export async function pp651Init() {
           followerGraphReady = true;
           trackMutualFriends();
           pp652FeedRender();
+          refreshExploreDiscovery(false);
           const revision = ++notificationRevision;
           Promise.all(
             s.docs.map(async (x) => {
@@ -433,10 +446,11 @@ export function attachSocialSearchAndFollowing() {
           x.classList.toggle('chosen', x === b);
           x.setAttribute('aria-pressed', String(x === b));
         });
-        const explore = document.getElementById('find-explore');
-        if (explore) explore.hidden = users;
-        document.querySelector<HTMLInputElement>('#pp651query')!.placeholder =
-          profileConnection.activeTab === 'Games' ? 'Search games' : 'Search usernames';
+        const input = document.querySelector<HTMLInputElement>('#pp651query');
+        if (input) {
+          input.placeholder = users ? 'Search usernames' : 'Search games';
+          input.setAttribute('aria-label', input.placeholder);
+        }
         pp651SearchRun();
         return;
       }
@@ -547,6 +561,6 @@ export function registerFeedAvatars() {
 
 export function registerSearchRefresh() {
   community.refreshSearch = () => {
-    if (profileConnection.activeTab === 'Games') pp651SearchRun();
+    if (profileConnection.activeTab === 'Games') void pp651SearchRun();
   };
 }

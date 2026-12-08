@@ -10,7 +10,7 @@ import { community, session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { detailView, groupReady, key, reviewSession, set } from '../state/review-session.js';
-import { selectionPage } from './discovery.js';
+import { mountExploreHub, selectionPage } from './discovery.js';
 import { esc, root, v61dialog } from './dom.js';
 import { attachExploreHandlers, explorePage, mountExplorePage } from './explore.js';
 import { ico, ppMissingKeys } from './icons.js';
@@ -51,6 +51,7 @@ import {
 import { applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
 import { browserTierHistoryKey, restoreBrowserTierHistoryKey, tierLists, v624tips } from './tier-lists.js';
 import { restoreExploreHistory } from './explore.js';
+import { isExploreSearchActive, restoreMountedExploreSearch, setExploreSearchRoute, unmountExploreSearch } from './explore-search.js';
 import { restorePublicProfileHistory } from './public-profile.js';
 import { createBrowserHistoryCoordinator, type BrowserRouteEntry } from '../state/browser-history.js';
 import { prepareLoadingExit } from './cartridge-loading.js';
@@ -70,6 +71,7 @@ function screenIdentity() {
         navigation.page,
         navigation.page === 'section' ? navigation.section : '',
         navigation.page === 'feedreview' ? feedReviewKey() :
+          navigation.page === 'browse' && isExploreSearchActive() ? 'explore-search' :
           ['explore', 'publicprofile', 'gameprofile'].includes(navigation.page) ? navigation.routeKey : '',
         ['reviewdetail', 'writtenlist', 'writtenfull'].includes(navigation.page) ? navigation.selectedReview : '',
         navigation.page === 'gameprofile' ? navigation.pp654Game?.id || '' : '',
@@ -117,6 +119,7 @@ function browserRouteData() {
     page: navigation.page,
     section: navigation.section,
     routeKey: navigation.routeKey,
+    exploreSearchOpen: navigation.page === 'browse' && isExploreSearchActive(),
     selectedReview: navigation.selectedReview,
     feedReview: navigation.page === 'feedreview' ? feedReviewKey() : '',
     feedReviewScroll: navigation.page === 'feedreview' ? activityView.pp656Scroll : 0,
@@ -142,17 +145,22 @@ function openDialogIds() {
   });
 }
 
-function syncBrowserRoute() {
+function syncBrowserRoute(replace = false) {
   const overlays = openDialogIds();
   const route = screenIdentity();
   const identity = overlays.length ? `${route}|overlay:${overlays.join('/')}` : route;
   const entry = { identity, data: browserRouteData(), overlays, scroll: window.scrollY };
-  if (replaceOverlayId && browserHistory.currentEntry?.overlays.at(-1) === replaceOverlayId &&
+  if (replace && browserHistory.started) browserHistory.replaceCurrent(entry);
+  else if (replaceOverlayId && browserHistory.currentEntry?.overlays.at(-1) === replaceOverlayId &&
       !overlays.includes(replaceOverlayId)) browserHistory.replaceCurrent(entry);
   else if (browserHistory.started) browserHistory.sync(entry, pushRoute);
   else browserHistory.start(entry);
   replaceOverlayId = undefined;
   pushRoute = false;
+}
+
+export function syncExploreSearchBrowserRoute(replace = false) {
+  syncBrowserRoute(replace);
 }
 
 function restoreBrowserRoute(entry: BrowserRouteEntry) {
@@ -176,6 +184,10 @@ function restoreBrowserRoute(entry: BrowserRouteEntry) {
     return;
   }
   const data = entry.data;
+  const searchOpen = data.page === 'browse' && data.exploreSearchOpen === true;
+  if (data.page === 'browse' && navigation.page === 'browse' &&
+      isExploreSearchActive() !== searchOpen && restoreMountedExploreSearch(searchOpen, entry.scroll)) return;
+  setExploreSearchRoute(searchOpen);
   navigation.page = data.page as typeof navigation.page;
   navigation.section = String(data.section || '');
   navigation.routeKey = String(data.routeKey || '');
@@ -259,6 +271,11 @@ export function render(anim = '') {
   const previousTabName = previousTab?.dataset.shell;
   const previousTabRect = previousTab?.getBoundingClientRect();
   renderPage(anim);
+  if (navigation.page === 'browse') mountExploreHub(root);
+  else {
+    unmountExploreSearch();
+    setExploreSearchRoute(false);
+  }
   const reusable = new Map<string, HTMLElement[]>();
   loadingExits.forEach(({ element, label }) => reusable.set(label, [...(reusable.get(label) || []), element]));
   root.querySelectorAll<HTMLElement>('.pp6112loader').forEach(next => {
@@ -484,7 +501,7 @@ function renderPage(anim = '') {
 }
 
 function shell() {
-  return `<div class="row">${brand}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} Dev</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Find' : n}</button>`).join('')}</nav>`;
+  return `<div class="row">${brand}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} Dev</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Explore' : n}</button>`).join('')}</nav>`;
 }
 
 export function profileCounters() {

@@ -119,6 +119,10 @@
   position: relative;
   min-width: 0;
 }
+.pp642home .ppHomeFriendsOnly {
+  max-width: 188px;
+  margin-inline: auto;
+}
 @media (prefers-reduced-motion: reduce) {
   .pp642feedtabs:before {
     transition: none;
@@ -973,7 +977,7 @@ html {
   padding: 1px 0 4px;
   background: inherit;
 }
-.pp651search > :is(#find-explore, #pp651results) h3:first-child {
+.pp651search :is(#find-explore, #pp651results) h3:first-child {
   margin-top: 6px;
 }
 .pp651search .find-tabs {
