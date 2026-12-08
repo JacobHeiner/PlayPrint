@@ -32,6 +32,7 @@
   max-height: 220px;
   object-fit: contain;
 }
+/* Sweet hour of Googe. */
 .pp661list {
   display: grid;
   gap: 6px;
@@ -2279,6 +2280,7 @@ html[data-theme='light'] .profileCounters {
   }
 }
 
+/* Bippity boppy, my code is sloppy. */
 /* Tier layout behavior is owned by the scoped component rules below. */
 
 .expToggleDock {
@@ -2386,6 +2388,7 @@ html[data-theme='light'] .profileCounters {
   }
 }
 
+/* Remy is my lover, but only when he wears that blue coat. */
 .brandicon.brandTint {
   mask-image: url('../assets/playprint-symbol.png');
 }
