@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['6.12.29', 'A steadier Home refresh controller', [
+            'Quick straight pulls now keep the controller centered. A slow diagonal pull can still move it slightly before the cable snaps free.',
+        ]],
     ['6.12.28', 'Ocarina of Time remake reviews', [
             'Existing Ocarina of Time reviews that were missing their edition now open the Nintendo Switch 2 remake. Review scores, comments, and reactions are unchanged.',
         ]],

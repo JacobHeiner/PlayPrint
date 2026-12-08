@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V6.12.28 one-time Ocarina review association
+## Current release: V6.12.29 controller refresh direction
+- Fast pulls and minor finger drift leave the controller centered. A deliberate slow diagonal has a limited sideways range, further reduced at disconnect and held until reconnection. Existing artwork, feed displacement, timing, success and failure behavior are unchanged.
+- Mobile Chromium synthetic-touch and reduced-motion fixtures exercise centered fast pulls, limited diagonal motion, reconnect and stationary shelf bounds. Physical phone and haptic feel still require manual evaluation.
+- Recovery baseline: V6.12.28 at `8f6ab779154a58a613cafd383dd5f3a15225bebb`.
+
+## Previous release: V6.12.28 one-time Ocarina review association
 - Creator-authorized, read-side correction for matching pre-cutoff review records with the unqualified starter ID. Use the exact Switch 2 remake for review display, review links, and Explore review aggregation. Explicit original and 3DS IDs, status history, achievement evidence, and saved document/interaction IDs are unchanged.
 - The game-page public view confirms the audience for newly attached legacy public copies. Owner-local and authorized Explore results keep their separate visibility paths. No extra existing review access is granted, and no production records or rules were changed.
 - Recovery baseline: V6.12.27 at `5c1d2f77ad926dd83ab9e443ff9daf38308f5541`.

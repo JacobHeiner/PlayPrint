@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachHomePullRefresh, homePullRefreshThreshold, homePullTravel } from '../app/ui/home-pull-refresh.js';
+import { attachHomePullRefresh, homePullRefreshThreshold, homePullSideways, homePullTravel } from '../app/ui/home-pull-refresh.js';
 
 function fixture(reduced = true) {
   const timers = new Map();
@@ -50,6 +50,7 @@ function fixture(reduced = true) {
   const p = (identifier, clientX, clientY) => ({ identifier, clientX, clientY });
   function dispatch(type, points, changed = [], cancelable = true) {
     const event = Object.assign(new Event(type, { cancelable }), { touches: points, changedTouches: changed });
+    Object.defineProperty(event, 'timeStamp', { value: clock });
     root.dispatchEvent(event);
     return event;
   }
@@ -296,4 +297,67 @@ test('one control snap pulses the scaled controller and actual feed layout toget
     assert.deepEqual(f.haptics, reduced ? [] : [8], 'one haptic pulse per gesture');
     f.cleanup();
   }
+});
+
+test('quick pulls, a slow straight pull and minor drift do not swing the controller sideways', () => {
+  for (const [dx, dy, time] of [[25, 105, 75], [7, 75, 250], [0, 98, 450], [20, 110, 145]]) {
+    assert.equal(homePullSideways(dx, dy, time, false), 0);
+  }
+  assert.ok(homePullSideways(28, 55, 240, false) > 0);
+  assert.ok(homePullSideways(-28, 55, 240, false) < 0);
+  assert.equal(homePullSideways(75, 105, 240, true), 4);
+  const fast = fixture(false);
+  fast.start();
+  fast.tick(75);
+  fast.move(108, 30);
+  const x = selector => coordinates(fast.overlay.querySelector(selector).attributes.get('transform'))[0];
+  assert.equal(x('.ppPullRefreshController'), 120);
+  assert.equal(x('.ppPullRefreshPlug'), 120);
+  assert.deepEqual(fast.haptics, [8]);
+  fast.cancel();
+  fast.cleanup();
+});
+
+test('a deliberate slow diagonal stays controlled before and after disconnection', async () => {
+  const f = fixture(false);
+  f.start();
+  f.tick(180);
+  f.move(48, -29);
+  const x = () => coordinates(f.overlay.querySelector('.ppPullRefreshController').attributes.get('transform'))[0];
+  assert.ok(x() < 120 && x() >= 108);
+  f.tick(150);
+  f.move(104, -42);
+  const armedX = x();
+  assert.ok(armedX >= 116 && armedX < 120);
+  f.move(165, -77);
+  assert.equal(x(), armedX, 'further pull cannot swing the detached controller');
+  assert.deepEqual(f.haptics, [8]);
+  f.end();
+  await flush();
+  assert.equal(f.calls(), 1);
+  assert.equal(x(), armedX);
+  f.resolve(true);
+  await flush();
+  f.tick(260);
+  assert.equal(x(), 120);
+  assert.equal(f.overlay.dataset.phase, 'success');
+  f.cleanup();
+});
+
+test('a supported visual pull does not depend on device vibration support', async () => {
+  const f = fixture(false);
+  delete f.view.navigator.vibrate;
+  f.start();
+  f.tick(60);
+  assert.equal(f.move(homePullRefreshThreshold + 6, 20).defaultPrevented, true);
+  assert.equal(f.overlay.dataset.phase, 'armed');
+  f.end();
+  await flush();
+  assert.equal(f.calls(), 1);
+  f.resolve(true);
+  await flush();
+  f.tick(900);
+  assert.equal(f.overlay.dataset.phase, 'idle');
+  assert.equal(f.settled(), 1);
+  f.cleanup();
 });

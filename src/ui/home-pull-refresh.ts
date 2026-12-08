@@ -12,6 +12,12 @@ export function homePullTravel(fingerDistance: number) {
   const direct = 64, elastic = 35;
   return distance <= direct ? distance : direct - elastic * Math.expm1(-(distance - direct) / elastic);
 }
+/** Vertical movement is always direct; sideways motion requires a slow and intentional diagonal. */
+export function homePullSideways(dx: number, dy: number, elapsedMs: number, armed: boolean) {
+  const intentional = Math.abs(dx) - Math.max(14, dy * .20);
+  if (elapsedMs < 140 || dy / elapsedMs > .64 || intentional <= 0 || dy <= 0) return 0;
+  return Math.sign(dx) * Math.min(armed ? 4 : 12, intentional * .38);
+}
 const controllerYFor = (height: number) => (height - controllerClearance) / artworkScale;
 const releaseThreshold = homePullRefreshThreshold - 12;
 const refreshFeedbackDeadline = 12_000;
@@ -19,7 +25,7 @@ const jackX = 120, jackY = 51;
 const selectorsToSkip = 'dialog, input, select, textarea, [contenteditable]:not([contenteditable="false"]), [draggable="true"], [data-v6drag], [data-pull-refresh-ignore]';
 
 type Phase = 'idle' | 'pulling' | 'armed' | 'refreshing' | 'reconnecting' | 'success' | 'failure' | 'returning';
-type TouchOrigin = { id: number; x: number; y: number; claimed: boolean; armed: boolean; popped: boolean; dx: number; dy: number; snap: number };
+type TouchOrigin = { id: number; x: number; y: number; startedAt: number; claimed: boolean; armed: boolean; popped: boolean; dy: number; lateral: number; snap: number };
 
 interface HomePullRefreshOptions {
   /** Persistent app host; touch handling is delegated across Home renders. */
@@ -190,7 +196,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
       const progress = bounded((now - start) / 215, 0, 1);
       const keep = (1 - progress) ** 2;
       const nextGap = before.gap * keep;
-      pose(before.x, controllerYFor(nextGap), before.plugX,
+      pose(120 + (before.x - 120) * keep, controllerYFor(nextGap), jackX + (before.plugX - jackX) * keep,
         successful ? jackY : Math.max(jackY, before.plugY - (before.gap - nextGap) / artworkScale * .35));
       displace(nextGap);
       if (progress === 1) collapse();
@@ -238,7 +244,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
     if (phase !== 'refreshing' || dead || motion.matches || !isHome()) { frame = 0; return; }
     waveOrigin ??= timestamp;
     const beat = (timestamp - waveOrigin) / 420;
-    pose(x, y, heldPlug.x + Math.sin(beat) * 6, heldPlug.y + Math.sin(beat * .8) * 3, Math.sin(beat) * 13);
+    pose(x, y, heldPlug.x + Math.sin(beat) * 2.25, heldPlug.y + Math.sin(beat * .8) * 3, Math.sin(beat) * 7);
     frame = view.requestAnimationFrame(disconnectedWave);
   }
 
@@ -284,7 +290,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         target.closest(selectorsToSkip) ||
         containsIndependentScroller(target, scroller?.() ?? doc.scrollingElement, root)) return;
     const touch = e.touches[0];
-    origin = { id: touch.identifier, x: touch.clientX, y: touch.clientY, claimed: false, armed: false, popped: false, dx: 0, dy: 0, snap: 0 };
+    origin = { id: touch.identifier, x: touch.clientX, y: touch.clientY, startedAt: e.timeStamp, claimed: false, armed: false, popped: false, dy: 0, lateral: 0, snap: 0 };
   }
 
   function touchMove(e: TouchEvent) {
@@ -320,8 +326,9 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
       return;
     }
     if (active.armed !== wasArmed) display(active.armed ? 'armed' : 'pulling', active.armed ? 'Release to refresh' : 'Pull to refresh');
-    active.dx = dx;
     active.dy = dy;
+    const sideways = homePullSideways(dx, dy, e.timeStamp - active.startedAt, active.armed);
+    active.lateral = wasArmed ? active.lateral : sideways;
     if (!active.armed) active.snap = 0;
     paintPull(active);
     if (active.armed && !active.popped) {
@@ -349,7 +356,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
   }
 
   function paintPull(active: TouchOrigin) {
-    const nextX = 120 + bounded(active.dx / artworkScale, -55, 55);
+    const nextX = 120 + active.lateral;
     const base = homePullTravel(active.dy);
     // One small shared snap pulse, capped by both the finger and the normal
     // armed travel limit. Never add a permanent layout step at the threshold.

@@ -11,6 +11,13 @@ export function homePullTravel(fingerDistance) {
     const direct = 64, elastic = 35;
     return distance <= direct ? distance : direct - elastic * Math.expm1(-(distance - direct) / elastic);
 }
+/** Vertical movement is always direct; sideways motion requires a slow and intentional diagonal. */
+export function homePullSideways(dx, dy, elapsedMs, armed) {
+    const intentional = Math.abs(dx) - Math.max(14, dy * .20);
+    if (elapsedMs < 140 || dy / elapsedMs > .64 || intentional <= 0 || dy <= 0)
+        return 0;
+    return Math.sign(dx) * Math.min(armed ? 4 : 12, intentional * .38);
+}
 const controllerYFor = (height) => (height - controllerClearance) / artworkScale;
 const releaseThreshold = homePullRefreshThreshold - 12;
 const refreshFeedbackDeadline = 12_000;
@@ -178,7 +185,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
             const progress = bounded((now - start) / 215, 0, 1);
             const keep = (1 - progress) ** 2;
             const nextGap = before.gap * keep;
-            pose(before.x, controllerYFor(nextGap), before.plugX, successful ? jackY : Math.max(jackY, before.plugY - (before.gap - nextGap) / artworkScale * .35));
+            pose(120 + (before.x - 120) * keep, controllerYFor(nextGap), jackX + (before.plugX - jackX) * keep, successful ? jackY : Math.max(jackY, before.plugY - (before.gap - nextGap) / artworkScale * .35));
             displace(nextGap);
             if (progress === 1)
                 collapse();
@@ -244,7 +251,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         }
         waveOrigin ??= timestamp;
         const beat = (timestamp - waveOrigin) / 420;
-        pose(x, y, heldPlug.x + Math.sin(beat) * 6, heldPlug.y + Math.sin(beat * .8) * 3, Math.sin(beat) * 13);
+        pose(x, y, heldPlug.x + Math.sin(beat) * 2.25, heldPlug.y + Math.sin(beat * .8) * 3, Math.sin(beat) * 7);
         frame = view.requestAnimationFrame(disconnectedWave);
     }
     function begin() {
@@ -292,7 +299,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
             containsIndependentScroller(target, scroller?.() ?? doc.scrollingElement, root))
             return;
         const touch = e.touches[0];
-        origin = { id: touch.identifier, x: touch.clientX, y: touch.clientY, claimed: false, armed: false, popped: false, dx: 0, dy: 0, snap: 0 };
+        origin = { id: touch.identifier, x: touch.clientX, y: touch.clientY, startedAt: e.timeStamp, claimed: false, armed: false, popped: false, dy: 0, lateral: 0, snap: 0 };
     }
     function touchMove(e) {
         const active = origin;
@@ -337,8 +344,9 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         }
         if (active.armed !== wasArmed)
             display(active.armed ? 'armed' : 'pulling', active.armed ? 'Release to refresh' : 'Pull to refresh');
-        active.dx = dx;
         active.dy = dy;
+        const sideways = homePullSideways(dx, dy, e.timeStamp - active.startedAt, active.armed);
+        active.lateral = wasArmed ? active.lateral : sideways;
         if (!active.armed)
             active.snap = 0;
         paintPull(active);
@@ -370,7 +378,7 @@ export function attachHomePullRefresh({ root, isHome, refresh, onSettled, scroll
         }
     }
     function paintPull(active) {
-        const nextX = 120 + bounded(active.dx / artworkScale, -55, 55);
+        const nextX = 120 + active.lateral;
         const base = homePullTravel(active.dy);
         // One small shared snap pulse, capped by both the finger and the normal
         // armed travel limit. Never add a permanent layout step at the threshold.
