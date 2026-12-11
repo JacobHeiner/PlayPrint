@@ -292,6 +292,7 @@ export function attachReviewEventHandlers() {
       }
       if (b.dataset.accentchoice !== undefined) {
         e.stopImmediatePropagation();
+        settingsState.themeCustom = undefined;
         settingsState.themeIndex = +b.dataset.accentchoice;
         writePref('playprint.accent', settingsState.themeIndex);
         refreshAppearance();

@@ -1,3 +1,4 @@
+import { designNotice } from './design-dialog.js';
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
 import { profileCardStats } from '../domain/profile-card-stats.js';
@@ -95,7 +96,7 @@ function pp64edit() {
             });
         }
         catch {
-            alert('Could not open image.');
+            designNotice('Could not open image', 'Choose another image and try again.');
         }
         e.target.value = '';
     };

@@ -1,3 +1,4 @@
+import { designConfirm, designNotice } from '../ui/design-dialog.js';
 import { checkPostedHoursPublication } from './posted-hours-capability.js';
 import { publishedHoursField, statusOffersPlayedHours } from '../domain/playtime.js';
 import { bindCardShuffle } from '../ui/card-shuffle.js';
@@ -1371,10 +1372,14 @@ export function attachFeedSyncAndDelete() {
         const post = key.startsWith(ownPrefix) ? { postId: id, authorId: scope, type: 'review' } : undefined;
         if (!scope || !post || post.authorId !== scope || post.type !== 'review')
             return;
-        if (!confirm('Permanently delete this review from PlayPrint?'))
+        const owner = scope;
+        if (b.disabled)
             return;
         b.disabled = true;
         try {
+            const confirmed = await designConfirm('Delete this review?', 'This permanently removes the review from PlayPrint.', 'Delete review', true);
+            if (!confirmed || scope !== owner || auth.currentUser?.uid !== owner)
+                return;
             const prefix = scope + ':review:', key = decodeURIComponent(post.postId);
             if (key.startsWith(prefix)) {
                 const id = key.slice(prefix.length);
@@ -1394,7 +1399,7 @@ export function attachFeedSyncAndDelete() {
                 pp652FeedRender();
         }
         catch {
-            alert('Unable to delete review. Check your connection and Firestore permissions.');
+            designNotice('Could not delete the review', 'Check your connection and try again.');
         }
         finally {
             b.disabled = false;

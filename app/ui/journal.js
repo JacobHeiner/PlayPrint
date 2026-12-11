@@ -1,3 +1,5 @@
+import { designLinkPrompt } from './design-dialog.js';
+import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
 import { journalPinLookup, journalPinOverridesKey } from '../domain/journal-pins.js';
 import { summarizeJournals } from '../domain/journal-index.js';
 import { pp645contrast } from '../domain/color.js';
@@ -6,7 +8,7 @@ import { activityStatusId, createDeletionAwareStatusId } from '../services/activ
 import { navigation } from '../state/navigation.js';
 import { reviewSession } from '../state/review-session.js';
 import { pp645statusCard, pp64pick } from './activity.js';
-import { cleanRich, esc, pp644date, pp644time, root, safeLink, v61dialog } from './dom.js';
+import { cleanRich, esc, pp644date, pp644time, root, v61dialog } from './dom.js';
 import { pp645hex, pp64svg, ppIcon } from './icons.js';
 import { pp64currentDisplay, pp64events } from './profile.js';
 import { journalView } from './reviews.js';
@@ -30,7 +32,9 @@ export function pp64entries(id, book = false, entries = pp645entries(id)) {
 export function pp64journal(id, time) {
     if (!id)
         return pp64pick((x) => pp64journal(x));
-    let old = journalState.journalEntries.find((x) => x.gameId === id && x.time === time), dlg = v61dialog(`<h3>${esc(v6game(id).name)} Journal</h3><label>Entry title (optional)<input id="pp645title" maxlength="100" value="${esc(old?.title || '')}"></label><label class="pp645color">Entry color <input id="pp645color" type="color" value="${pp645hex(old?.color || readPref('playprint.journalColor', '#3478bb'))}"></label><div class="writingTools">${[
+    const old = journalState.journalEntries.find((x) => x.gameId === id && x.time === time);
+    let color = pp645hex(old?.color || readPref('playprint.journalColor', '#3478bb'));
+    const dlg = v61dialog(`<h3>${esc(v6game(id).name)} Journal</h3><label>Entry title (optional)<input id="pp645title" maxlength="100" value="${esc(old?.title || '')}"></label>${colorPickerMarkup(color, 'Entry color')}<div class="writingTools">${[
         ['bold', 'B'],
         ['italic', '<i>I</i>'],
         ['underline', '<u>U</u>'],
@@ -40,8 +44,9 @@ export function pp64journal(id, time) {
         ['redo', ppIcon('redo')],
     ]
         .map(([c, l]) => `<button data-jformat="${c}">${l}</button>`)
-        .join('')}</div><div class="richEditor" contenteditable="true" id="pp64editor">${old ? (old.rich ? cleanRich(old.rich) : esc(old.text)) : ''}</div><button class="pp64primary" id="pp64savejournal">Save Journal</button><button data-close>Cancel</button>`);
-    dlg.classList.add('pp64dialog');
+        .join('')}</div><div class="richEditor" contenteditable="true" id="pp64editor">${old ? (old.rich ? cleanRich(old.rich) : esc(old.text)) : ''}</div><div class="pp-dialog__actions"><button class="pp-button pp-button--secondary" data-close>Cancel</button><button class="pp-button pp-button--primary" id="pp64savejournal">Save Journal</button></div>`);
+    dlg.classList.add('pp64dialog', 'pp-dialog');
+    attachColorPicker(dlg.querySelector('[data-pp-color-picker]'), value => { color = value; });
     let ed = dlg.querySelector('#pp64editor');
     dlg.querySelectorAll('[data-jformat]').forEach((b) => {
         b.onmousedown = (e) => e.preventDefault();
@@ -49,9 +54,18 @@ export function pp64journal(id, time) {
             ed.focus();
             let c = b.dataset.jformat;
             if (c === 'createLink') {
-                let u = safeLink(prompt('Link URL') || '');
-                if (u)
-                    document.execCommand(c, false, u);
+                const selection = document.getSelection();
+                const range = selection?.rangeCount && ed.contains(selection.getRangeAt(0).commonAncestorContainer)
+                    ? selection.getRangeAt(0).cloneRange() : undefined;
+                void designLinkPrompt().then(url => {
+                    if (!url || !dlg.open || !range || !ed.contains(range.commonAncestorContainer))
+                        return;
+                    ed.focus();
+                    const restored = document.getSelection();
+                    restored?.removeAllRanges();
+                    restored?.addRange(range);
+                    document.execCommand(c, false, url);
+                });
             }
             else
                 document.execCommand(c, false, null);
@@ -68,7 +82,7 @@ export function pp64journal(id, time) {
                 gameId: id,
                 time: old?.time || Date.now(),
                 title: dlg.querySelector('#pp645title').value.trim(),
-                color: dlg.querySelector('#pp645color').value,
+                color,
                 text: ed.textContent,
                 rich: cleanRich(ed.innerHTML),
             };

@@ -1,3 +1,4 @@
+import { designNotice } from './design-dialog.js';
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
 import type { ActivityEvent } from '../domain/models.js';
@@ -113,7 +114,7 @@ function pp64edit() {
         refresh();
       });
     } catch {
-      alert('Could not open image.');
+      designNotice('Could not open image', 'Choose another image and try again.');
     }
     (e.target as HTMLInputElement).value = '';
   };

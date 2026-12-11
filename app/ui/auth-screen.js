@@ -1,3 +1,4 @@
+import { designConfirm, designNotice } from './design-dialog.js';
 import { api, auth, authState, gate, guest, scope, sessionSet, started, user } from '../services/auth.js';
 import { session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
@@ -133,10 +134,16 @@ export function attachAuthActions() {
         if (b.hasAttribute('data-650logout')) {
             e.preventDefault();
             e.stopImmediatePropagation();
-            if (confirm('Log out of PlayPrint?')) {
+            if (b.disabled)
+                return;
+            const uid = auth.currentUser?.uid;
+            b.disabled = true;
+            void designConfirm('Log out of PlayPrint?', 'You can sign back in at any time.', 'Log out').then(async (confirmed) => {
+                if (!confirmed || auth.currentUser?.uid !== uid)
+                    return;
                 sessionSet(false);
-                api.signOut(auth).catch(() => alert('Unable to log out. Try again.'));
-            }
+                await api.signOut(auth);
+            }).catch(() => designNotice('Could not log out', 'Please try again.')).finally(() => { b.disabled = false; });
             return;
         }
         if (b.hasAttribute('data-650jump')) {

@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.1.10', 'A shared color picker', [
+    'Choose muted presets or mix a custom color in the Journal, Icon Editor, and Appearance settings.',
+    'Updated controls have clearer keyboard focus and subtle hover feedback.',
+  ]],
   ['7.1.9', 'Less repeat loading on game pages', [
     'Game pages can share overlapping loads of the same reviews without changing what you see.',
   ]],

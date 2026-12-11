@@ -1,0 +1,33 @@
+# Application refinement initiative
+
+The December 11 creator brief authorizes six phases, independently verified
+and released where practical. Existing performance safeguards and stored
+data, calculations, animations, privacy, and synchronization are invariants.
+No production rules, migrations, or paid infrastructure without separate
+creator approval. Each user-facing release uses a new version and the existing
+once-per-version update popup. Work stays on JacobHeiner/PlayPrint main.
+
+| Phase | Status / outstanding |
+|---|---|
+| 1. Design system | V7.1.10 first slice: shared color picker in Appearance, Journal, and the existing Icon Editor; four opt-in button roles; themed profile image errors, Journal link entry, sign-out and feed-review confirmation. Remaining: broader button/dialog/selection migration and hover/focus coverage. Keep auth collision/sync recovery dialogs and native OS file/permission interactions until safe substitutions are verified. Do not replace specialized components indiscriminately. |
+| 2. Journal | Pending: chronological list only, aligned cards and muted tones, pencil menus, status-heading/platform text, private synchronized bookmarks and bookmarked filter. Preserve status reaction/comment IDs. Entry-level publishing remains gated; do not expose historical journal content. |
+| 3. Profile/Emblems | Pending: editor layout and birth-year control removal without erasing stored year; photo/emblem independence; curated 36 outlined/filled pairs; optional composited two-layer emblem, transforms, preview, border and one-time correction, new-account default. Confirm public persistence requirements before enabling features an older or public client would render incorrectly. |
+| 4. User discovery | Pending: Users empty-state discovery, manual search preservation, bounded/cached results, public profile and visibility exclusions. Join dates and public counters need verified permissible access; do not infer join dates from display names/profile creation order or retrieve all review and award records. |
+| 5. Onboarding and tutorials | Pending: optional new-user flow, contextual tutorials including score-formula verification, accessible replay/reset/disable, once per tutorial independent of release popup. |
+| 6. Responsive | Pending: width-driven sidebar/compact navigation and reused search, adaptive surfaces, nondestructive resize, and carousel drag/wheel/trackpad/arrows with edge release and activation suppression. |
+
+## Firebase review queue (investigation required before approval)
+
+- Journal: existing private per-account preferences are appropriate for
+  private synchronized bookmarks after confirming merge/ownership behavior.
+  Public opt-in entries need a separately authorized publication model; do
+  not repurpose private journal preferences as public or backfill them.
+- Emblem: current public profiles accept specific fields. Prove a
+  backward-compatible representation and privacy behavior; if new public
+  fields/rules are needed, keep release paths gated until approval.
+- Discovery: verify lawful public join date and existing count projections,
+  repeat-read cost and already-followed/blocked eligibility. Consolidate any
+  new rules/index requests together. No background listener for discovery.
+
+For each released slice document its limits and rollback checkpoint. A phase
+is complete only after all requirements are validated or explicitly deferred.

@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V7.1.9
+## Current release: V7.1.10
+- First refinement design-system slice. Theme, Journal entry and the Icon Editor share one picker with presets and a custom color wheel.
+- Adds opt-in standard button and dialog styles and migrates selected prompts. No database rules or schema changes.
+- Recovery checkpoint: `1a8f2f0d05d0cec81923a416566535728490c0c6` (V7.1.9 plus performance maintenance).
+- See [refinement phase tracking](docs/REFINEMENT_INITIATIVE.md).
+
+## Previous release: V7.1.9
 - Overlapping game-page display and achievement evidence loads can share exact public activity pages. The separate complete results, edition rules and visibility behavior are unchanged.
 - Recovery baseline: V7.1.8 at `9d8ca0024efbac0ee0ef126661d8bbb074cf48a9`. No database changes.
 - See [phase four verification and architecture proposal](docs/PERFORMANCE_PHASE_4.md) and [Performance validation and handoff](docs/PERFORMANCE_VALIDATION.md).

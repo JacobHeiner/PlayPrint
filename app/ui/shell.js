@@ -17,7 +17,7 @@ import { ico, ppMissingKeys } from './icons.js';
 import { profilePage } from './profile.js';
 import { pp635log, pp635welcome } from './release-notes.js';
 import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, saveDraft, savedReviewPage, stickyQuestions, summary, scoreAdjustment, scoreCalculation, scoreConfirmation, sync, weights, writing, writtenPage, } from './reviews.js';
-import { applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
+import { mountAppearanceColorPicker, applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
 import { browserTierHistoryKey, restoreBrowserTierHistoryKey, tierLists, v624tips } from './tier-lists.js';
 import { restoreExploreHistory } from './explore.js';
 import { isExploreSearchActive, restoreMountedExploreSearch, setExploreSearchRoute, unmountExploreSearch } from './explore-search.js';
@@ -233,6 +233,7 @@ export function render(anim = '') {
     const previousTabName = previousTab?.dataset.shell;
     const previousTabRect = previousTab?.getBoundingClientRect();
     renderPage(anim);
+    mountAppearanceColorPicker();
     mountGameAbout(root);
     // Paint a valid in-memory Home page before the browser can display a new loader.
     const homeFeed = navigation.page === 'home' && root.querySelector('#pp652feed');

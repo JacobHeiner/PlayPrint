@@ -1,8 +1,10 @@
+import { accentContrast, readableCustomAccent } from '../domain/theme-accent.js';
 import { pp645contrast } from '../domain/color.js';
 import { balanced, groups, importance } from '../domain/scoring.js';
-import { readPref } from '../services/preferences.js';
+import { readPref, writePref } from '../services/preferences.js';
 import { session } from '../services/runtime.js';
 import { reviewSession } from '../state/review-session.js';
+import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
 import { root } from './dom.js';
 export const settingsState = {
     onboarding: false,
@@ -29,13 +31,16 @@ const themePalette = [
     ['Slate', '#526477', '#9CAFC3'],
 ];
 export function themeAccent() {
+    if (settingsState.themeCustom)
+        return readableCustomAccent(settingsState.themeCustom, settingsState.theme);
     return themePalette[settingsState.themeIndex][settingsState.theme === 'dark' ? 2 : 1];
 }
 export function applyAccent() {
     const accent = themeAccent();
     const style = document.documentElement.style;
     style.setProperty('--themeAccent', accent);
-    style.setProperty('--theme-accent-ink', pp645contrast(accent));
+    const ink = settingsState.themeCustom ? (accentContrast(accent, '#000000') >= accentContrast(accent, '#ffffff') ? '#000000' : '#ffffff') : pp645contrast(accent);
+    style.setProperty('--theme-accent-ink', ink);
 }
 // Shared preference UI: used by onboarding, settings and review overrides.
 export function priorityWheel(values) {
@@ -76,6 +81,19 @@ export function toggleThemeDisclosure() {
     b.setAttribute('aria-expanded', String(settingsState.themeExpanded));
     b.querySelector('.themeChevron').textContent = settingsState.themeExpanded ? '⌃' : '⌄';
 }
+let activeThemePicker;
+export function mountAppearanceColorPicker() {
+    const picker = root.querySelector('[data-theme-color-picker] [data-pp-color-picker]');
+    if (!picker) {
+        activeThemePicker = undefined;
+        return;
+    }
+    activeThemePicker = attachColorPicker(picker, value => {
+        settingsState.themeCustom = value;
+        writePref('playprint.accent', value);
+        refreshAppearance();
+    });
+}
 export function refreshAppearance() {
     applyAccent();
     root.style.setProperty('--accent', themeAccent());
@@ -84,17 +102,20 @@ export function refreshAppearance() {
         b.classList.toggle('chosen', active);
         b.setAttribute('aria-pressed', String(active));
     });
-    root.querySelector('.themeSwatch').style.background = themeAccent();
+    const swatch = root.querySelector('.themeSwatch');
+    if (swatch)
+        swatch.style.background = themeAccent();
+    activeThemePicker?.setValue(settingsState.themeCustom || themeAccent());
     root.querySelectorAll('[data-accentchoice]').forEach((b) => {
         let i = +b.dataset.accentchoice;
-        b.setAttribute('aria-pressed', String(i === settingsState.themeIndex));
+        b.setAttribute('aria-pressed', String(!settingsState.themeCustom && i === settingsState.themeIndex));
         let sw = b.querySelector('span');
         sw.style.background = themePalette[i][settingsState.theme === 'dark' ? 2 : 1];
-        sw.textContent = i === settingsState.themeIndex ? '✓' : '';
+        sw.textContent = !settingsState.themeCustom && i === settingsState.themeIndex ? '✓' : '';
     });
 }
 export function appearance() {
-    return `<h3>Appearance</h3><div class="themechoices">${['light', 'dark'].map((t) => `<button class="plain ${settingsState.theme === t ? 'chosen' : ''}" data-themechoice="${t}" aria-pressed="${settingsState.theme === t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div><button class="plain themeDisclosure" data-themetoggle aria-expanded="${settingsState.themeExpanded}"><strong>Theme Color</strong><span class="themeSwatch" style="background:${themeAccent()}"></span><span class="themeChevron">${settingsState.themeExpanded ? '⌃' : '⌄'}</span></button><div class="themeDrop ${settingsState.themeExpanded ? 'open' : ''}" ${settingsState.themeExpanded ? '' : 'inert'}><div><div class="accentGrid">${themePalette.map((p, i) => `<button data-accentchoice="${i}" aria-pressed="${i === settingsState.themeIndex}" class="accentChoice"><span style="background:${p[settingsState.theme === 'dark' ? 2 : 1]}">${i === settingsState.themeIndex ? '✓' : ''}</span>${p[0]}</button>`).join('')}</div></div></div>`;
+    return `<h3>Appearance</h3><div class="themechoices">${['light', 'dark'].map((t) => `<button class="plain ${settingsState.theme === t ? 'chosen' : ''}" data-themechoice="${t}" aria-pressed="${settingsState.theme === t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div><button class="plain themeDisclosure" data-themetoggle aria-expanded="${settingsState.themeExpanded}"><strong>Theme Color</strong><span class="themeSwatch" style="background:${themeAccent()}"></span><span class="themeChevron">${settingsState.themeExpanded ? '⌃' : '⌄'}</span></button><div class="themeDrop ${settingsState.themeExpanded ? 'open' : ''}" ${settingsState.themeExpanded ? '' : 'inert'}><div><div class="accentGrid">${themePalette.map((p, i) => `<button data-accentchoice="${i}" aria-pressed="${!settingsState.themeCustom && i === settingsState.themeIndex}" class="accentChoice"><span style="background:${p[settingsState.theme === 'dark' ? 2 : 1]}">${!settingsState.themeCustom && i === settingsState.themeIndex ? '✓' : ''}</span>${p[0]}</button>`).join('')}</div><div data-theme-color-picker>${colorPickerMarkup(settingsState.themeCustom || themeAccent(), 'Choose any theme color')}</div></div></div>`;
 }
 export function loadAppearanceAndPreferences() {
     savedWeights = readPref('playprint.scorePreferences', null);
@@ -113,7 +134,9 @@ export function loadAppearanceAndPreferences() {
     if (!['light', 'dark'].includes(settingsState.theme))
         settingsState.theme = 'dark';
     document.documentElement.dataset.theme = settingsState.theme;
-    settingsState.themeIndex = Number(readPref('playprint.accent', 0));
+    const savedAccent = readPref('playprint.accent', 0);
+    settingsState.themeCustom = typeof savedAccent === 'string' && /^#[0-9a-f]{6}$/i.test(savedAccent) ? savedAccent : undefined;
+    settingsState.themeIndex = Number(savedAccent);
     if (!Number.isInteger(settingsState.themeIndex) || !themePalette[settingsState.themeIndex])
         settingsState.themeIndex = 0;
     applyAccent();

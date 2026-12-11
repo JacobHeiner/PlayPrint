@@ -49,7 +49,7 @@ import {
   writing,
   writtenPage,
 } from './reviews.js';
-import { applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
+import { mountAppearanceColorPicker, applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
 import { browserTierHistoryKey, restoreBrowserTierHistoryKey, tierLists, v624tips } from './tier-lists.js';
 import { restoreExploreHistory } from './explore.js';
 import { isExploreSearchActive, restoreMountedExploreSearch, setExploreSearchRoute, unmountExploreSearch } from './explore-search.js';
@@ -272,6 +272,7 @@ export function render(anim = '') {
   const previousTabName = previousTab?.dataset.shell;
   const previousTabRect = previousTab?.getBoundingClientRect();
   renderPage(anim);
+  mountAppearanceColorPicker();
   mountGameAbout(root);
   // Paint a valid in-memory Home page before the browser can display a new loader.
   const homeFeed = navigation.page === 'home' && root.querySelector<HTMLElement>('#pp652feed');
