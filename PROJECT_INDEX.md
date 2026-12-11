@@ -3,7 +3,7 @@
 ## Current release: V7.1.9
 - Overlapping game-page display and achievement evidence loads can share exact public activity pages. The separate complete results, edition rules and visibility behavior are unchanged.
 - Recovery baseline: V7.1.8 at `9d8ca0024efbac0ee0ef126661d8bbb074cf48a9`. No database changes.
-- See [phase four verification and architecture proposal](docs/PERFORMANCE_PHASE_4.md).
+- See [phase four verification and architecture proposal](docs/PERFORMANCE_PHASE_4.md) and [Performance validation and handoff](docs/PERFORMANCE_VALIDATION.md).
 
 ## Previous release: V7.1.8
 - Removes the QR encoder from the startup module graph. The existing profile card still renders on demand, with idle preparation for signed-in sessions.

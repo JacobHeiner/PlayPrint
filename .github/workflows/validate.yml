@@ -17,7 +17,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
-      - run: node --test tests/*.test.mjs
+      - run: npm test
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
@@ -27,4 +27,6 @@ jobs:
             index.html
           retention-days: 7
       - name: Verify generated files are synchronized
-        run: git diff --exit-code -- app index.html
+        run: |
+          git status --short --untracked-files=all -- app index.html manifest.webmanifest
+          test -z "$(git status --porcelain --untracked-files=all -- app index.html manifest.webmanifest)"

@@ -5,8 +5,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/stamp-release.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:startup": "node scripts/check-startup-footprint.mjs",
     "test": "node --test tests/*.test.*",
-    "test:firestore-rules": "npx --yes firebase-tools@15.38.1 emulators:exec --config tests/firebase.social-inbox.json --only firestore --project demo-playprint-social-inbox \"node --test tests/firestore-social-inbox.rules.test.mjs\"",
+    "test:firestore-rules": "npx --yes firebase-tools@15.38.1 emulators:exec --config tests/firebase.social-inbox.json --only firestore --project demo-playprint-social-inbox \"node --test tests/firestore*.rules.test.mjs\"",
     "stamp-release": "node scripts/stamp-release.mjs"
   },
   "devDependencies": {

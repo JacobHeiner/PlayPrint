@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import ts from 'typescript';
+import { startupFootprint, startupProblems, startupRawByteLimit } from '../scripts/check-startup-footprint.mjs';
 import { summarizeJournals } from '../app/domain/journal-index.js';
 import { journalIsPinned, journalPinLookup } from '../app/domain/journal-pins.js';
 
@@ -36,20 +35,15 @@ test('render-local journal pin resolver matches prior override, manual and activ
     assert.equal(pinned(id),journalIsPinned(id,manual,auto.has(id),raw));
 });
 
-test('the browser startup static module graph excludes the QR encoder and keeps link routing', () => {
-  const seen=new Set();
-  function visit(file) {
-    if(seen.has(file.href))return;
-    seen.add(file.href);
-    const ast=ts.createSourceFile(file.href,readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
-    for (const node of ast.statements) {
-      if (!(ts.isImportDeclaration(node)||ts.isExportDeclaration(node)) || !node.moduleSpecifier) continue;
-      const name=node.moduleSpecifier.text;
-      if (name==='qrcode-generator') seen.add(name);
-      if (name.startsWith('.')) visit(new URL(name,file));
-    }
-  }
-  visit(new URL('../app/main.js',import.meta.url));
-  assert.ok([...seen].some(path=>path.endsWith('/profile-link.js')));
-  assert.ok(![...seen].some(path=>path.endsWith('/profile-qr.js') || path==='qrcode-generator'));
+test('the built browser startup graph keeps link routing, defers QR, and fits the byte budget', () => {
+  const footprint = startupFootprint();
+  assert.ok(footprint.files.includes('app/domain/profile-link.js'));
+  assert.deepEqual(startupProblems(footprint), []);
+});
+
+test('the startup guard rejects both eager QR loading and excess raw JavaScript', () => {
+  assert.equal(startupProblems({ files: ['app/vendor/qrcode-generator.mjs'], rawBytes: 1 }).length, 1);
+  assert.equal(startupProblems({ files: ['app/domain/profile-qr.js'], rawBytes: 1 }).length, 1);
+  assert.equal(startupProblems({ files: [], rawBytes: startupRawByteLimit + 1 }).length, 1);
+  assert.deepEqual(startupProblems({ files: [], rawBytes: startupRawByteLimit }), []);
 });
