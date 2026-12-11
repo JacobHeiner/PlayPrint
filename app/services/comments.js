@@ -6,6 +6,7 @@ import { community } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { pp656Posts } from '../ui/activity.js';
 import { esc, v61dialog } from '../ui/dom.js';
+import { designConfirm } from '../ui/design-dialog.js';
 import { pp672PostKey } from '../ui/feed.js';
 import { commentIcon } from '../ui/icons.js';
 import { pp64avatar, pp64profile } from '../ui/profile.js';
@@ -578,7 +579,10 @@ function showComments(key, uid, source, local = false) {
             paint();
             input.focus();
         }
-        else if (action === 'delete' && !saving && comment.authorId === uid && confirm('Delete this comment?')) {
+        else if (action === 'delete' && !saving && comment.authorId === uid) {
+            if (!await designConfirm('Delete this comment?', 'This action can’t be undone.', 'Delete comment', true) ||
+                !d.open || saving || (local ? scope || 'local' : scope) !== uid || comment.deleted)
+                return;
             saving = true;
             menu = undefined;
             paint();

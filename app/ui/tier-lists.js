@@ -1570,8 +1570,9 @@ export function v625weightSetting() {
     return `<div class="panel"><label><input type="checkbox" data-v625weights ${readPref('playprint.askWeights', false) ? 'checked' : ''}> Always ask for scoring weights</label></div>`;
 }
 function pp642collection(c) {
-    let q = v61dialog(`<h3>${c ? 'Rename Collection' : 'New Collection'}</h3><p>Give your collection a name.</p><input maxlength="80" placeholder="Collection name" value="${esc(c?.name || '')}"><div class="v626buttons"><button data-cancel>Cancel</button><button data-create class="pp64primary">${c ? 'Save Name' : 'Create Collection'}</button></div>`);
-    q.classList.add('pp64dialog', 'v624tip');
+    let q = v61dialog(`<h3>${c ? 'Rename Collection' : 'New Collection'}</h3><p>Give your collection a name.</p><input maxlength="80" placeholder="Collection name" value="${esc(c?.name || '')}"><div class="v626buttons pp-dialog__actions"><button data-cancel class="pp-button pp-button--secondary">Cancel</button><button data-create class="pp-button pp-button--primary">${c ? 'Save Name' : 'Create Collection'}</button></div>`);
+    q.classList.add('pp64dialog', 'v624tip', 'pp-dialog');
+    q.setAttribute('aria-label', c ? 'Rename Collection' : 'New Collection');
     let i = q.querySelector('input'), b = q.querySelector('[data-create]');
     b.disabled = !i.value.trim();
     i.oninput = () => (b.disabled = !i.value.trim());

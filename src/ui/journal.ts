@@ -2,7 +2,6 @@ import { designLinkPrompt } from './design-dialog.js';
 import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
 import { journalPinLookup, journalPinOverridesKey } from '../domain/journal-pins.js';
 import { summarizeJournals } from '../domain/journal-index.js';
-import { pp645contrast } from '../domain/color.js';
 import type { ActivityEvent, JournalEntry } from '../domain/models.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { activityStatusId, createDeletionAwareStatusId } from '../services/activity-sync.js';
@@ -18,22 +17,12 @@ import { v6cover, v6game } from './tier-lists.js';
 
 export const journalState = {} as { journalOpen: boolean; journalEntries: JournalEntry[] };
 
-let pp644indices: Record<string, number> | undefined;
-
-export function pp64entries(id: string, book = false, entries = pp645entries(id)) {
-  pp644indices ||= {};
-  let a = entries,
-    i = Math.max(0, Math.min(a.length - 1, pp644indices[id] || 0));
-  pp644indices[id] = i;
+export function pp64entries(id: string, entries = pp645entries(id)) {
   let card = (x: JournalEntry | ActivityEvent) =>
     'status' in x && x.status
-      ? pp645statusCard(x as ActivityEvent)
-      : `<article class="journalEntry pp644journalcard pp645entry" style="--entry:${pp645hex(x.color)};--entrytext:${pp645contrast(x.color!)}"><header>${x.title ? `<h3>${esc(x.title)}</h3>` : ''}<strong>${pp644date(x.time)}</strong><small>${pp644time(x.time)}</small></header><div>${x.rich ? cleanRich(x.rich) : esc(x.text)}</div><div class="pp64actions"><button data-64="journaledit" data-time="${x.time}" data-id="${esc(id)}" aria-label="Edit entry">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button><button data-64="journaldelete" data-time="${x.time}" data-id="${esc(id)}" aria-label="Delete entry">${pp64svg('M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7')}</button></div></article>`;
-  return !a.length
-    ? '<p class="muted">No journal entries yet.</p>'
-    : book
-      ? `<div class="pp644book" data-book="${esc(id)}">${card(a[i])}<div class="pp644pager"><button data-644step="-1" ${i === 0 ? 'disabled' : ''}>‹</button><span>${i + 1} of ${a.length}</span><button data-644step="1" ${i === a.length - 1 ? 'disabled' : ''}>›</button></div></div>`
-      : a.map(card).join('');
+      ? pp645statusCard(x as ActivityEvent, true)
+      : `<article class="journalEntry pp644journalcard pp645entry" style="--entry:${pp645hex(x.color)}"><header>${x.title ? `<h3>${esc(x.title)}</h3>` : ''}<strong>${pp644date(x.time)}</strong><small>${pp644time(x.time)}</small></header><div>${x.rich ? cleanRich(x.rich) : esc(x.text)}</div><div class="pp64actions"><button data-64="journaledit" data-time="${x.time}" data-id="${esc(id)}" aria-label="Edit entry">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button><button data-64="journaldelete" data-time="${x.time}" data-id="${esc(id)}" aria-label="Delete entry">${pp64svg('M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7')}</button></div></article>`;
+  return entries.length ? entries.map(card).join('') : '<p class="muted">No journal entries yet.</p>';
 }
 
 export function pp64journal(id: string | null, time?: number): void {
@@ -108,29 +97,6 @@ export function pp64refreshJournal() {
   } else render();
 }
 
-function pp644step(id: string, delta: number) {
-  pp644indices ||= {};
-  let n = pp645entries(id).length,
-    i = pp644indices[id] || 0,
-    j = Math.max(0, Math.min(n - 1, i + delta));
-  if (i === j) return;
-  pp644indices[id] = j;
-  let y = window.scrollY;
-  render();
-  window.scrollTo(0, y);
-  let el = root.querySelector<HTMLElement>('.pp644book .journalEntry');
-  if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-    el.animate(
-      [
-        { transform: `translateX(${delta * 32}px)`, opacity: 0.3 },
-        { transform: 'translateX(0)', opacity: 1 },
-      ],
-      { duration: 240, easing: 'ease-out' },
-    );
-}
-
-let pp644touch: { x: number; y: number; id?: string } | null = null;
-
 export function pp645newId() {
   return createDeletionAwareStatusId();
 }
@@ -175,43 +141,4 @@ export function loadJournal() {
   journalState.journalOpen = false;
   const entries = readPref<JournalEntry[]>('playprint.journal.v1', []);
   journalState.journalEntries = Array.isArray(entries) ? entries : [];
-}
-
-export function attachJournalNavigation() {
-  document.addEventListener(
-    'click',
-    (e) => {
-      let b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-644mode],[data-644step]');
-      if (!b) return;
-      e.stopImmediatePropagation();
-      if (b.dataset['644mode']) {
-        writePref('playprint.journalMode', b.dataset['644mode']);
-        render();
-      } else pp644step(b.closest<HTMLElement>('[data-book]')!.dataset.book!, +b.dataset['644step']!);
-    },
-    true,
-  );
-  document.addEventListener(
-    'touchstart',
-    (e) => {
-      let b = (e.target as HTMLElement).closest<HTMLElement>('.pp644book');
-      if (b && e.touches.length === 1 && !(e.target as HTMLElement).closest<HTMLButtonElement>('button,a'))
-        pp644touch = { id: b.dataset.book, x: e.touches[0].clientX, y: e.touches[0].clientY };
-      else pp644touch = null;
-    },
-    { passive: true },
-  );
-  document.addEventListener(
-    'touchend',
-    (e) => {
-      if (!pp644touch) return;
-      let p = pp644touch;
-      pp644touch = null;
-      let t = e.changedTouches[0],
-        dx = t.clientX - p.x,
-        dy = t.clientY - p.y!;
-      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) pp644step(p.id!, dx < 0 ? 1 : -1);
-    },
-    { passive: true },
-  );
 }

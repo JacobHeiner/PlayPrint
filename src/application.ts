@@ -15,7 +15,7 @@ import { attachHomePullRefresh } from './ui/home-pull-refresh.js';
 import { refreshHomeFeed, refreshHomeFriendsCarousel } from './services/community-feed.js';
 import { navigation } from './state/navigation.js';
 import { registerSocialIcons } from './ui/icons.js';
-import { loadJournal, attachJournalNavigation } from './ui/journal.js';
+import { loadJournal } from './ui/journal.js';
 import { observeProfileStatus, attachProfileHandlers, warmProfileQr } from './ui/profile.js';
 import { attachReleaseNotes } from './ui/release-notes.js';
 import { attachReviewEventHandlers } from './ui/review-events.js';
@@ -77,7 +77,6 @@ export function startApplication() {
   attachQuickReviewActions();
   attachProfileHandlers();
   attachActivityNavigation();
-  attachJournalNavigation();
   attachActivityActions();
   // Existing historical metadata recovery is useful, but does not compete with
   // the first visible cards. A timer fallback keeps it working on mobile Safari.

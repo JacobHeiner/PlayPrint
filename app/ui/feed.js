@@ -1,3 +1,4 @@
+import { designNotice } from './design-dialog.js';
 import { isPostedHoursTenths } from '../domain/playtime.js';
 import { platformContextLabel } from '../domain/play-platform.js';
 import { correctedReviewDisplayGameId } from '../domain/game-reviews.js';
@@ -893,7 +894,7 @@ export function attachFeedActions() {
                 community.toggleReaction(pp672PostKey(x), id, b);
                 return;
             }
-            alert('Community connection is not ready. Please try again.');
+            designNotice('Community unavailable', 'The community connection is not ready. Please try again.');
             return;
             v.liked = !v.liked;
             v.likers = v.liked ? ['You'] : [];

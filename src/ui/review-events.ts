@@ -30,7 +30,8 @@ import {
   visitGroup,
 } from '../state/review-session.js';
 import { gameResults } from './discovery.js';
-import { cleanRich, root, safeLink } from './dom.js';
+import { cleanRich, root } from './dom.js';
+import { designConfirm, designLinkPrompt, designNotice } from './design-dialog.js';
 import { journalState } from './journal.js';
 import { resetRankingsView } from './tier-lists.js';
 import { pp635log } from './release-notes.js';
@@ -438,7 +439,7 @@ export function attachReviewEventHandlers() {
   root.addEventListener('mousedown', (e) => {
     if ((e.target as HTMLElement).closest<HTMLElement>('[data-format]')) e.preventDefault();
   });
-  root.addEventListener('click', (e) => {
+  root.addEventListener('click', async (e) => {
     let b = (e.target as HTMLElement).closest('button');
     if (!b || b.disabled || reviewSession.busy) return;
     let a = b.dataset.a,
@@ -460,19 +461,18 @@ export function attachReviewEventHandlers() {
       root.querySelector<HTMLElement>('#richEditor')?.focus({ preventScroll: true });
       let cmd = b.dataset.format;
       if (cmd === 'createLink') {
-        let selection = getSelection();
-        if (!selection || selection.isCollapsed) {
-          alert('Select the text you want to link first.');
+        const editor = root.querySelector<HTMLElement>('#richEditor');
+        const selection = getSelection();
+        if (!editor || !selection?.rangeCount || selection.isCollapsed ||
+            !editor.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+          designNotice('Insert link', 'Select the text you want to link first.');
           return;
         }
-        let range = selection.getRangeAt(0).cloneRange(),
-          url = prompt('Enter URL (https://…)');
-        if (!url) return;
-        let href = safeLink(url);
-        if (!href) {
-          alert('Enter a valid HTTP or HTTPS URL.');
-          return;
-        }
+        const range = selection.getRangeAt(0).cloneRange();
+        const draft = reviewSession.d;
+        const href = await designLinkPrompt();
+        if (!href || !root.contains(editor) || !editor.contains(range.commonAncestorContainer) || draft !== reviewSession.d) return;
+        editor.focus({ preventScroll: true });
         selection.removeAllRanges();
         selection.addRange(range);
         document.execCommand(cmd, false, href);
@@ -807,14 +807,17 @@ export function attachReviewEventHandlers() {
         navigation.page = 'profile';
         render();
         break;
-      case 'discarddraft':
-        if (confirm('Discard this draft?')) {
+      case 'discarddraft': {
+        const draft = reviewSession.d;
+        if (await designConfirm('Discard this draft?', 'Your unsaved review changes will be lost.', 'Discard draft', true) &&
+            draft === reviewSession.d && root.contains(b) && navigation.page === 'review') {
           writePref('playprint.draft.v1', null);
           reviewSession.d = blank();
           reviewSession.stage = 'select';
           sync();
         }
         break;
+      }
       case 'journal':
         journalState.journalOpen = !journalState.journalOpen;
         b.setAttribute('aria-expanded', String(journalState.journalOpen));

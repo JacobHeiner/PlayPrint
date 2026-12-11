@@ -41,3 +41,8 @@ export function platformContextLabel(platform, status) {
             word.startsWith('paused') ? 'Paused' : 'Stopped' : 'Played';
     return action + ' on ' + selection;
 }
+/** Preserve the recorded action wording instead of guessing it from the platform. */
+export function journalPlatformHeading(action, platform) {
+    const name = normalizePlayPlatform(platform);
+    return name ? action + ' on ' + (name === 'Other' ? 'another platform' : name) : action;
+}

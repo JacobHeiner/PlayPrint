@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V7.1.10
+## Current release: V7.1.11
+- Journal entries open as a compact chronological list instead of Book View. Status headings include the selected platform without repeating it below; standalone activity history stays the same.
+- Themed review link/discard, comment deletion and collection naming controls.
+- Recovery checkpoint: `f014d7a2166b364ad0035cd7b805c09cb04a4054` (V7.1.10). No database rules or schema changes.
+- See [remaining refinement work](docs/REFINEMENT_INITIATIVE.md).
+
+## Previous release: V7.1.10
 - First refinement design-system slice. Theme, Journal entry and the Icon Editor share one picker with presets and a custom color wheel.
 - Adds opt-in standard button and dialog styles and migrates selected prompts. No database rules or schema changes.
 - Recovery checkpoint: `1a8f2f0d05d0cec81923a416566535728490c0c6` (V7.1.9 plus performance maintenance).

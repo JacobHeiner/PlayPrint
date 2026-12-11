@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.11', 'A cleaner Journal', [
+            'See written entries and play updates together in a compact Journal list, with softer card colors.',
+            'Play updates show your platform in their heading when you chose one.',
+            'Review links and some confirmation dialogs now match PlayPrint’s theme.',
+        ]],
     ['7.1.10', 'A shared color picker', [
             'Choose muted presets or mix a custom color in the Journal, Icon Editor, and Appearance settings.',
             'Updated controls have clearer keyboard focus and subtle hover feedback.',

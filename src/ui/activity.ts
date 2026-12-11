@@ -8,6 +8,7 @@ import type { ActivityEvent } from '../domain/models.js';
 import type { ActivityPost } from '../domain/models.js';
 import { pp660Search, pp661Rows } from './game-search.js';
 import { suggestedPlayPlatform, rememberPlayPlatform } from '../services/play-platform-preferences.js';
+import { journalPlatformHeading } from '../domain/play-platform.js';
 import { platformSelector, bindPlatformSelector, readPlatformSelection, platformContextLabel } from './platform-selector.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { activityStatusId, deletedStatusKey, eventsKey, isDeletionAwareStatusPost, savedActivityStatusId, statusDeletionGuards } from '../services/activity-sync.js';
@@ -102,7 +103,7 @@ export function pp64gameHistory(id: string) {
   const game = v6game(id);
   const entries = pp64events().filter(item => item.gameId === id);
   const dialog = v61dialog(
-    `<h3>${esc(game.name)} Activity</h3><div class="pp64gameHistoryEntries">${entries.map(pp645statusCard).join('') || '<p class="muted">No activity for this game yet.</p>'}</div><button type="button" data-close>Close</button>`,
+    `<h3>${esc(game.name)} Activity</h3><div class="pp64gameHistoryEntries">${entries.map(entry => pp645statusCard(entry)).join('') || '<p class="muted">No activity for this game yet.</p>'}</div><button type="button" data-close>Close</button>`,
   );
   dialog.classList.add('pp64dialog', 'pp64gameHistoryDialog');
   dialog.addEventListener('click', event => {
@@ -331,12 +332,11 @@ export function pp64update(
 
 export function pp64activity() {
   let tab = readPref('playprint.activityTab', 'My Games'),
-    id = readPref('playprint.journalGame', ''),
-    book = readPref('playprint.journalMode', 'Book') === 'Book';
+    id = readPref('playprint.journalGame', '');
   const journalEntries = tab === 'Journal' && id ? pp645entries(id) : [];
   return `<div class="pp644activity">${
     tab === 'Journal' && id
-      ? `<div class="pp644journalhead"><button data-64="journalback" aria-label="Back">${pp64svg('M19 12H5m7-7-7 7 7 7')}</button><h2>${esc(v6game(id).name)}</h2><span></span></div><p class="pp644count">${journalEntries.length} journal entries</p><div class="pp64tabs pp644modes">${['Book', 'List'].map((x) => `<button data-644mode="${x}" class="${(book ? 'Book' : 'List') === x ? 'chosen' : ''}">${pp64svg(x === 'Book' ? 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' : 'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1')}${x}</button>`).join('')}</div>${pp64entries(id, book, journalEntries)}`
+      ? `<div class="pp644journalhead"><button data-64="journalback" aria-label="Back">${pp64svg('M19 12H5m7-7-7 7 7 7')}</button><h2>${esc(v6game(id).name)}</h2><span></span></div><p class="pp644count">${journalEntries.length} journal entries</p>${pp64entries(id, journalEntries)}`
       : `<div class="pp64tabs">${['My Games', 'Activity', 'Journal'].map((x) => `<button data-64="tab" data-id="${x}" class="${tab === x ? 'chosen' : ''}">${pp64svg({ Activity: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2', 'My Games': pp64icons()[3], Journal: 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' }[x]!)}${x}</button>`).join('')}</div>${
           tab === 'Activity'
             ? pp64events()
@@ -664,11 +664,13 @@ function pp643open(id: string) {
   root.querySelector<HTMLElement>('#historyMarker')?.classList.add('pp643flash');
 }
 
-export function pp645statusCard(x: ActivityEvent) {
+export function pp645statusCard(x: ActivityEvent, inJournal = false) {
   const platform = platformContextLabel(x.platform, x.status);
+  const action = pp64word(x) || 'Status update';
+  const heading = inJournal ? journalPlatformHeading(action, x.platform) : action;
   const hours = validPlayHours(x.statusHours) ? ` · ${x.statusHours} h` : '';
   const audience = typeof x.feedShared === 'boolean' ? (x.feedShared ? ' · Share to Feed on' : ' · Not shared to feed') : '';
-  return `<article class="journalEntry pp645statuscard" style="--status:${pp64meta(x.status)[0]}"><header>${pp64mark(x.status)}<div><strong>${esc(pp64word(x))}</strong><small>${pp644date(x.time)} · ${pp644time(x.time)}${platform ? ' · ' + esc(platform) : ''}${hours}${audience}</small></div></header>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}<div class="pp64actions"><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" data-event-id="${esc(pp645id(x))}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button></div></article>`;
+  return `<article class="journalEntry pp645statuscard${inJournal ? ' pp645journalstatus' : ''}" style="--status:${pp64meta(x.status)[0]}"><header>${pp64mark(x.status)}<div><strong>${esc(heading)}</strong><small>${pp644date(x.time)} · ${pp644time(x.time)}${platform && !inJournal ? ' · ' + esc(platform) : ''}${hours}${audience}</small></div></header>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}<div class="pp64actions"><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" data-event-id="${esc(pp645id(x))}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button></div></article>`;
 }
 
 let pp646busy = false;
