@@ -1,5 +1,6 @@
 import { designNotice } from './design-dialog.js';
 import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
+import { hasExplicitEmblemBorder } from '../domain/emblem-defaults.js';
 import { v61dialog } from './dom.js';
 import { pp641image } from './activity.js';
 import { emblemIcons, emblemIconId, emblemSvg, readEmblemIcon } from './emblem-icons.js';
@@ -42,6 +43,10 @@ export function pp645imageMenu(p, save) {
 }
 export function pp645icon(p, refresh) {
     const draft = { ...p, image: '' };
+    // Suggest the icon's color only when the owner has no saved border choice.
+    // The correction is applied on Use Emblem + Save Profile, never on viewing.
+    if (!hasExplicitEmblemBorder(p.ringColor))
+        draft.ringColor = p.iconColor || '#ffffff';
     const border = p.ringColor === 'transparent' ? p.emblemSavedRingColor : p.ringColor;
     let ringColor = /^#[0-9a-f]{6}$/i.test(border || '') ? border : (p.iconColor || '#ffffff');
     const fields = [['iconColor', 'Icon color', '#ffffff'], ['color', 'Background color', '#8265bd'], ['ringColor', 'Border color', ringColor]];

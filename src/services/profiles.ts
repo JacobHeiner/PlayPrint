@@ -2,6 +2,7 @@ import { activityVisibilityAvailable, readActivityAudience } from './activity-vi
 import { errorCode } from './firebase-types.js';
 import { sameProfileProjection } from '../domain/profile-publication.js';
 import type { PublicPlayerProfile } from '../domain/models.js';
+import { initialGhostEmblem, isEligibleForNewAccountEmblem } from '../domain/emblem-defaults.js';
 import { auth, gate, scope } from './auth.js';
 import { cancelGameSearch } from '../ui/game-search.js';
 import { pp652EvaluateFriendReviewComparisons, pp652FeedRender, pp652GameSearch, pp652Init, refreshExploreDiscovery } from './community-feed.js';
@@ -325,7 +326,13 @@ export async function pp651Init() {
       // the first follow snapshots or the linked profile behind another page's read.
       const readRevision = profilePublicationRevision;
       const priorWrites = profileWritesStarted;
-      void fs.getDoc(fs.doc(profiles, graphUid)).then(remote => {
+      const account = auth.currentUser;
+      const newEmblemCandidate = !!account && !account.isAnonymous && isEligibleForNewAccountEmblem(
+        account.metadata.creationTime, account.metadata.lastSignInTime,
+      ) && !readPref('playprint.profile64', null);
+      const profileRef = fs.doc(profiles, graphUid);
+      const remoteProfile = newEmblemCandidate ? fs.getDocFromServer(profileRef) : fs.getDoc(profileRef);
+      void remoteProfile.then(remote => {
         if (scope !== graphUid || auth.currentUser?.uid !== graphUid) return;
         if (readRevision === profilePublicationRevision && priorWrites === 0 && profileWritesStarted === 0 &&
             !lastPublic && remote.exists() && !remote.metadata.fromCache && !remote.metadata.hasPendingWrites) {
@@ -342,6 +349,9 @@ export async function pp651Init() {
             ringColor: p.ringColor,
             image: p.avatarUrl,
           });
+        } else if (newEmblemCandidate && !remote.exists() && !remote.metadata.fromCache &&
+          !remote.metadata.hasPendingWrites && !readPref('playprint.profile64', null)) {
+          writePref('playprint.profile64', initialGhostEmblem(session.defaultName));
         }
         pp651Schedule();
       }).catch(error => console.warn('Unable to restore public profile details', error));

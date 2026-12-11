@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.15
+## Current release: V7.1.16
+- Verified new accounts without saved profiles start with a purple and white ghost. Existing avatars and default achievement eligibility are unchanged.
+- The emblem editor suggests an icon-colored border only for older emblems with no saved border. Changing or disabling it stays explicit and is not reapplied.
+- Recovery checkpoint: `4401514c013b3335001c4970d24bc505eaa6ca0a` (V7.1.15). No rules or data migration.
+
+## Previous release: V7.1.15
 - Adds 36 named vector icon pairs, a persistent emblem preview, and an optional border. Existing emblems keep their artwork until explicitly replaced.
 - Public profiles reuse the existing numeric icon and border color fields; the previous border color stays in owner-only settings. No database rules or migrations.
 - Recovery checkpoint: `dca824efac59c1ed0d163569e6559e479cbf578f` (V7.1.14).

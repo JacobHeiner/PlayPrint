@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.16', 'A new default emblem', [
+            'New profiles start with a white ghost and white border on purple.',
+            'When editing an emblem with no saved border, the editor suggests a matching color.',
+        ]],
     ['7.1.15', 'More ways to personalize your emblem', [
             'Choose from 36 emblem icons, each in an outline and filled style.',
             'Keep your preview in sight as you edit, and choose whether to show the border.',
