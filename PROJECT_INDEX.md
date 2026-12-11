@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.5
+## Current release: V7.1.6
+- Coalesces paired foreground projection checks, skips an unchanged initial public profile write when the server snapshot confirms it, and builds only the latest own review shown on Home.
+- Recovery baseline: V7.1.5 at `e45f8e3f02418f79975038ce933b7517126dbf6a`. No database rules, schema, features, or scoring changes.
+- See [phase one performance verification](docs/PERFORMANCE_PHASE_1.md).
+
+## Previous release: V7.1.5
 - Home review decks cycle forward on a left swipe and backward on a right swipe. The existing forward shuffle remains; reversing lifts the previous card to the front. Pagination dots stay centered with less vertical space around them.
 - Recovery baseline: main at `da1c5c6c137b99ecaf61becc2a0840ddbfd2f15c` (V7.1.4 plus documentation-only CSS comments). No Firebase, score, or saved data changes.
 - See [card-shuffle behavior](docs/V7_BETA_RELEASE_CANDIDATE.md#playprint-card-shuffle-animation).

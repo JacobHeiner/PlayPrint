@@ -2,6 +2,21 @@ export const reviewWeek = 7 * 24 * 60 * 60 * 1000;
 export function newest(a, b) {
     return b.time - a.time || (a.postId < b.postId ? 1 : a.postId === b.postId ? 0 : -1);
 }
+export function latestOwnReview(reviews, uid) {
+    const postId = (review) => uid ? encodeURIComponent(uid + ':review:' + review.id) : review.id;
+    let latest;
+    for (const review of reviews) {
+        if (!Number.isFinite(review.saved)) {
+            // Older stored records are not always normalized. Keep the legacy
+            // stable-sort behavior for that edge case without scoring the whole list.
+            return reviews.map(row => ({ time: row.saved, postId: postId(row), row })).sort(newest)[0]?.row;
+        }
+        const delta = latest ? review.saved - latest.saved : 0;
+        if (!latest || delta > 0 || (!delta && postId(review) > postId(latest)))
+            latest = review;
+    }
+    return latest;
+}
 export function friendsOrder(rows, own = [], more = false) {
     const authors = new Set();
     const seen = new Set();

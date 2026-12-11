@@ -8,7 +8,7 @@ import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, deletedKey, deletedStatusKey, eventsKey,
   receiptKey, reviewsKey, savedActivityStatusId, statusTextProjection } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { filterUnseenAdditionalReviews, globalRecentReviews, newest } from '../domain/feed-order.js';
+import { filterUnseenAdditionalReviews, globalRecentReviews, latestOwnReview, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
 import { canAutoPageHomeFeed } from '../domain/home-activity.js';
 import { HomeReviewStacks } from '../domain/home-review-stacks.js';
@@ -623,15 +623,15 @@ export function pp652FeedRender() {
     const fallback = cache.error && !rows.length;
     const source = fallback ? feedRows.filter(row => row.type === 'review' &&
       row.authorId !== scope && socialState.following.has(row.authorId!)).slice(0, 20) : rows;
-    const own: ActivityPost[] = reviewLibrary.library.map(review => ({
+    // Only build and score the card we actually show.
+    const review = cache.loaded || source.length ? latestOwnReview(reviewLibrary.library, scope) : undefined;
+    const finalScore = review && score(review);
+    const ownRecent: ActivityPost[] = review ? [{
       ...review, type: 'review', time: review.saved, displayName: pp64profile().name,
       authorId: scope || undefined, postId: scope ? encodeURIComponent(scope + ':review:' + review.id) : review.id,
-      local: true, gameId: gameKey(review), score: score(review),
-      calculatedScore: calculatedScore(review), personalAdjustment: personalAdjustment(review), finalScore: score(review),
-    }));
-    // Keep the existing latest-own-review preview, after friends instead of
-    // comparing its timestamp with the first page of friends' activity.
-    const ownRecent = cache.loaded || source.length ? own.sort(newest).slice(0, 1) : [];
+      local: true, gameId: gameKey(review), score: finalScore,
+      calculatedScore: calculatedScore(review), personalAdjustment: personalAdjustment(review), finalScore,
+    }] : [];
     const model = homeReviewModel(el);
     const layout = model.layout([
       ...source.filter(row => row.type !== 'status' || (mixed && cache !== mixedRefresh)), ...(scope ? ownRecent : []),

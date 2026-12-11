@@ -1,5 +1,6 @@
 import { activityVisibilityAvailable, readActivityAudience } from './activity-visibility.js';
 import { errorCode } from './firebase-types.js';
+import { sameProfileProjection } from '../domain/profile-publication.js';
 import { auth, gate, scope } from './auth.js';
 import { cancelGameSearch } from '../ui/game-search.js';
 import { pp652EvaluateFriendReviewComparisons, pp652FeedRender, pp652GameSearch, pp652Init, refreshExploreDiscovery } from './community-feed.js';
@@ -32,7 +33,9 @@ export let edges;
 let searchTimer;
 let searchEpoch = 0;
 let profileTimer;
-let lastPublic = '';
+let lastPublic;
+let profilePublicationRevision = 0;
+let profileWritesStarted = 0;
 let socialError = '';
 function pp651Status(msg) {
     socialError = msg;
@@ -187,25 +190,34 @@ async function pp685Image(value) {
 async function pp651Publish() {
     if (!scope || !db)
         return;
+    const uid = scope;
+    const revision = profilePublicationRevision;
+    const active = () => uid === scope && auth.currentUser?.uid === uid && revision === profilePublicationRevision;
+    if (!active())
+        return;
     try {
-        const uid = scope;
-        const setting = await activityVisibilityAvailable(fs, db) ? await readActivityAudience(fs, db, uid, 'reviews') : null;
-        const activitySetting = await activityVisibilityAvailable(fs, db) ? await readActivityAudience(fs, db, uid, 'activity') : null;
-        const collectionAudiences = await Promise.all(visibilitySections.map(async (name) => {
-            try {
-                return [name, await sectionAudience(fs, db, uid, name)];
-            }
-            catch {
-                return [name, 'public'];
-            }
-        }));
+        const visibilityAvailable = await activityVisibilityAvailable(fs, db);
+        if (!active())
+            return;
+        const [setting, activitySetting, collectionAudiences] = await Promise.all([
+            visibilityAvailable ? readActivityAudience(fs, db, uid, 'reviews') : null,
+            visibilityAvailable ? readActivityAudience(fs, db, uid, 'activity') : null,
+            Promise.all(visibilitySections.map(async (name) => {
+                try {
+                    return [name, await sectionAudience(fs, db, uid, name)];
+                }
+                catch {
+                    return [name, 'public'];
+                }
+            })),
+        ]);
         const visibility = {
             reviews: setting?.audience || 'public',
             activity: activitySetting?.audience || 'public',
             ...Object.fromEntries(collectionAudiences),
         };
         const shareReviews = !setting || (setting.audience === 'public' && !setting.moving);
-        if (uid !== scope)
+        if (!active())
             return;
         const p = pp64profile(), name = String(p.name || session.defaultName).slice(0, 80), reviewSummary = (shareReviews ? combined() : [])
             .slice(0, 100)
@@ -225,12 +237,19 @@ async function pp651Publish() {
             artwork: shareReviews ? pp651Art() : '',
             visibility,
         };
-        const key = JSON.stringify(payload);
-        if (key === lastPublic)
+        if (!active())
             return;
-        await fs.setDoc(fs.doc(profiles, scope), payload);
-        lastPublic = key;
-        pp685Profiles.set(scope, { p: payload, time: Date.now() });
+        if (lastPublic?.uid === uid && sameProfileProjection(payload, lastPublic.value))
+            return;
+        // A pending write may supersede the previously confirmed snapshot while
+        // the user changes a field back. Never use that old snapshot to skip it.
+        lastPublic = undefined;
+        profileWritesStarted++;
+        await fs.setDoc(fs.doc(profiles, uid), payload);
+        if (!active())
+            return;
+        lastPublic = { uid, value: payload };
+        pp685Profiles.set(uid, { p: payload, time: Date.now() });
     }
     catch (e) {
         console.warn('PlayPrint public profile sync failed', errorCode(e));
@@ -238,8 +257,9 @@ async function pp651Publish() {
     }
 }
 export function pp651Schedule(force = false) {
+    profilePublicationRevision++;
     if (force)
-        lastPublic = '';
+        lastPublic = undefined;
     clearTimeout(profileTimer);
     profileTimer = setTimeout(pp651Publish, 600);
 }
@@ -291,9 +311,15 @@ export async function pp651Init() {
             let notificationRevision = 0;
             // Avatar/profile recovery is optional for the initial feed. Do not hold
             // the first follow snapshots or the linked profile behind another page's read.
+            const readRevision = profilePublicationRevision;
+            const priorWrites = profileWritesStarted;
             void fs.getDoc(fs.doc(profiles, graphUid)).then(remote => {
-                if (scope !== graphUid)
+                if (scope !== graphUid || auth.currentUser?.uid !== graphUid)
                     return;
+                if (readRevision === profilePublicationRevision && priorWrites === 0 && profileWritesStarted === 0 &&
+                    !lastPublic && remote.exists() && !remote.metadata.fromCache && !remote.metadata.hasPendingWrites) {
+                    lastPublic = { uid: graphUid, value: remote.data() };
+                }
                 if (remote.exists() && !readPref('playprint.profile64', null)) {
                     const p = remote.data();
                     writePref('playprint.profile64', {
@@ -305,7 +331,6 @@ export async function pp651Init() {
                         ringColor: p.ringColor,
                         image: p.avatarUrl,
                     });
-                    lastPublic = '';
                 }
                 pp651Schedule();
             }).catch(error => console.warn('Unable to restore public profile details', error));

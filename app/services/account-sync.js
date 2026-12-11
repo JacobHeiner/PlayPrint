@@ -1,3 +1,4 @@
+import { createForegroundSyncGate } from '../state/foreground-sync.js';
 import { journalPinOverridesKey, mergeJournalPinOverrides } from '../domain/journal-pins.js';
 import { mergeActivityHistory } from '../domain/status-history.js';
 import { mergePlayPlatformPreferences, playPlatformPreferencesKey } from './play-platform-preferences.js';
@@ -25,6 +26,7 @@ let pp680DB;
 let pp680Uid;
 let pp680RestoredUid = '';
 let pp680OnlineListenerAdded = false;
+const shouldRefreshProjections = createForegroundSyncGate();
 let pp680CatalogUnsubscribe = null;
 let pp680StatusDeletionsUnsubscribe = null;
 const pp680RestorationBase = new Map();
@@ -255,23 +257,27 @@ export async function pp680Prepare(u, signal) {
     if (pp680RestoredUid === u.uid) {
         void pp680RunAchievementMigration();
     }
+    shouldRefreshProjections(u.uid, performance.now(), true);
     visibilitySections.forEach(updateSharedSection);
     if (!pp680OnlineListenerAdded) {
         pp680OnlineListenerAdded = true;
-        const retryOrResume = () => {
-            if (!navigator.onLine)
+        const retryOrResume = (reconnect = false) => {
+            if (!navigator.onLine || !auth.currentUser || auth.currentUser.uid !== pp680Uid)
                 return;
-            if (auth.currentUser?.uid && pp680RestoredUid !== auth.currentUser.uid) {
+            if (pp680RestoredUid !== auth.currentUser.uid) {
                 void pp680Prepare(auth.currentUser);
                 return;
             }
-            visibilitySections.forEach(updateSharedSection);
+            // An explicit write still publishes immediately after commit. Reconnect
+            // always checks every projection, even right after a passive wake.
+            if (shouldRefreshProjections(auth.currentUser.uid, performance.now(), reconnect))
+                visibilitySections.forEach(updateSharedSection);
             for (const key of pp680Pending.keys())
                 void pp680Flush(key);
             void pp680RunAchievementMigration();
         };
-        window.addEventListener('online', retryOrResume);
-        window.addEventListener('focus', retryOrResume);
+        window.addEventListener('online', () => retryOrResume(true));
+        window.addEventListener('focus', () => retryOrResume());
         document.addEventListener('visibilitychange', () => { if (!document.hidden)
             retryOrResume(); });
     }

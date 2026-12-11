@@ -1,9 +1,26 @@
-import type { ActivityPost } from './models.js';
+import type { ActivityPost, SavedReview } from './models.js';
 
 export const reviewWeek = 7 * 24 * 60 * 60 * 1000;
 
-export function newest(a: ActivityPost, b: ActivityPost) {
+type PostSortKey = Pick<ActivityPost, 'time' | 'postId'>;
+
+export function newest(a: PostSortKey, b: PostSortKey) {
   return b.time - a.time || (a.postId! < b.postId! ? 1 : a.postId === b.postId ? 0 : -1);
+}
+
+export function latestOwnReview(reviews: readonly SavedReview[], uid: string | null) {
+  const postId = (review: SavedReview) => uid ? encodeURIComponent(uid + ':review:' + review.id) : review.id;
+  let latest: SavedReview | undefined;
+  for (const review of reviews) {
+    if (!Number.isFinite(review.saved)) {
+      // Older stored records are not always normalized. Keep the legacy
+      // stable-sort behavior for that edge case without scoring the whole list.
+      return reviews.map(row => ({ time: row.saved, postId: postId(row), row })).sort(newest)[0]?.row;
+    }
+    const delta = latest ? review.saved - latest.saved : 0;
+    if (!latest || delta > 0 || (!delta && postId(review) > postId(latest))) latest = review;
+  }
+  return latest;
 }
 
 export function friendsOrder(rows: ActivityPost[], own: ActivityPost[] = [], more = false) {
