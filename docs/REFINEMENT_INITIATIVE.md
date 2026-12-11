@@ -11,7 +11,7 @@ once-per-version update popup. Work stays on JacobHeiner/PlayPrint main.
 |---|---|
 | 1. Design system | V7.1.10 first slice: shared color picker in Appearance, Journal, and the existing Icon Editor; four opt-in button roles; themed profile image errors, Journal link entry, sign-out and feed-review confirmation. V7.1.12 makes swatches single-row with brighter expanded choices. V7.1.11 adds review link/discard, comment deletion and collection naming controls. Remaining: broader button/dialog/selection migration and hover/focus coverage. Keep auth collision/sync recovery dialogs and native OS file/permission interactions until safe substitutions are verified. Do not replace specialized components indiscriminately. |
 | 2. Journal | V7.1.11: chronological list only, compact muted cards, status-heading/platform text. V7.1.12 clarifies title/date hierarchy and faithfully displays saved entry colors. V7.1.13: top-right pencil menus, private synchronized bookmarks and Bookmarked filter. Preserve status reaction/comment IDs. Entry-level publishing remains gated; do not expose historical journal content. |
-| 3. Profile/Emblems | V7.1.14: separate photo/emblem controls, saved-photo restoration, visible configured borders, and birth-year control removed without erasing stored year. V7.1.15: 36 separately drawn outlined/filled pairs, persistent preview, and optional border. Legacy icons and saved photos remain unchanged until edited. V7.1.16: new-account-only ghost default and one-time suggested border for an unconfigured emblem, applied on explicit save. Remaining: optional two-layer emblem with transforms and ordering; do not infer new intent from a previously saved border. Confirm public persistence requirements before enabling features an older or public client would render incorrectly. |
+| 3. Profile/Emblems | V7.1.14: separate photo/emblem controls, saved-photo restoration, visible configured borders, and birth-year control removed without erasing stored year. V7.1.15: 36 separately drawn outlined/filled pairs, persistent preview, and optional border. Legacy icons and saved photos remain unchanged until edited. V7.1.16: new-account-only ghost default and one-time suggested border for an unconfigured emblem, applied on explicit save. V7.1.17: optional two-layer editor with independent transforms/color/style, order, and preview drag. Public output uses a compatible PNG and stable fallback icon ID; the editable layers and saved photo are never published together. A device running an older editor should update before editing an emblem with layers. |
 | 4. User discovery | Pending: Users empty-state discovery, manual search preservation, bounded/cached results, public profile and visibility exclusions. Join dates and public counters need verified permissible access; do not infer join dates from display names/profile creation order or retrieve all review and award records. |
 | 5. Onboarding and tutorials | Pending: optional new-user flow, contextual tutorials including score-formula verification, accessible replay/reset/disable, once per tutorial independent of release popup. |
 | 6. Responsive | Pending: width-driven sidebar/compact navigation and reused search, adaptive surfaces, nondestructive resize, and carousel drag/wheel/trackpad/arrows with edge release and activation suppression. |
@@ -22,9 +22,9 @@ once-per-version update popup. Work stays on JacobHeiner/PlayPrint main.
   private synchronized bookmarks after confirming merge/ownership behavior.
   Public opt-in entries need a separately authorized publication model; do
   not repurpose private journal preferences as public or backfill them.
-- Emblem: current public profiles accept specific fields. Prove a
-  backward-compatible representation and privacy behavior; if new public
-  fields/rules are needed, keep release paths gated until approval.
+- Emblem: existing avatar image field renders flattened emblems for visitors
+  without exposing private editable layer definitions or saved photos. This
+  split does not require a schema or rules change.
 - Discovery: verify lawful public join date and existing count projections,
   repeat-read cost and already-followed/blocked eligibility. Consolidate any
   new rules/index requests together. No background listener for discovery.

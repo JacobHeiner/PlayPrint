@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.16
+## Current release: V7.1.17
+- Optional two-layer emblems with isolated colors, artwork styles, positions, size, rotation, ordering and preview dragging.
+- Editable layers remain in the existing owner-only profile preference. Visitors get only the flattened avatar in the existing image field. A recovered flattened emblem is separate from uploaded photos.
+- Recovery checkpoint: `4b68a6892fe07099a8196106aaed4655259842c8` (V7.1.16). No rules or data migration.
+
+## Previous release: V7.1.16
 - Verified new accounts without saved profiles start with a purple and white ghost. Existing avatars and default achievement eligibility are unchanged.
 - The emblem editor suggests an icon-colored border only for older emblems with no saved border. Changing or disabling it stays explicit and is not reapplied.
 - Recovery checkpoint: `4401514c013b3335001c4970d24bc505eaa6ca0a` (V7.1.15). No rules or data migration.

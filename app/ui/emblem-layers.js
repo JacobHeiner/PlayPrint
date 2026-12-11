@@ -1,0 +1,80 @@
+import { emblemSvg, readEmblemIcon } from './emblem-icons.js';
+import { pp64icons, pp64svg } from './icons.js';
+const publicLayeredOffset = 512;
+const hex = (value, fallback) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+const bounded = (value, min, max, fallback) => typeof value === 'number' && Number.isFinite(value) ? Math.round(Math.max(min, Math.min(max, value))) : fallback;
+export function legacyOrNamedIcon(icon) {
+    return (Number.isInteger(icon) && icon >= 0 && icon < 24) || Boolean(readEmblemIcon(icon));
+}
+export function normalizeEmblemLayer(layer) {
+    return {
+        icon: typeof layer.icon === 'number' && legacyOrNamedIcon(layer.icon) ? layer.icon : 0,
+        color: hex(layer.color, '#ffffff'),
+        scale: bounded(layer.scale, 35, 160, 100),
+        rotation: bounded(layer.rotation, 0, 360, 0),
+        x: bounded(layer.x, -36, 36, 0),
+        y: bounded(layer.y, -36, 36, 0),
+    };
+}
+export function readEmblemLayers(profile) {
+    if (!Array.isArray(profile.emblemLayers))
+        return [];
+    return profile.emblemLayers.slice(0, 2)
+        .filter(layer => layer && typeof layer === 'object')
+        .map(normalizeEmblemLayer);
+}
+export function recoveredEmblemIcon(value) {
+    if (typeof value !== 'number' || !legacyOrNamedIcon(value - publicLayeredOffset))
+        return null;
+    return value - publicLayeredOffset;
+}
+export function packedEmblemIcon(value) {
+    return publicLayeredOffset + (legacyOrNamedIcon(value) ? value : 0);
+}
+export function recoveredEmblemImage(value) {
+    return typeof value === 'string' && value.length <= 65000 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(value) ? value : '';
+}
+export function layerArtwork(layers) {
+    return layers.map(source => {
+        const layer = normalizeEmblemLayer(source);
+        const svg = emblemSvg(layer.icon) || pp64svg(pp64icons()[layer.icon] || pp64icons()[0]);
+        // Only known static artwork is interpolated, with independently validated colors and numbers.
+        return `<g color="${layer.color}" transform="translate(${50 + layer.x} ${50 + layer.y}) rotate(${layer.rotation}) scale(${layer.scale / 40}) translate(-12 -12)">${svg.replace('<svg viewBox=', '<svg x="0" y="0" viewBox=')}</g>`;
+    }).join('');
+}
+export function layeredEmblemSvg(layers) {
+    return `<svg viewBox="0 0 100 100" aria-hidden="true" data-layer-art>${layerArtwork(layers)}</svg>`;
+}
+let lastRaster;
+export function renderPublishedEmblem(profile, layers) {
+    const background = hex(profile.color, '#8265bd');
+    const ring = hex(profile.ringColor, '');
+    const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="160" height="160"><rect width="100" height="100" fill="${background}"/>${layerArtwork(layers)}${ring ? `<circle cx="50" cy="50" r="47.5" fill="none" stroke="${ring}" stroke-width="5"/>` : ''}</svg>`;
+    if (lastRaster?.markup === markup)
+        return lastRaster.image;
+    const image = (async () => {
+        const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
+        try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 160;
+            const ctx = canvas.getContext('2d');
+            if (!ctx)
+                throw Error('Image rendering unavailable');
+            ctx.drawImage(img, 0, 0);
+            const data = recoveredEmblemImage(canvas.toDataURL('image/png'));
+            if (!data)
+                throw Error('Emblem image exceeded the safe size');
+            return data;
+        }
+        finally {
+            URL.revokeObjectURL(url);
+        }
+    })();
+    lastRaster = { markup, image };
+    void image.catch(() => { if (lastRaster?.image === image)
+        lastRaster = undefined; });
+    return image;
+}

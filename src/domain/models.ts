@@ -144,6 +144,15 @@ export interface JournalEntry {
   color?: string;
   image?: string;
 }
+export interface EmblemLayer {
+  icon: number;
+  color: string;
+  scale: number;
+  rotation: number;
+  x: number;
+  y: number;
+}
+
 export interface PlayerProfile {
   name: string;
   icon: number;
@@ -152,6 +161,8 @@ export interface PlayerProfile {
   image?: string;
   iconColor?: string;
   ringColor?: string;
+  emblemLayers?: EmblemLayer[];
+  emblemRecoveredImage?: string;
   emblemSavedRingColor?: string; // Private: remembered color when the public ring is hidden.
   online?: boolean;
   savedImage?: string;

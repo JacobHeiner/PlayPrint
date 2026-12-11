@@ -25,6 +25,7 @@ import { esc, v61dialog } from './dom.js';
 import { pp64home, pp656Expanded } from './feed.js';
 import { ico, pp64icons, pp64svg } from './icons.js';
 import { emblemSvg } from './emblem-icons.js';
+import { layeredEmblemSvg, readEmblemLayers, recoveredEmblemImage } from './emblem-layers.js';
 import { pp645icon, pp645imageMenu } from './avatar-editor.js';
 import { activateJournalFilter, openJournalActions, pp64journal, toggleJournalBookmark } from './journal.js';
 import { expPreference } from './reviews.js';
@@ -57,8 +58,10 @@ export function pp64avatar(p: Partial<PlayerProfile>) {
     n = parseInt(c!.slice(1), 16),
     l = 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255),
     img = /^data:image\/(png|jpeg|webp);base64,/.test(p.image || ''),
-    ring = img ? '' : hex(p.ringColor, '');
-  return `<span class="pp64avatar"${ring ? ' data-emblem-ring' : ''} style="background:${c};color:${hex(p.iconColor, l > 150 ? '#171717' : '#ffffff')};${ring ? `--pp-emblem-ring:${ring};` : ''}">${img ? `<img src="${esc(p.image)}" alt="Avatar">` : emblemSvg(p.icon) || pp64svg(pp64icons()[p.icon!] || pp64icons()[0])}</span>`;
+    layers = img ? [] : readEmblemLayers(p),
+    recovered = !img && !layers.length ? recoveredEmblemImage(p.emblemRecoveredImage) : '',
+    ring = img || recovered ? '' : hex(p.ringColor, '');
+  return `<span class="pp64avatar"${ring ? ' data-emblem-ring' : ''}${layers.length ? ' data-layered-emblem' : ''} style="background:${c};color:${hex(p.iconColor, l > 150 ? '#171717' : '#ffffff')};${ring ? `--pp-emblem-ring:${ring};` : ''}">${img ? `<img src="${esc(p.image)}" alt="Avatar">` : recovered ? `<img src="${recovered}" alt="Emblem">` : layers.length ? layeredEmblemSvg(layers) : emblemSvg(p.icon) || pp64svg(pp64icons()[p.icon!] || pp64icons()[0])}</span>`;
 }
 
 function pp64edit() {

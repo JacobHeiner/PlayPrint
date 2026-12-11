@@ -8,7 +8,7 @@ const menu = readFileSync(new URL('../app/ui/avatar-editor.js', import.meta.url)
 const editor = profile.slice(profile.indexOf('function pp64edit()'), profile.indexOf('function ppProfileLink'));
 const avatar = vm.runInNewContext(
   profile.slice(profile.indexOf('function pp64avatar('), profile.indexOf('function pp64edit()')) + ';pp64avatar',
-  { emblemSvg: () => '', pp64icons: () => ['original'], pp64svg: path => '<svg>' + path + '</svg>', esc: text => text },
+  { emblemSvg: () => '', readEmblemLayers: () => [], recoveredEmblemImage: () => '', pp64icons: () => ['original'], pp64svg: path => '<svg>' + path + '</svg>', esc: text => text },
 );
 
 test('editing profile details does not update the historical birth-year preference', () => {

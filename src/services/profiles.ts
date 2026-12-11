@@ -3,6 +3,7 @@ import { errorCode } from './firebase-types.js';
 import { sameProfileProjection } from '../domain/profile-publication.js';
 import type { PublicPlayerProfile } from '../domain/models.js';
 import { initialGhostEmblem, isEligibleForNewAccountEmblem } from '../domain/emblem-defaults.js';
+import { packedEmblemIcon, readEmblemLayers, recoveredEmblemIcon, recoveredEmblemImage, renderPublishedEmblem } from '../ui/emblem-layers.js';
 import { auth, gate, scope } from './auth.js';
 import { cancelGameSearch } from '../ui/game-search.js';
 import { pp652EvaluateFriendReviewComparisons, pp652FeedRender, pp652GameSearch, pp652Init, refreshExploreDiscovery } from './community-feed.js';
@@ -62,7 +63,7 @@ function pp651Status(msg: string) {
 
 export function pp651Avatar(p: PublicPlayerProfile) {
   return pp64avatar({
-    icon: p.icon,
+    icon: recoveredEmblemIcon(p.icon) ?? p.icon,
     color: p.color,
     iconColor: p.iconColor,
     ringColor: p.ringColor,
@@ -233,12 +234,16 @@ async function pp651Publish() {
       reviewSummary = (shareReviews ? combined() : [])
         .slice(0, 100)
         .map((x) => ({ name: String(x.name).slice(0, 200), score: Math.round(x.score) }));
+    const layers = !p.image ? readEmblemLayers(p) : [];
+    const recovered = !p.image && !layers.length ? recoveredEmblemImage(p.emblemRecoveredImage) : '';
+    const emblemImage = layers.length ? await renderPublishedEmblem(p, layers) : recovered;
+    if (!active()) return;
     const payload = {
       displayName: name,
       searchName: name.toLowerCase(),
       bio: String(p.bio || '').slice(0, 80),
-      avatarUrl: await pp685Image(p.image),
-      icon: Number(p.icon) || 0,
+      avatarUrl: emblemImage || await pp685Image(p.image),
+      icon: emblemImage ? packedEmblemIcon(Number(p.icon) || 0) : Number(p.icon) || 0,
       color: p.color || '#8265bd',
       iconColor: p.iconColor || '#ffffff',
       ringColor: p.ringColor || p.color || '#8265bd',
@@ -340,14 +345,19 @@ export async function pp651Init() {
         }
         if (remote.exists() && !readPref('playprint.profile64', null)) {
           const p = remote.data();
+          const fallbackIcon = recoveredEmblemIcon(p.icon);
+          // If the private record cannot be restored, keep the flattened emblem
+          // separate from uploaded photos. A thumbnail cannot reconstruct layer edits.
+          const emblemRecoveredImage = fallbackIcon === null ? '' : recoveredEmblemImage(p.avatarUrl);
           writePref('playprint.profile64', {
             name: p.displayName,
             bio: p.bio,
-            icon: p.icon,
+            icon: fallbackIcon ?? p.icon,
             color: p.color,
             iconColor: p.iconColor,
             ringColor: p.ringColor,
-            image: p.avatarUrl,
+            image: fallbackIcon === null ? p.avatarUrl : '',
+            ...(emblemRecoveredImage ? { emblemRecoveredImage } : {}),
           });
         } else if (newEmblemCandidate && !remote.exists() && !remote.metadata.fromCache &&
           !remote.metadata.hasPendingWrites && !readPref('playprint.profile64', null)) {

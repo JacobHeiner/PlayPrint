@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.17', 'Layer your profile emblem', [
+            'Add an optional second icon, choose its color and style, and swap which layer sits in front.',
+            'Resize, rotate, or move each icon. Drag in the preview or use the position sliders.',
+        ]],
     ['7.1.16', 'A new default emblem', [
             'New profiles start with a white ghost and white border on purple.',
             'When editing an emblem with no saved border, the editor suggests a matching color.',
