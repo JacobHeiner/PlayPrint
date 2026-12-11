@@ -10,7 +10,7 @@ once-per-version update popup. Work stays on JacobHeiner/PlayPrint main.
 | Phase | Status / outstanding |
 |---|---|
 | 1. Design system | V7.1.10 first slice: shared color picker in Appearance, Journal, and the existing Icon Editor; four opt-in button roles; themed profile image errors, Journal link entry, sign-out and feed-review confirmation. V7.1.12 makes swatches single-row with brighter expanded choices. V7.1.11 adds review link/discard, comment deletion and collection naming controls. Remaining: broader button/dialog/selection migration and hover/focus coverage. Keep auth collision/sync recovery dialogs and native OS file/permission interactions until safe substitutions are verified. Do not replace specialized components indiscriminately. |
-| 2. Journal | V7.1.11: chronological list only, compact muted cards, status-heading/platform text. V7.1.12 clarifies title/date hierarchy and faithfully displays saved entry colors. Pending: pencil menus, private synchronized bookmarks and bookmarked filter. Preserve status reaction/comment IDs. Entry-level publishing remains gated; do not expose historical journal content. |
+| 2. Journal | V7.1.11: chronological list only, compact muted cards, status-heading/platform text. V7.1.12 clarifies title/date hierarchy and faithfully displays saved entry colors. V7.1.13: top-right pencil menus, private synchronized bookmarks and Bookmarked filter. Preserve status reaction/comment IDs. Entry-level publishing remains gated; do not expose historical journal content. |
 | 3. Profile/Emblems | Pending: editor layout and birth-year control removal without erasing stored year; photo/emblem independence; curated 36 outlined/filled pairs; optional composited two-layer emblem, transforms, preview, border and one-time correction, new-account default. Confirm public persistence requirements before enabling features an older or public client would render incorrectly. |
 | 4. User discovery | Pending: Users empty-state discovery, manual search preservation, bounded/cached results, public profile and visibility exclusions. Join dates and public counters need verified permissible access; do not infer join dates from display names/profile creation order or retrieve all review and award records. |
 | 5. Onboarding and tutorials | Pending: optional new-user flow, contextual tutorials including score-formula verification, accessible replay/reset/disable, once per tutorial independent of release popup. |
@@ -31,3 +31,5 @@ once-per-version update popup. Work stays on JacobHeiner/PlayPrint main.
 
 For each released slice document its limits and rollback checkpoint. A phase
 is complete only after all requirements are validated or explicitly deferred.
+
+Private Journal bookmarks reuse the account preference merge; unbookmark stamps are retained to prevent stale devices restoring removed selections. No new realtime listener, visibility projection, or public field.

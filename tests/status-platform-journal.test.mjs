@@ -13,7 +13,7 @@ const pp645statusCard = new Function('platformContextLabel','journalPlatformHead
   'const pp64meta=()=>["#000"], pp64mark=()=>"", pp64word=x=>x.action||x.status, pp644date=()=>"Dec 8", pp644time=()=>"7:00", pp645social=()=>"", pp64svg=()=>"";'+
   functionBetween(generated('activity'), 'pp645statusCard(', 'let pp646busy')+'return pp645statusCard;')(platformContextLabel,journalPlatformHeading,esc,validPlayHours,entry=>String(entry.time));
 const journal = entries => new Function('pp645statusCard','esc','pp645entries','defaultPickerColor','normalizePickerHex','pickerInk',
-  'const pp644date=()=>"Dec 8", pp644time=()=>"7:00", pp64svg=()=>"", cleanRich=x=>x;'+
+  'const savedBookmarks=()=>({}), bookmarkId=()=>undefined, journalControls=()=>"" , isStatus=x=>!!x.status, journalFilter=()=>"", journalState={}; const pp644date=()=>"Dec 8", pp644time=()=>"7:00", pp64svg=()=>"", cleanRich=x=>x;'+
   functionBetween(generated('journal'), 'pp64entries(', 'export function pp64journal(')+'return pp64entries;')(pp645statusCard,esc,()=>entries,defaultPickerColor,normalizePickerHex,pickerInk);
 
 test('status-derived Journal cards put the platform in the heading without repeating it', () => {

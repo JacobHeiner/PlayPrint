@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.1.13', 'Private Journal bookmarks', [
+    'Bookmark written entries and play updates, then use the Bookmarked filter to find them again.',
+    'The pencil at the top of each card opens its editing options.',
+  ]],
   ['7.1.12', 'Journal and color picker polish', [
     'Journal cards put the title first, with a smaller date and time below.',
     'Written entries show the color you chose. Each row of color swatches stays on one line, with brighter options under More.',

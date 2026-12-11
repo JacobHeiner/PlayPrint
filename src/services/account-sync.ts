@@ -1,3 +1,4 @@
+import { journalBookmarksKey, journalBookmarkBytes, mergeJournalBookmarks } from '../domain/journal-bookmarks.js';
 import { createForegroundSyncGate } from '../state/foreground-sync.js';
 import { journalPinOverridesKey, mergeJournalPinOverrides } from '../domain/journal-pins.js';
 import { mergeActivityHistory } from '../domain/status-history.js';
@@ -168,6 +169,13 @@ export async function pp680Prepare(u: Account | null, signal?: AbortSignal) {
         const v = remote.get(k);
         if (typeof v !== 'string') continue;
         pp680Base.set(k, v);
+        if (k === journalBookmarksKey) {
+          const merged = mergeJournalBookmarks(v, local);
+          localStorage.setItem(pp680Local(k), merged);
+          localStorage.setItem(pp680Local(k) + '.syncBase', v);
+          if (merged !== v) pp680Pending.set(k, merged);
+          continue;
+        }
         if (k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1') {
           const merged = k === 'playprint.backlogHistory.v1' ? pp680MergeBacklogHistory(v, local) : pp680MergeStatusHistory(v, local);
           localStorage.setItem(pp680Local(k), merged);
@@ -367,11 +375,11 @@ async function pp680Flush(k: string) {
   transient.delete(k);
   pp680Notify(k);
   let v = pp680Pending.get(k);
+  const syncUid = pp680Uid;
   const requested = v,
     base = pp680Base.get(k);
   try {
     if (new TextEncoder().encode(v).length > 850000) throw Error('Data exceeds cloud document size');
-    const syncUid = pp680Uid;
     const activitySettings = k === eventsKey && await activityVisibilityAvailable(pp680FS, pp680DB)
       ? activitySectionRef(pp680FS, pp680DB, syncUid, 'activity') : undefined;
     if (pp680Uid !== syncUid || auth.currentUser?.uid !== syncUid) return;
@@ -382,6 +390,10 @@ async function pp680Flush(k: string) {
         current = d.exists() ? d.data().value : null;
       if (k === IGDB_CATALOG_KEY) v = mergeCatalogPreferences(current, requested!);
       else if (k === playPlatformPreferencesKey) v = mergePlayPlatformPreferences(current, requested!);
+      else if (k === journalBookmarksKey) {
+        v = mergeJournalBookmarks(current, requested!);
+        if (new TextEncoder().encode(v).length > journalBookmarkBytes) throw Error('Journal bookmarks exceed storage limit');
+      }
       else if (k === journalPinOverridesKey) v = mergeJournalPinOverrides(current, requested!);
       else if (joinedIdPreferences.has(k)) v = pp681Merge(current, requested!);
       else if (k === 'playprint.backlogHistory.v1') v = pp680MergeBacklogHistory(current, requested!);
@@ -411,15 +423,17 @@ async function pp680Flush(k: string) {
       if (current !== v)
         t.set(ref, { value: v, updatedAt: pp680FS.serverTimestamp() });
     });
+    if (pp680Uid !== syncUid || auth.currentUser?.uid !== syncUid) return;
     pp680Base.set(k, v!);
     localStorage.setItem(pp680Local(k) + '.syncBase', v!);
     if (pp680Pending.get(k) === requested) {
       pp680Pending.delete(k);
-      if (joinedIdPreferences.has(k) || k === playPlatformPreferencesKey || k === journalPinOverridesKey || (k === eventsKey && v !== requested) ||
+      if (joinedIdPreferences.has(k) || k === journalBookmarksKey || k === playPlatformPreferencesKey || k === journalPinOverridesKey || (k === eventsKey && v !== requested) ||
           k === 'playprint.tierlists.v6' || k === 'playprint.tierDrafts' || k === 'playprint.backlogHistory.v1' || k === 'playprint.achievementStatusHistory.v1')
         localStorage.setItem(pp680Local(k), v!);
     }
   } catch (e) {
+    if (pp680Uid !== syncUid || auth.currentUser?.uid !== syncUid) return;
     const code = errorCode(e);
     console.warn('Account sync', k, code || (e instanceof Error ? e.message : 'unknown'));
     if (code === 'permission-denied') denied.set(k, requested!);
@@ -438,7 +452,9 @@ async function pp680Flush(k: string) {
     failed.add(k);
     pp680Backup(k, v);
     pp680Notify(k);
-    alert('Could not sync ' + k + '. Your local data is preserved. Reopen PlayPrint to reconcile.');
+    alert(k === journalBookmarksKey
+      ? 'Your Journal bookmarks are saved on this device. PlayPrint could not sync them. Reopen the app when connected to try again.'
+      : 'Could not sync ' + k + '. Your local data is preserved. Reopen PlayPrint to reconcile.');
     return;
   } finally {
     pp680Busy.delete(k);
@@ -475,7 +491,7 @@ export function pp680Write(k: string, v: string, old: string | null) {
   failed.delete(k);
   transient.delete(k);
   pp680Notify(k);
-  if (k === 'playprint.tierDrafts' || k === 'playprint.tierlists.v6') {
+  if (k === journalBookmarksKey || k === 'playprint.tierDrafts' || k === 'playprint.tierlists.v6') {
     const prior = pp680Timers.get(k);
     if (prior) clearTimeout(prior);
     pp680Timers.set(k, window.setTimeout(() => {
@@ -544,6 +560,7 @@ export function initializePreferenceSync() {
     'playprint.draft.v1',
     favoritesKey,
     'playprint.journal.v1',
+    journalBookmarksKey,
     'playprint.journalPins',
     journalPinOverridesKey,
     'playprint.profile64',

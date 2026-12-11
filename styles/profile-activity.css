@@ -1769,3 +1769,44 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 
 /* Common dialog-label styles must not override the native hidden state. */
 .pp64dialog .ppPlayHours[hidden] { display: none !important; }
+
+.ppJournalFilter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.ppJournalFilter .pp-button {
+  font-size: .82rem;
+  min-block-size: 36px;
+}
+.ppJournalFilter .pp-button[aria-pressed='true'] {
+  border-color: currentColor;
+  font-weight: 750;
+}
+.journalEntry:is(.pp645entry, .pp645journalstatus) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 4px;
+}
+.journalEntry:is(.pp645entry, .pp645journalstatus) > header { grid-column: 1; }
+.journalEntry:is(.pp645entry, .pp645journalstatus) > :not(header, .ppJournalActions) { grid-column: 1 / -1; }
+.journalEntry > .ppJournalActions {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  gap: 2px;
+  margin-block-start: -2px;
+  white-space: normal;
+}
+.journalEntry > .ppJournalActions .pp-button {
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  color: inherit;
+  border-color: transparent;
+}
+.journalEntry > .ppJournalActions .pp-button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.ppJournalActions [data-64='journalbookmark'][aria-pressed='true'] svg { fill: currentColor; }
+.ppJournalMenu { display: grid; gap: 8px; margin-top: 12px; }

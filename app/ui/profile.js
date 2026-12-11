@@ -24,7 +24,7 @@ import { esc, v61dialog } from './dom.js';
 import { pp64home, pp656Expanded } from './feed.js';
 import { ico, pp64icons, pp64svg } from './icons.js';
 import { pp645icon, pp645imageMenu } from './avatar-editor.js';
-import { journalState, pp64journal, pp64refreshJournal } from './journal.js';
+import { activateJournalFilter, openJournalActions, pp64journal, toggleJournalBookmark } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
 import { latestActivityByGame } from '../domain/currently-playing.js';
@@ -607,21 +607,14 @@ function pp64click(e) {
         writePref('playprint.journalGame', a === 'journalopen' ? id : '');
         render();
     }
-    if (a === 'journalnew' || a === 'journaledit')
-        pp64journal(id, a === 'journaledit' ? t : undefined);
-    if (a === 'journaldelete') {
-        let dlg = v61dialog('<h3>Delete journal entry?</h3><p>This cannot be undone.</p><button data-cancel>Cancel</button><button style="background:#dc2626;color:white" data-delete>Delete Entry</button>');
-        dlg.onclick = (e) => {
-            if (e.target.closest('[data-cancel]'))
-                dlg.close();
-            if (e.target.closest('[data-delete]')) {
-                journalState.journalEntries = journalState.journalEntries.filter((x) => !(x.gameId === id && x.time === t));
-                writePref('playprint.journal.v1', journalState.journalEntries);
-                dlg.close();
-                pp64refreshJournal();
-            }
-        };
-    }
+    if (a === 'journalnew')
+        pp64journal(id);
+    if (a === 'journalfilter')
+        activateJournalFilter(id === 'saved', e.detail === 0);
+    if (a === 'journalbookmark' && id)
+        toggleJournalBookmark(id, e.detail === 0);
+    if (a === 'journalactions' && id)
+        openJournalActions(id);
 }
 function ownsPrimaryProfileView() {
     return navigation.page === 'profile' || (navigation.page === 'section' && navigation.section === 'Play Activity');

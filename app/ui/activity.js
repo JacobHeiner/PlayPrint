@@ -400,7 +400,7 @@ export function profileStatus() {
 function profileActivity() {
     return pp64renderGameLibrary(pp64currentDisplay(), 'self-profile', true);
 }
-function removeOwnStatus(event) {
+export function removeOwnStatus(event) {
     const id = pp645id(event);
     const retained = readPref(eventsKey, []).filter(entry => savedActivityStatusId(entry, gameKey) !== id);
     const pending = readPref(deletedStatusKey, []);
@@ -415,30 +415,6 @@ function removeOwnStatus(event) {
     writePref(eventsKey, retained);
     invalidateOwnerPrimaryAfterStatusChange(pp64events());
     return true;
-}
-function pp641event(id, t) {
-    let x = pp64events().find((x) => x.gameId === id && x.time === t);
-    if (!x)
-        return;
-    let q = v61dialog(`<h3>${gameTitle(x.gameId, x.name)}</h3><p>${esc(pp64word(x))}</p><button data-edit>Edit Status</button><button data-delete style="color:#e45b60">Delete Status</button><button class="ppStandaloneDismiss" data-cancel>Cancel</button>`);
-    q.classList.add('pp64dialog');
-    q.querySelector('[data-cancel]').onclick = () => q.close();
-    q.querySelector('[data-edit]').onclick = () => {
-        q.close();
-        pp64update(id, x);
-    };
-    q.querySelector('[data-delete]').onclick = () => {
-        q.close();
-        let c = v61dialog('<h3>Delete status?</h3><p>This cannot be undone.</p><button data-cancel>Cancel</button><button data-delete style="background:#c82f38;color:white">Delete Status</button>');
-        c.classList.add('pp64dialog');
-        c.querySelector('[data-cancel]').onclick = () => c.close();
-        c.querySelector('[data-delete]').onclick = () => {
-            if (!removeOwnStatus(x))
-                return;
-            c.close();
-            render();
-        };
-    };
 }
 export async function pp641image(source, save) {
     let im;
@@ -608,13 +584,13 @@ function pp643open(id) {
     ringReveal();
     root.querySelector('#historyMarker')?.classList.add('pp643flash');
 }
-export function pp645statusCard(x, inJournal = false) {
+export function pp645statusCard(x, inJournal = false, journalActions = '') {
     const platform = platformContextLabel(x.platform, x.status);
     const action = pp64word(x) || 'Status update';
     const heading = inJournal ? journalPlatformHeading(action, x.platform) : action;
     const hours = validPlayHours(x.statusHours) ? ` · ${x.statusHours} h` : '';
     const audience = typeof x.feedShared === 'boolean' ? (x.feedShared ? ' · Share to Feed on' : ' · Not shared to feed') : '';
-    return `<article class="journalEntry pp645statuscard${inJournal ? ' pp645journalstatus' : ''}" style="--status:${pp64meta(x.status)[0]}"><header>${pp64mark(x.status)}<div><strong${inJournal ? ' class="ppJournalTitle"' : ''}>${esc(heading)}</strong><small${inJournal ? ' class="ppJournalDate"' : ''}>${pp644date(x.time)} · ${pp644time(x.time)}${platform && !inJournal ? ' · ' + esc(platform) : ''}${hours}${audience}</small></div></header>${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}<div class="pp64actions"><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" data-event-id="${esc(pp645id(x))}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button></div></article>`;
+    return `<article class="journalEntry pp645statuscard${inJournal ? ' pp645journalstatus' : ''}" style="--status:${pp64meta(x.status)[0]}"><header>${pp64mark(x.status)}<div><strong${inJournal ? ' class="ppJournalTitle"' : ''}>${esc(heading)}</strong><small${inJournal ? ' class="ppJournalDate"' : ''}>${pp644date(x.time)} · ${pp644time(x.time)}${platform && !inJournal ? ' · ' + esc(platform) : ''}${hours}${audience}</small></div></header>${inJournal ? journalActions : ''}${x.note ? `<p>${esc(x.note)}</p>` : ''}${pp645social(x)}${inJournal ? '' : `<div class="pp64actions"><button class="pp642pencil" data-64="event" data-id="${esc(x.gameId)}" data-time="${x.time}" data-event-id="${esc(pp645id(x))}" aria-label="Edit status">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button></div>`}</article>`;
 }
 let pp646busy = false;
 async function pp646pin(b) {

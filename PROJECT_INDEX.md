@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.12
+## Current release: V7.1.13
+- Private bookmarks and filtering for written entries and play-status history, with compact top-right actions.
+- Bookmarks reuse owner-only account preferences; no rules, schema migration, or change to public status access. Individual Journal sharing remains approval-gated.
+- Recovery checkpoint: `c464a4048def765b22a94cd64d06a0c0227a6c92` (V7.1.12).
+
+## Previous release: V7.1.12
 - Journal titles and status headings lead each card with smaller, regular-weight date/time below. Custom entry colors are rendered directly with contrasting text.
 - The shared picker has a compact single row of muted colors and a brighter second row.
 - Recovery checkpoint: `68f6760cca5ac69753cd79a93a0b006361fd9a79` (V7.1.11). No rules or schema changes.
