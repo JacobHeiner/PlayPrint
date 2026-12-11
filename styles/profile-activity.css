@@ -8,6 +8,17 @@
   overflow: hidden;
   flex: none;
 }
+.pp64avatar[data-emblem-ring] {
+  position: relative;
+}
+.pp64avatar[data-emblem-ring]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 clamp(2px, .3em, 5px) var(--pp-emblem-ring, transparent);
+  pointer-events: none;
+}
 .pp64avatar svg {
   width: 60%;
   height: 60%;

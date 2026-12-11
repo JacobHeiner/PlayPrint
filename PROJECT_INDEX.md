@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.13
+## Current release: V7.1.14
+- Separates photo and emblem editing, restores a saved photo without recropping, and renders configured emblem borders in avatars.
+- Removes the birth-year field from profile editing without touching stored preferences. No public profile fields or rules changed.
+- Recovery checkpoint: `33567b0783c6fcf0f4d1a9bb2e04099884cf06d8` (V7.1.13).
+
+## Previous release: V7.1.13
 - Private bookmarks and filtering for written entries and play-status history, with compact top-right actions.
 - Bookmarks reuse owner-only account preferences; no rules, schema migration, or change to public status access. Individual Journal sharing remains approval-gated.
 - Recovery checkpoint: `c464a4048def765b22a94cd64d06a0c0227a6c92` (V7.1.12).

@@ -1,4 +1,3 @@
-import { designNotice } from './design-dialog.js';
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
 import type { ActivityEvent } from '../domain/models.js';
@@ -17,7 +16,7 @@ import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
 import { reviewLibrary } from '../state/review-library.js';
 import { navigation } from '../state/navigation.js';
-import { pp641image, pp64activity, pp64gameHistory, pp64toggleGameCategory, pp64update, pp655Switch, profileStatus } from './activity.js';
+import { pp64activity, pp64gameHistory, pp64toggleGameCategory, pp64update, pp655Switch, profileStatus } from './activity.js';
 import { pp63Page } from './artwork.js';
 import { pp651Logout } from './auth-screen.js';
 import { pp654BacklogPage } from './backlog.js';
@@ -56,102 +55,42 @@ export function pp64avatar(p: Partial<PlayerProfile>) {
     c = hex(p.color, '#8265bd'),
     n = parseInt(c!.slice(1), 16),
     l = 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255),
-    img = /^data:image\/(png|jpeg|webp);base64,/.test(p.image || '');
-  return `<span class="pp64avatar" style="background:${c};color:${hex(p.iconColor, l > 150 ? '#171717' : '#ffffff')}; ">${img ? `<img src="${esc(p.image)}" alt="Avatar">` : pp64svg(pp64icons()[p.icon!] || pp64icons()[0])}</span>`;
+    img = /^data:image\/(png|jpeg|webp);base64,/.test(p.image || ''),
+    ring = img ? '' : hex(p.ringColor, '');
+  return `<span class="pp64avatar"${ring ? ' data-emblem-ring' : ''} style="background:${c};color:${hex(p.iconColor, l > 150 ? '#171717' : '#ffffff')};${ring ? `--pp-emblem-ring:${ring};` : ''}">${img ? `<img src="${esc(p.image)}" alt="Avatar">` : pp64svg(pp64icons()[p.icon!] || pp64icons()[0])}</span>`;
 }
 
 function pp64edit() {
-  let p = { ...pp64profile() },
-    dlg = v61dialog(
-      `<h3>Edit Profile</h3><div id="pp64preview">${pp64avatar(p)}</div><div class="pp652editrow"><button id="pp641editimg">Edit Image</button><button id="pp644toggle">Icon Editor</button></div><input type="file" accept="image/*" hidden id="pp64file"><label>Username</label><input id="pp64name" maxlength="32" value="${esc(p.name)}"><label>Bio</label><input id="pp644bio" maxlength="80" value="${esc(p.bio || '')}" placeholder="Write a short bio"><label for="pp64birthyear">Birth year (optional, private)</label><input id="pp64birthyear" type="number" inputmode="numeric" min="1900" max="${new Date().getFullYear()}" step="1" value="${esc(String(readPref<number | null>('playprint.birthYear', null) ?? ''))}" placeholder="YYYY"><div class="pp644fold"><div><div class="pp64icons">${pp64icons()
-        .map((x, i) => `<button data-icon="${i}" aria-label="Avatar ${i + 1}">${pp64svg(x)}</button>`)
-        .join('')}</div><div class="pp644colors">${[
-        ['iconColor', 'Icon', '#ffffff'],
-        ['color', 'Background', '#8265bd'],
-      ]
-        .map(
-          ([k, n, f]) =>
-            `<label><input type="color" data-color="${k}" value="${/^#[0-9a-f]{6}$/i.test(p[k as 'color' | 'iconColor' | 'ringColor']!) ? p[k as 'color' | 'iconColor' | 'ringColor'] : f}"><span>${n}</span></label>`,
-        )
-        .join(
-          '',
-        )}</div></div></div><button class="pp64primary" id="pp64save">Save Profile</button><button data-close>Cancel</button>`,
-    );
-  dlg.classList.add('pp64dialog', 'pp644profile');
-  let refresh = () => {
-    dlg.querySelector<HTMLElement>('#pp64preview')!.innerHTML = pp64avatar(p);
-    dlg.querySelectorAll<HTMLElement>('[data-icon]').forEach((b) => {
-      let on = +b.dataset.icon! === p.icon && !p.image;
-      b.classList.toggle('chosen', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-  };
-  refresh();
-  dlg.querySelector<HTMLElement>('#pp644toggle')!.onclick = (e) => {
-    pp645icon(p, refresh);
-  };
-  dlg.querySelectorAll<HTMLInputElement>('[data-color]').forEach(
-    (i) =>
-      (i.oninput = () => {
-        p[i.dataset.color as 'color' | 'iconColor' | 'ringColor'] = i.value;
-        refresh();
-      }),
+  const p = { ...pp64profile() };
+  const dlg = v61dialog(
+    `<h3>Edit Profile</h3><div id="pp64preview">${pp64avatar(p)}</div><div class="pp652editrow"><button type="button" class="pp-button pp-button--secondary" id="pp641editimg">Edit Photo</button><button type="button" class="pp-button pp-button--secondary" id="pp644toggle">Edit Emblem</button></div><label for="pp64name">Username</label><input id="pp64name" maxlength="32" value="${esc(p.name)}"><label for="pp644bio">Bio</label><input id="pp644bio" maxlength="80" value="${esc(p.bio || '')}" placeholder="Write a short bio"><div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-close>Cancel</button><button type="button" class="pp-button pp-button--primary" id="pp64save">Save Profile</button></div>`,
   );
-  dlg.querySelector<HTMLElement>('#pp641editimg')!.onclick = () => {
-    pp645imageMenu(p, (img) => {
-      p.image = img;
-      p.savedImage = img;
-      refresh();
-    });
-  };
-  dlg.querySelector<HTMLElement>('#pp64file')!.onchange = async (e) => {
-    let f = (e.target as HTMLInputElement).files![0];
-    if (!f) return;
-    try {
-      await pp641image(f, (img) => {
-        p.image = img;
-        p.savedImage = img;
-        refresh();
-      });
-    } catch {
-      designNotice('Could not open image', 'Choose another image and try again.');
+  dlg.classList.add('pp64dialog', 'pp644profile', 'pp-dialog');
+  const preview = dlg.querySelector<HTMLElement>('#pp64preview')!;
+  const refresh = () => { preview.innerHTML = pp64avatar(p); };
+  const editPhoto = dlg.querySelector<HTMLButtonElement>('#pp641editimg')!;
+  const editEmblem = dlg.querySelector<HTMLButtonElement>('#pp644toggle')!;
+  editEmblem.onclick = () => pp645icon(p, refresh);
+  editPhoto.onclick = () => pp645imageMenu(p, img => {
+    p.image = img;
+    p.savedImage = img;
+    refresh();
+  });
+  const name = dlg.querySelector<HTMLInputElement>('#pp64name')!;
+  name.required = true;
+  dlg.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dlg.close();
+  dlg.querySelector<HTMLButtonElement>('#pp64save')!.onclick = () => {
+    p.name = name.value.trim();
+    if (!p.name) {
+      name.value = '';
+      name.reportValidity();
+      return;
     }
-    (e.target as HTMLInputElement).value = '';
-  };
-  dlg.onclick = (e) => {
-    let b = (e.target as HTMLElement).closest('button');
-    if (!b) return;
-    if (b.hasAttribute('data-icon')) {
-      let n = +b.dataset.icon!;
-      if (!p.image && p.icon === n && p.savedImage) p.image = p.savedImage;
-      else {
-        if (p.image) p.savedImage = p.image;
-        p.icon = n;
-        p.image = '';
-      }
-      refresh();
-      b.animate([{ transform: 'scale(.88)' }, { transform: 'scale(1)' }], { duration: 180 });
-    }
-    if (b.hasAttribute('data-close')) dlg.close();
-    if (b.id === 'pp64save') {
-      p.name = dlg.querySelector<HTMLInputElement>('#pp64name')!.value.trim();
-      p.bio = dlg.querySelector<HTMLInputElement>('#pp644bio')!.value.trim();
-      if (!p.name) return;
-      const birthYearInput = dlg.querySelector<HTMLInputElement>('#pp64birthyear')!;
-      const birthYearText = birthYearInput.value.trim();
-      const birthYear = birthYearText ? Number(birthYearText) : null;
-      if (birthYearText && (!/^\d{4}$/.test(birthYearText) || !Number.isInteger(birthYear) || birthYear! < 1900 || birthYear! > new Date().getFullYear())) {
-        birthYearInput.setCustomValidity(`Enter a year from 1900 through ${new Date().getFullYear()}, or leave it blank.`);
-        birthYearInput.reportValidity();
-        return;
-      }
-      birthYearInput.setCustomValidity('');
-      writePref('playprint.profile64', p);
-      writePref('playprint.profileName', p.name);
-      writePref('playprint.birthYear', birthYear);
-      dlg.close();
-      render();
-    }
+    p.bio = dlg.querySelector<HTMLInputElement>('#pp644bio')!.value.trim();
+    writePref('playprint.profile64', p);
+    writePref('playprint.profileName', p.name);
+    dlg.close();
+    render();
   };
 }
 

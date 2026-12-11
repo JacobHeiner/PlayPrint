@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.1.14', 'Simpler profile editing', [
+    'Edit your photo and emblem separately, and switch between them without starting over.',
+    'Emblem borders now show the color you choose. The profile editor no longer asks for a birth year.',
+  ]],
   ['7.1.13', 'Private Journal bookmarks', [
     'Bookmark written entries and play updates, then use the Bookmarked filter to find them again.',
     'The pencil at the top of each card opens its editing options.',

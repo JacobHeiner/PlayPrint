@@ -8,7 +8,7 @@ import { pp64avatar } from './profile.js';
 
 export function pp645imageMenu(p: PlayerProfile, save: (value: string) => void) {
   let q = v61dialog(
-    `<h3>Edit Image</h3>${p.image || p.savedImage ? '<button data-edit>Adjust Current Image</button>' : ''}<button data-upload>Upload New Image</button><input type="file" accept="image/*" hidden><button class="ppStandaloneDismiss" data-close>Cancel</button>`,
+    `<h3>Edit Photo</h3>${p.image || p.savedImage ? '<button type="button" data-edit>Adjust Photo</button>' : ''}${!p.image && p.savedImage ? '<button type="button" data-restore>Use Saved Photo</button>' : ''}<button type="button" data-upload>Upload New Photo</button><input type="file" accept="image/*" hidden><button class="ppStandaloneDismiss" data-close>Cancel</button>`,
   );
   q.classList.add('pp64dialog', 'pp652image');
   let f = q.querySelector('input');
@@ -25,10 +25,19 @@ export function pp645imageMenu(p: PlayerProfile, save: (value: string) => void) 
   };
   let b = q.querySelector<HTMLElement>('[data-edit]');
   if (b)
-    b.onclick = () => {
+    b.onclick = async () => {
       q.close();
-      pp641image(p.image || p.savedImage!, save);
+      try {
+        await pp641image(p.image || p.savedImage!, save);
+      } catch {
+        designNotice('Could not open photo', 'Choose another photo and try again.');
+      }
     };
+  const restore = q.querySelector<HTMLElement>('[data-restore]');
+  if (restore) restore.onclick = () => {
+    save(p.savedImage!);
+    q.close();
+  };
   q.querySelector<HTMLElement>('[data-close]')!.onclick = () => q.close();
 }
 
@@ -36,11 +45,11 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
   const fields = [['iconColor', 'Icon color', '#ffffff'], ['color', 'Background color', '#8265bd'], ['ringColor', 'Border color', p.color || '#8265bd']] as const;
   let draft: PlayerProfile = { ...p, image: '' },
     q = v61dialog(
-      `<h3>Icon Editor</h3><div id="pp645preview"></div><div class="pp64icons">${pp64icons()
+      `<h3>Edit Emblem</h3><div id="pp645preview"></div><div class="pp64icons">${pp64icons()
         .map((x, i) => `<button data-symbol="${i}" aria-label="Avatar ${i + 1}">${pp64svg(x)}</button>`)
         .join(
           '',
-        )}</div><div class="pp652palette">${fields.map(([key, label, fallback]) => `<div data-emblem-paint="${key}">${colorPickerMarkup(draft[key] || fallback, label)}</div>`).join('')}</div>${p.savedImage || p.image ? '<button data-restore>Use Saved Image</button>' : ''}<div class="pp-dialog__actions"><button class="pp-button pp-button--secondary" data-cancel>Cancel</button><button class="pp-button pp-button--primary" data-save>Save Icon</button></div>`,
+        )}</div><div class="pp652palette">${fields.map(([key, label, fallback]) => `<div data-emblem-paint="${key}">${colorPickerMarkup(draft[key] || fallback, label)}</div>`).join('')}</div><div class="pp-dialog__actions"><button class="pp-button pp-button--secondary" data-cancel>Cancel</button><button class="pp-button pp-button--primary" data-save>Use Emblem</button></div>`,
     );
   q.classList.add('pp64dialog', 'pp645icon', 'pp-dialog');
   let draw = () => {
@@ -66,10 +75,6 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
     if (b.hasAttribute('data-symbol')) {
       draft.icon = +b.dataset.symbol!;
       draft.image = '';
-      draw();
-    }
-    if (b.hasAttribute('data-restore')) {
-      draft.image = p.savedImage || p.image;
       draw();
     }
     if (b.hasAttribute('data-cancel')) q.close();
