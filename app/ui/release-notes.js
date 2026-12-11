@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.9', 'Less repeat loading on game pages', [
+            'Game pages can share overlapping loads of the same reviews without changing what you see.',
+        ]],
     ['7.1.8', 'Lighter startup and Journal', [
             'PlayPrint prepares the profile share card separately so it doesn’t hold up opening the app.',
             'The Journal does less work to show games and entry counts in long histories.',

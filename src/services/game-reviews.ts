@@ -7,6 +7,8 @@ import { errorCode } from './firebase-types.js';
 import { fs } from './profiles.js';
 import { activityPost } from './review-feeds.js';
 import { readActivityAudience } from './activity-visibility.js';
+import { createGameActivityPageReader, gameActivityPageSize } from './game-activity-pages.js';
+import { session } from './runtime.js';
 
 // Keep saved/post IDs immutable. Only the game page uses these additional
 // proven associations; existing achievement comparison inputs are unchanged.
@@ -41,19 +43,22 @@ export interface GameReviews {
 }
 
 const cache = new Map<string, { request: Promise<GameReviews>; expires: number }>();
-const pageSize = 100;
+let readPage = createGameActivityPageReader();
 
 export function invalidateGameReviews() {
   cache.clear();
+  readPage = createGameActivityPageReader();
 }
 
 export function reviewsForGame(game: Game, forDisplay = false) {
   const legacy = reviewGameIds(game, catalog, canonical);
   const known = forDisplay ? displayReviewIds(game, legacy) : legacy;
   const lookup = !legacy.some(id => id.startsWith('igdb:')) && Boolean(game.name.trim()) && game.name !== game.id;
-  const key = JSON.stringify([game.id, forDisplay, legacy.slice().sort(), known.slice().sort()]);
+  const viewer = session.uid;
+  const key = JSON.stringify([viewer, game.id, forDisplay, legacy.slice().sort(), known.slice().sort()]);
   const previous = cache.get(key);
   if (previous && Date.now() < previous.expires) return previous.request;
+  const readCurrentPage = readPage;
   const request = (async () => {
     let evidenceIds = legacy;
     let ids = known;
@@ -77,8 +82,8 @@ export function reviewsForGame(game: Game, forDisplay = false) {
     const evidence = new Set(evidenceIds);
     const fetchIds = [...new Set([...ids, ...(forDisplay ? correctedReviewSourceIds(game) : [])])];
     for (let i = 0; i < fetchIds.length; i += 30) {
-      const byGame = fs.query(publicFeed, fs.where('gameId', 'in', fetchIds.slice(i, i + 30)), fs.orderBy(fs.documentId()));
-      let page = await fs.getDocsFromServer(fs.query(byGame, fs.limit(pageSize)));
+      const exactBatch = fetchIds.slice(i, i + 30);
+      let page = await readCurrentPage(fs, publicFeed, viewer, exactBatch);
       for (;;) {
         for (const doc of page.docs) {
           const post = activityPost(doc);
@@ -94,8 +99,8 @@ export function reviewsForGame(game: Game, forDisplay = false) {
             }
           }
         }
-        if (page.size < pageSize) break;
-        page = await fs.getDocsFromServer(fs.query(byGame, fs.startAfter(page.docs.at(-1)!), fs.limit(pageSize)));
+        if (page.size < gameActivityPageSize) break;
+        page = await readCurrentPage(fs, publicFeed, viewer, exactBatch, page.docs.at(-1)!);
       }
     }
     // A public copy may linger while its author changes review visibility.

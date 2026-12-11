@@ -11,10 +11,13 @@ const mocks = new Map([
     orderBy: x => x,
     documentId: () => 'document',
     limit: x => x,
+    startAfter: row => row.id,
     getDocsFromServer(query) {
       const ids = query[0][1][2];
       globalThis.mockReviewRequests.push(ids);
-      const docs = globalThis.mockGameReviews.filter(row => ids.includes(row.gameId));
+      const eligible = globalThis.mockGameReviews.filter(row => ids.includes(row.gameId));
+      const after = query.length > 2 ? eligible.findIndex(row => row.id === query[1]) + 1 : 0;
+      const docs = eligible.slice(after, after + query.at(-1));
       return { docs, size: docs.length };
     },
   };`],
@@ -80,4 +83,27 @@ test('corrected game-page results include approved reviews without broadening ra
   assert.deepEqual(gameReviewsFor(target, owned).map(row => row.id), ['approved-source', 'target-review']);
   assert.deepEqual(gameReviewsFor(target, owned, [target.id], false).map(row => row.id), ['target-review']);
   assert.deepEqual(gameReviewsFor(original, owned).map(row => row.id), ['original-review']);
+});
+
+test('simultaneous display and evidence readers reuse each complete page for the same edition', async () => {
+  loadGameCatalog();
+  invalidateGameReviews();
+  const game = {id:'igdb:989898',name:'Fixture Edition'};
+  pp660Register(game);
+  globalThis.mockReviewRequests = [];
+  globalThis.mockAudienceRequests = [];
+  globalThis.mockReviewAudiences = {};
+  globalThis.mockGameReviews = Array.from({length:160},(_,i)=>({
+    id:'review-'+String(i).padStart(3,'0'), postId:'post-'+i, gameId:game.id,
+    authorId:'viewer', type:'review', score:80, time:i+100, name:game.name,
+  }));
+  const [display,evidence] = await Promise.all([reviewsForGame(game,true),reviewsForGame(game)]);
+  assert.deepEqual(globalThis.mockReviewRequests, [[game.id,'custom:fixture edition'],[game.id,'custom:fixture edition']]);
+  assert.equal(display.posts.length,160);
+  assert.equal(evidence.evidencePosts.length,160);
+  assert.deepEqual(display.posts,evidence.posts);
+  assert.notEqual(display.posts,evidence.posts,'display and evidence projections remain separate');
+  invalidateGameReviews();
+  await reviewsForGame(game,true);
+  assert.equal(globalThis.mockReviewRequests.length,4,'invalidation produces a fresh complete read');
 });
