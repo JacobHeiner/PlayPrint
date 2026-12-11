@@ -4,23 +4,29 @@ import { errorCode } from './firebase-types.js';
 import { readSupersededPlayingIds, sharedActivityWithoutHours } from './activity-sync.js';
 import { readPrimaryGame } from '../domain/primary-game.js';
 import { audienceOf } from './profile-sections.js';
-let rulesAvailable = false;
+const rulesAvailable = new WeakSet();
+const pendingRuleChecks = new WeakMap();
 export function activityVisibilitySignal(fs, db) {
     return fs.doc(db, 'apps', 'playprint', 'featureRules', 'activityVisibility');
 }
 export async function activityVisibilityAvailable(fs, db) {
-    if (rulesAvailable)
+    if (rulesAvailable.has(db))
         return true;
-    try {
-        await fs.getDocFromServer(activityVisibilitySignal(fs, db));
-        rulesAvailable = true;
-        return true;
-    }
-    catch (error) {
-        if (errorCode(error) === 'permission-denied')
-            return false;
-        throw error;
-    }
+    let pending = pendingRuleChecks.get(db);
+    if (!pending)
+        pendingRuleChecks.set(db, pending = new Map());
+    return coalesceRead(pending, 'activityVisibility', async () => {
+        try {
+            await fs.getDocFromServer(activityVisibilitySignal(fs, db));
+            rulesAvailable.add(db);
+            return true;
+        }
+        catch (error) {
+            if (errorCode(error) === 'permission-denied')
+                return false;
+            throw error;
+        }
+    });
 }
 const pendingAudiences = new WeakMap();
 export function readActivityAudience(fs, db, uid, name) {

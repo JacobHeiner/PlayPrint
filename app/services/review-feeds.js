@@ -5,6 +5,9 @@ import { newest } from '../domain/feed-order.js';
 import { isSharedHomeStatus } from '../domain/home-activity.js';
 export const popularActivitySampleSize = 30;
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
+const publicAuthorBatch = 12;
+const publicReviewPage = 4;
+const unindexedPublicBatches = new WeakSet();
 export function activityPost(doc) {
     return { ...sharedActivityWithoutHours(doc.data()), postId: doc.id };
 }
@@ -102,13 +105,44 @@ export class ReviewPager {
         }
         return null;
     }
+    async mixedPublicReviews(authors) {
+        const { fs, activity } = this;
+        const individual = (ids) => ids.map(uid => new Cursor(fs, this.chronological(uid), 1));
+        if (authors.length < 2 || unindexedPublicBatches.has(activity.firestore))
+            return individual(authors);
+        const groups = [];
+        for (let i = 0; i < authors.length; i += publicAuthorBatch)
+            groups.push(authors.slice(i, i + publicAuthorBatch));
+        const streams = [];
+        await inGroups(groups, async (ids) => {
+            if (ids.length === 1 || unindexedPublicBatches.has(activity.firestore)) {
+                streams.push(...individual(ids));
+                return;
+            }
+            const cursor = new Cursor(fs, fs.query(activity, fs.where('authorId', 'in', ids), fs.where('type', '==', 'review'), fs.orderBy('time', 'desc')), publicReviewPage);
+            try {
+                // Prime at most one page; the normal merge consumes this buffered head.
+                await cursor.peek();
+                streams.push(cursor);
+            }
+            catch (error) {
+                // If an existing index is unavailable, retain the original query shape.
+                // Never reinterpret permission or transport errors as an empty feed.
+                if (errorCode(error) !== 'failed-precondition')
+                    throw error;
+                unindexedPublicBatches.add(activity.firestore);
+                streams.push(...individual(ids));
+            }
+        });
+        return streams;
+    }
     async primeFriends() {
         const authors = [...this.following].filter(uid => uid !== this.uid);
         const cursors = [];
         const heads = [];
-        await inGroups(authors, async (uid) => {
+        const privateAndStatusWork = inGroups(authors, async (uid) => {
             const { fs } = this;
-            const streams = [new Cursor(fs, this.chronological(uid), 1)];
+            const streams = this.includeSharedStatuses ? [] : [new Cursor(fs, this.chronological(uid), 1)];
             if (this.followers.has(uid)) {
                 const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, 'reviews'), 'posts');
                 streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
@@ -132,6 +166,11 @@ export class ReviewPager {
             }
             cursors.push(...streams);
         });
+        const [publicStreams] = await Promise.all([
+            this.includeSharedStatuses ? this.mixedPublicReviews(authors) : [],
+            privateAndStatusWork,
+        ]);
+        cursors.push(...publicStreams);
         this.authors = cursors;
         this.heads = heads.sort(newest);
         this.friendsReady = true;

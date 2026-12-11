@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.6
+## Current release: V7.1.7
+- Mixed Home batches public reviews by followed author. Existing private/friends-only feeds and status visibility checks are unchanged. Reuses overlapping setup checks and caps disposable artwork retry hints.
+- Recovery baseline: V7.1.6 at `44529e66b9c589ffebe9ecadf2dcf35c323e4330`. No database changes.
+- See [phase two performance verification](docs/PERFORMANCE_PHASE_2.md).
+
+## Previous release: V7.1.6
 - Coalesces paired foreground projection checks, skips an unchanged initial public profile write when the server snapshot confirms it, and builds only the latest own review shown on Home.
 - Recovery baseline: V7.1.5 at `e45f8e3f02418f79975038ce933b7517126dbf6a`. No database rules, schema, features, or scoring changes.
 - See [phase one performance verification](docs/PERFORMANCE_PHASE_1.md).

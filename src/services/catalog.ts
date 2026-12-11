@@ -35,6 +35,7 @@ interface SearchResult {
 
 import type { Game, GameMetadata } from '../domain/models.js';
 import { readPref, writePref } from './preferences.js';
+import { boundedArtworkRetryHints, maxArtworkRetryHints } from '../state/artwork-retry-cache.js';
 
 export let catalog: Game[];
 
@@ -426,11 +427,11 @@ const retryAfter = new Map<string, number>();
 const cooldownKey = 'playprint.igdbRecovery.v1';
 const day = 24 * 60 * 60 * 1000;
 function saveRecoveryCooldown(id: string, delay: number) {
-  const until = Date.now() + delay;
+  const now = Date.now(), until = now + delay;
+  retryAfter.delete(id);
   retryAfter.set(id, until);
-  const active = Object.entries(readPref<Record<string, number>>(cooldownKey, {}))
-    .filter(([, expiry]) => expiry > Date.now());
-  writePref(cooldownKey, { ...Object.fromEntries(active), [id]: until });
+  if (retryAfter.size > maxArtworkRetryHints) retryAfter.delete(retryAfter.keys().next().value!);
+  writePref(cooldownKey, boundedArtworkRetryHints(readPref<unknown>(cooldownKey, {}), now, id, until));
   return until;
 }
 

@@ -9,22 +9,27 @@ import { audienceOf, type Audience } from './profile-sections.js';
 
 export type ActivitySection = 'reviews' | 'activity';
 
-let rulesAvailable = false;
+const rulesAvailable = new WeakSet<Firestore>();
+const pendingRuleChecks = new WeakMap<Firestore, Map<string, Promise<boolean>>>();
 
 export function activityVisibilitySignal(fs: FirestoreApi, db: Firestore) {
   return fs.doc(db, 'apps', 'playprint', 'featureRules', 'activityVisibility');
 }
 
 export async function activityVisibilityAvailable(fs: FirestoreApi, db: Firestore) {
-  if (rulesAvailable) return true;
-  try {
-    await fs.getDocFromServer(activityVisibilitySignal(fs, db));
-    rulesAvailable = true;
-    return true;
-  } catch (error) {
-    if (errorCode(error) === 'permission-denied') return false;
-    throw error;
-  }
+  if (rulesAvailable.has(db)) return true;
+  let pending = pendingRuleChecks.get(db);
+  if (!pending) pendingRuleChecks.set(db, pending = new Map());
+  return coalesceRead(pending, 'activityVisibility', async () => {
+    try {
+      await fs.getDocFromServer(activityVisibilitySignal(fs, db));
+      rulesAvailable.add(db);
+      return true;
+    } catch (error) {
+      if (errorCode(error) === 'permission-denied') return false;
+      throw error;
+    }
+  });
 }
 
 type ActivityAudience = { audience: Audience; moving: boolean; primaryGame?: NonNullable<ReturnType<typeof readPrimaryGame>>; supersededPlayingIds?: ReadonlySet<string> };

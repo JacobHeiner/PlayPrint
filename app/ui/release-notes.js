@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.7', 'Less work to load Home', [
+            'Home can fetch reviews from several friends together, with the same order and visibility.',
+        ]],
     ['7.1.6', 'Less background work', [
             'PlayPrint skips repeat background checks when you switch back to the app.',
             'Home does less work to show your latest review, especially if you’ve written a lot of reviews.',

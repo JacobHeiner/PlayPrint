@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ReviewPager } from '../app/services/review-feeds.js';
 
 function setup() {
-  const root = 'apps/playprint/activity', firestore = 'test';
+  const root = 'apps/playprint/activity', firestore = {};
   const rows = new Map();
   const audience = new Map([['public', 'public'], ['mutual', 'friends'], ['one-way', 'friends'], ['hidden', 'private']]);
   const fetched = [];
@@ -23,7 +23,7 @@ function setup() {
   const fs = {
     doc: (_, ...parts) => ({ path: parts.join('/') }),
     collection: (base, leaf) => ({ path: base.path + '/' + leaf }),
-    where: (key, _, value) => ({ key, value }),
+    where: (key, op, value) => ({ key, op, value }),
     orderBy: () => ({}),
     startAfter: row => ({ after: row.id }),
     limit: n => ({ limit: n }),
@@ -33,7 +33,8 @@ function setup() {
       fetched.push(request);
       let docs = (rows.get(request.path) || []).slice().sort((a, b) => b.data().time - a.data().time);
       for (const filter of request.constraints) {
-        if (filter.key) docs = docs.filter(row => row.data()[filter.key] === filter.value);
+        if (filter.key) docs = docs.filter(row => filter.op === 'in'
+          ? filter.value.includes(row.data()[filter.key]) : row.data()[filter.key] === filter.value);
         if (filter.after) docs = docs.slice(docs.findIndex(row => row.id === filter.after) + 1);
         if (filter.limit) docs = docs.slice(0, filter.limit);
       }

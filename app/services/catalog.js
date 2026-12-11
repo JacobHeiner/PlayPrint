@@ -3,6 +3,7 @@ import { distinctEdition, eligibleRelease } from '../domain/search.js';
 import { IGDB_CATALOG_KEY, coverUrl, igdbId, mergeCatalogPreferences, mergeGameMetadata, needsAchievementMetadata, needsGameMetadata, sameDatedPlatformRelease, validTitle } from '../domain/game-metadata.js';
 const worker = 'https://playprint-api.jaheiner18.workers.dev';
 import { readPref, writePref } from './preferences.js';
+import { boundedArtworkRetryHints, maxArtworkRetryHints } from '../state/artwork-retry-cache.js';
 export let catalog;
 export let demoGames;
 export let pp653Meta;
@@ -391,11 +392,12 @@ const retryAfter = new Map();
 const cooldownKey = 'playprint.igdbRecovery.v1';
 const day = 24 * 60 * 60 * 1000;
 function saveRecoveryCooldown(id, delay) {
-    const until = Date.now() + delay;
+    const now = Date.now(), until = now + delay;
+    retryAfter.delete(id);
     retryAfter.set(id, until);
-    const active = Object.entries(readPref(cooldownKey, {}))
-        .filter(([, expiry]) => expiry > Date.now());
-    writePref(cooldownKey, { ...Object.fromEntries(active), [id]: until });
+    if (retryAfter.size > maxArtworkRetryHints)
+        retryAfter.delete(retryAfter.keys().next().value);
+    writePref(cooldownKey, boundedArtworkRetryHints(readPref(cooldownKey, {}), now, id, until));
     return until;
 }
 function drainRecoveryQueue() {
