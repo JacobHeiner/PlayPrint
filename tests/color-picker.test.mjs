@@ -31,3 +31,13 @@ test('swatch text chooses the greater contrast and the collapsed markup starts i
   assert.match(markup, /data-pp-color-extra inert/);
   assert.equal((markup.match(/data-pp-color-choice=/g) ?? []).length, 16);
 });
+
+test('the first eight choices stay muted and expanded colors include clearer brights', () => {
+  const [initial, extra] = colorPickerMarkup('#1300ff', 'Entry color').split('data-pp-color-extra');
+  assert.equal((initial.match(/data-pp-color-choice=/g) ?? []).length, 8);
+  assert.equal((extra.match(/data-pp-color-choice=/g) ?? []).length, 8);
+  assert.match(initial, /aria-label="Sage"/);
+  assert.match(extra, /data-pp-color-choice="#ef4444" aria-label="Red"/);
+  assert.match(extra, /data-pp-color-choice="#facc15" aria-label="Yellow"/);
+  assert.match(extra, /Custom Color/);
+});

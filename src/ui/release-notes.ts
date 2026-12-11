@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.1.12', 'Journal and color picker polish', [
+    'Journal cards put the title first, with a smaller date and time below.',
+    'Written entries show the color you chose. Each row of color swatches stays on one line, with brighter options under More.',
+  ]],
   ['7.1.11', 'A cleaner Journal', [
     'See written entries and play updates together in a compact Journal list, with softer card colors.',
     'Play updates show your platform in their heading when you chose one.',

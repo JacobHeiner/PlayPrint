@@ -1,10 +1,10 @@
 import { esc, v61dialog } from './dom.js';
-const DEFAULT_COLOR = '#677ca5';
+export const defaultPickerColor = '#677ca5';
 const PRESETS = [
-    ['Slate blue', DEFAULT_COLOR], ['Sage', '#7a927d'], ['Clay', '#b47c67'], ['Lavender', '#9584ac'],
+    ['Slate blue', defaultPickerColor], ['Sage', '#7a927d'], ['Clay', '#b47c67'], ['Lavender', '#9584ac'],
     ['Rose', '#b77f8d'], ['Sand', '#ae966b'], ['Teal', '#6c9895'], ['Graphite', '#767986'],
-    ['Indigo', '#505d85'], ['Moss', '#617954'], ['Brick', '#9c6258'], ['Plum', '#805f83'],
-    ['Dusty pink', '#ca9da6'], ['Oat', '#c5b998'], ['Sea glass', '#9bb8ae'], ['Mist', '#b1b7c5'],
+    ['Red', '#ef4444'], ['Orange', '#f97316'], ['Yellow', '#facc15'], ['Green', '#22c55e'],
+    ['Cyan', '#06b6d4'], ['Blue', '#3b82f6'], ['Purple', '#a855f7'], ['Pink', '#ec4899'],
 ];
 export function normalizePickerHex(input) {
     const value = input.trim().toLowerCase().replace(/^#/, '');
@@ -15,7 +15,7 @@ export function normalizePickerHex(input) {
     return undefined;
 }
 export function pickerInk(color) {
-    const hex = normalizePickerHex(color) ?? DEFAULT_COLOR;
+    const hex = normalizePickerHex(color) ?? defaultPickerColor;
     const linear = (p) => p <= .04045 ? p / 12.92 : ((p + .055) / 1.055) ** 2.4;
     const light = [0.2126, 0.7152, 0.0722].reduce((total, weight, idx) => total + weight * linear(parseInt(hex.slice(idx * 2 + 1, idx * 2 + 3), 16) / 255), 0);
     return light >= Math.sqrt(.0525) - .05 ? '#000' : '#fff';
@@ -42,7 +42,7 @@ const style = (color) => `--pp-color:${color};--pp-color-ink:${pickerInk(color)}
 const chevron = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const chips = (presets) => presets.map(([name, color]) => `<button type="button" class="ppColorChip" data-pp-color-choice="${color}" aria-label="${name}" title="${name}" aria-pressed="false" style="${style(color)}"><span aria-hidden="true">✓</span></button>`).join('');
 export function colorPickerMarkup(value, label) {
-    const color = normalizePickerHex(value) ?? DEFAULT_COLOR;
+    const color = normalizePickerHex(value) ?? defaultPickerColor;
     return `<div class="ppColorPicker" data-pp-color-picker data-color="${color}" role="group" aria-label="${esc(label)}">
     <div class="ppColorPickerBar"><span class="ppColorPickerLabel">${esc(label)}</span><span class="ppColorCurrent" data-pp-color-current style="${style(color)}">${color.toUpperCase()}</span>
     <button type="button" class="ppColorMore pp-button pp-button--icon" data-pp-color-more aria-expanded="false" aria-label="More color options">${chevron}</button></div>
@@ -58,7 +58,7 @@ export function attachColorPicker(root, onSelect) {
     const custom = root.querySelector('[data-pp-color-custom]');
     const choices = Array.from(root.querySelectorAll('[data-pp-color-choice]'));
     function setValue(input) {
-        const color = normalizePickerHex(input) ?? DEFAULT_COLOR;
+        const color = normalizePickerHex(input) ?? defaultPickerColor;
         root.dataset.color = color;
         current.textContent = color.toUpperCase();
         current.setAttribute('style', style(color));
@@ -69,7 +69,7 @@ export function attachColorPicker(root, onSelect) {
         setValue(color);
         onSelect(color);
     }
-    setValue(root.dataset.color ?? DEFAULT_COLOR);
+    setValue(root.dataset.color ?? defaultPickerColor);
     choices.forEach(choice => choice.addEventListener('click', () => select(choice.dataset.ppColorChoice)));
     let panelId = 0;
     while (document.getElementById('ppColorOptions-' + ++panelId)) { /* first available ID */ }
@@ -85,7 +85,7 @@ export function attachColorPicker(root, onSelect) {
         root.classList.toggle('ppColorPickerExpanded', open);
     });
     custom.addEventListener('click', () => {
-        const previous = root.dataset.color ?? DEFAULT_COLOR;
+        const previous = root.dataset.color ?? defaultPickerColor;
         let proposed = previous;
         let [x, y] = marker(previous);
         const dialog = v61dialog(`<h2 class="pp-dialog__heading">Custom Color</h2>

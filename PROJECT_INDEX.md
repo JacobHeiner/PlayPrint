@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.11
+## Current release: V7.1.12
+- Journal titles and status headings lead each card with smaller, regular-weight date/time below. Custom entry colors are rendered directly with contrasting text.
+- The shared picker has a compact single row of muted colors and a brighter second row.
+- Recovery checkpoint: `68f6760cca5ac69753cd79a93a0b006361fd9a79` (V7.1.11). No rules or schema changes.
+
+## Previous release: V7.1.11
 - Journal entries open as a compact chronological list instead of Book View. Status headings include the selected platform without repeating it below; standalone activity history stays the same.
 - Themed review link/discard, comment deletion and collection naming controls.
 - Recovery checkpoint: `f014d7a2166b364ad0035cd7b805c09cb04a4054` (V7.1.10). No database rules or schema changes.

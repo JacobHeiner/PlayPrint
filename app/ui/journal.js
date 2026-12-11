@@ -1,5 +1,5 @@
 import { designLinkPrompt } from './design-dialog.js';
-import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
+import { attachColorPicker, colorPickerMarkup, defaultPickerColor, normalizePickerHex, pickerInk } from './color-picker.js';
 import { journalPinLookup, journalPinOverridesKey } from '../domain/journal-pins.js';
 import { summarizeJournals } from '../domain/journal-index.js';
 import { readPref, writePref } from '../services/preferences.js';
@@ -15,16 +15,19 @@ import { render } from './shell.js';
 import { v6cover, v6game } from './tier-lists.js';
 export const journalState = {};
 export function pp64entries(id, entries = pp645entries(id)) {
-    let card = (x) => 'status' in x && x.status
-        ? pp645statusCard(x, true)
-        : `<article class="journalEntry pp644journalcard pp645entry" style="--entry:${pp645hex(x.color)}"><header>${x.title ? `<h3>${esc(x.title)}</h3>` : ''}<strong>${pp644date(x.time)}</strong><small>${pp644time(x.time)}</small></header><div>${x.rich ? cleanRich(x.rich) : esc(x.text)}</div><div class="pp64actions"><button data-64="journaledit" data-time="${x.time}" data-id="${esc(id)}" aria-label="Edit entry">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button><button data-64="journaldelete" data-time="${x.time}" data-id="${esc(id)}" aria-label="Delete entry">${pp64svg('M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7')}</button></div></article>`;
+    const card = (x) => {
+        if ('status' in x && x.status)
+            return pp645statusCard(x, true);
+        const color = normalizePickerHex(x.color || '') ?? defaultPickerColor;
+        return `<article class="journalEntry pp644journalcard pp645entry" style="--entry:${color};--entry-ink:${pickerInk(color)}"><header>${x.title ? `<h3 class="ppJournalTitle">${esc(x.title)}</h3>` : ''}<small class="ppJournalDate">${pp644date(x.time)} · ${pp644time(x.time)}</small></header><div>${x.rich ? cleanRich(x.rich) : esc(x.text)}</div><div class="pp64actions"><button data-64="journaledit" data-time="${x.time}" data-id="${esc(id)}" aria-label="Edit entry">${pp64svg('M4 20l4-1L20 7l-3-3L5 16z')}</button><button data-64="journaldelete" data-time="${x.time}" data-id="${esc(id)}" aria-label="Delete entry">${pp64svg('M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7')}</button></div></article>`;
+    };
     return entries.length ? entries.map(card).join('') : '<p class="muted">No journal entries yet.</p>';
 }
 export function pp64journal(id, time) {
     if (!id)
         return pp64pick((x) => pp64journal(x));
     const old = journalState.journalEntries.find((x) => x.gameId === id && x.time === time);
-    let color = pp645hex(old?.color || readPref('playprint.journalColor', '#3478bb'));
+    let color = pp645hex(old?.color || readPref('playprint.journalColor', defaultPickerColor));
     const dlg = v61dialog(`<h3>${esc(v6game(id).name)} Journal</h3><label>Entry title (optional)<input id="pp645title" maxlength="100" value="${esc(old?.title || '')}"></label>${colorPickerMarkup(color, 'Entry color')}<div class="writingTools">${[
         ['bold', 'B'],
         ['italic', '<i>I</i>'],
