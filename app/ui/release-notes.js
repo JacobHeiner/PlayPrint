@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.18', 'Discover Players in Search', [
+            'Open the Users tab without typing to find suggested players and follow them right from Search.',
+            'Type a username to search as before. Game search and recent game searches stay the same.',
+        ]],
     ['7.1.17', 'Layer your profile emblem', [
             'Add an optional second icon, choose its color and style, and swap which layer sits in front.',
             'Resize, rotate, or move each icon. Drag in the preview or use the position sliders.',

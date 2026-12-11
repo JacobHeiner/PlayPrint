@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.17
+## Current release: V7.1.18
+- Users Search empty state offers Discover Players using bounded public profile reads and the existing follow graph; Games history and manual Users search are unchanged.
+- Private review counts are excluded. Recently Joined and achievement totals remain approval-gated; no database rules or migrations.
+- Recovery checkpoint: `fffa61ffdb8f65a536a22090ee0332fd1886b5f3` (V7.1.17).
+
+## Previous release: V7.1.17
 - Optional two-layer emblems with isolated colors, artwork styles, positions, size, rotation, ordering and preview dragging.
 - Editable layers remain in the existing owner-only profile preference. Visitors get only the flattened avatar in the existing image field. A recovered flattened emblem is separate from uploaded photos.
 - Recovery checkpoint: `4b68a6892fe07099a8196106aaed4655259842c8` (V7.1.16). No rules or data migration.

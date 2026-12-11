@@ -21,12 +21,13 @@ import { visibilitySections, profileSections, sectionAudience } from './profile-
 import { recordAchievementActivity } from './achievement-store.js';
 import { followerSignal, friendshipSignal } from '../domain/social-achievements.js';
 
-export const profileConnection = {} as { activeTab: string };
+export const profileConnection = {} as { activeTab: string; refreshDiscovery?: () => void; refreshSearchPresentation?: () => void };
 
 export let socialState: { following: Set<string>; followers: Set<string> };
 
 let knownMutualFriends = new Set<string>();
 let followingGraphReady = false;
+let discoveryFollowingConfirmed = false;
 let followerGraphReady = false;
 let followingGraphFailed = false;
 let followerGraphFailed = false;
@@ -91,6 +92,12 @@ function pp651Row(id: string, p: PublicPlayerProfile) {
         '</button>') +
     '</div>'
   );
+}
+
+export function playerDiscoveryGraph() {
+  if ((session.uid && followingGraphFailed) || (!db && socialError)) return 'unavailable' as const;
+  if (!db || (session.uid && !discoveryFollowingConfirmed)) return 'connecting' as const;
+  return 'ready' as const;
 }
 
 export function exploreSearchResultKey(tab: string, query: string) {
@@ -367,11 +374,19 @@ export async function pp651Init() {
       }).catch(error => console.warn('Unable to restore public profile details', error));
       fs.onSnapshot(
         fs.query(edges, fs.where('from', '==', graphUid)),
+        { includeMetadataChanges: true },
         (s) => {
           if (scope !== graphUid) return;
+          const wasConfirmed = discoveryFollowingConfirmed;
+          if (!s.metadata.fromCache) discoveryFollowingConfirmed = true;
+          if (followingGraphReady && !s.docChanges().length) {
+            if (wasConfirmed !== discoveryFollowingConfirmed) profileConnection.refreshDiscovery?.();
+            return;
+          }
           socialState.following = new Set(s.docs.map((x) => x.data().to));
           followingGraphFailed = false;
           followingGraphReady = true;
+          profileConnection.refreshDiscovery?.();
           trackMutualFriends();
           pp651Refresh();
           pp652FeedRender();
@@ -381,7 +396,9 @@ export async function pp651Init() {
           if (scope !== graphUid) return;
           followingGraphFailed = true;
           followingGraphReady = false;
+          discoveryFollowingConfirmed = false;
           socialState.following.clear();
+          profileConnection.refreshDiscovery?.();
           pp651Status('Following unavailable. Check Firestore rules.');
           pp652FeedRender();
           refreshExploreDiscovery(false);
@@ -441,8 +458,10 @@ export async function pp651Init() {
       );
     }
     pp651SearchRun();
+    profileConnection.refreshDiscovery?.();
   } catch (e) {
     pp651Status('Firestore unavailable. Check database setup and published rules.');
+    profileConnection.refreshDiscovery?.();
   }
 }
 
@@ -479,6 +498,7 @@ export function isInitialFollowGraphSettled() {
 export function initialFollowGraphFailed() { return followingGraphFailed || followerGraphFailed; }
 
 export function initializeFollowGraph() {
+  discoveryFollowingConfirmed = false;
   followingGraphFailed = followerGraphFailed = false;
   socialState = community.followGraph = { following: new Set(), followers: new Set() };
   knownMutualFriends = new Set();
@@ -531,6 +551,7 @@ export function attachSocialSearchAndFollowing() {
           input.placeholder = users ? 'Search usernames' : 'Search games';
           input.setAttribute('aria-label', input.placeholder);
         }
+        profileConnection.refreshSearchPresentation?.();
         pp651SearchRun();
         return;
       }
@@ -567,6 +588,7 @@ export function attachSocialSearchAndFollowing() {
           }
         }
         pp651Refresh();
+        profileConnection.refreshDiscovery?.();
         const dialog = b.closest<HTMLDialogElement>('.pp651public');
         if (dialog) {
           dialog.close();

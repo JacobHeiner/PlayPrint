@@ -142,3 +142,48 @@
   .ppExploreSearchBar.ppExploreSearchMove.ppExploreSearchExpanded,
   .ppExploreSearchMove [data-explore-search-results] { transition: none; }
 }
+
+.ppPlayerDiscoveryList {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 2px;
+  display: grid;
+  gap: 6px;
+  max-height: var(--pp-explore-history-cap, 250px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ppPlayerDiscoveryList .ppPlayerDiscoveryCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  margin: 0;
+}
+.ppPlayerDiscoveryCard .ppPlayerDiscoveryIdentity {
+  min-width: 0;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.ppPlayerDiscoveryIdentity strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ppPlayerDiscoveryCard p {
+  margin: 0;
+  padding-inline-start: 4px;
+  color: var(--muted, currentColor);
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+}
+.ppPlayerReviewCount {
+  grid-column: 2;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted, currentColor);
+  font-size: .8rem;
+}
+.ppPlayerReviewCount svg { width: 15px; height: 15px; }

@@ -65,6 +65,7 @@ export function mountExploreSearch(hub) {
     let returnScroll = 0;
     let applied = null;
     let restoreFocus = false;
+    let discoveryRun = 0;
     const remeasure = () => {
         const navHeight = nav?.getBoundingClientRect().height;
         if (navHeight)
@@ -90,8 +91,43 @@ export function mountExploreSearch(hub) {
     viewport?.addEventListener('scroll', remeasure);
     view.addEventListener('resize', remeasure);
     function openSearchIsEmpty() { return active && !input.value.trim(); }
+    async function renderPlayers() {
+        if (!openSearchIsEmpty() || !hub.isConnected || category() !== 'Users' || queryOwner !== currentOwner())
+            return;
+        const run = ++discoveryRun;
+        const heading = '<div class="ppExploreHistoryHeading"><h3 tabindex="-1">Discover Players</h3></div>';
+        if (!historyPanel.hasAttribute('data-player-discovery')) {
+            historyPanel.setAttribute('data-player-discovery', '');
+            historyPanel.innerHTML = heading + '<p class="muted" role="status">Finding players…</p>';
+        }
+        const resultMarkup = await import('./player-discovery.js').then(module => module.playerDiscoveryMarkup()).catch(() => '<p class="muted" role="status">Couldn’t load player suggestions. You can still search by username.</p>');
+        if (run !== discoveryRun || !hub.isConnected || !openSearchIsEmpty() || category() !== 'Users' || queryOwner !== currentOwner())
+            return;
+        const focused = historyPanel.contains(doc.activeElement);
+        const focusId = focused ? doc.activeElement?.closest('[data-discover-player]')?.dataset.discoverPlayer : undefined;
+        historyPanel.innerHTML = heading + resultMarkup;
+        if (focused) {
+            const refocus = Array.from(historyPanel.querySelectorAll('[data-651follow]'))
+                .find(button => button.dataset['651follow'] === focusId);
+            (refocus || historyPanel.querySelector('h3'))?.focus({ preventScroll: true });
+        }
+        remeasure();
+    }
+    const refreshPlayerDiscovery = () => { void renderPlayers(); };
+    profileConnection.refreshDiscovery = refreshPlayerDiscovery;
+    const refreshSearchPresentation = () => {
+        if (active && hub.isConnected && queryOwner === currentOwner())
+            syncQuery();
+    };
+    profileConnection.refreshSearchPresentation = refreshSearchPresentation;
     function renderHistory() {
         const tab = category();
+        if (tab === 'Users') {
+            refreshPlayerDiscovery();
+            return;
+        }
+        discoveryRun++;
+        historyPanel.removeAttribute('data-player-discovery');
         const terms = history.list(historyOwner(), tab);
         historyPanel.innerHTML = '<div class="ppExploreHistoryHeading"><h3 tabindex="-1">Recent searches</h3>' +
             (terms.length ? '<button type="button" class="tag" data-search-history-clear>Clear all</button>' : '') +
@@ -108,6 +144,8 @@ export function mountExploreSearch(hub) {
         resultList.hidden = empty;
         if (empty)
             renderHistory();
+        else
+            discoveryRun++;
         remeasure();
     }
     function updateTabPresentation() {
@@ -158,6 +196,8 @@ export function mountExploreSearch(hub) {
                 cancelGameSearch(resultList);
                 delete resultList.dataset.ppSearchRequest;
             }
+            discoveryRun++;
+            historyPanel.removeAttribute('data-player-discovery');
             historyPanel.replaceChildren();
             remeasure();
         }
@@ -205,7 +245,7 @@ export function mountExploreSearch(hub) {
         }
     };
     function remember() {
-        if (active && queryOwner === currentOwner())
+        if (active && queryOwner === currentOwner() && category() === 'Games')
             history.remember(historyOwner(), category(), input.value);
     }
     function onKey(event) {
@@ -283,10 +323,6 @@ export function mountExploreSearch(hub) {
                 delete resultList.dataset.ppSearchRendered;
                 delete resultList.dataset.ppSearchRequest;
             }
-            queueMicrotask(() => {
-                if (active && hub.isConnected)
-                    syncQuery();
-            });
         }
         else if (resultList.contains(button) && (button.hasAttribute('data-652gameview') || button.hasAttribute('data-651open')) &&
             resultList.dataset.ppSearchRendered === exploreSearchResultKey(category(), input.value)) {
@@ -304,6 +340,11 @@ export function mountExploreSearch(hub) {
     hubState = {
         hub, apply, close,
         dispose() {
+            discoveryRun++;
+            if (profileConnection.refreshDiscovery === refreshPlayerDiscovery)
+                delete profileConnection.refreshDiscovery;
+            if (profileConnection.refreshSearchPresentation === refreshSearchPresentation)
+                delete profileConnection.refreshSearchPresentation;
             motion?.cancel();
             viewport?.removeEventListener('resize', remeasure);
             viewport?.removeEventListener('scroll', remeasure);
