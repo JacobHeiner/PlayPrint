@@ -1,7 +1,7 @@
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
 import { profileCardStats } from '../domain/profile-card-stats.js';
-import { profileLink, profileQrSvg } from '../domain/profile-qr.js';
+import { profileLink } from '../domain/profile-link.js';
 import { score } from '../domain/scoring.js';
 import { readActivityAudience } from '../services/activity-visibility.js';
 import { keepOwnerCurrentStatus } from '../services/current-status-policy.js';
@@ -193,12 +193,20 @@ function ppQrInk(hex) {
     }
     return '#' + color.map(channel => channel.toString(16).padStart(2, '0')).join('');
 }
+const loadProfileQr = () => import('../domain/profile-qr.js');
+export function warmProfileQr() {
+    if (session.uid && navigator.onLine)
+        void loadProfileQr().catch(() => undefined);
+}
 async function ppProfileCard(uid) {
     const profile = pp64profile();
-    const [reviews, statistics, achievements] = await Promise.allSettled([
-        readActivityAudience(fs, db, uid, 'reviews'),
-        sectionAudience(fs, db, uid, 'statistics'),
-        sectionAudience(fs, db, uid, 'achievements'),
+    const [{ profileQrSvg }, [reviews, statistics, achievements]] = await Promise.all([
+        loadProfileQr(),
+        Promise.allSettled([
+            readActivityAudience(fs, db, uid, 'reviews'),
+            sectionAudience(fs, db, uid, 'statistics'),
+            sectionAudience(fs, db, uid, 'achievements'),
+        ]),
     ]);
     if (session.uid !== uid)
         throw Error('Profile changed.');
@@ -441,14 +449,14 @@ export function pp64events() {
         .filter(event => !deleted.has(activityStatusId(event)))
         .sort((a, b) => b.time - a.time);
 }
-export function pp64current() {
-    return latestActivityByGame(pp64events(), event => catalogCanonicalId(event.gameId, event.name));
+export function pp64current(events = pp64events()) {
+    return latestActivityByGame(events, event => catalogCanonicalId(event.gameId, event.name));
 }
 // A reset changes the current label only. Historical readers and the renewal
 // dialog continue to read the original status and original identity.
-export function pp64currentDisplay() {
+export function pp64currentDisplay(events = pp64events()) {
     const guards = ownerPlayingGuards();
-    return pp64current().filter(row => keepOwnerCurrentStatus(row, undefined, guards));
+    return pp64current(events).filter(row => keepOwnerCurrentStatus(row, undefined, guards));
 }
 export function pp64meta(s) {
     return ({

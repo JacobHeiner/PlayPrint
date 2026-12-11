@@ -16,7 +16,7 @@ import { refreshHomeFeed, refreshHomeFriendsCarousel } from './services/communit
 import { navigation } from './state/navigation.js';
 import { registerSocialIcons } from './ui/icons.js';
 import { loadJournal, attachJournalNavigation } from './ui/journal.js';
-import { observeProfileStatus, attachProfileHandlers } from './ui/profile.js';
+import { observeProfileStatus, attachProfileHandlers, warmProfileQr } from './ui/profile.js';
 import { attachReleaseNotes } from './ui/release-notes.js';
 import { attachReviewEventHandlers } from './ui/review-events.js';
 import {
@@ -81,7 +81,10 @@ export function startApplication() {
   attachActivityActions();
   // Existing historical metadata recovery is useful, but does not compete with
   // the first visible cards. A timer fallback keeps it working on mobile Safari.
-  const recover = () => recoverSavedGameMetadata();
+  const recover = () => {
+    recoverSavedGameMetadata();
+    warmProfileQr();
+  };
   window.addEventListener('playprint:startup-ready', () => {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(recover, { timeout: 2_500 });
     else requestAnimationFrame(() => setTimeout(recover, 250));

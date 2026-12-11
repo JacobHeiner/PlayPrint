@@ -9,7 +9,7 @@ import { pp651Init, pp651Refresh, pp651Schedule } from './profiles.js';
 import { favoritesKey } from './preferences.js';
 import { session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
-import { profileUidFromSearch } from '../domain/profile-qr.js';
+import { profileUidFromSearch } from '../domain/profile-link.js';
 import { hideAuthScreen, screen, show, showStartupScreen, showConnectionFailure } from '../ui/auth-screen.js';
 import { pp654Community } from '../ui/game-community.js';
 import { hasRestoredBrowserRoute, render, showVersionWelcome } from '../ui/shell.js';

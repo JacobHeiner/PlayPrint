@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V7.1.7
+## Current release: V7.1.8
+- Removes the QR encoder from the startup module graph. The existing profile card still renders on demand, with idle preparation for signed-in sessions.
+- Builds Journal listings from a single render-local game summary. Raw edition IDs, visibility, pin preferences, record ordering and detail views are unchanged.
+- Recovery baseline: V7.1.7 at `ac5c5602e582b4f2718140df5b4d00694200ee11`. No database changes.
+- See [phase three startup and Journal verification](docs/PERFORMANCE_PHASE_3.md).
+
+## Previous release: V7.1.7
 - Mixed Home batches public reviews by followed author. Existing private/friends-only feeds and status visibility checks are unchanged. Reuses overlapping setup checks and caps disposable artwork retry hints.
 - Recovery baseline: V7.1.6 at `44529e66b9c589ffebe9ecadf2dcf35c323e4330`. No database changes.
 - See [phase two performance verification](docs/PERFORMANCE_PHASE_2.md).

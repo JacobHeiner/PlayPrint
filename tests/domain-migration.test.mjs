@@ -6,7 +6,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('public app URLs and generated install metadata target the custom domain root', () => {
   assert.equal(read('../CNAME').trim(), 'playprint.app');
-  assert.match(read('../src/domain/profile-qr.ts'), /https:\/\/playprint\.app\//);
+  assert.match(read('../src/domain/profile-link.ts'), /https:\/\/playprint\.app\//);
   assert.match(read('../index.html'), /rel="canonical" href="https:\/\/playprint\.app\/"/);
   assert.match(read('../index.html'), /property="og:url" content="https:\/\/playprint\.app\/"/);
   assert.match(read('../index.html'), /property="og:image" content="https:\/\/playprint\.app\//);

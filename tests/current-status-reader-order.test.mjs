@@ -20,7 +20,7 @@ const source = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('owner profile gives a tied pause precedence and keeps a superseded latest row from exposing older Playing', () => {
   const code = source('../app/ui/profile.js');
-  const start = code.indexOf('export function pp64current()'), end = code.indexOf('export function pp64meta(', start);
+  const start = code.indexOf('export function pp64current('), end = code.indexOf('export function pp64meta(', start);
   assert.ok(start >= 0 && end > start);
   const current = new Function('deps', `
     const { pp64events, latestActivityByGame, catalogCanonicalId, ownerPlayingGuards, keepOwnerCurrentStatus } = deps;
@@ -30,6 +30,10 @@ test('owner profile gives a tied pause precedence and keeps a superseded latest 
   const render = rows => current({ pp64events: () => rows, latestActivityByGame, catalogCanonicalId: canonical,
     ownerPlayingGuards: () => guards, keepOwnerCurrentStatus })();
   assert.deepEqual(render([playing, paused, older]), [paused]);
+  const preloaded = current({ pp64events: () => { throw Error('must reuse supplied activity'); },
+    latestActivityByGame, catalogCanonicalId: canonical,
+    ownerPlayingGuards: () => guards, keepOwnerCurrentStatus });
+  assert.deepEqual(preloaded([playing, paused, older]), [paused]);
   assert.deepEqual(render([older, playing]), []);
 });
 

@@ -1,4 +1,5 @@
-import { journalIsPinned, journalPinOverridesKey } from '../domain/journal-pins.js';
+import { journalPinLookup, journalPinOverridesKey } from '../domain/journal-pins.js';
+import { summarizeJournals } from '../domain/journal-index.js';
 import { pp645contrast } from '../domain/color.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { activityStatusId, createDeletionAwareStatusId } from '../services/activity-sync.js';
@@ -13,9 +14,9 @@ import { render } from './shell.js';
 import { v6cover, v6game } from './tier-lists.js';
 export const journalState = {};
 let pp644indices;
-export function pp64entries(id, book = false) {
+export function pp64entries(id, book = false, entries = pp645entries(id)) {
     pp644indices ||= {};
-    let a = pp645entries(id), i = Math.max(0, Math.min(a.length - 1, pp644indices[id] || 0));
+    let a = entries, i = Math.max(0, Math.min(a.length - 1, pp644indices[id] || 0));
     pp644indices[id] = i;
     let card = (x) => 'status' in x && x.status
         ? pp645statusCard(x)
@@ -121,13 +122,14 @@ export function pp645entries(id) {
     ].sort((a, b) => b.time - a.time);
 }
 export function pp645journalList() {
-    let pins = readPref('playprint.journalPins', []), active = pp64currentDisplay()
+    const events = pp64events();
+    const pins = readPref('playprint.journalPins', []), active = new Set(pp64currentDisplay(events)
         .filter((x) => x.status === 'Playing')
-        .map((x) => x.gameId), ids = [...new Set([...journalState.journalEntries, ...pp64events()].map((x) => x.gameId))].sort((a, b) => pp645entries(b)[0].time - pp645entries(a)[0].time), overrides = readPref(journalPinOverridesKey, null), pinned = (id) => journalIsPinned(id, pins, active.includes(id), overrides), row = (id) => `<div class="pp645pinrow"><button class="pp64pick" data-64="journalopen" data-id="${esc(id)}">${v6cover(id)}<span>${esc(v6game(id).name)}<small>${pp645entries(id).length} entries${active.includes(id) ? ' · Playing' : ''}</small></span>›</button><button data-645pin="${esc(id)}" aria-pressed="${pinned(id)}" aria-label="${pinned(id) ? 'Unpin' : 'Pin'} journal" data-auto-pin="${active.includes(id)}">${pp64svg('M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7')}</button></div>`;
+        .map((x) => x.gameId)), summaries = summarizeJournals(journalState.journalEntries, events), overrides = readPref(journalPinOverridesKey, null), pinned = journalPinLookup(pins, active, overrides), row = ({ gameId: id, count }, isPinned) => `<div class="pp645pinrow"><button class="pp64pick" data-64="journalopen" data-id="${esc(id)}">${v6cover(id)}<span>${esc(v6game(id).name)}<small>${count} entries${active.has(id) ? ' · Playing' : ''}</small></span>›</button><button data-645pin="${esc(id)}" aria-pressed="${isPinned}" aria-label="${isPinned ? 'Unpin' : 'Pin'} journal" data-auto-pin="${active.has(id)}">${pp64svg('M8 3h8l-1 6 4 4v2H5v-2l4-4z M12 15v7')}</button></div>`;
     return [true, false]
         .map((v) => {
-        let a = ids.filter((id) => pinned(id) === v);
-        return a.length ? `<h3>${v ? 'Pinned Journals' : 'Other Journals'}</h3>${a.map(row).join('')}` : '';
+        const filtered = summaries.filter(({ gameId }) => pinned(gameId) === v);
+        return filtered.length ? `<h3>${v ? 'Pinned Journals' : 'Other Journals'}</h3>${filtered.map(value => row(value, v)).join('')}` : '';
     })
         .join('');
 }

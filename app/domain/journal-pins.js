@@ -15,6 +15,11 @@ export function journalIsPinned(id, manual, auto, raw) {
     const choice = pinOverrides(raw)[id];
     return choice ? choice.pinned : auto || manual.includes(id);
 }
+export function journalPinLookup(manual, active, raw) {
+    const overrides = pinOverrides(raw);
+    const pinned = new Set(manual);
+    return (id) => overrides[id]?.pinned ?? (active.has(id) || pinned.has(id));
+}
 export function changeJournalPin(raw, id, pinned, now) {
     const result = pinOverrides(raw);
     if (id && id.length <= 300 && Number.isSafeInteger(now) && now >= 0)

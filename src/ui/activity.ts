@@ -333,9 +333,10 @@ export function pp64activity() {
   let tab = readPref('playprint.activityTab', 'My Games'),
     id = readPref('playprint.journalGame', ''),
     book = readPref('playprint.journalMode', 'Book') === 'Book';
+  const journalEntries = tab === 'Journal' && id ? pp645entries(id) : [];
   return `<div class="pp644activity">${
     tab === 'Journal' && id
-      ? `<div class="pp644journalhead"><button data-64="journalback" aria-label="Back">${pp64svg('M19 12H5m7-7-7 7 7 7')}</button><h2>${esc(v6game(id).name)}</h2><span></span></div><p class="pp644count">${pp645entries(id).length} journal entries</p><div class="pp64tabs pp644modes">${['Book', 'List'].map((x) => `<button data-644mode="${x}" class="${(book ? 'Book' : 'List') === x ? 'chosen' : ''}">${pp64svg(x === 'Book' ? 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' : 'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1')}${x}</button>`).join('')}</div>${pp64entries(id, book)}`
+      ? `<div class="pp644journalhead"><button data-64="journalback" aria-label="Back">${pp64svg('M19 12H5m7-7-7 7 7 7')}</button><h2>${esc(v6game(id).name)}</h2><span></span></div><p class="pp644count">${journalEntries.length} journal entries</p><div class="pp64tabs pp644modes">${['Book', 'List'].map((x) => `<button data-644mode="${x}" class="${(book ? 'Book' : 'List') === x ? 'chosen' : ''}">${pp64svg(x === 'Book' ? 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' : 'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1')}${x}</button>`).join('')}</div>${pp64entries(id, book, journalEntries)}`
       : `<div class="pp64tabs">${['My Games', 'Activity', 'Journal'].map((x) => `<button data-64="tab" data-id="${x}" class="${tab === x ? 'chosen' : ''}">${pp64svg({ Activity: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2', 'My Games': pp64icons()[3], Journal: 'M12 5v15 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z' }[x]!)}${x}</button>`).join('')}</div>${
           tab === 'Activity'
             ? pp64events()
