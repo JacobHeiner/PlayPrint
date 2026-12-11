@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.1.15', 'More ways to personalize your emblem', [
+    'Choose from 36 emblem icons, each in an outline and filled style.',
+    'Keep your preview in sight as you edit, and choose whether to show the border.',
+  ]],
   ['7.1.14', 'Simpler profile editing', [
     'Edit your photo and emblem separately, and switch between them without starting over.',
     'Emblem borders now show the color you choose. The profile editor no longer asks for a birth year.',

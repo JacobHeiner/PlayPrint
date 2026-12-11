@@ -152,6 +152,7 @@ export interface PlayerProfile {
   image?: string;
   iconColor?: string;
   ringColor?: string;
+  emblemSavedRingColor?: string; // Private: remembered color when the public ring is hidden.
   online?: boolean;
   savedImage?: string;
 }

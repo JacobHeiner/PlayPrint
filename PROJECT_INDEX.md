@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.14
+## Current release: V7.1.15
+- Adds 36 named vector icon pairs, a persistent emblem preview, and an optional border. Existing emblems keep their artwork until explicitly replaced.
+- Public profiles reuse the existing numeric icon and border color fields; the previous border color stays in owner-only settings. No database rules or migrations.
+- Recovery checkpoint: `dca824efac59c1ed0d163569e6559e479cbf578f` (V7.1.14).
+
+## Previous release: V7.1.14
 - Separates photo and emblem editing, restores a saved photo without recropping, and renders configured emblem borders in avatars.
 - Removes the birth-year field from profile editing without touching stored preferences. No public profile fields or rules changed.
 - Recovery checkpoint: `33567b0783c6fcf0f4d1a9bb2e04099884cf06d8` (V7.1.13).

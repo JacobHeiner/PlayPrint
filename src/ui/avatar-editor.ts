@@ -3,7 +3,7 @@ import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
 import type { PlayerProfile } from '../domain/models.js';
 import { v61dialog } from './dom.js';
 import { pp641image } from './activity.js';
-import { pp64icons, pp64svg } from './icons.js';
+import { emblemIcons, emblemIconId, emblemSvg, readEmblemIcon } from './emblem-icons.js';
 import { pp64avatar } from './profile.js';
 
 export function pp645imageMenu(p: PlayerProfile, save: (value: string) => void) {
@@ -42,47 +42,70 @@ export function pp645imageMenu(p: PlayerProfile, save: (value: string) => void) 
 }
 
 export function pp645icon(p: PlayerProfile, refresh: () => void) {
-  const fields = [['iconColor', 'Icon color', '#ffffff'], ['color', 'Background color', '#8265bd'], ['ringColor', 'Border color', p.color || '#8265bd']] as const;
-  let draft: PlayerProfile = { ...p, image: '' },
-    q = v61dialog(
-      `<h3>Edit Emblem</h3><div id="pp645preview"></div><div class="pp64icons">${pp64icons()
-        .map((x, i) => `<button data-symbol="${i}" aria-label="Avatar ${i + 1}">${pp64svg(x)}</button>`)
-        .join(
-          '',
-        )}</div><div class="pp652palette">${fields.map(([key, label, fallback]) => `<div data-emblem-paint="${key}">${colorPickerMarkup(draft[key] || fallback, label)}</div>`).join('')}</div><div class="pp-dialog__actions"><button class="pp-button pp-button--secondary" data-cancel>Cancel</button><button class="pp-button pp-button--primary" data-save>Use Emblem</button></div>`,
-    );
+  const draft: PlayerProfile = { ...p, image: '' };
+  const border = p.ringColor === 'transparent' ? p.emblemSavedRingColor : p.ringColor;
+  let ringColor = /^#[0-9a-f]{6}$/i.test(border || '') ? border! : (p.iconColor || '#ffffff');
+  const fields = [['iconColor', 'Icon color', '#ffffff'], ['color', 'Background color', '#8265bd'], ['ringColor', 'Border color', ringColor]] as const;
+  const q = v61dialog(
+    `<h3>Edit Emblem</h3><div class="ppEmblemEditor"><div class="ppEmblemPreview" aria-label="Emblem preview"><div id="pp645preview"></div></div><div class="ppEmblemControls">
+      <div class="ppEmblemOptions"><label><input type="checkbox" data-filled> Filled</label><label><input type="checkbox" data-border> Show border</label></div>
+      <p class="ppEmblemHint" data-legacy>Your saved emblem stays as it is until you select a new icon.</p>
+      <div class="pp64icons" role="group" aria-label="Emblem icons">${emblemIcons.map(([id, name]) => `<button type="button" data-symbol="${id}" aria-label="${name}" title="${name}">${emblemSvg(id)}</button>`).join('')}</div>
+      <div class="pp652palette">${fields.map(([key, label, fallback]) => `<div data-emblem-paint="${key}">${colorPickerMarkup(key === 'ringColor' ? ringColor : draft[key] || fallback, label)}</div>`).join('')}</div>
+    </div></div><div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-cancel>Cancel</button><button type="button" class="pp-button pp-button--primary" data-save>Use Emblem</button></div>`,
+  );
   q.classList.add('pp64dialog', 'pp645icon', 'pp-dialog');
-  let draw = () => {
-    q.querySelector<HTMLElement>('#pp645preview')!.innerHTML = pp64avatar(draft);
-    q.querySelectorAll<HTMLElement>('[data-symbol]').forEach((b) => {
-      let on = +b.dataset.symbol! === draft.icon && !draft.image;
+  const preview = q.querySelector<HTMLElement>('#pp645preview')!;
+  const fill = q.querySelector<HTMLInputElement>('[data-filled]')!;
+  const showBorder = q.querySelector<HTMLInputElement>('[data-border]')!;
+  const borderPicker = q.querySelector<HTMLElement>('[data-emblem-paint="ringColor"]')!;
+  const legacy = q.querySelector<HTMLElement>('[data-legacy]')!;
+  const symbols = [...q.querySelectorAll<HTMLButtonElement>('[data-symbol]')];
+  let paletteFilled = false;
+  const draw = () => {
+    const icon = readEmblemIcon(draft.icon);
+    preview.innerHTML = pp64avatar(draft);
+    fill.disabled = !icon;
+    fill.checked = icon?.filled ?? false;
+    legacy.hidden = Boolean(icon);
+    showBorder.checked = /^#[0-9a-f]{6}$/i.test(draft.ringColor || '');
+    borderPicker.hidden = !showBorder.checked;
+    symbols.forEach(b => {
+      const id = +b.dataset.symbol!;
+      const on = id === icon?.id;
       b.classList.toggle('chosen', on);
       b.setAttribute('aria-pressed', String(on));
+      if (paletteFilled !== fill.checked) b.innerHTML = emblemSvg(emblemIconId(id, fill.checked));
     });
+    paletteFilled = fill.checked;
   };
-  draw();
+  fill.onchange = () => {
+    const icon = readEmblemIcon(draft.icon);
+    if (icon) draft.icon = emblemIconId(icon.id, fill.checked);
+    draw();
+  };
+  showBorder.onchange = () => {
+    draft.ringColor = showBorder.checked ? ringColor : 'transparent';
+    draw();
+  };
+  symbols.forEach(b => {
+    b.onclick = () => { draft.icon = emblemIconId(+b.dataset.symbol!, fill.checked); draw(); };
+  });
   for (const [key] of fields) {
     const picker = q.querySelector<HTMLElement>(`[data-emblem-paint="${key}"] [data-pp-color-picker]`);
     if (picker) attachColorPicker(picker, value => {
       draft[key] = value;
-      draft.image = '';
+      if (key === 'ringColor') ringColor = value;
       draw();
     });
   }
-  q.onclick = (e) => {
-    let b = (e.target as HTMLElement).closest('button');
-    if (!b) return;
-    if (b.hasAttribute('data-symbol')) {
-      draft.icon = +b.dataset.symbol!;
-      draft.image = '';
-      draw();
-    }
-    if (b.hasAttribute('data-cancel')) q.close();
-    if (b.hasAttribute('data-save')) {
-      if (p.image) draft.savedImage = p.image;
-      Object.assign(p, draft);
-      refresh();
-      q.close();
-    }
+  q.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick = () => q.close();
+  q.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => {
+    if (p.image) draft.savedImage = p.image;
+    if (draft.ringColor !== undefined) draft.emblemSavedRingColor = ringColor;
+    Object.assign(p, draft);
+    refresh();
+    q.close();
   };
+  draw();
 }

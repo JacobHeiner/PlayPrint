@@ -1821,3 +1821,46 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 .journalEntry > .ppJournalActions .pp-button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .ppJournalActions [data-64='journalbookmark'][aria-pressed='true'] svg { fill: currentColor; }
 .ppJournalMenu { display: grid; gap: 8px; margin-top: 12px; }
+
+
+/* Emblem editor preview remains visible while browsing the icon and paint controls. */
+.pp645icon .ppEmblemEditor {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+.pp645icon .ppEmblemPreview {
+  padding: 6px 0;
+}
+.pp645icon .ppEmblemControls {
+  min-width: 0;
+  max-block-size: min(46dvh, 28rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.pp645icon .ppEmblemOptions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.pp645icon .ppEmblemOptions > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: .9rem;
+}
+.pp645icon .ppEmblemOptions input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.pp645icon .ppEmblemHint { margin: 6px 0; font-size: .85rem; }
+@media (min-width: 720px), (orientation: landscape) and (min-width: 580px) {
+  dialog.pp645icon { width: min(600px, 92vw); max-width: min(600px, 92vw); }
+  .pp645icon .ppEmblemEditor { grid-template-columns: 124px minmax(0, 1fr); }
+}
