@@ -8,6 +8,10 @@ The gesture renderer in `src/ui/card-shuffle.ts` is independent of the card cont
 
 Horizontal intent requires a 9 px dead zone and a horizontal delta greater than 1.3 times the vertical delta. The browser keeps vertical scroll and pinch zoom; a short or canceled swipe springs back in 185 ms. A committed swipe follows the finger, then reaches 45 degrees in the selected direction and hands off visually to the next card. The outgoing card returns underneath the next card over one 520 ms sequence, with a locked animation and inert preview. A stable expected front ID rejects stale commits. Reduced motion changes the front immediately without displacement. Indicators reuse the previous feed’s light/dark blue colors and expose the current review number.
 
+### V7.1.5 direction update
+
+This section supersedes the V7.0.0 direction behavior above. Left keeps the original 520 ms outward/deal motion and its layer handoff. Right steps back (wrapping to the last review from the first); the front translates right with no rotation and the previous card swings out from the bottom on a transparent raised layer. The current card settles under the returning review. Rightward flicks can shorten the settle time; both directions admit fast sub-threshold drags but not held or reversed flick motion. In-flight gestures do not queue. Changing direction mid-drag swaps the inert preview without changing the deck until release. Reduced motion, vertical scrolling, and the forward keyboard/tap affordance remain supported. Dots stay centered in a shorter row.
+
 ## Deferred until after Beta: exact game-page review ranking
 
 Friends already use the original saved timestamp, which normal edits preserve. All Reviews still lists chronologically. Its rendered pages do not implement database-level pagination. Current `reviewRanks` has counts but no canonical game key, and production rules allow point reads only. Firestore counts for a query do not provide a per-result sort on reaction subcollections. Jacob explicitly deferred reaction ranking for Beta on December 8. The public announcement omits a popularity ranking claim.

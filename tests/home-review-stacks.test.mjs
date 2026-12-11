@@ -103,6 +103,22 @@ test('shuffle always advances in cyclic order, retains the author slot, and excl
   assert.deepEqual(ids(state.layout(rows, 'me').appended), ids([b2]));
 });
 
+test('reverse returns to the previous review and wraps without duplicating or reordering other authors', () => {
+  const state = new HomeReviewStacks();
+  let layout = state.layout(rows, 'me');
+  assert.equal(layout.stacks.get('a').previous, a3);
+  for (const [from, to, step, index] of [[a,a3,-1,2],[a3,a2,-1,1],[a2,a3,1,2],[a3,a,1,0],[a,a2,1,1],[a2,a,-1,0]]) {
+    assert.equal(state.rotate('a', from.postId, step), true);
+    assert.equal(state.rotate('a', from.postId, step), false);
+    layout = state.layout(rows, 'me');
+    assert.equal(layout.stacks.get('a').front, to);
+    assert.equal(layout.stacks.get('a').index, index);
+    assert.equal(layout.primary[2], a);
+    assert.equal(layout.stacks.get('b').front, b);
+  }
+  assert.deepEqual(ids(layout.hidden), ids([b2]));
+});
+
 test('expand from a swiped card without replacing the front or showing any review twice', () => {
   const state = new HomeReviewStacks();
   state.layout(rows, 'me');

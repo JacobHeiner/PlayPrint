@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.5', 'Shuffle reviews both ways', [
+            'Swipe left for the next review or swipe right to pull the previous review back to the front.',
+            'Stacks take up less room in the Home feed, with tighter spacing around the dots.',
+        ]],
     ['7.1.4', 'More compact game descriptions', [
             'About the Game previews up to four lines, with a narrower, centered Read more button.',
         ]],

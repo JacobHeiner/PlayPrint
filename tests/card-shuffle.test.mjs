@@ -29,13 +29,13 @@ function fixture(reduced = false) {
     return { finished, cancel() {} };
   };
   const front = { style: styles(), animate };
-  const template = { content: { cloneNode: () => ({}) } };
+  const template = side => ({ content: { cloneNode: () => ({ side }) } });
   const stage = {
     dataset: {}, isConnected: true, offsetWidth: 360,
     getBoundingClientRect: () => ({ width: 360, height: 150 }),
     setPointerCapture() {}, animate, prepend(node) { previewWindow = node; preview = node.child; },
     querySelector(selector) {
-      return selector.includes('front') ? front : selector.includes('next') ? template : selector.includes('window') ? previewWindow : preview;
+      return selector.includes('front') ? front : selector.includes('template') ? template(selector.includes('previous') ? 'previous' : 'next') : selector.includes('window') ? previewWindow : preview;
     },
   };
   const target = { closest: selector => selector === '[data-card-shuffle]' ? stage : null };
@@ -46,17 +46,17 @@ function fixture(reduced = false) {
     ownerDocument: {
       defaultView: { matchMedia: () => ({ matches: reduced }) },
       createElement: () => ({
-        dataset: {}, style: styles(), setAttribute() {}, append(child) { this.child = child; }, querySelectorAll: () => [],
+        dataset: {}, style: styles(), setAttribute() {}, append(child) { this.child = child; child.parentElement = this; }, querySelector: () => preview, querySelectorAll: () => [], offsetHeight: 178,
         getBoundingClientRect: () => ({ height: 178 }), animate,
         remove() { preview = undefined; previewWindow = undefined; },
       }),
     },
   };
-  bindCardShuffle(root, element => commits.push(element));
+  bindCardShuffle(root, (element, step) => commits.push([element, step]));
   let time = 0;
-  function fire(name, dx, dy = 0, at = target, detail = 1) {
+  function fire(name, dx, dy = 0, at = target, detail = 1, elapsed = 20) {
     const event = { target: at, pointerId: 1, isPrimary: true, button: 0, detail,
-      clientX: 180 + dx, clientY: 120 + dy, cancelable: true, timeStamp: (time += 20),
+      clientX: 180 + dx, clientY: 120 + dy, cancelable: true, timeStamp: (time += elapsed),
       preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
     handlers.get(name)(event);
     return event;
@@ -68,29 +68,77 @@ function fixture(reduced = false) {
   return { fire, settle, effects, commits, front, stage, dot, target };
 }
 
-test('drag moves the outer card, hides the inert preview from gestures and puts the outgoing card behind', async () => {
-  for (const direction of [-1, 1]) {
-    const f = fixture();
-    f.fire('pointerdown', 0);
-    f.fire('pointermove', direction * 110);
-    assert.match(f.front.style.transform, new RegExp('translateX\\(' + direction * 110 + 'px'));
-    assert.equal(f.stage.querySelector('preview').inert, true);
-    f.fire('lostpointercapture', direction * 110); // transferred from a child
-    f.fire('pointerup', direction * 110);
-    assert.equal(f.fire('click', direction * 110).stopped, true);
-    assert.deepEqual(f.effects[0].frames.map(k => k.zIndex), [2,2,0,0]);
-    assert.deepEqual(f.effects[2].frames.map(k => k.zIndex), [8,8,0,0]);
-    assert.equal(f.effects[2].frames[2].offset, f.effects[0].frames[2].offset);
-    assert.ok(f.stage.querySelector('preview-window'));
-    assert.equal(f.effects[0].options.duration, 520);
-    f.fire('click', 0, 0, f.dot, 0);
-    assert.equal(f.effects.length, 3, 'a second action cannot restart the active animation');
-    await f.settle();
-    assert.deepEqual(f.commits, [f.stage]);
-    assert.equal(f.stage.querySelector('preview'), undefined);
-    assert.equal(f.stage.querySelector('preview-window'), undefined);
-    assert.equal(f.stage.dataset.cardShuffleActive,undefined);
+test('left swipe preserves the outward rotation and synchronized handoff', async () => {
+  const f = fixture();
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -110);
+  assert.match(f.front.style.transform, /translateX\(-110px\) rotate\(-/);
+  assert.equal(f.stage.querySelector('preview').inert, true);
+  assert.equal(f.stage.querySelector('preview').child.side, 'next');
+  f.fire('lostpointercapture', -110);
+  f.fire('pointerup', -110);
+  assert.equal(f.fire('click', -110).stopped, true);
+  assert.deepEqual(f.effects[0].frames.map(k => k.zIndex), [2,2,0,0]);
+  assert.deepEqual(f.effects[2].frames.map(k => k.zIndex), [8,8,0,0]);
+  assert.equal(f.effects[2].frames[2].offset, f.effects[0].frames[2].offset);
+  assert.equal(f.effects[0].options.duration, 520);
+  f.fire('click', 0, 0, f.dot, 0);
+  assert.equal(f.effects.length, 3);
+  await f.settle();
+  assert.deepEqual(f.commits, [[f.stage, 1]]);
+  assert.equal(f.stage.querySelector('preview-window'), undefined);
+  assert.equal(f.stage.dataset.cardShuffleActive, undefined);
+});
+
+test('right swipe keeps the current card flat, then lifts the previous card above it', async () => {
+  const f = fixture();
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', 110);
+  assert.match(f.front.style.transform, /translateX\([1-9][0-9.]*px\) rotate\(0deg\)/);
+  assert.equal(f.stage.querySelector('preview').child.side, 'previous');
+  f.fire('pointerup', 110);
+  assert.equal(f.fire('click', 110).stopped, true);
+  assert.ok(f.effects[0].frames.every(k => k.transform.endsWith('rotate(0deg)')));
+  assert.match(f.effects[1].frames[1].transform,/rotate\(-/);
+  assert.deepEqual(f.effects[2].frames.map(k => k.zIndex), [1,1,3,3]);
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -120);
+  f.fire('pointerup', -120);
+  assert.equal(f.fire('click', -120).stopped, true);
+  await f.settle();
+  assert.deepEqual(f.commits, [[f.stage, -1]]);
+  assert.equal(f.stage.querySelector('preview-window'), undefined);
+});
+
+test('a quick flick commits below the distance threshold while a held drag does not', async () => {
+  for (const sign of [-1, 1]) {
+    const quick = fixture();
+    quick.fire('pointerdown', 0);
+    quick.fire('pointermove', sign * 20);
+    quick.fire('pointermove', sign * 41);
+    quick.fire('pointerup', sign * 42);
+    await quick.settle();
+    assert.deepEqual(quick.commits, [[quick.stage, -sign]]);
+    const slow = fixture();
+    slow.fire('pointerdown', 0);
+    slow.fire('pointermove', sign * 42);
+    slow.fire('pointerup', sign * 42, 0, slow.target, 1, 140);
+    await slow.settle();
+    assert.equal(slow.commits.length, 0);
+    assert.equal(slow.stage.querySelector('preview-window'), undefined);
   }
+});
+
+test('changing directions mid-drag replaces the preview and resolves using the final direction', async () => {
+  const f = fixture();
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', 35);
+  assert.equal(f.stage.querySelector('preview').child.side, 'previous');
+  f.fire('pointermove', -115);
+  assert.equal(f.stage.querySelector('preview').child.side, 'next');
+  f.fire('pointerup', -115);
+  await f.settle();
+  assert.deepEqual(f.commits, [[f.stage, 1]]);
 });
 
 test('vertical swipes and ordinary clicks remain available; cancelled drag rests without advancing', async () => {
@@ -114,8 +162,12 @@ test('reduced motion skips animations but supports swipe and keyboard dot activa
   f.fire('pointermove', -120);
   f.fire('pointerup', -120);
   await f.settle();
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', 120);
+  f.fire('pointerup', 120);
+  await f.settle();
   f.fire('click', 0, 0, f.dot, 0);
   await f.settle();
   assert.equal(f.effects.length, 0);
-  assert.equal(f.commits.length, 2);
+  assert.deepEqual(f.commits.map(c => c[1]), [1,-1,1]);
 });

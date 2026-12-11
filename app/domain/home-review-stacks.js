@@ -80,6 +80,7 @@ export class HomeReviewStacks {
             else if (stack.available.length) {
                 stack.index = index;
                 stack.next = rows[(index + 1) % rows.length];
+                stack.previous = rows[(index + rows.length - 1) % rows.length];
                 this.decks.set(author, { leader: leader.postId, ids });
                 this.available.set(author, ids.filter(id => id !== stack.front?.postId));
             }
@@ -101,7 +102,7 @@ export class HomeReviewStacks {
         this.hidden = hidden.map(row => row.postId);
         return { primary, stacks, appended: this.appended.map(id => authorized.get(id)), hidden };
     }
-    rotate(author, expectedFront) {
+    rotate(author, expectedFront, step = 1) {
         const deck = this.decks.get(author);
         if (!deck || deck.ids.length < 2 || this.opened.has(author))
             return false;
@@ -111,7 +112,7 @@ export class HomeReviewStacks {
         const index = deck.ids.indexOf(current);
         if (index < 0)
             return false;
-        const next = deck.ids[(index + 1) % deck.ids.length];
+        const next = deck.ids[(index + step + deck.ids.length) % deck.ids.length];
         this.frontByAuthor.set(author, { leader: deck.leader, id: next });
         this.shuffledSeen.add(next);
         this.hidden = this.hidden.filter(id => id !== next);

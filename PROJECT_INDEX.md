@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.4
+## Current release: V7.1.5
+- Home review decks cycle forward on a left swipe and backward on a right swipe. The existing forward shuffle remains; reversing lifts the previous card to the front. Pagination dots stay centered with less vertical space around them.
+- Recovery baseline: main at `da1c5c6c137b99ecaf61becc2a0840ddbfd2f15c` (V7.1.4 plus documentation-only CSS comments). No Firebase, score, or saved data changes.
+- See [card-shuffle behavior](docs/V7_BETA_RELEASE_CANDIDATE.md#playprint-card-shuffle-animation).
+
+## Previous release: V7.1.4
 - About the Game previews up to four wrapped lines before the centered half-width disclosure pill. Short descriptions have no pill; opening and closing still animate.
 - Recovery baseline: V7.1.3 at `de5c9e451265adec989d3e073f8ea250926578c3`. No Firebase or game data changes.
 

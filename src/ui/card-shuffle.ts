@@ -23,10 +23,11 @@ export function shuffleTransform(distance: number, width: number) {
 
 type Gesture = {
   stage: HTMLElement; id: number; x: number; y: number;
-  previousX: number; previousAt: number; dx: number; claimed: boolean;
+  samples: { x: number; at: number }[];
+  dx: number; claimed: boolean; blocked: boolean;
 };
 
-export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement) => void) {
+export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement, step: 1 | -1) => void) {
   let gesture: Gesture | undefined;
   let busy = false;
   let suppress: { until: number; x: number; y: number } | undefined;
@@ -35,13 +36,18 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
   const frontOf = (stage: HTMLElement) => stage.querySelector<HTMLElement>('[data-card-shuffle-front]')!;
   const idle = 'translateX(0px) rotate(0deg)';
 
-  function preview(stage: HTMLElement) {
-    const prior = stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
-    if (prior) return prior;
-    const template = stage.querySelector<HTMLTemplateElement>('template[data-card-shuffle-next]');
+  function preview(stage: HTMLElement, reverse = false) {
+    const existing = stage.querySelector<HTMLElement>('[data-card-shuffle-preview-window]');
+    if (existing && (existing.dataset.cardShuffleReverse !== undefined) === reverse) {
+      return existing.querySelector<HTMLElement>('[data-card-shuffle-preview]') ?? undefined;
+    }
+    existing?.remove();
+    const selector = reverse ? 'template[data-card-shuffle-previous]' : 'template[data-card-shuffle-next]';
+    const template = stage.querySelector<HTMLTemplateElement>(selector);
     if (!template) return;
     const window = root.ownerDocument.createElement('div');
     window.dataset.cardShufflePreviewWindow = '';
+    if (reverse) window.dataset.cardShuffleReverse = '';
     const under = root.ownerDocument.createElement('div');
     under.dataset.cardShufflePreview = '';
     under.inert = true;
@@ -56,27 +62,75 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
 
   function paint(stage: HTMLElement, dx: number, width: number) {
     if (reduced()) return;
+    if (dx > 0) {
+      const under = preview(stage, true);
+      frontOf(stage).style.transform = reverseFront(dx, width);
+      if (under) {
+        const distance = -Math.min(width * .51, dx * 1.28);
+        under.style.transform = shuffleTransform(distance, width);
+      }
+      return;
+    }
     const under = preview(stage);
     const progress = Math.min(1, Math.abs(dx) / Math.max(1, width * .7));
     if (under) under.style.transform = `translateY(${(1 - progress) * 5}px) scale(${.97 + progress * .03})`;
     frontOf(stage).style.transform = shuffleTransform(dx, width);
   }
 
-  async function finish(stage: HTMLElement, dx: number, commit: boolean) {
+  function reverseFront(dx: number, width: number) {
+    return `translateX(${Math.min(dx * .65, width * .19, 76)}px) rotate(0deg)`;
+  }
+
+  async function finish(stage: HTMLElement, dx: number, commit: boolean, velocity = 0) {
     const front = frontOf(stage);
     if (!front || !stage.isConnected) return;
     busy = true;
     const width = stage.getBoundingClientRect().width;
-    const side = Math.sign(dx) || 1;
-    const under = commit && !reduced() ? preview(stage) : stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
+    const reverse = dx > 0;
+    const under = commit && !reduced() ? preview(stage, reverse) : stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
+    const window = under?.parentElement;
     const animations: Animation[] = [];
     try {
       if (!reduced() && typeof front.animate === 'function') {
         const from = front.style.transform || idle;
-        if (commit && under) {
+        if (commit && reverse && under && window) {
+          const turn = .34;
+          const duration = Math.max(400, cardShuffleDuration - Math.round(Math.max(0, velocity - .53) * 90));
+          const primaryHeight = stage.getBoundingClientRect().height;
+          const incomingHeight = under.offsetHeight;
+          const changeHeight = incomingHeight && Math.abs(incomingHeight - primaryHeight) > 1;
+          const before = changeHeight ? { height: `${primaryHeight}px` } : {};
+          const after = changeHeight ? { height: `${incomingHeight}px` } : {};
+          const displaced = reverseFront(width, width);
+          const swung = shuffleTransform(-width * .60, width);
+          animations.push(
+            front.animate([
+              { transform: from, offset: 0, easing: ease },
+              { transform: displaced, offset: turn, easing: ease },
+              { transform: idle, offset: .87 },
+              { transform: idle, offset: 1 },
+            ], { duration, fill: 'forwards' }),
+            under.animate([
+              { transform: under.style.transform || idle, offset: 0, easing: ease },
+              { transform: swung, offset: turn, easing: ease },
+              { transform: idle, offset: 1 },
+            ], { duration, fill: 'forwards' }),
+            window.animate([
+              { zIndex: 1, offset: 0 },
+              { zIndex: 1, offset: turn - .01 },
+              { zIndex: 3, offset: turn },
+              { zIndex: 3, offset: 1 },
+            ], { duration, fill: 'forwards' }),
+            stage.animate([
+              { ...before, offset: 0 },
+              { ...before, offset: turn, easing: ease },
+              { ...after, offset: 1 },
+            ], { duration, fill: 'forwards' }),
+          );
+        } else if (commit && under && !reverse) {
           const primaryHeight = stage.getBoundingClientRect().height;
           const incomingHeight = under.getBoundingClientRect().height;
-          const out = shuffleTransform(side * width * .78, width);
+          const out = shuffleTransform(-width * .78, width);
           const duration = cardShuffleDuration;
           animations.push(
             front.animate([
@@ -106,10 +160,15 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
           animations.push(front.animate([{ transform: from }, { transform: idle }], {
             duration: 185, easing: ease, fill: 'forwards',
           }));
+          if (under?.parentElement?.dataset.cardShuffleReverse !== undefined) {
+            animations.push(under.animate([{ transform: under.style.transform || idle }, { transform: idle }], {
+              duration: 185, easing: ease, fill: 'forwards',
+            }));
+          }
         }
         await Promise.allSettled(animations.map(animation => animation.finished));
       }
-      if (commit && stage.isConnected) advance(stage);
+      if (commit && stage.isConnected) advance(stage, reverse ? -1 : 1);
     } finally {
       animations.forEach(animation => animation.cancel());
       front.style.removeProperty('transform');
@@ -120,17 +179,20 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
   }
 
   root.addEventListener('pointerdown', event => {
-    if (busy || gesture || !event.isPrimary || event.button !== 0) return;
+    if (gesture || !event.isPrimary || event.button !== 0) return;
     const stage = (event.target as Element).closest<HTMLElement>(stageSelector);
     if (!stage || (event.target as Element).closest('input, textarea, select, [contenteditable=true]')) return;
     gesture = { stage, id: event.pointerId, x: event.clientX, y: event.clientY,
-      previousX: event.clientX, previousAt: event.timeStamp, dx: 0, claimed: false };
+      samples: [{ x: event.clientX, at: event.timeStamp }], dx: 0, claimed: false, blocked: busy };
     suppress = undefined;
   });
   root.addEventListener('pointermove', event => {
     const drag = gesture;
     if (!drag || drag.id !== event.pointerId) return;
-    if (!drag.stage.isConnected) { gesture = undefined; return; }
+    if (!drag.stage.isConnected) {
+      if (!drag.claimed && !drag.blocked) { gesture = undefined; return; }
+      drag.blocked = true;
+    }
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (!drag.claimed) {
@@ -142,10 +204,9 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
     }
     if (event.cancelable) event.preventDefault();
     drag.dx = dx;
-    if (event.timeStamp - drag.previousAt > 45) {
-      drag.previousX = event.clientX;
-      drag.previousAt = event.timeStamp;
-    }
+    drag.samples = drag.samples.filter(sample => event.timeStamp - sample.at <= 100);
+    drag.samples.push({ x: event.clientX, at: event.timeStamp });
+    if (drag.blocked) return;
     paint(drag.stage, dx, drag.stage.offsetWidth);
   });
 
@@ -153,11 +214,13 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
     const drag = gesture;
     if (!drag || event.pointerId !== drag.id) return;
     gesture = undefined;
-    if (!drag.claimed || !drag.stage.isConnected) return;
+    if (!drag.claimed) return;
     const dx = cancelled ? drag.dx : event.clientX - drag.x;
     if (!cancelled) suppress = { until: performance.now() + 650, x: event.clientX, y: event.clientY };
-    const velocity = (event.clientX - drag.previousX) / Math.max(8, event.timeStamp - drag.previousAt);
-    void finish(drag.stage, dx, !cancelled && commitsShuffle(dx, drag.stage.offsetWidth, velocity));
+    if (drag.blocked || !drag.stage.isConnected || busy) return;
+    const recent = drag.samples.find(sample => event.timeStamp - sample.at <= 100);
+    const velocity = recent ? (event.clientX - recent.x) / Math.max(8, event.timeStamp - recent.at) : 0;
+    void finish(drag.stage, dx, !cancelled && commitsShuffle(dx, drag.stage.offsetWidth, velocity), velocity);
   }
 
   root.addEventListener('pointerup', event => end(event, false));
@@ -181,6 +244,6 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement)
     }
     const button = (event.target as Element).closest('[data-card-shuffle-advance]');
     const stage = button?.parentElement?.querySelector<HTMLElement>(stageSelector);
-    if (stage && !busy && !gesture) void finish(stage, 1, true);
+    if (stage && !busy && !gesture) void finish(stage, -1, true);
   }, true);
 }

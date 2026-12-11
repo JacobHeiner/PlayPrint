@@ -277,7 +277,7 @@ function bindHomeShuffle(element) {
     if (shuffleMounts.has(element))
         return;
     shuffleMounts.add(element);
-    bindCardShuffle(element, stage => {
+    bindCardShuffle(element, (stage, step) => {
         const wrapper = stage.closest('[data-home-review-stack]');
         const author = wrapper?.dataset.homeReviewStack;
         const front = stage.dataset.cardShuffle;
@@ -286,7 +286,7 @@ function bindHomeShuffle(element) {
             homeReviewMount !== element || !session || session.viewer !== scope)
             return;
         const focused = wrapper?.querySelector('[data-card-shuffle-advance]') === document.activeElement;
-        if (!session.model.rotate(author, front))
+        if (!session.model.rotate(author, front, step))
             return;
         pp652FeedRender();
         if (focused)
@@ -647,8 +647,8 @@ export function pp652FeedRender() {
             const stack = row.type === 'review' && row.authorId ? layout.stacks.get(row.authorId) : undefined;
             // Wrapping a review never changes the existing card or its hit targets.
             return stack && row.authorId && (stack.available.length || stack.expanded.length)
-                ? homeReviewStackMarkup(row.authorId, card(stack.front ?? row), stack.available.length, stack.expanded.map(card), stack.next && stack.front?.postId ? {
-                    frontId: stack.front.postId, nextCard: card(stack.next), index: stack.index ?? 0,
+                ? homeReviewStackMarkup(row.authorId, card(stack.front ?? row), stack.available.length, stack.expanded.map(card), stack.next && stack.previous && stack.front?.postId ? {
+                    frontId: stack.front.postId, nextCard: card(stack.next), previousCard: card(stack.previous), index: stack.index ?? 0,
                 } : undefined) : card(row);
         }).join('') + (scope ? '' : ownRecent.map(card).join('')) + homeReviewAppendedMarkup(layout.appended.map(card));
         const end = cache.loaded && !cache.more && !cache.loading && !showError &&

@@ -85,11 +85,12 @@ test('reduced motion skips every optional animation', async () => {
 
 test('only a collapsed deck displays one dot per review and hides its preview in a template', () => {
   const result = homeReviewStackMarkup('friend', '<article>A</article>', 2, [],
-    { frontId: 'a', nextCard: '<article>B</article>', index: 1 });
+    { frontId: 'a', nextCard: '<article>B</article>', previousCard: '<article>C</article>', index: 1 });
   assert.match(result, /data-card-shuffle="a"/);
   assert.equal((result.match(/<span aria-hidden="true"(?: data-active)?>/g) || []).length, 3);
   assert.equal((result.match(/data-active/g) || []).length, 1);
   assert.match(result, /Review 2 of 3. Show next review/);
   assert.match(result, /<template data-card-shuffle-next><article>B<\/article><\/template>/);
+  assert.match(result, /<template data-card-shuffle-previous><article>C<\/article><\/template>/);
   assert.doesNotMatch(homeReviewStackMarkup('friend','<article>A</article>',0), /data-card-shuffle/);
 });
