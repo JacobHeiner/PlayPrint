@@ -9,6 +9,7 @@ interface Session {
   uid: string | null;
   guest: boolean;
   defaultName: string;
+  tourEligible?: boolean;
   storage?: PreferenceStorage;
 }
 

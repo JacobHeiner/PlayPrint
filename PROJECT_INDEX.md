@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.19
+## Current release: V7.1.20
+- Adds an optional first-session tour, inline contextual help, and direct links to the relevant review score explanations. Seeing a hint is separate from completing the full guide.
+- No automatic tip popups or scoring changes. Local tutorial progress remains distinct from release announcements.
+- Recovery checkpoint: `363b99d289f794fb92858f970abd0053c56a3dd7` (V7.1.19). No rules or migrations.
+
+## Previous release: V7.1.19
 - Adds an on-demand Help & Tutorials library in Settings, including a six-step scoring guide, topic replay, local progress and reset, and an opt-out for helpful tips.
 - Preserves the review scoring calculations, existing once-per-release popup, and per-account settings; new tutorial state stays on the current device.
 - Recovery checkpoint: `540697fc64d11365c2af430ea43e8c50b1f2333e` (V7.1.18). No rules or migrations.

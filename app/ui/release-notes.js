@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.20', 'Tips right where you need them', [
+            'New players can take a quick optional tour before setting up their review preferences.',
+            'Open small help shortcuts on Home, in the review editor, and around your profile. They won’t interrupt you with popups.',
+        ]],
     ['7.1.19', 'Help & Tutorials', [
             'Find short guides to review scoring, the Journal, emblems, and more in Settings.',
             'Replay topics, track your progress, or turn off helpful tips.',

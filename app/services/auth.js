@@ -1,3 +1,4 @@
+import { firstTourEligible } from '../domain/tutorial-eligibility.js';
 import { IGDB_CATALOG_KEY } from '../domain/game-metadata.js';
 import { root } from '../ui/dom.js';
 import { startApplication } from '../application.js';
@@ -77,6 +78,7 @@ export async function start(u) {
     session.uid = scope;
     session.defaultName = u?.displayName || 'Player ' + (scope || '').slice(0, 6);
     session.guest = !u;
+    session.tourEligible = Boolean(u && !u.isAnonymous && firstTourEligible(u.metadata.creationTime, u.metadata.lastSignInTime));
     session.storage = {
         read(k) {
             if (scope)

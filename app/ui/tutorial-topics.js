@@ -65,6 +65,18 @@ export const tutorialTopics = [
         ],
     },
     {
+        id: 'stats', title: 'Reading your statistics', group: 'Your profile', steps: [
+            ['Look for patterns in your reviews', 'Open Statistics from Profile to explore what you play and which parts of games you tend to rate highly.'],
+            ['Manage what people can see', 'You can change who sees your statistics in Settings → Privacy.'],
+        ],
+    },
+    {
+        id: 'fingerprint', title: 'Your PlayPrint', group: 'Your profile', steps: [
+            ['A fingerprint of your gaming taste', 'My PlayPrint is a visual fingerprint shaped by your reviews, scores, and gaming preferences.'],
+            ['See it change over time', 'Review more games to see your PlayPrint evolve. Find it on your profile.'],
+        ],
+    },
+    {
         id: 'notifications', title: 'Notifications', group: 'Getting started', steps: [
             ['See what happened', 'Tap the bell to open your notifications. You can catch up on social activity and follow someone back when that action appears.'],
             ['Keep the list useful', 'Dismiss a notification when you’re done with it, or use Clear All in the list. Dismissing a notice doesn’t undo the interaction.'],

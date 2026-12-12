@@ -56,7 +56,6 @@ export const tierLists = {} as {
   v6draft: TierList | null;
   v6pick: { type: string; ids: string[]; scope: string } | null;
   v61editing: boolean;
-  v624lastTip: string;
 };
 
 export function refreshBonus(k: string, b: HTMLButtonElement) {
@@ -1292,140 +1291,12 @@ export function v624name() {
 }
 
 export function v624tipSetting() {
-  return `<div class="panel"><label><input type="checkbox" data-v624tips ${readPref('playprint.alwaysTips', false) ? 'checked' : ''}> Always show introductory tips</label><button type="button" class="pp-button pp-button--secondary" data-help-tutorials>Help &amp; Tutorials</button></div>`;
+  return `<div class="panel"><label><input type="checkbox" data-v624tips ${readPref('playprint.alwaysTips', false) ? 'checked' : ''}> Keep topic shortcuts visible</label><button type="button" class="pp-button pp-button--secondary" data-help-tutorials>Help &amp; Tutorials</button></div>`;
 }
 
-const v624phrases = [
-  'Got it!',
-  'Thanks!',
-  'Understood!',
-  'Nice!',
-  'Sweet!',
-  'Okay!',
-  'Okie-dokie!',
-  'Done!',
-  'Rad!',
-  'Heck yeah!',
-  'Coolio!',
-  'For sure!',
-  'Awesome!',
-  'Sounds good!',
-  'Neat!',
-  'Excellent!',
-  'Lovely!',
-  'Perfect!',
-  'Right on!',
-  'You bet!',
-  'Roger that!',
-  'Copy that!',
-  'Noted!',
-  'Let’s go!',
-  'Groovy!',
-  'Fantastic!',
-  'Very cool!',
-  'Alrighty!',
-  'Good stuff!',
-  'Oh yeah!',
-  'I’m in!',
-  'Splendid!',
-  'Wicked!',
-  'Brilliant!',
-  'Say less!',
-  'Duly noted!',
-  'Game on!',
-  'Level up!',
-  'Let’s roll!',
-  'Ready!',
-  'Yup!',
-  'Cool beans!',
-  'Sick!',
-  'Dope!',
-  'Sweet deal!',
-  'Rock on!',
-  'Solid!',
-  'Huzzah!',
-];
-
 export function v624tips() {
-  if (session.guest || settingsState.onboarding || !readPref('playprint.helpTipsEnabled.v1', true)) return;
-  let key =
-    navigation.page === 'section'
-      ? navigation.section +
-        (navigation.section === 'Rankings'
-          ? tierLists.v6pick
-            ? ' / Add Games'
-            : tierLists.v6tab === 'custom'
-              ? ' / Tier Maker'
-              : tierLists.v6tab === 'saved'
-                ? ' / Saved Lists'
-                : ''
-          : navigation.section === 'Game Shelf' && tierLists.v6pick
-            ? ' / Add Games'
-            : '')
-      : navigation.page === 'review'
-        ? reviewSession.stage === 'overall' || reviewSession.stage === 'group'
-          ? 'Review'
-          : reviewSession.stage === 'bonus'
-            ? 'Bonus Points'
-            : ''
-        : navigation.page;
-  if (reviewSession.settings && navigation.page === 'review') return;
-  if (key === tierLists.v624lastTip) return;
-  tierLists.v624lastTip = key;
-  let seen = readPref<string[]>('playprint.seenTips', []);
-  if (seen.includes(key) && !readPref('playprint.alwaysTips', false)) return;
-  let descriptions: Record<string, string> = {
-    Rankings: 'Compare reviewed games, explore individual ratings and create custom tier lists.',
-    'Rankings / Tier Maker': 'Add games to your tier list, then tap each game to assign it to a tier.',
-    'Rankings / Saved Lists': 'View, edit, share and export your saved tier lists.',
-    'Game Shelf': 'Create collections and organize games on your display shelf.',
-    Reviews: 'Browse and revisit your individual game reviews.',
-    Statistics: 'Discover your gaming preferences and which aspects of games you tend to enjoy most.',
-    Playprint:
-      'This is your PlayPrint, a unique visual fingerprint of your gaming history. Your reviews, scores and gaming preferences shape its appearance as it evolves over time. Have fun making it your own!',
-    Backlog: 'Keep track of games you want to play.',
-    'Play Activity': 'Track your gaming activity and share your progress with friends through the home feed.',
-    home: 'Discover friend activity, reviews and updates from people you follow.',
-    browse: 'Search for games, developers and users.',
-    Review:
-      'Review games in as much detail as you like. Keep your rating simple or select Dive Deeper to explore more specific scoring categories.',
-    'Bonus Points': 'Award extra recognition to exceptional ratings.',
-  };
-  let message = descriptions[key];
-  if (!message) return;
-  setTimeout(() => {
-    if (tierLists.v624lastTip !== key || !readPref('playprint.helpTipsEnabled.v1', true) ||
-      document.activeElement?.matches('input, textarea, [contenteditable]:not([contenteditable="false"])') ||
-      document.querySelector<HTMLDialogElement>('dialog[open]')) {
-      tierLists.v624lastTip = '';
-      return;
-    }
-    let pool = readPref<string[]>('playprint.tipPool', []);
-    if (!pool.length) {
-      pool = [...v624phrases];
-      for (let i = pool.length - 1; i > 0; i--) {
-        let j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-    }
-    let phrase = pool.pop();
-    writePref('playprint.tipPool', pool);
-    let dlg = v61dialog(
-      `<h3>${esc(
-        key
-          .split(' / ')
-          .pop()!
-          .replace(/^./, (c) => c.toUpperCase()),
-      )}</h3><p>${esc(message)}</p><button data-ok>${esc(phrase)}</button>`,
-    );
-    dlg.classList.add('v624tip');
-    let done = () => {
-      writePref('playprint.seenTips', [...new Set([...seen, key])]);
-      dlg.close();
-    };
-    dlg.querySelector<HTMLElement>('[data-ok]')!.onclick = done;
-    dlg.addEventListener('cancel', () => writePref('playprint.seenTips', [...new Set([...seen, key])]));
-  }, 350);
+  if (session.guest || settingsState.onboarding) return;
+  void import('./tutorial-context.js').then(x => x.refreshContextualHelp()).catch(() => {});
 }
 
 function v624shine() {
@@ -2184,8 +2055,10 @@ export function loadTierDraftsAndAttachHandlers() {
   root.addEventListener(
     'change',
     (e) => {
-      if ((e.target as HTMLElement).hasAttribute('data-v624tips'))
+      if ((e.target as HTMLElement).hasAttribute('data-v624tips')) {
         writePref('playprint.alwaysTips', (e.target as HTMLInputElement).checked);
+        v624tips();
+      }
     },
     true,
   );
@@ -2194,7 +2067,6 @@ export function loadTierDraftsAndAttachHandlers() {
     if (button) void import('./tutorials.js').then(x => { if (button.isConnected) x.showHelpTutorials(button); })
       .catch(() => designNotice('Help unavailable', 'Try reopening Help & Tutorials.'));
   }, true);
-  tierLists.v624lastTip = '';
   new MutationObserver(() => {
     v624tips();
     v6syncPickerPortal();

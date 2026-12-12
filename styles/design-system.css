@@ -188,3 +188,25 @@ html[data-theme='light'] .pp-dialog {
   overscroll-behavior: contain;
   padding: 0 2px 2px;
 }
+.ppContextualHelp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 3px 0 8px;
+}
+.ppContextualHelp .pp-button {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: .78rem;
+  font-weight: 500;
+}
+.ppTourMark {
+  display: block;
+  margin: 0 auto 8px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ppWelcomeTour .ppTourMark { animation: ppTourArrive 220ms ease-out both; }
+  @keyframes ppTourArrive { from { opacity:.55; transform:scale(.94); } to { opacity:1; transform:scale(1); } }
+}
+.pp663welcome [data-help-welcome] { margin-block: 8px 0; }

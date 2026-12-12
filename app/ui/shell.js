@@ -18,7 +18,7 @@ import { profilePage } from './profile.js';
 import { pp635log, pp635welcome } from './release-notes.js';
 import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, saveDraft, savedReviewPage, stickyQuestions, summary, scoreAdjustment, scoreCalculation, scoreConfirmation, sync, weights, writing, writtenPage, } from './reviews.js';
 import { mountAppearanceColorPicker, applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
-import { browserTierHistoryKey, restoreBrowserTierHistoryKey, tierLists, v624tips } from './tier-lists.js';
+import { browserTierHistoryKey, restoreBrowserTierHistoryKey, v624tips } from './tier-lists.js';
 import { restoreExploreHistory } from './explore.js';
 import { isExploreSearchActive, restoreMountedExploreSearch, setExploreSearchRoute, unmountExploreSearch } from './explore-search.js';
 import { restorePublicProfileHistory } from './public-profile.js';
@@ -344,7 +344,7 @@ function renderPage(anim = '') {
     root.classList.toggle('pp663onboarding', settingsState.onboarding);
     if (settingsState.onboarding) {
         root.innerHTML = settingsState.pp663Intro
-            ? '<section class="pp663welcome"><img src="./icon.svg" alt="PlayPrint" width="88" height="88"><h1>Welcome to the PlayPrint community.</h1><p>Everyone values different things in games. Before we get started, let’s find out what matters most to you.</p><button class="primary" data-663start>Let’s get started →</button></section>'
+            ? `<section class="pp663welcome"><img src="./icon.svg" alt="PlayPrint" width="88" height="88"><h1>Welcome to the PlayPrint community.</h1><p>Everyone values different things in games. Before we get started, let’s find out what matters most to you.</p><button class="primary" data-663start>Let’s get started →</button>${session.tourEligible && !readPref('playprint.welcomeTourSeen.v1', false) ? '<button type="button" class="pp-button pp-button--secondary" data-help-welcome>Take a quick tour</button>' : ''}</section>`
             : '<section class="pp663preferences">' + preferencesPanel(true) + '</section>';
         if (settingsState.pp663Intro && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             let h = root.querySelector('.pp663welcome h1'), p = root.querySelector('.pp663welcome p');
@@ -568,7 +568,6 @@ export function showVersionWelcome() {
     dlg.querySelector('button').onclick = () => {
         seen();
         dlg.close();
-        tierLists.v624lastTip = '';
         v624tips();
     };
     dlg.addEventListener('cancel', seen);

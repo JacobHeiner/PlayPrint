@@ -227,6 +227,12 @@ export function attachReviewEventHandlers() {
         window.scrollTo(0, 0);
         return;
       }
+      if (b.hasAttribute('data-help-welcome') && settingsState.onboarding) {
+        e.stopImmediatePropagation();
+        void import('./tutorials.js').then(guide => { if (b.isConnected) guide.showWelcomeTour(b); })
+          .catch(() => designNotice('Tour unavailable', 'You can continue setup without it.'));
+        return;
+      }
       if (settingsState.onboarding) {
         e.stopImmediatePropagation();
         return;
