@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.23', 'More comfortable browsing on wide screens', [
+            'Home, profiles, the Journal, game details and Settings stay at a comfortable reading width.',
+            'Explore shows more game covers side by side, and Discover Players uses two columns on wider screens. On very small screens the header can wrap so all of its controls stay visible.',
+        ]],
     ['7.1.22', 'Easier carousel browsing', [
             'Drag covers with a mouse, use the wheel over a carousel, or use its arrow controls on wider screens.',
             'Touch and horizontal trackpad scrolling still work as before. At either end of a carousel, the wheel scrolls the page again.',

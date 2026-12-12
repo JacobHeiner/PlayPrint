@@ -36,8 +36,8 @@
 
 #app > .pp648action {
   position: fixed !important;
-  right: max(16px, calc((100vw - 960px) / 2 + 16px)) !important;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  right: var(--pp-activity-action-right, max(16px, calc((100vw - 960px) / 2 + 16px))) !important;
+  bottom: var(--pp-activity-action-bottom, calc(82px + env(safe-area-inset-bottom, 0px))) !important;
   z-index: 110;
   margin: 0 !important;
   max-width: calc(100vw - 32px);

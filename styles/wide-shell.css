@@ -5,6 +5,9 @@
     --pp-wide-max: 1240px;
     --pp-wide-sidebar: 178px;
     --pp-wide-gutter: 16px;
+    --pp-reading-width: 760px;
+    --pp-activity-action-right: max(20px, calc((100vw - var(--pp-wide-max)) / 2 + 24px));
+    --pp-activity-action-bottom: max(20px, env(safe-area-inset-bottom, 0px));
     max-width: var(--pp-wide-max);
     padding-inline: calc(var(--pp-wide-sidebar) + var(--pp-wide-gutter) * 2) var(--pp-wide-gutter);
     padding-block-end: 36px;
@@ -83,13 +86,22 @@
   #app > [data-explore-hub]:not(.ppExploreSearching) { padding-bottom: 0; }
   #app.pp652review > :is(.panel, .expView) {
     width: 100%;
-    max-width: 760px;
+    max-width: var(--pp-reading-width);
     margin-inline: auto;
   }
-  #app > .pp642home .pp643float,
-  #app > .profileview .pp643float {
-    bottom: 20px;
-    right: max(20px, calc((100vw - var(--pp-wide-max)) / 2 + 24px));
+  /* Width and margins only: don't trap the lifted review card in a new layer. */
+  #app > :is(.pp642home, .pp654page, .profileview:not(.pp651search)),
+  #app .ppExploreSearching [data-explore-search-results] {
+    max-inline-size: var(--pp-reading-width);
+    margin-inline: auto;
+  }
+  #app > .profileScreen:has([data-privacy-info]) { max-inline-size: 640px; }
+  #app .ppExploreDiscoveryRail > .ppExploreDiscoveryTile {
+    flex-basis: clamp(110px, 13%, 146px);
+  }
+  #app :is(.pp642home, .profileview):not(.pp651search) .pp643float {
+    bottom: var(--pp-activity-action-bottom);
+    right: var(--pp-activity-action-right);
   }
 }
 
@@ -112,4 +124,28 @@
     padding: 1px 6px;
   }
   .ppCarouselTools [aria-disabled="true"] { opacity: .38; cursor: default; }
+}
+
+/* Only the discoverable-player list becomes two columns; search and profile
+   results keep their existing ordering and semantics. */
+@media (min-width: 1024px) {
+  .ppPlayerDiscoveryList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pp654page .pp654title {
+  overflow-wrap: anywhere;
+}
+
+/* Keep the very small header operable without shrinking the version pill
+   past its label or making the mobile document horizontally scrollable. */
+@media (max-width: 380px) {
+  #app > .ppAppHeader {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  #app > .ppAppHeader > :is(.brand, .pp635version) { flex: none; }
+  #app > .ppAppHeader .pp635version { margin-inline-start: auto; }
 }

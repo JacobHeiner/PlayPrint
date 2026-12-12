@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.22
+## Current release: V7.1.23
+- Wide Home, profile, game details, Journal and Settings use bounded reading widths. Explore keeps covers at a comfortable size, and Discover Players uses two columns on wide screens.
+- Uses layout only; preserves compact navigation and existing deck gestures. Long unbroken game titles wrap instead of widening the page.
+- Recovery checkpoint: `f68eeb84bacb7f04b9425316cf27c62e23cdc955` (V7.1.22). No rules or migrations.
+
+## Previous release: V7.1.22
 - Makes supported Explore, Home friends, game, and profile browsing rails usable by mouse drag, wheel, keyboard, and wide-screen arrow buttons. Normal page scroll resumes at rail ends.
 - Existing touch behavior, favorites editing, and Home review deck gestures stay separate. Loads carousel controls only when a supported rail is present.
 - Recovery checkpoint: `ecf284f0ff903e11b45e6b4f08840fdb9dd30e2c` (V7.1.21). No rules or migrations.
