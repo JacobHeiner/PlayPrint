@@ -65,7 +65,7 @@ function gridMarkup(slots: FavoriteSlot[], editing: boolean, owner: boolean) {
 }
 
 function browseMarkup(favorites: Favorite[], owner: boolean) {
-  return `<div class="ppProfileShelfRail" role="group" aria-label="Browse favorite games"${favorites.length > 4 ? ' tabindex="0"' : ''}>
+  return `<div class="ppProfileShelfRail" data-carousel-rail role="group" aria-label="Browse favorite games"${favorites.length > 4 ? ' tabindex="0"' : ''}>
     ${favorites.map((favorite, index) => slotMarkup(favorite, index, false, owner, true)).join('')}</div>`;
 }
 
@@ -298,31 +298,7 @@ interface Hold {
 export function attachFavoritesEditor() {
   let hold: Hold | undefined;
   let consumeClick = false;
-  let shelfPress: { rail: HTMLElement; pointer: number; x: number; y: number; scroll: number } | undefined;
-  let shelfSwipe: HTMLElement | undefined;
-
-  // Keep native two-axis scrolling and guard the game button against a swipe's trailing click.
-  // This applies to either read-only browsing shelf, not the existing favorites editor grid.
-  const trackShelfGesture = (event: PointerEvent) => {
-    const press = shelfPress;
-    if (!press || press.pointer !== event.pointerId) return;
-    const dx = Math.abs(event.clientX - press.x);
-    const dy = Math.abs(event.clientY - press.y);
-    if ((dx > 9 && dx > dy) || press.rail.scrollLeft !== press.scroll || event.type === 'pointercancel')
-      shelfSwipe = press.rail;
-    if (event.type !== 'pointermove') shelfPress = undefined;
-  };
-  document.addEventListener('pointerdown', event => {
-    consumeClick = false;
-    if (!event.isPrimary || event.button !== 0) return;
-    shelfSwipe = undefined;
-    const rail = (event.target as Element).closest<HTMLElement>('.ppProfileShelfRail');
-    shelfPress = rail ? {
-      rail, pointer: event.pointerId, x: event.clientX, y: event.clientY, scroll: rail.scrollLeft,
-    } : undefined;
-  }, true);
-  for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const)
-    document.addEventListener(type, trackShelfGesture, { capture: true, passive: true });
+  document.addEventListener('pointerdown', () => { consumeClick = false; }, true);
 
   function drawDrag(active: Hold, target: number) {
     const drag = active.drag!;
@@ -452,10 +428,8 @@ export function attachFavoritesEditor() {
   });
 
   document.addEventListener('click', event => {
-    const clickedRail = (event.target as Element).closest<HTMLElement>('.ppProfileShelfRail');
-    if (event.detail !== 0 && (consumeClick || (shelfSwipe && clickedRail === shelfSwipe))) {
+    if (event.detail !== 0 && consumeClick) {
       consumeClick = false;
-      shelfSwipe = undefined;
       event.preventDefault();
       event.stopImmediatePropagation();
       return;

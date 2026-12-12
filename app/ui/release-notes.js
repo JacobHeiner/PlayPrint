@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.22', 'Easier carousel browsing', [
+            'Drag covers with a mouse, use the wheel over a carousel, or use its arrow controls on wider screens.',
+            'Touch and horizontal trackpad scrolling still work as before. At either end of a carousel, the wheel scrolls the page again.',
+        ]],
     ['7.1.21', 'A better fit for wider screens', [
             'On wider screens, navigation moves to the left and Search is always at the top.',
             'On smaller screens, navigation stays at the bottom. Resizing keeps your current screen and draft open.',

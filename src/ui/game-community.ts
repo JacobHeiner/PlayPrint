@@ -89,7 +89,7 @@ function friendStatusIcon(status: FriendGameActivity['status']) {
 function friendActivitySection(rows: FriendGameActivity[]) {
   if (!rows.some(row => row.status === 'Playing' || row.status === 'Playing Regularly')) return '';
   return '<section class="pp9friendActivity" aria-label="Friend Activity"><div class="pp9friendHeading"><h3>Friend Activity</h3>' +
-    '<small>' + rows.length + (rows.length === 1 ? ' friend' : ' friends') + '</small></div><div class="pp9friendRail" aria-label="Friends playing this game">' +
+    '<small>' + rows.length + (rows.length === 1 ? ' friend' : ' friends') + '</small></div><div class="pp9friendRail" data-carousel-rail role="region" aria-label="Friends playing this game">' +
     rows.map(row => `<button type="button" class="pp9friendButton" data-pp9friend="${esc(row.uid)}" data-status="${esc(row.status)}" data-name="${esc(row.name)}" data-time="${row.time ?? ''}" aria-label="${esc(row.name)}, ${esc(friendStatusName(row.status))}" aria-haspopup="dialog"><span class="pp9friendAvatar">${row.avatar}${friendStatusIcon(row.status)}</span></button>`).join('') +
     '</div></section>';
 }
@@ -235,7 +235,6 @@ export async function pp654Community() {
 }
 
 export function attachGameCommunityActions() {
-  let friendGesture: { pointerId: number; x: number; y: number; rail: Element; moved: boolean } | null = null;
   let coverGesture: { pointerId: number; x: number; y: number; trigger: Element; moved: boolean } | null = null;
   document.addEventListener('pointerdown', event => {
     const trigger = (event.target as Element).closest('.pp10viewerTrigger');
@@ -247,27 +246,9 @@ export function attachGameCommunityActions() {
   }, true);
   document.addEventListener('pointerup', () => window.setTimeout(() => { coverGesture = null; }, 400), true);
   document.addEventListener('pointercancel', () => { coverGesture = null; }, true);
-  document.addEventListener('pointerdown', event => {
-    const rail = (event.target as Element).closest('.pp9friendRail');
-    friendGesture = rail && event.isPrimary ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, rail, moved: false } : null;
-  }, true);
-  document.addEventListener('pointermove', event => {
-    if (!friendGesture || event.pointerId !== friendGesture.pointerId) return;
-    if (Math.hypot(event.clientX - friendGesture.x, event.clientY - friendGesture.y) > 10) friendGesture.moved = true;
-  }, true);
-  const clearFriendGesture = () => window.setTimeout(() => { friendGesture = null; }, 0);
-  document.addEventListener('pointerup', clearFriendGesture, true);
-  document.addEventListener('pointercancel', clearFriendGesture, true);
   document.addEventListener('click', event => {
     const target = event.target as Element;
     const railButton = target.closest<HTMLButtonElement>('.pp9friendButton');
-    if (friendGesture?.moved && railButton && friendGesture.rail.contains(railButton)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      friendGesture = null;
-      return;
-    }
-    friendGesture = null;
     if (!railButton) return;
     event.preventDefault();
     event.stopImmediatePropagation();

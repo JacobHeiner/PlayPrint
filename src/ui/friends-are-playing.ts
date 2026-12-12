@@ -83,7 +83,7 @@ function friendGameName(gameId: string, fallback?: string) {
 
 export function friendsArePlayingMarkup(games: readonly FriendsPlayingByGame[]) {
   if (!games.length) return '';
-  const rail = `<div class="ppFriendsPlayingRail" role="region" tabindex="0" aria-label="Scroll through games friends are playing">
+  const rail = `<div class="ppFriendsPlayingRail" data-carousel-rail role="region" tabindex="0" aria-label="Scroll through games friends are playing">
     ${games.map(game => {
       const title = friendGameName(game.gameId, game.name);
       return `<div class="ppFriendsPlayingGroup">
@@ -113,27 +113,9 @@ function wireRail(host: HTMLElement, state: RailState, onScroll: () => void) {
   const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
   if (!rail) return;
   rail.addEventListener('scroll', onScroll, { passive: true });
-  let down: { id: number; x: number; y: number; scroll: number } | undefined;
-  let dragged = false;
-  rail.addEventListener('pointerdown', event => {
-    if (!event.isPrimary) return;
-    dragged = false;
-    down = { id: event.pointerId, x: event.clientX, y: event.clientY, scroll: rail.scrollLeft };
-  });
-  rail.addEventListener('pointermove', event => {
-    if (event.pointerId === down?.id && (Math.abs(event.clientX - down.x) > 8 || Math.abs(event.clientY - down.y) > 8)) dragged = true;
-  });
-  rail.addEventListener('pointercancel', event => {
-    if (event.pointerId === down?.id) dragged = true;
-  });
   rail.addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-playing-friend],button[data-playing-game]');
     if (!button) return;
-    // Native scrolling stays native; guard against synthesized taps at the end of a drag.
-    if (event.detail > 0 && (dragged || (down && Math.abs(rail.scrollLeft - down.scroll) > 8))) {
-      event.preventDefault();
-      return;
-    }
     if (states.get(host) !== state || !host.isConnected) return;
     const games = state.pages.visible();
     const uid = button.dataset.playingFriend;

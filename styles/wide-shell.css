@@ -92,3 +92,24 @@
     right: max(20px, calc((100vw - var(--pp-wide-max)) / 2 + 24px));
   }
 }
+
+.ppCarouselTools { display: none; }
+[data-carousel-rail]:focus-visible { outline: 2px solid var(--themeAccent, currentColor); outline-offset: -2px; }
+[data-carousel-rail][data-carousel-direct] {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+}
+[data-carousel-rail][data-carousel-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+[data-carousel-rail][data-carousel-dragging] :is(button,a) { cursor: inherit; }
+@media (min-width: 1024px) {
+  .ppCarouselTools:not([hidden]) { display: flex; justify-content: flex-end; gap: 5px; margin: 0 0 4px; }
+  .ppCarouselTools button.pp-button {
+    min-width: 30px;
+    min-height: 27px;
+    padding: 1px 6px;
+  }
+  .ppCarouselTools [aria-disabled="true"] { opacity: .38; cursor: default; }
+}

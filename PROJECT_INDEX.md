@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.21
+## Current release: V7.1.22
+- Makes supported Explore, Home friends, game, and profile browsing rails usable by mouse drag, wheel, keyboard, and wide-screen arrow buttons. Normal page scroll resumes at rail ends.
+- Existing touch behavior, favorites editing, and Home review deck gestures stay separate. Loads carousel controls only when a supported rail is present.
+- Recovery checkpoint: `ecf284f0ff903e11b45e6b4f08840fdb9dd30e2c` (V7.1.21). No rules or migrations.
+
+## Previous release: V7.1.21
 - Adds a left navigation rail and top Search at 1024 CSS px and above, retaining the compact layout below that width.
 - Reuses the same navigation, active route, search, and browser history. Viewport resizing does not remount the editor.
 - Recovery checkpoint: `1ebe9783d05238faca40b57b2c8d99399b95add3` (V7.1.20). No rules or migrations.

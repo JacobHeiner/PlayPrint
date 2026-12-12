@@ -159,7 +159,7 @@ function loadingRail(heading) {
 function rail(heading, cards, empty, accessibleHeading = heading, loading = false) {
     return `<section class="ppExploreDiscoveryShelf" aria-label="${esc(accessibleHeading)}">
     <h3>${esc(heading)}</h3>
-    ${loading && !cards.length ? loadingRail(heading) : cards.length ? `<div class="pp662rail ppExploreDiscoveryRail" role="region" aria-label="${esc(heading)} game covers" tabindex="0">${cards.map(({ game, reason }) => {
+    ${loading && !cards.length ? loadingRail(heading) : cards.length ? `<div class="pp662rail ppExploreDiscoveryRail" data-carousel-rail role="region" aria-label="${esc(heading)} game covers" tabindex="0">${cards.map(({ game, reason }) => {
         const cover = coverUrl(game.meta?.image) || coverUrl(game.cover);
         const edition = editionLabel(game);
         const summary = cardSummary(game, reason);
@@ -284,24 +284,9 @@ function renderRails(host, data, personalized, loading, guard) {
             .find(button => button.dataset.explore === focused)?.focus({ preventScroll: true });
     }
     for (const list of host.querySelectorAll('.ppExploreDiscoveryRail:not(.ppExploreDiscoveryLoading)')) {
-        let start;
-        let dragged = false;
-        list.addEventListener('pointerdown', e => {
-            if (!e.isPrimary)
-                return;
-            dragged = false;
-            start = { x: e.clientX, y: e.clientY, scrollLeft: list.scrollLeft, id: e.pointerId };
-        });
-        list.addEventListener('pointermove', e => {
-            if (start && e.pointerId === start.id && (Math.abs(e.clientX - start.x) > 8 || Math.abs(e.clientY - start.y) > 8))
-                dragged = true;
-        });
-        list.addEventListener('pointercancel', e => { if (e.pointerId === start?.id)
-            dragged = true; });
         list.addEventListener('click', e => {
             const button = e.target.closest('[data-explore-discovery-game]');
-            if (!button || !guard() ||
-                (e.detail > 0 && (dragged || (start && Math.abs(list.scrollLeft - start.scrollLeft) > 8))))
+            if (!button || !guard())
                 return;
             const game = games.get(button.dataset.exploreDiscoveryGame || '');
             if (!game)

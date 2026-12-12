@@ -29,7 +29,7 @@ export function pp669Rail(title, rows, attr, empty) {
         esc(title) +
         '</h3>' +
         (unique.length
-            ? '<div class="pp662rail pp669rail">' +
+            ? '<div class="pp662rail pp669rail" data-carousel-rail role="region" aria-label="' + esc(title) + '">' +
                 unique
                     .slice(0, 30)
                     .map((x) => '<button ' +
@@ -103,7 +103,7 @@ export function recommendationRail(rows) {
             '</span>' + (reason ? '<small>' + esc(reason) + '</small>' : '') + '</button>';
     }).join('');
     return '<section class="pp669section"><h3>Games you might like</h3>' +
-        (cards ? '<div class="pp662rail pp669rail recommendation-rail">' + cards + '</div>' :
+        (cards ? '<div class="pp662rail pp669rail recommendation-rail" data-carousel-rail role="region" aria-label="Games you might like">' + cards + '</div>' :
             '<p class="muted">No recommendations available yet.</p>') + pp653Credit() + '</section>';
 }
 export function pp670Stats() {

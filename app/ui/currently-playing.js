@@ -6,7 +6,7 @@ import { v6cover, v6game } from './tier-lists.js';
 export function currentlyPlayingShelf(games, options = {}) {
     return `<section class="ppProfilePlayingShelf" aria-label="Currently Playing">
     <h3><button type="button" class="ppProfilePlayingHeading" data-currently-playing-open>Currently Playing</button></h3>
-    ${games.length ? `<div class="ppProfileShelfRail" role="region" aria-label="Currently Playing games" tabindex="0">${games.map(item => {
+    ${games.length ? `<div class="ppProfileShelfRail" data-carousel-rail role="region" aria-label="Currently Playing games" tabindex="0">${games.map(item => {
         const name = item.name || v6game(item.gameId).name;
         const status = isPlayingRegularlyStatus(item) ? 'Playing Regularly' : 'Playing';
         return `<button type="button" class="pp64gameTile ppProfilePlayingTile ppProfileShelfItem" data-currently-playing-open aria-label="View Play Activity for ${esc(name)}, ${status}"><span class="pp64gameCover">${v6cover(item.gameId)}</span><span class="pp64gameCaption"><span title="${esc(name)}">${gameTitle(item.gameId, name)}</span></span><span class="pp64gameStatus" aria-hidden="true">${pp64mark(status)}</span></button>`;

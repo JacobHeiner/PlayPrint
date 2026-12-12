@@ -63,6 +63,14 @@ export function startApplication() {
   loadTierDraftsAndAttachHandlers();
   attachShellHandlers(true);
   const root = document.getElementById('app');
+  if (root) {
+    const rails = new MutationObserver(() => {
+      if (!root.querySelector('[data-carousel-rail]')) return;
+      rails.disconnect();
+      void import('./ui/carousel-controls.js').then(x => x.attachCarouselControls(root)).catch(() => {});
+    });
+    rails.observe(root,{childList:true,subtree:true});
+  }
   if (root) attachHomePullRefresh({
     root,
     isHome: () => navigation.page === 'home' && !!root.querySelector('.pp642home'),

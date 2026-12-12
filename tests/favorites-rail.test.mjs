@@ -19,6 +19,7 @@ const { session } = await import('../app/services/runtime.js');
 const { loadGameCatalog } = await import("../app/services/catalog.js");
 const { favoritesKey, writePref } = await import('../app/services/preferences.js');
 const { attachFavoritesEditor, favoriteView } = await import('../app/ui/favorites.js');
+const { attachCarouselControls } = await import('../app/ui/carousel-controls.js');
 const prefs = new Map();
 session.storage = { read: key => prefs.get(key) || null, write: (key, value) => prefs.set(key, value) };
 loadGameCatalog();
@@ -75,14 +76,32 @@ test('the same owner editor still opens all eight slots in two rows', () => {
 });
 
 test('horizontal shelf swipes cannot open a game; a new tap or keyboard click still can', () => {
-  const rail = { scrollLeft: 0 };
-  const target = { closest: selector => selector === '.ppProfileShelfRail' ? rail : null };
-  const pointer = (type, x, y) => emit(type, { type, target, isPrimary: true, pointerId: 1, button: 0, clientX: x, clientY: y });
-  const click = detail => emit('click', {
-    target, detail, prevented: false, stopped: false,
-    preventDefault() { this.prevented = true; },
-    stopImmediatePropagation() { this.stopped = true; },
+  const captured = new Map();
+  globalThis.Element = class TestElement {};
+  globalThis.ResizeObserver = class { observe() {} };
+  globalThis.MutationObserver = class { observe() {} };
+  globalThis.getComputedStyle = () => ({ overflowX: 'auto' });
+  window.addEventListener = (name, fn) => { captured.set(name, fn); };
+  const fake = () => Object.assign(new Element(), {
+    setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, addEventListener() {},
+    append() {}, before() {}, closest() { return null; },
   });
+  document.createElement = fake;
+  const rail = Object.assign(fake(), { scrollLeft:0,clientWidth:380,scrollWidth:800,dataset:{},isConnected:true });
+  root.querySelectorAll = () => [rail];
+  attachCarouselControls(root);
+  const target = Object.assign(fake(), { closest: selector => selector === '[data-carousel-rail]' ? rail : null });
+  const pointer = (type,x,y) => captured.get(type)({
+    type,target,isPrimary:true,pointerType:'touch',pointerId:1,button:0,clientX:x,clientY:y,
+  });
+  const click = detail => {
+    const event = {
+      target,detail,prevented:false,stopped:false,
+      preventDefault() { this.prevented=true; }, stopImmediatePropagation() { this.stopped=true; },
+    };
+    captured.get('click')(event);
+    return event.stopped ? event : emit('click',event);
+  };
   pointer('pointerdown', 90, 50);
   pointer('pointermove', 26, 52);
   pointer('pointerup', 26, 52);
