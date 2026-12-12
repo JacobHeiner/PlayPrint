@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.18
+## Current release: V7.1.19
+- Adds an on-demand Help & Tutorials library in Settings, including a six-step scoring guide, topic replay, local progress and reset, and an opt-out for helpful tips.
+- Preserves the review scoring calculations, existing once-per-release popup, and per-account settings; new tutorial state stays on the current device.
+- Recovery checkpoint: `540697fc64d11365c2af430ea43e8c50b1f2333e` (V7.1.18). No rules or migrations.
+
+## Previous release: V7.1.18
 - Users Search empty state offers Discover Players using bounded public profile reads and the existing follow graph; Games history and manual Users search are unchanged.
 - Private review counts are excluded. Recently Joined and achievement totals remain approval-gated; no database rules or migrations.
 - Recovery checkpoint: `fffa61ffdb8f65a536a22090ee0332fd1886b5f3` (V7.1.17).

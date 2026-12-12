@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.1.19', 'Help & Tutorials', [
+    'Find short guides to review scoring, the Journal, emblems, and more in Settings.',
+    'Replay topics, track your progress, or turn off helpful tips.',
+  ]],
   ['7.1.18', 'Discover Players in Search', [
     'Open the Users tab without typing to find suggested players and follow them right from Search.',
     'Type a username to search as before. Game search and recent game searches stay the same.',

@@ -1,3 +1,4 @@
+import { designNotice } from './design-dialog.js';
 import { moveBacklogGame } from './backlog.js';
 import { pp660Search, pp653Credit } from './game-search.js';
 import { relevance } from '../domain/search.js';
@@ -1291,7 +1292,7 @@ export function v624name() {
 }
 
 export function v624tipSetting() {
-  return `<div class="panel"><label><input type="checkbox" data-v624tips ${readPref('playprint.alwaysTips', false) ? 'checked' : ''}> Always show introductory tips</label></div>`;
+  return `<div class="panel"><label><input type="checkbox" data-v624tips ${readPref('playprint.alwaysTips', false) ? 'checked' : ''}> Always show introductory tips</label><button type="button" class="pp-button pp-button--secondary" data-help-tutorials>Help &amp; Tutorials</button></div>`;
 }
 
 const v624phrases = [
@@ -1346,7 +1347,7 @@ const v624phrases = [
 ];
 
 export function v624tips() {
-  if (session.guest || settingsState.onboarding) return;
+  if (session.guest || settingsState.onboarding || !readPref('playprint.helpTipsEnabled.v1', true)) return;
   let key =
     navigation.page === 'section'
       ? navigation.section +
@@ -1393,7 +1394,9 @@ export function v624tips() {
   let message = descriptions[key];
   if (!message) return;
   setTimeout(() => {
-    if (tierLists.v624lastTip !== key || document.querySelector<HTMLDialogElement>('dialog[open]')) {
+    if (tierLists.v624lastTip !== key || !readPref('playprint.helpTipsEnabled.v1', true) ||
+      document.activeElement?.matches('input, textarea, [contenteditable]:not([contenteditable="false"])') ||
+      document.querySelector<HTMLDialogElement>('dialog[open]')) {
       tierLists.v624lastTip = '';
       return;
     }
@@ -2186,6 +2189,11 @@ export function loadTierDraftsAndAttachHandlers() {
     },
     true,
   );
+  root.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLElement>('[data-help-tutorials]');
+    if (button) void import('./tutorials.js').then(x => { if (button.isConnected) x.showHelpTutorials(button); })
+      .catch(() => designNotice('Help unavailable', 'Try reopening Help & Tutorials.'));
+  }, true);
   tierLists.v624lastTip = '';
   new MutationObserver(() => {
     v624tips();

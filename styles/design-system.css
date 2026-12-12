@@ -164,3 +164,27 @@ html[data-theme='light'] .pp-dialog {
     outline-color: Highlight;
   }
 }
+
+.ppTutorialToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 8px 16px;
+}
+.ppTutorialToggle input { accent-color: var(--themeAccent, #00dcc3); }
+.ppTutorialGroup h4, .ppTutorialStep h4 { margin: 12px 0 6px; }
+.ppTutorialGroup ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ppTutorialGroup button { width: 100%; justify-content: space-between; text-align: start; }
+.ppTutorialStep p { text-align: start; }
+.ppTutorialLibrary {
+  max-block-size: min(49dvh, 32rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 2px 2px;
+}
