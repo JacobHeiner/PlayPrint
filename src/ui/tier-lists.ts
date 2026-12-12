@@ -1,4 +1,4 @@
-import { designNotice } from './design-dialog.js';
+import { designConfirm, designNotice } from './design-dialog.js';
 import { moveBacklogGame } from './backlog.js';
 import { pp660Search, pp653Credit } from './game-search.js';
 import { relevance } from '../domain/search.js';
@@ -1436,7 +1436,7 @@ function v625finish() {
   if (!savedStored) {
     v625lastSync = 'error';
     v625renderSaveStatus();
-    alert('PlayPrint could not save this tier list on this device. Your editor remains open so you can retry.');
+    designNotice('Tier list not saved', 'Your editor is still open so you can try again.');
     return;
   }
   tierLists.v6draft = null;
@@ -1664,7 +1664,7 @@ export function loadTierListsAndAttachHandlers() {
   );
   root.addEventListener(
     'click',
-    (e) => {
+    async (e) => {
       let b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-v6]');
       if (!b) return;
       e.stopImmediatePropagation();
@@ -1838,8 +1838,11 @@ export function loadTierListsAndAttachHandlers() {
         };
         return;
       }
-      if (a === 'removecol' && confirm('Remove this game from the collection?'))
-        c!.games = c!.games.filter((id) => id !== v);
+      if (a === 'removecol') {
+        if (!c || !await designConfirm('Remove game from collection?', 'Your reviews and play history will stay as they are.', 'Remove game', true) ||
+            !b.isConnected || v6col(v6cid) !== c) return;
+        c.games = c.games.filter(id => id !== v);
+      }
       if (a === 'colrank') {
         v624selected = '';
         v6scope = c!.id;
@@ -1907,7 +1910,9 @@ export function loadTierListsAndAttachHandlers() {
         v6activeSessionId = v;
         tierLists.v6tab = 'custom';
       }
-      if (a === 'dellist' && confirm('Delete this tier list?')) {
+      if (a === 'dellist') {
+        if (!await designConfirm('Delete this tier list?', 'Your reviews and game scores will stay as they are.', 'Delete tier list', true) ||
+            !b.isConnected || !v6saved.some(list => list.id === v)) return;
         v6saved = v6saved.filter((x) => x.id !== v);
         if (v6activeSessionId === v) {
           v6activeSessionId = '';

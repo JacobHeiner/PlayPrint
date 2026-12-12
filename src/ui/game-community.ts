@@ -1,3 +1,4 @@
+import { designConfirm, designNotice } from './design-dialog.js';
 import { reportedPlaytimeForEdition } from '../services/reported-playtime.js';
 import { paintAverageTimePlayed } from './community-play-stats.js';
 import { coverUrl } from '../domain/game-metadata.js';
@@ -332,7 +333,7 @@ export function attachGameCommunityActions() {
   );
   document.addEventListener(
     'click',
-    (e) => {
+    async (e) => {
       const viewerButton = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pp10open]');
       if (viewerButton) {
         const gesture = coverGesture;
@@ -484,7 +485,8 @@ export function attachGameCommunityActions() {
         if (
           reviewSession.d.name &&
           reviewSession.stage !== 'select' &&
-          !confirm('Start a new review? Your unfinished review may be replaced.')
+          (!await designConfirm('Start a new review?', 'Your unfinished review may be replaced.', 'Start review') ||
+            !b.isConnected || navigation.pp654Game !== game)
         )
           return;
         beginSharedReview(game);
@@ -526,7 +528,7 @@ export function attachGameCommunityActions() {
           return;
         }
         if (!x) {
-          alert('You have not reviewed this game yet.');
+          designNotice('No review yet', 'You have not reviewed this game yet.');
           return;
         }
         navigation.pp654ReviewReturn = true;

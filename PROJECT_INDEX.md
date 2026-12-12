@@ -1,6 +1,12 @@
 # PlayPrint project index
 
-## Current release: V7.1.23
+## Current release: V7.1.24
+- Uses themed, keyboard-accessible confirmations for review deletion, replacing a draft, changing rating modes, and removing collection games or saved tier lists.
+- Cancel and Escape do not make changes. No score, sync, or storage changes.
+- Recovery checkpoint: `4e1e1c6787bc9c7b07dacf09d04d0870b692e5d3` (V7.1.23).
+- See [refinement closeout and proposed privacy controls](docs/REFINEMENT_CLOSEOUT.md).
+
+## Previous release: V7.1.23
 - Wide Home, profile, game details, Journal and Settings use bounded reading widths. Explore keeps covers at a comfortable size, and Discover Players uses two columns on wide screens.
 - Uses layout only; preserves compact navigation and existing deck gestures. Long unbroken game titles wrap instead of widening the page.
 - Recovery checkpoint: `f68eeb84bacb7f04b9425316cf27c62e23cdc955` (V7.1.22). No rules or migrations.

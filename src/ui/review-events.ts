@@ -282,10 +282,6 @@ export function attachReviewEventHandlers() {
         window.scrollTo(0, reviewView.reviewScroll);
         return;
       }
-      if (b.dataset.delete !== undefined && !confirm('Delete this review?')) {
-        e.stopImmediatePropagation();
-        return;
-      }
       if (b.hasAttribute('data-themetoggle') || b.hasAttribute('data-prefedit')) {
         e.stopImmediatePropagation();
         if (b.hasAttribute('data-themetoggle')) {
@@ -508,9 +504,8 @@ export function attachReviewEventHandlers() {
       if (reviewSession.stage === 'group' && !detailView() && reviewSession.d.expanded[reviewSession.g]) {
         if (
           reviewSession.d.details[reviewSession.g].some((v) => v !== null) &&
-          !confirm(
-            'Use a single rating for this category instead? Your detailed ratings will be retained if you expand again.',
-          )
+          (!await designConfirm('Use a single rating?', 'Your detailed ratings will be retained if you expand again.', 'Use single rating') ||
+            !b.isConnected)
         )
           return;
         reviewSession.d.expanded[reviewSession.g] = false;
@@ -557,7 +552,9 @@ export function attachReviewEventHandlers() {
       return;
     }
     if (b.dataset.delete !== undefined) {
-      let id = b.dataset.delete;
+      const id = b.dataset.delete;
+      if (!await designConfirm('Delete this review?', 'This review will be removed from your history.', 'Delete review', true) ||
+          !b.isConnected || !reviewLibrary.library.some(x => x.id === id)) return;
       writePref('playprint.deletedReviewIds', [
         ...new Set([...readPref('playprint.deletedReviewIds', []), id]),
       ]);
@@ -677,9 +674,8 @@ export function attachReviewEventHandlers() {
         if (reviewSession.stage === 'group' && !detailView() && reviewSession.d.expanded[reviewSession.g]) {
           if (
             reviewSession.d.details[reviewSession.g].some((v) => v !== null) &&
-            !confirm(
-              'Exclude this category instead? Your detailed ratings will be retained if you expand again.',
-            )
+            (!await designConfirm('Exclude this category?', 'Your detailed ratings will be retained if you expand again.', 'Exclude category') ||
+              !b.isConnected)
           )
             return;
           reviewSession.d.expanded[reviewSession.g] = false;

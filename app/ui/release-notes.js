@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.24', 'Clearer editing confirmations', [
+            'Review, rating, and collection confirmations now use PlayPrint dialogs with clear actions and a keyboard-friendly Cancel button.',
+            'Cancel or press Escape to go back without applying the change.',
+        ]],
     ['7.1.23', 'More comfortable browsing on wide screens', [
             'Home, profiles, the Journal, game details and Settings stay at a comfortable reading width.',
             'Explore shows more game covers side by side, and Discover Players uses two columns on wider screens. On very small screens the header can wrap so all of its controls stay visible.',
