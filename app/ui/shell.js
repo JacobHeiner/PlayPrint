@@ -283,8 +283,8 @@ export function render(anim = '') {
             button.style.zIndex = '1';
         }
         const slide = highlight.animate([
-            { transform: `translateX(${previousTabRect.left - nextRect.left}px)` },
-            { transform: 'translateX(0)' }
+            { transform: `translate(${previousTabRect.left - nextRect.left}px,${previousTabRect.top - nextRect.top}px)` },
+            { transform: 'translate(0,0)' }
         ], { duration: 240, easing: 'cubic-bezier(.2,.75,.25,1)' });
         slide.onfinish = () => {
             nextTab.style.removeProperty('background');
@@ -461,7 +461,13 @@ function renderPage(anim = '') {
     dashboardState();
 }
 function shell() {
-    return `<div class="row">${brand}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} ${pp635log[0][0].startsWith('7.') ? 'Beta' : 'Dev'}</button></div><div class="pp635notes" hidden></div><nav class="shellnav">${['Home', 'Browse', 'Review', 'Profile'].map((n) => `<button data-shell="${n.toLowerCase()}" class="${navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') || ((navigation.page === 'library' || navigation.page === 'section' || navigation.page === 'reviewdetail') && n === 'Profile') ? 'active' : ''}">${ico(n)}${n === 'Browse' ? 'Explore' : n}</button>`).join('')}</nav>`;
+    const find = navigation.page === 'browse' ? '' :
+        '<button type="button" class="tag ppWideSearch" data-browse data-wide-search><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>Search games or players</button>';
+    return `<div class="row ppAppHeader">${brand}${find}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} ${pp635log[0][0].startsWith('7.') ? 'Beta' : 'Dev'}</button></div><div class="pp635notes" hidden></div><nav class="shellnav" aria-label="Main navigation">${['Home', 'Browse', 'Review', 'Profile'].map(n => {
+        const active = navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') ||
+            (['library', 'section', 'reviewdetail'].includes(navigation.page) && n === 'Profile');
+        return `<button type="button" data-shell="${n.toLowerCase()}"${active ? ' class="active" aria-current="page"' : ''}>${ico(n)}${n === 'Browse' ? 'Explore' : n}</button>`;
+    }).join('')}</nav>`;
 }
 export function profileCounters() {
     return `<div class="profileCounters" aria-label="Profile statistics">${[

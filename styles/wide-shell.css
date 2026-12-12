@@ -1,0 +1,94 @@
+.ppAppHeader .ppWideSearch { display: none; }
+
+@media (min-width: 1024px) {
+  #app:has(> .shellnav) {
+    --pp-wide-max: 1240px;
+    --pp-wide-sidebar: 178px;
+    --pp-wide-gutter: 16px;
+    max-width: var(--pp-wide-max);
+    padding-inline: calc(var(--pp-wide-sidebar) + var(--pp-wide-gutter) * 2) var(--pp-wide-gutter);
+    padding-block-end: 36px;
+  }
+  #app > .ppAppHeader {
+    position: sticky;
+    top: 0;
+    z-index: 55;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 54px;
+    padding-block: 6px;
+    background: var(--bg, #181818);
+  }
+  #app > .ppAppHeader > :first-child { flex-shrink: 0; margin-inline-end: auto; }
+  html[data-theme="light"] #app > .ppAppHeader { background: var(--bg, #fafafa); }
+  #app > .shellnav {
+    left: max(var(--pp-wide-gutter), calc((100vw - var(--pp-wide-max)) / 2 + var(--pp-wide-gutter)));
+    top: 24px;
+    bottom: auto;
+    transform: none;
+    width: var(--pp-wide-sidebar);
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid var(--line, #8885);
+    border-radius: 16px;
+    box-shadow: none;
+  }
+  #app > .shellnav > button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    flex: none;
+    min-height: 46px;
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 13px;
+    text-align: start;
+  }
+  #app > .shellnav > button svg { margin: 0; flex: none; }
+  #app > .shellnav > button:focus-visible,
+  .ppAppHeader .ppWideSearch:focus-visible { outline: 2px solid var(--themeAccent, currentColor); outline-offset: -2px; }
+  #app > .shellnav > .pp6112mini { position: static; margin-top: 4px; transform: none; translate: none; }
+  #app .ppAppHeader .ppWideSearch,
+  #app > .ppExploreSearchBar {
+    width: clamp(230px, 27vw, 330px);
+    left: calc(50% + var(--pp-wide-sidebar) / 2);
+    translate: -50% 0;
+  }
+  #app .ppAppHeader .ppWideSearch {
+    position: fixed;
+    top: 21px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 7px 13px;
+    border: 1px solid var(--line, #8885);
+    border-radius: 25px;
+    text-align: start;
+  }
+  #app > .ppExploreSearchBar {
+    top: 21px;
+    bottom: auto;
+    z-index: 56;
+  }
+  #app > .ppExploreSearchBar :is(.ppExploreSearchActivate, .ppExploreSearchField) { min-height: 42px; }
+  #app .ppExploreSearching [data-explore-search-results] {
+    padding-top: 10px;
+    padding-bottom: 0;
+  }
+  #app > [data-explore-hub]:not(.ppExploreSearching) { padding-bottom: 0; }
+  #app.pp652review > :is(.panel, .expView) {
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  #app > .pp642home .pp643float,
+  #app > .profileview .pp643float {
+    bottom: 20px;
+    right: max(20px, calc((100vw - var(--pp-wide-max)) / 2 + 24px));
+  }
+}

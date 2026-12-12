@@ -1,3 +1,4 @@
+import { setExploreSearchRoute } from './explore-search.js';
 import { returnToFind } from './explore.js';
 import { activeKeys, bonus, calculatedScore, colors, importance, normalize, score, storeScoreValues, val as reviewRating, } from '../domain/scoring.js';
 import { canonical, catalog, demoGames, gameFor, gameKey, resolveReviewGame } from '../services/catalog.js';
@@ -283,9 +284,10 @@ export function attachReviewEventHandlers() {
             root.querySelector('.profileview')?.classList.add('profileReturn');
             window.scrollTo(0, 0);
         }
-        else if (b.dataset.shell) {
+        else if (b.dataset.shell || b.hasAttribute('data-wide-search')) {
             e.stopImmediatePropagation();
-            if (navigation.page === 'explore' && b.dataset.shell === 'browse') {
+            const wideSearch = b.hasAttribute('data-wide-search');
+            if (!wideSearch && navigation.page === 'explore' && b.dataset.shell === 'browse') {
                 returnToFind();
                 return;
             }
@@ -296,14 +298,18 @@ export function attachReviewEventHandlers() {
                 tierLists.v6tab = 'auto';
                 tierLists.v6pick = null;
             }
-            const target = b.dataset.shell;
+            const target = wideSearch ? 'browse' : b.dataset.shell;
             if (remembersScroll(navigation.page))
                 tabScroll.set(navigation.page, window.scrollY);
             navigation.page = target;
             navigation.section = '';
             navigation.routeKey = '';
+            if (wideSearch)
+                setExploreSearchRoute(true);
             sync();
-            window.scrollTo(0, tabScroll.get(target) ?? 0);
+            window.scrollTo(0, wideSearch ? 0 : tabScroll.get(target) ?? 0);
+            if (wideSearch)
+                root.querySelector('#pp651query')?.focus({ preventScroll: true });
         }
         else if (b.dataset.section) {
             e.stopImmediatePropagation();

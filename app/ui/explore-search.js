@@ -1,3 +1,4 @@
+import { paintedBottomDock } from '../domain/dock-geometry.js';
 import { ico } from './icons.js';
 import { esc } from './dom.js';
 import { cancelGameSearch } from './game-search.js';
@@ -67,7 +68,7 @@ export function mountExploreSearch(hub) {
     let restoreFocus = false;
     let discoveryRun = 0;
     const remeasure = () => {
-        const navHeight = nav?.getBoundingClientRect().height;
+        const navHeight = paintedBottomDock(nav?.getBoundingClientRect(), view.innerHeight)?.height;
         if (navHeight)
             bar.style.setProperty('--pp-explore-search-dock', Math.ceil(navHeight) + 8 + 'px');
         const activeViewport = Math.abs((viewport?.scale ?? 1) - 1) < .02;

@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.20
+## Current release: V7.1.21
+- Adds a left navigation rail and top Search at 1024 CSS px and above, retaining the compact layout below that width.
+- Reuses the same navigation, active route, search, and browser history. Viewport resizing does not remount the editor.
+- Recovery checkpoint: `1ebe9783d05238faca40b57b2c8d99399b95add3` (V7.1.20). No rules or migrations.
+
+## Previous release: V7.1.20
 - Adds an optional first-session tour, inline contextual help, and direct links to the relevant review score explanations. Seeing a hint is separate from completing the full guide.
 - No automatic tip popups or scoring changes. Local tutorial progress remains distinct from release announcements.
 - Recovery checkpoint: `363b99d289f794fb92858f970abd0053c56a3dd7` (V7.1.19). No rules or migrations.

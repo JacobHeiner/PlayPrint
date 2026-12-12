@@ -1,3 +1,4 @@
+import { paintedBottomDock } from '../domain/dock-geometry.js';
 import { reviewWeek } from '../domain/feed-order.js';
 import { community, session } from '../services/runtime.js';
 const minimumViewTime = 3_000;
@@ -78,7 +79,7 @@ function measure(now) {
     }
     const button = bar.querySelector('[data-feed-new]:not([hidden])');
     const top = Math.max(0, (button ?? bar).getBoundingClientRect().bottom);
-    const bottom = Math.min(innerHeight, document.querySelector('.shellnav')?.getBoundingClientRect().top ?? innerHeight);
+    const bottom = paintedBottomDock(document.querySelector('.shellnav')?.getBoundingClientRect(), innerHeight)?.top ?? innerHeight;
     for (const card of feed.querySelectorAll('[data-686new]')) {
         const id = card.dataset['686new'];
         const bounds = card.getBoundingClientRect();

@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.1.21', 'A better fit for wider screens', [
+            'On wider screens, navigation moves to the left and Search is always at the top.',
+            'On smaller screens, navigation stays at the bottom. Resizing keeps your current screen and draft open.',
+        ]],
     ['7.1.20', 'Tips right where you need them', [
             'New players can take a quick optional tour before setting up their review preferences.',
             'Open small help shortcuts on Home, in the review editor, and around your profile. They won’t interrupt you with popups.',
