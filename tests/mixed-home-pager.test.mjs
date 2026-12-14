@@ -76,3 +76,15 @@ test('default Friends pager remains review-only and does not touch activity arch
   assert.equal([...results.values()].some(post => post.type === 'status'), false);
   assert.equal(fetched.some(query => query.path.endsWith('/activity/posts')), false);
 });
+
+test('cutoff stops old status streams and never pages through old review history for a fallback', async () => {
+  const {fs, fetched, section} = setup();
+  const root = 'apps/playprint/activity';
+  const pager = new ReviewPager('Friends', fs, { path:root, firestore:{} }, 'viewer',
+    new Set(['public', 'mutual']), new Set(['mutual']), true, 300);
+  const data = new Map();
+  assert.equal(await pager.page(data, () => true), false);
+  assert.deepEqual([...data.values()].map(({time,type})=>[time,type]), [[400,'review'],[350,'status'],[250,'review']]);
+  assert.equal(fetched.filter(x=>x.path===section('mutual','reviews')+'/posts').length, 2);
+  assert.ok(fetched.every(q=>!q.constraints.some(item=>item.after==='100')));
+});

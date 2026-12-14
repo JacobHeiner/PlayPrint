@@ -152,3 +152,42 @@ test('deletion, new leaders, route changes and account changes cannot resurrect 
   assert.equal(switched.stacks.get('a').front, a);
   assert.equal(switched.hidden.includes(a2), true);
 });
+
+test('windowed Home stacks every recent post by type and author; old statuses never appear', () => {
+  const state = new HomeReviewStacks();
+  const recentReviews = Array.from({length: 26}, (_, i) => review('friend', 100 + i));
+  const recentStatuses = Array.from({length: 22}, (_, i) => status('friend', 90 + i));
+  const oldReview = review('friend', 70);
+  const other = review('other', 45);
+  const noRecentReview = review('other', 30);
+  const oldStatus = status('friend', 40);
+  const posts = [...recentReviews, ...recentStatuses, oldReview, other, noRecentReview, oldStatus];
+  let view = state.layout(posts, 'me', 90);
+  assert.deepEqual(ids(view.primary), ids([recentReviews.at(-1), recentStatuses.at(-1), other]));
+  assert.equal(view.stacks.get('friend').available.length, 25);
+  assert.equal(view.stacks.get('status:friend').available.length, 21);
+  assert.ok(view.hidden.every(row => row.type === 'review' && row.time >= 90));
+  assert.ok(state.rotate('status:friend', recentStatuses.at(-1).postId, -1));
+  view = state.layout(posts, 'me', 90);
+  assert.equal(view.stacks.get('status:friend').front, recentStatuses[0]);
+  assert.ok(state.rotate('status:friend', recentStatuses[0].postId, 1));
+  assert.equal(state.layout(posts, 'me', 90).stacks.get('status:friend').front, recentStatuses.at(-1));
+  assert.ok(state.open('friend'));
+  assert.ok(state.close('friend'));
+  state.collapseAll();
+  view = state.layout(posts, 'me', 90);
+  assert.equal(view.stacks.get('friend').available.length, 25, 'viewed reviews remain reachable by swipe');
+  assert.equal(view.hidden.length, 0, 'viewed reviews are not offered again as unseen');
+});
+
+test('a longer catch-up shows more of both types without duplicating or mixing them', () => {
+  const rows = [review('a', 40), review('a', 35), review('a', 15), status('a', 30), status('a', 20)];
+  const state = new HomeReviewStacks();
+  let view = state.layout(rows, 'me', 35);
+  assert.deepEqual(view.primary.map(x => x.time), [40]);
+  view = state.layout(rows, 'me', 20);
+  assert.deepEqual(view.primary.map(x => x.time), [40,30]);
+  assert.deepEqual(view.stacks.get('status:a').available.map(x => x.time), [20]);
+  assert.deepEqual(view.stacks.get('a').available.map(x => x.time), [35]);
+  assert.deepEqual(state.layout(rows.slice(0,4), 'me', 20).stacks.get('a').available.map(x => x.time), [35]);
+});

@@ -11,8 +11,10 @@ import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, 
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { filterUnseenAdditionalReviews, globalRecentReviews, latestOwnReview, newest } from '../domain/feed-order.js';
 import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
-import { canAutoPageHomeFeed } from '../domain/home-activity.js';
-import { HomeReviewStacks } from '../domain/home-review-stacks.js';
+import { canAutoPageHomeFeed, isSharedHomeStatus } from '../domain/home-activity.js';
+import { beginHomeVisit, readHomeVisit, type HomeVisit } from './home-visit.js';
+import { homeActivityCutoff } from '../domain/home-activity-window.js';
+import { HomeReviewStacks, homeStackKey } from '../domain/home-review-stacks.js';
 import { attachHomeBottomReveal, homeBottomRevealMarkup } from '../ui/home-bottom-reveal.js';
 import { animateHomeReviewAppended, animateHomeStackClose, animateHomeStackOpen, homeReviewAppendedMarkup,
   homeReviewStackMarkup } from '../ui/home-review-stacks.js';
@@ -192,12 +194,40 @@ interface FeedCache {
 const caches = new Map<FeedTab, FeedCache>();
 let initialFeedFallback: FeedTab | null = null;
 let initialSharingCheck = false;
+let visit: HomeVisit | undefined;
+let visitPending = false;
+let visitLoading = false;
+
+function cutoffForHome(now = Date.now()) {
+  return homeActivityCutoff(now, visit?.previous ?? null);
+}
+
+function resolveHomeVisit() {
+  const uid = scope;
+  if (!uid || visit || visitLoading || !navigator.onLine) return;
+  const sameUser = () => scope === uid && auth.currentUser?.uid === uid;
+  visitLoading = true;
+  visitPending = true;
+  const wait = setTimeout(() => { visitPending = false; pp652FeedRender(); }, 1500);
+  void beginHomeVisit(fs, db, uid, sessionStorage, sameUser).then(result => {
+    if (!result || !sameUser()) return;
+    const oldCutoff = cutoffForHome();
+    visit = result;
+    if (cutoffForHome() < oldCutoff) caches.delete('Friends');
+  }).catch(error => {
+    console.warn('Home visit could not be saved', errorCode(error) || 'unavailable');
+  }).finally(() => {
+    clearTimeout(wait);
+    visitLoading = visitPending = false;
+    if (sameUser()) pp652FeedRender();
+  });
+}
 let initialFeedRetriedAt = -Infinity;
 const initialFeedWaiters = new Set<() => void>();
 
 function waitingForInitialFriends(tab: FeedTab) {
-  return tab === 'Friends' && !!scope && initialFeedWaiters.size > 0 &&
-    (!isInitialFollowGraphSettled() || initialSharingCheck);
+  return tab === 'Friends' && !!scope && (visitPending || (initialFeedWaiters.size > 0 &&
+    (!isInitialFollowGraphSettled() || initialSharingCheck)));
 }
 
 export function waitForInitialHomeFeed(signal: AbortSignal): Promise<void> {
@@ -367,7 +397,7 @@ function cacheFor(tab: FeedTab) {
 
 function makeFeedCache(tab: FeedTab): FeedCache {
   return { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers,
-    tab === 'Friends' && hasStatusFeedSharing()), rows: new Map(), loading: false, loaded: false, more: true, error: false, refreshedAt: null };
+    tab === 'Friends' && hasStatusFeedSharing(), tab === 'Friends' ? cutoffForHome() : undefined), rows: new Map(), loading: false, loaded: false, more: true, error: false, refreshedAt: null };
 }
 
 let mixedRefresh: FeedCache | undefined;
@@ -474,6 +504,8 @@ function newReviews(tab: FeedTab, cache: FeedCache) {
   return [...candidates].filter(row => {
     const id = row.postId!;
     return !cache.rows.has(id) && !accepted.get(tab)?.has(id) &&
+      (row.type === 'review' || (tab === 'Friends' && hasStatusFeedSharing() &&
+        row.time >= cutoffForHome(now) && isSharedHomeStatus(row, now))) &&
       (tab !== 'Friends' || socialState.following.has(row.authorId!)) &&
       (tab !== 'Popular' || qualifiesForPopularUpdate(row, popularSort, now));
   });
@@ -487,7 +519,9 @@ function paintReviewButton(tab: FeedTab, cache: FeedCache) {
   button.toggleAttribute('aria-busy', busy);
   button.disabled = busy;
   button.hidden = !count;
-  if (count) button.textContent = count + (count === 1 ? ' new review available' : ' new reviews available');
+  if (count) button.textContent = tab === 'Friends' && hasStatusFeedSharing()
+    ? (count === 1 ? '1 new post available' : count + ' new posts available')
+    : (count === 1 ? '1 new review available' : count + ' new reviews available');
 }
 
 /** A single passive status in the existing navigation dock, only beyond the first feed page. */
@@ -636,17 +670,18 @@ export function pp652FeedRender() {
     const model = homeReviewModel(el);
     const layout = model.layout([
       ...source.filter(row => row.type !== 'status' || (mixed && cache !== mixedRefresh)), ...(scope ? ownRecent : []),
-    ], scope);
+    ], scope, cutoffForHome());
     const card = (post: ActivityPost) => pp656Card(post, false, false, '', tab,
       mixed && post.type === 'status', true);
     cards = layout.primary.map(row => {
-      const stack = row.type === 'review' && row.authorId ? layout.stacks.get(row.authorId) : undefined;
+      const key = homeStackKey(row);
+      const stack = key ? layout.stacks.get(key) : undefined;
       // Wrapping a review never changes the existing card or its hit targets.
       return stack && row.authorId && (stack.available.length || stack.expanded.length)
-        ? homeReviewStackMarkup(row.authorId, card(stack.front ?? row), stack.available.length, stack.expanded.map(card),
+        ? homeReviewStackMarkup(key, card(stack.front ?? row), stack.available.length, stack.expanded.map(card),
           stack.next && stack.previous && stack.front?.postId ? {
             frontId: stack.front.postId, nextCard: card(stack.next), previousCard: card(stack.previous), index: stack.index ?? 0,
-          } : undefined) : card(row);
+          } : undefined, row.type === 'status' ? 'status' : 'review') : card(row);
     }).join('') + (scope ? '' : ownRecent.map(card).join('')) + homeReviewAppendedMarkup(layout.appended.map(card));
     const end = cache.loaded && !cache.more && !cache.loading && !showError &&
       !mixedRefresh && homePullTab !== 'Friends' && !awaitingFriends;
@@ -723,7 +758,8 @@ function watchNewReviews() {
       const posts = snapshot.docs.map(activityPost);
       recentActivity = [...recentActivity, ...posts].sort(newest).slice(0, popularActivitySampleSize);
       for (const post of posts) {
-        if (post.type === 'review' && post.authorId !== scope) arrivals.set(post.postId!, post);
+        if (post.authorId !== scope && (post.type === 'review' ||
+            (socialState.following.has(post.authorId!) && isSharedHomeStatus(post)))) arrivals.set(post.postId!, post);
       }
       cursor = snapshot.docs.at(-1) ?? cursor;
       const active = pp655Tab as FeedTab;
@@ -767,6 +803,17 @@ async function applyNewReviews() {
   const list = document.getElementById('pp652feed');
   const updates = newReviews(tab, cache);
   if (!list || !updates.length || applying.has(tab) || cache.loading || homePullTab === tab || cache === mixedRefresh) return;
+  if (tab === 'Friends' && updates.some(row => row.type === 'status')) {
+    const updated = await refreshHomeFeed();
+    if (updated && list.isConnected && pp655Tab === tab) {
+      const acknowledged = accepted.get(tab) ?? new Set<string>();
+      for (const row of updates) acknowledged.add(row.postId!);
+      accepted.set(tab, acknowledged);
+      paintReviewButton(tab, cacheFor(tab));
+      await scrollToFeedTop(tab, list);
+    }
+    return;
+  }
   applying.add(tab);
   paintReviewButton(tab, cache);
   const fading = clearViewedFeedHighlights(tab);
@@ -1158,6 +1205,10 @@ export function pp652Init() {
   sharedGames = fs.collection(db, 'apps', 'playprint', 'games');
   publicFeed = fs.collection(db, 'apps', 'playprint', 'activity');
   initialSharingCheck = !!scope;
+  if (scope) {
+    visit = readHomeVisit(sessionStorage, scope);
+    resolveHomeVisit();
+  }
   refreshExploreDiscovery(false);
   refreshExploreReviews();
   const detectSharing = async () => {
@@ -1213,6 +1264,7 @@ export function pp652Init() {
   }).observe(document.body, { childList: true, subtree: true });
   pp672Watch();
   window.addEventListener('online', () => {
+    resolveHomeVisit();
     if (!hasStatusFeedSharing()) void detectSharing();
     if (navigation.page === 'browse') refreshExploreDiscovery();
     pp652Schedule();

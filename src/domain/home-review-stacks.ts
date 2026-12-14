@@ -17,6 +17,10 @@ export type HomeReviewLayout = {
   hidden: ActivityPost[];
 };
 
+export function homeStackKey(row: Pick<ActivityPost, 'type' | 'authorId'>) {
+  return row.type === 'status' ? 'status:' + row.authorId : row.authorId!;
+}
+
 /** An account-scoped session projection of the authorized in-memory Home page.
  * Never store copies of posts: every placement is rebuilt from the current inputs. */
 export class HomeReviewStacks {
@@ -31,7 +35,7 @@ export class HomeReviewStacks {
   private appended: string[] = [];
   private hidden: string[] = [];
 
-  layout(rows: readonly ActivityPost[], viewer: string | null): HomeReviewLayout {
+  layout(rows: readonly ActivityPost[], viewer: string | null, cutoff?: number): HomeReviewLayout {
     if (this.viewer !== viewer) {
       this.viewer = viewer;
       this.primarySeen.clear();
@@ -41,7 +45,15 @@ export class HomeReviewStacks {
       this.shuffledSeen.clear();
       this.appended = [];
     }
-    const ordered = friendsFirstHomeActivity(rows, viewer);
+    const windowed = cutoff !== undefined;
+    const topped = new Set<string>();
+    const ordered = friendsFirstHomeActivity(rows, viewer).filter(row => {
+      if (!windowed) return true;
+      if (row.type === 'status') return row.time >= cutoff;
+      const first = !topped.has(row.authorId!);
+      topped.add(row.authorId!);
+      return first || row.time >= cutoff;
+    });
     const authorized = new Map(ordered.map(row => [row.postId!, row]));
     this.appended = this.appended.filter(id => {
       const row = authorized.get(id);
@@ -56,25 +68,26 @@ export class HomeReviewStacks {
     this.decks.clear();
 
     for (const row of ordered) {
-      const id = row.postId!, author = row.authorId!;
+      const id = row.postId!, author = homeStackKey(row);
       if (appendedIds.has(id)) continue;
-      if (row.type !== 'review' || row.local || author === viewer || !heads.has(author)) {
+      const stackable = !row.local && row.authorId !== viewer && (windowed || row.type === 'review');
+      if (!stackable || !heads.has(author)) {
         primary.push(row);
         if (row.type === 'review') this.primarySeen.add(id);
-        if (row.type === 'review' && !row.local && author !== viewer) heads.set(author, row);
+        if (stackable) heads.set(author, row);
         continue;
       }
 
       // A card that was a lead is not new again when a newer review arrives.
       const open = this.opened.get(author);
       const isOpen = open?.has(id);
-      if (!isOpen && (this.primarySeen.has(id) || this.explored.has(id))) continue;
+      if (!windowed && !isOpen && (this.primarySeen.has(id) || this.explored.has(id))) continue;
       let stack = stacks.get(author);
       if (!stack) stacks.set(author, stack = { available: [], expanded: [] });
       if (isOpen) stack.expanded.push(row);
       else {
         stack.available.push(row);
-        if (!this.shuffledSeen.has(id)) hidden.push(row);
+        if (row.type === 'review' && !this.shuffledSeen.has(id) && !this.primarySeen.has(id) && !this.explored.has(id)) hidden.push(row);
       }
     }
     for (const [author, stack] of stacks) {

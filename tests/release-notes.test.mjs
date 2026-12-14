@@ -22,6 +22,7 @@ function disclosure() {
   const panel = {
     hidden: true,
     innerHTML: '',
+    querySelector() { return null; },
     classList: new Set(['pp635notes']),
   };
   panel.classList.contains = panel.classList.has.bind(panel.classList);

@@ -17,15 +17,17 @@ class Cursor {
     size;
     restricted;
     stillVisible;
+    cutoff;
     last;
     rows = [];
     ended = false;
-    constructor(fs, query, size, restricted = false, stillVisible) {
+    constructor(fs, query, size, restricted = false, stillVisible, cutoff) {
         this.fs = fs;
         this.query = query;
         this.size = size;
         this.restricted = restricted;
         this.stillVisible = stillVisible;
+        this.cutoff = cutoff;
     }
     async peek() {
         if (!this.rows.length && !this.ended) {
@@ -40,9 +42,10 @@ class Cursor {
                 this.ended = true;
                 return;
             }
-            this.rows = page.docs;
+            this.rows = this.cutoff === undefined ? page.docs :
+                page.docs.filter(doc => doc.data().time >= this.cutoff);
             this.last = page.docs.at(-1) ?? this.last;
-            this.ended = page.size < this.size;
+            this.ended = page.size < this.size || this.rows.length < page.size;
         }
         return this.rows[0];
     }
@@ -63,12 +66,15 @@ export class ReviewPager {
     following;
     followers;
     includeSharedStatuses;
+    homeCutoff;
     global;
     authors = [];
     heads = [];
     older = new Map();
     friendsReady = false;
-    constructor(tab, fs, activity, uid, following, followers = new Set(), includeSharedStatuses = false) {
+    fallbackReady = false;
+    recentReviewAuthors = new Set();
+    constructor(tab, fs, activity, uid, following, followers = new Set(), includeSharedStatuses = false, homeCutoff) {
         this.tab = tab;
         this.fs = fs;
         this.activity = activity;
@@ -76,6 +82,7 @@ export class ReviewPager {
         this.following = following;
         this.followers = followers;
         this.includeSharedStatuses = includeSharedStatuses;
+        this.homeCutoff = homeCutoff;
     }
     chronological(author, type = 'review') {
         const { fs } = this;
@@ -98,16 +105,16 @@ export class ReviewPager {
         };
         const audience = await readAudience();
         if (audience === 'public')
-            return new Cursor(fs, this.chronological(author, 'status'), 4, true, async () => await readAudience() === 'public');
+            return new Cursor(fs, this.chronological(author, 'status'), 4, true, async () => await readAudience() === 'public', this.homeCutoff);
         if (audience === 'friends' && this.followers.has(author)) {
             const archive = fs.collection(activitySectionRef(fs, db, author, 'activity'), 'posts');
-            return new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 4, true, async () => await readAudience() === 'friends');
+            return new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 4, true, async () => await readAudience() === 'friends', this.homeCutoff);
         }
         return null;
     }
     async mixedPublicReviews(authors) {
         const { fs, activity } = this;
-        const individual = (ids) => ids.map(uid => new Cursor(fs, this.chronological(uid), 1));
+        const individual = (ids) => ids.map(uid => new Cursor(fs, this.chronological(uid), 1, false, undefined, this.homeCutoff));
         if (authors.length < 2 || unindexedPublicBatches.has(activity.firestore))
             return individual(authors);
         const groups = [];
@@ -119,7 +126,7 @@ export class ReviewPager {
                 streams.push(...individual(ids));
                 return;
             }
-            const cursor = new Cursor(fs, fs.query(activity, fs.where('authorId', 'in', ids), fs.where('type', '==', 'review'), fs.orderBy('time', 'desc')), publicReviewPage);
+            const cursor = new Cursor(fs, fs.query(activity, fs.where('authorId', 'in', ids), fs.where('type', '==', 'review'), fs.orderBy('time', 'desc')), publicReviewPage, false, undefined, this.homeCutoff);
             try {
                 // Prime at most one page; the normal merge consumes this buffered head.
                 await cursor.peek();
@@ -142,14 +149,14 @@ export class ReviewPager {
         const heads = [];
         const privateAndStatusWork = inGroups(authors, async (uid) => {
             const { fs } = this;
-            const streams = this.includeSharedStatuses ? [] : [new Cursor(fs, this.chronological(uid), 1)];
+            const streams = this.includeSharedStatuses ? [] : [new Cursor(fs, this.chronological(uid), 1, false, undefined, this.homeCutoff)];
             if (this.followers.has(uid)) {
                 const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, 'reviews'), 'posts');
-                streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
+                streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true, undefined, this.homeCutoff));
             }
-            if (this.includeSharedStatuses) {
+            if (this.includeSharedStatuses || this.homeCutoff !== undefined) {
                 // Mixed Home uses a strict chronological merge, not one review per author first.
-                const status = await this.statusCursor(uid);
+                const status = this.includeSharedStatuses && await this.statusCursor(uid);
                 if (status)
                     streams.push(status);
                 cursors.push(...streams);
@@ -175,6 +182,24 @@ export class ReviewPager {
         this.heads = heads.sort(newest);
         this.friendsReady = true;
     }
+    async latestHistoricalReviews() {
+        const { fs, activity } = this;
+        const missing = [...this.following].filter(uid => uid !== this.uid && !this.recentReviewAuthors.has(uid));
+        const fallback = [];
+        await inGroups(missing, async (uid) => {
+            const streams = [new Cursor(fs, this.chronological(uid), 1)];
+            if (this.followers.has(uid)) {
+                const archive = fs.collection(activitySectionRef(fs, activity.firestore, uid, 'reviews'), 'posts');
+                streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true));
+            }
+            const heads = await Promise.all(streams.map(cursor => cursor.peek()));
+            const latest = heads.flatMap(doc => doc ? [activityPost(doc)] : [])
+                .filter(post => post.type === 'review' && post.authorId === uid && post.time < this.homeCutoff).sort(newest)[0];
+            if (latest)
+                fallback.push(latest);
+        });
+        return fallback.sort(newest);
+    }
     get friendHeadsDone() {
         return this.friendsReady && !this.heads.length;
     }
@@ -193,10 +218,18 @@ export class ReviewPager {
             if (!next || newest(entry[1], next[1]) < 0)
                 next = entry;
         }
-        if (!next)
+        if (!next) {
+            if (this.homeCutoff !== undefined && !this.fallbackReady) {
+                this.heads = await this.latestHistoricalReviews();
+                this.fallbackReady = true;
+                return this.heads.shift();
+            }
             return;
+        }
         next[0].take();
         this.older.delete(next[0]);
+        if (next[1].type === 'review' && next[1].authorId)
+            this.recentReviewAuthors.add(next[1].authorId);
         return next[1];
     }
     async next() {
@@ -229,10 +262,11 @@ export class ReviewPager {
                     return true;
                 continue;
             }
-            if (rows.has(row.postId))
+            if (rows.has(row.postId) || !onRow(row)) {
+                if (++scanned >= 60)
+                    return true;
                 continue;
-            if (!onRow(row))
-                continue;
+            }
             rows.set(row.postId, row);
             added++;
         }
