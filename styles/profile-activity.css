@@ -1187,19 +1187,6 @@ html:not([data-theme='light']) .pp64status strong {
   border-radius: 50%;
   padding: 3px;
 }
-.pp645icon #pp645preview .pp64avatar {
-  width: 100px;
-  height: 100px;
-}
-.pp645icon .pp64icons {
-  margin: 14px 0;
-}
-.pp645icon .v626buttons {
-  margin-top: 12px;
-}
-.pp645icon .pp644colors {
-  margin: 10px 0;
-}
 .pp644fold {
   display: none !important;
 }
@@ -1823,47 +1810,6 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 .ppJournalMenu { display: grid; gap: 8px; margin-top: 12px; }
 
 
-/* Emblem editor preview remains visible while browsing the icon and paint controls. */
-.pp645icon .ppEmblemEditor {
-  display: grid;
-  gap: 12px;
-  align-items: start;
-}
-.pp645icon .ppEmblemPreview {
-  padding: 6px 0;
-}
-.pp645icon .ppEmblemControls {
-  min-width: 0;
-  max-block-size: min(46dvh, 28rem);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 4px;
-}
-.pp645icon .ppEmblemOptions {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
-.pp645icon .ppEmblemOptions > label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 0;
-  font-size: .9rem;
-}
-.pp645icon .ppEmblemOptions input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.pp645icon .ppEmblemHint { margin: 6px 0; font-size: .85rem; }
-@media (min-width: 720px), (orientation: landscape) and (min-width: 580px) {
-  dialog.pp645icon { width: min(600px, 92vw); max-width: min(600px, 92vw); }
-  .pp645icon .ppEmblemEditor { grid-template-columns: 124px minmax(0, 1fr); }
-}
 .pp64avatar[data-layered-emblem] > svg {
   width: 100%;
   height: 100%;
@@ -1872,45 +1818,3 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
   width: 24px;
   height: 24px;
 }
-.pp645icon #pp645preview .pp64avatar {
-  cursor: grab;
-  touch-action: none;
-}
-.pp645icon #pp645preview .pp64avatar:active { cursor: grabbing; }
-.ppEmblemLayerActions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.pp645icon .ppEmblemLayerActions button {
-  min-height: 33px;
-  padding: 4px 9px;
-  font-size: .8rem;
-}
-.pp645icon .ppEmblemLayerActions button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1px var(--themeAccent, #00dcc3);
-  background: color-mix(in srgb, var(--themeAccent, #00dcc3) 18%, var(--card, #282828));
-}
-.pp645icon .ppEmblemTransforms {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
-}
-.pp645icon .ppEmblemTransforms label {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  margin: 2px 0;
-  gap: 0 4px;
-  text-align: left;
-  font-size: .78rem;
-}
-.pp645icon .ppEmblemTransforms input[type="range"] {
-  grid-column: 1 / -1;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--accent);
-}
-.pp645icon .ppEmblemLayerActions [hidden] { display: none; }

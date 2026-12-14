@@ -7,19 +7,20 @@ export function legacyOrNamedIcon(icon) {
     return (Number.isInteger(icon) && icon >= 0 && icon < 24) || Boolean(readEmblemIcon(icon));
 }
 export function normalizeEmblemLayer(layer) {
+    const extent = typeof layer.icon === 'number' && layer.icon >= 300 ? 72 : 36;
     return {
         icon: typeof layer.icon === 'number' && legacyOrNamedIcon(layer.icon) ? layer.icon : 0,
         color: hex(layer.color, '#ffffff'),
         scale: bounded(layer.scale, 35, 160, 100),
         rotation: bounded(layer.rotation, 0, 360, 0),
-        x: bounded(layer.x, -36, 36, 0),
-        y: bounded(layer.y, -36, 36, 0),
+        x: bounded(layer.x, -extent, extent, 0),
+        y: bounded(layer.y, -extent, extent, 0),
     };
 }
 export function readEmblemLayers(profile) {
     if (!Array.isArray(profile.emblemLayers))
         return [];
-    return profile.emblemLayers.slice(0, 2)
+    return profile.emblemLayers.slice(0, 4)
         .filter(layer => layer && typeof layer === 'object')
         .map(normalizeEmblemLayer);
 }

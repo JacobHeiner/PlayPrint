@@ -1,3 +1,5 @@
+import { vectors } from './emblem-vector-library.js';
+export { canonicalGhostId, emblemShapeGroups } from './emblem-vector-library.js';
 // IDs are persisted in private preferences and public profile summaries.
 // Keep this table append-only by ID. Legacy IDs 0–23 use the original artwork.
 // Each filled silhouette and its negative-space details are drawn separately.
@@ -43,6 +45,14 @@ const byId = new Map(emblemIcons.map(icon => [icon[0], icon]));
 const filledOffset = 100;
 export function readEmblemIcon(value) {
     const id = value ?? 0;
+    if (id >= 300) {
+        const filled = id >= 400;
+        const vector = vectors.get(filled ? id - filledOffset : id);
+        if (!vector)
+            return null;
+        const [base, name, outer, inner = '', accents = ''] = vector;
+        return { id: base, name, outline: outer + inner, solid: outer + inner, filled, outer, inner, accents };
+    }
     const filled = id >= 200;
     const icon = byId.get(filled ? id - filledOffset : id);
     return icon ? { id: icon[0], name: icon[1], outline: icon[2], solid: icon[3], filled } : null;
@@ -54,6 +64,11 @@ export function emblemSvg(id) {
     const icon = readEmblemIcon(id);
     if (!icon)
         return '';
+    if (typeof icon.outer === 'string') {
+        const cutout = icon.filled ? `<path fill="currentColor" fill-rule="evenodd" d="${icon.solid}" stroke="none"/>` : '';
+        const strokes = icon.outer + (icon.filled ? '' : icon.inner ?? '') + (icon.accents ?? '');
+        return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${cutout}<path d="${strokes}"/></svg>`;
+    }
     if (!icon.filled)
         return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icon.outline}"/></svg>`;
     return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${icon.solid}"/></svg>`;

@@ -1,6 +1,11 @@
 # PlayPrint project index
 
-## Current release: V7.1.25
+## Current release: V7.2.0
+- The unified emblem canvas adds four independent shapes, direct transformations, a curated SVG library and a compact shared color picker.
+- Preserves saved layers, photos, public avatar compatibility and profile privacy. See [Emblem vector library](docs/EMBLEM_VECTOR_LIBRARY.md).
+- Recovery checkpoint: `d597ef09eed6b34c0483a659fe8cad0240518b4b` (V7.1.25).
+
+## Previous release: V7.1.25
 - Home groups recent reviews and status posts independently, with the existing bidirectional shuffle. Keeps an eligible latest review as a single fallback and does not expire active games from the friends carousel.
 - See [Home feed windows and catch-up](docs/HOME_ACTIVITY_CATCH_UP.md). Recovery checkpoint: `84acf8a505b8246b2650c48b31e4e6cc22a56543` (V7.1.24 plus catalog update).
 

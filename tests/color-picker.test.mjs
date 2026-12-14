@@ -29,14 +29,18 @@ test('swatch text chooses the greater contrast and the collapsed markup starts i
   assert.match(markup, /aria-label="Theme &quot;&lt;accent&gt;&quot;"/);
   assert.match(markup, /aria-expanded="false"/);
   assert.match(markup, /data-pp-color-extra inert/);
-  assert.equal((markup.match(/data-pp-color-choice=/g) ?? []).length, 16);
+  assert.equal((markup.match(/data-pp-color-choice=/g) ?? []).length, 18);
 });
 
-test('the first eight choices stay muted and expanded colors include clearer brights', () => {
+test('only the current color shows when collapsed; the one palette keeps muted and bright colors and adds black and white', () => {
   const [initial, extra] = colorPickerMarkup('#1300ff', 'Entry color').split('data-pp-color-extra');
-  assert.equal((initial.match(/data-pp-color-choice=/g) ?? []).length, 8);
-  assert.equal((extra.match(/data-pp-color-choice=/g) ?? []).length, 8);
-  assert.match(initial, /aria-label="Sage"/);
+  assert.equal((initial.match(/data-pp-color-choice=/g) ?? []).length, 0);
+  assert.equal((extra.match(/data-pp-color-choice=/g) ?? []).length, 18);
+  assert.match(initial, /data-pp-color-current/);
+  assert.match(extra, /aria-label="Sage"/);
+  assert.match(extra, /data-pp-color-choice="#000000" aria-label="Black"/);
+  assert.match(extra, /data-pp-color-choice="#ffffff" aria-label="White"/);
+  assert.match(colorPickerMarkup('#FFF', 'Border'), /aria-label="White" title="White" aria-pressed="true"/);
   assert.match(extra, /data-pp-color-choice="#ef4444" aria-label="Red"/);
   assert.match(extra, /data-pp-color-choice="#facc15" aria-label="Yellow"/);
   assert.match(extra, /Custom Color/);

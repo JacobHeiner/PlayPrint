@@ -6,6 +6,7 @@ const PRESETS = [
   ['Rose', '#b77f8d'], ['Sand', '#ae966b'], ['Teal', '#6c9895'], ['Graphite', '#767986'],
   ['Red', '#ef4444'], ['Orange', '#f97316'], ['Yellow', '#facc15'], ['Green', '#22c55e'],
   ['Cyan', '#06b6d4'], ['Blue', '#3b82f6'], ['Purple', '#a855f7'], ['Pink', '#ec4899'],
+  ['Black', '#000000'], ['White', '#ffffff'],
 ] as const;
 
 export function normalizePickerHex(input: string): string | undefined {
@@ -44,23 +45,29 @@ function marker(hex: string): [number, number] {
 
 const style = (color: string) => `--pp-color:${color};--pp-color-ink:${pickerInk(color)}`;
 const chevron = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const chips = (presets: ReadonlyArray<readonly [string, string]>) => presets.map(([name, color]) =>
-  `<button type="button" class="ppColorChip" data-pp-color-choice="${color}" aria-label="${name}" title="${name}" aria-pressed="false" style="${style(color)}"><span aria-hidden="true">✓</span></button>`
+const chips = (presets: ReadonlyArray<readonly [string, string]>, selected: string) => presets.map(([name, color]) =>
+  `<button type="button" class="ppColorChip" data-pp-color-choice="${color}" aria-label="${name}" title="${name}" aria-pressed="${color === selected}" style="${style(color)}"><span aria-hidden="true">✓</span></button>`
 ).join('');
 
 export function colorPickerMarkup(value: string, label: string): string {
   const color = normalizePickerHex(value) ?? defaultPickerColor;
   return `<div class="ppColorPicker" data-pp-color-picker data-color="${color}" role="group" aria-label="${esc(label)}">
-    <div class="ppColorPickerBar"><span class="ppColorPickerLabel">${esc(label)}</span><span class="ppColorCurrent" data-pp-color-current style="${style(color)}">${color.toUpperCase()}</span>
-    <button type="button" class="ppColorMore pp-button pp-button--icon" data-pp-color-more aria-expanded="false" aria-label="More color options">${chevron}</button></div>
-    <div class="ppColorChips">${chips(PRESETS.slice(0, 8))}</div>
-    <div class="ppColorExtra" data-pp-color-extra inert><div><div class="ppColorChips">${chips(PRESETS.slice(8))}</div>
-    <button type="button" class="ppColorCustom pp-button pp-button--secondary" data-pp-color-custom>Custom Color</button></div></div>
+    <button type="button" class="ppColorPickerBar ppColorMore pp-button pp-button--secondary" data-pp-color-more aria-expanded="false">
+      <span class="ppColorPickerLabel">${esc(label)}</span><span class="ppColorCurrent" data-pp-color-current style="${style(color)}"><span class="ppColorValue">${color.toUpperCase()}</span></span>${chevron}
+    </button>
+    <div class="ppColorExtra" data-pp-color-extra inert><div>
+      <div class="ppColorChips">${chips(PRESETS, color)}</div>
+      <button type="button" class="ppColorCustom pp-button pp-button--secondary" data-pp-color-custom>Custom Color</button>
+    </div></div>
   </div>`;
 }
 
+const openPalette = new WeakMap<Document, () => void>();
+
 export function attachColorPicker(root: HTMLElement, onSelect: (value: string) => void) {
+  const owner = root.ownerDocument;
   const current = root.querySelector<HTMLElement>('[data-pp-color-current]')!;
+  const currentText = current.querySelector<HTMLElement>('.ppColorValue')!;
   const more = root.querySelector<HTMLButtonElement>('[data-pp-color-more]')!;
   const extra = root.querySelector<HTMLElement>('[data-pp-color-extra]')!;
   const custom = root.querySelector<HTMLButtonElement>('[data-pp-color-custom]')!;
@@ -69,28 +76,43 @@ export function attachColorPicker(root: HTMLElement, onSelect: (value: string) =
   function setValue(input: string) {
     const color = normalizePickerHex(input) ?? defaultPickerColor;
     root.dataset.color = color;
-    current.textContent = color.toUpperCase();
+    currentText.textContent = color.toUpperCase();
     current.setAttribute('style', style(color));
     for (const choice of choices) choice.setAttribute('aria-pressed', String(choice.dataset.ppColorChoice === color));
   }
   function select(color: string) {
     setValue(color);
+    collapse(true);
     onSelect(color);
   }
 
   setValue(root.dataset.color ?? defaultPickerColor);
   choices.forEach(choice => choice.addEventListener('click', () => select(choice.dataset.ppColorChoice!)));
   let panelId = 0;
-  while (document.getElementById('ppColorOptions-' + ++panelId)) { /* first available ID */ }
+  while (owner.getElementById('ppColorOptions-' + ++panelId)) { /* first available ID */ }
   extra.id = 'ppColorOptions-' + panelId;
   more.setAttribute('aria-controls', extra.id);
+  function collapse(restoreFocus = true) {
+    if (restoreFocus && root.isConnected) more.focus();
+    more.setAttribute('aria-expanded', 'false');
+    extra.inert = true;
+    root.classList.remove('ppColorPickerExpanded');
+    if (openPalette.get(owner) === closeForPeer) openPalette.delete(owner);
+  }
+  const closeForPeer = () => collapse(false);
   more.addEventListener('click', () => {
-    const open = more.getAttribute('aria-expanded') !== 'true';
-    more.setAttribute('aria-expanded', String(open));
-    more.setAttribute('aria-label', open ? 'Fewer color options' : 'More color options');
-    if (!open && extra.contains(document.activeElement)) more.focus();
-    extra.inert = !open;
-    root.classList.toggle('ppColorPickerExpanded', open);
+    if (more.getAttribute('aria-expanded') === 'true') return collapse(false);
+    openPalette.get(owner)?.();
+    openPalette.set(owner, closeForPeer);
+    more.setAttribute('aria-expanded', 'true');
+    extra.inert = false;
+    root.classList.add('ppColorPickerExpanded');
+  });
+  root.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || extra.inert) return;
+    event.preventDefault();
+    event.stopPropagation();
+    collapse();
   });
 
   custom.addEventListener('click', () => {
@@ -174,7 +196,7 @@ export function attachColorPicker(root: HTMLElement, onSelect: (value: string) =
       dialog.close();
       select(proposed);
     });
-    dialog.addEventListener('close', () => { if (custom.isConnected) custom.focus(); });
+    dialog.addEventListener('close', () => { if (custom.isConnected) (extra.inert ? more : custom).focus(); });
     draw(previous, true);
     // Keeps the on-screen keyboard closed when opening the visual picker on touch devices.
     cancel.focus();

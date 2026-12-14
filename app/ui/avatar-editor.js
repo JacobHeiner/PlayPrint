@@ -1,11 +1,13 @@
 import { designNotice } from './design-dialog.js';
 import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
 import { hasExplicitEmblemBorder } from '../domain/emblem-defaults.js';
-import { v61dialog } from './dom.js';
+import { esc, v61dialog } from './dom.js';
 import { pp641image } from './activity.js';
-import { emblemIcons, emblemIconId, emblemSvg, readEmblemIcon } from './emblem-icons.js';
-import { normalizeEmblemLayer, readEmblemLayers, renderPublishedEmblem } from './emblem-layers.js';
-import { pp64avatar } from './profile.js';
+import { emblemShapeGroups, canonicalGhostId, emblemIconId, emblemSvg, readEmblemIcon } from './emblem-icons.js';
+import { layerArtwork, normalizeEmblemLayer, readEmblemLayers, renderPublishedEmblem } from './emblem-layers.js';
+import { pp64icons, pp64svg } from './icons.js';
+import { attachEmblemGestures } from './emblem-gestures.js';
+import { emblemControlIcon, emblemRotationArrow } from './emblem-editor-controls.js';
 export function pp645imageMenu(p, save) {
     let q = v61dialog(`<h3>Edit Photo</h3>${p.image || p.savedImage ? '<button type="button" data-edit>Adjust Photo</button>' : ''}${!p.image && p.savedImage ? '<button type="button" data-restore>Use Saved Photo</button>' : ''}<button type="button" data-upload>Upload New Photo</button><input type="file" accept="image/*" hidden><button class="ppStandaloneDismiss" data-close>Cancel</button>`);
     q.classList.add('pp64dialog', 'pp652image');
@@ -42,205 +44,387 @@ export function pp645imageMenu(p, save) {
         };
     q.querySelector('[data-close]').onclick = () => q.close();
 }
+const layerLimit = 4;
+const validInk = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback;
+const outline = '<defs><clipPath id="ppEmblemOutlineClip"><rect x="-4" y="-4" width="108" height="108"/></clipPath></defs>' +
+    '<g clip-path="url(#ppEmblemOutlineClip)"><rect data-emblem-outline fill="none" vector-effect="non-scaling-stroke"/></g>';
+const handle = (name) => '<g data-emblem-handle="' + name + '">' +
+    (name === 'rotate'
+        ? '<circle r="8" class="ppEmblemHandleHit"/><circle r="4.6" class="ppEmblemHandleFace"/><path d="' +
+            emblemRotationArrow + '" transform="translate(-3.45 -3.45) scale(.2875)" class="ppEmblemHandleArrow"/>'
+        : '<rect x="-7" y="-7" width="14" height="14" class="ppEmblemHandleHit"/><rect x="-1.85" y="-1.85" width="3.7" height="3.7" rx=".4" class="ppEmblemHandleFace"/>') + '</g>';
+const thumbnail = (id) => emblemSvg(id) || pp64svg(pp64icons()[id] || pp64icons()[0]);
+const legacyNames = ['Ghost', 'Crossed swords', 'Shield', 'Game controller', 'Robot', 'Rocket', 'Crown', 'Flame',
+    'Moon', 'Gem', 'Cat', 'Skull', 'Bird', 'Lightning bolt', 'Mountain', 'Compass', 'Puzzle piece', 'Fish',
+    'Cherry', 'Sword', 'Eye', 'Coffee cup', 'Anchor', 'Bird'];
+const nameOf = (id) => readEmblemIcon(id)?.name || legacyNames[id] || 'Saved emblem shape';
 export function pp645icon(p, refresh) {
     const draft = { ...p, image: '' };
-    // Suggest the icon's color only when the owner has no saved border choice.
-    // The correction is applied on Use Emblem + Save Profile, never on viewing.
-    if (!hasExplicitEmblemBorder(p.ringColor))
-        draft.ringColor = p.iconColor || '#ffffff';
-    const border = p.ringColor === 'transparent' ? p.emblemSavedRingColor : p.ringColor;
-    let ringColor = /^#[0-9a-f]{6}$/i.test(border || '') ? border : (p.iconColor || '#ffffff');
-    const fields = [['iconColor', 'Icon color', '#ffffff'], ['color', 'Background color', '#8265bd'], ['ringColor', 'Border color', ringColor]];
-    let layers = readEmblemLayers(p);
-    if (!layers.length)
-        layers = [normalizeEmblemLayer({ icon: p.icon, color: p.iconColor })];
-    let selected = 0;
-    let edited = false;
-    const sliders = [['scale', 'Scale', 35, 160], ['rotation', 'Rotation', 0, 360],
-        ['x', 'Horizontal position', -36, 36], ['y', 'Vertical position', -36, 36]];
-    const q = v61dialog(`<h3>Edit Emblem</h3><div class="ppEmblemEditor"><div class="ppEmblemPreview" aria-label="Emblem preview"><div id="pp645preview"></div></div><div class="ppEmblemControls">
-      <div class="ppEmblemLayerActions" role="group" aria-label="Icon layers">
-        <button type="button" class="pp-button pp-button--secondary" data-layer="0">Layer 1</button><button type="button" class="pp-button pp-button--secondary" data-layer="1">Layer 2</button><button type="button" class="pp-button pp-button--secondary" data-layer-add>Add Layer</button>
-        <button type="button" class="pp-button pp-button--secondary" data-layer-swap>Swap Order</button><button type="button" class="pp-button pp-button--secondary" data-layer-remove>Remove Selected</button>
-      </div>
-      <div class="ppEmblemOptions"><label><input type="checkbox" data-filled> Filled</label><label><input type="checkbox" data-border> Show border</label></div>
-      <div class="ppEmblemTransforms" role="group" aria-label="Selected layer placement">${sliders.map(([key, label, min, max]) => `<label><span>${label}</span><output data-layer-value="${key}"></output><input type="range" data-layer-range="${key}" aria-label="${label}" min="${min}" max="${max}"></label>`).join('')}</div>
-      <p class="ppEmblemHint" data-legacy>Your saved icon stays the same unless you choose a new one.</p>
-      <p class="ppEmblemHint" data-recovered>Only the image was recovered. Editing starts from its fallback icon.</p>
-      <div class="pp64icons" role="group" aria-label="Emblem icons">${emblemIcons.map(([id, name]) => `<button type="button" data-symbol="${id}" aria-label="${name}" title="${name}">${emblemSvg(id)}</button>`).join('')}</div>
-      <div class="pp652palette">${fields.map(([key, label, fallback]) => `<div data-emblem-paint="${key}">${colorPickerMarkup(key === 'ringColor' ? ringColor : draft[key] || fallback, label)}</div>`).join('')}</div>
-    </div></div><div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-cancel>Cancel</button><button type="button" class="pp-button pp-button--primary" data-save>Use Emblem</button></div>`);
-    q.classList.add('pp64dialog', 'pp645icon', 'pp-dialog');
-    const preview = q.querySelector('#pp645preview');
-    preview.title = 'Drag to move the selected layer, or use the position sliders';
-    const fill = q.querySelector('[data-filled]');
-    const showBorder = q.querySelector('[data-border]');
-    const borderPicker = q.querySelector('[data-emblem-paint="ringColor"]');
-    const legacy = q.querySelector('[data-legacy]');
-    const recovered = q.querySelector('[data-recovered]');
-    const symbols = [...q.querySelectorAll('[data-symbol]')];
-    const tabs = [...q.querySelectorAll('[data-layer]')];
-    const add = q.querySelector('[data-layer-add]');
-    const swap = q.querySelector('[data-layer-swap]');
-    const remove = q.querySelector('[data-layer-remove]');
-    let updateInk;
-    const ranges = sliders.map(([key]) => ({
-        key, input: q.querySelector(`[data-layer-range="${key}"]`),
-        output: q.querySelector(`[data-layer-value="${key}"]`),
-    }));
-    let paletteFilled = false;
-    function place() {
-        const layer = layers[selected];
-        for (const { key, input, output } of ranges) {
-            input.value = String(layer[key]);
-            output.value = layer[key] + (key === 'rotation' ? '°' : '%');
-            input.setAttribute('aria-valuetext', output.value);
-        }
-    }
-    function drawPreview() {
-        const low = layers[0];
-        draft.icon = low.icon;
-        if (edited)
-            draft.iconColor = low.color;
-        const layered = layers.length > 1 || low.scale !== 100 || low.rotation !== 0 || low.x !== 0 || low.y !== 0;
-        draft.emblemLayers = layered ? layers : undefined;
-        if (edited)
-            draft.emblemRecoveredImage = undefined;
-        preview.innerHTML = pp64avatar(draft);
-        recovered.hidden = !draft.emblemRecoveredImage;
-        place();
-    }
-    function draw() {
-        const layer = layers[selected];
-        const icon = readEmblemIcon(layer.icon);
-        drawPreview();
-        fill.disabled = !icon;
-        fill.checked = icon?.filled ?? false;
-        legacy.hidden = Boolean(icon);
-        tabs.forEach((tab, index) => {
-            tab.hidden = index >= layers.length;
-            tab.setAttribute('aria-pressed', String(index === selected));
-        });
-        add.hidden = layers.length > 1;
-        swap.hidden = remove.hidden = layers.length < 2;
-        showBorder.checked = /^#[0-9a-f]{6}$/i.test(draft.ringColor || '');
-        borderPicker.hidden = !showBorder.checked;
-        updateInk?.(layer.color);
-        symbols.forEach(b => {
-            const id = +b.dataset.symbol;
-            const on = id === icon?.id;
-            b.classList.toggle('chosen', on);
-            b.setAttribute('aria-pressed', String(on));
-            if (paletteFilled !== fill.checked)
-                b.innerHTML = emblemSvg(emblemIconId(id, fill.checked));
-        });
-        paletteFilled = fill.checked;
-    }
-    function changeLayer(delta, placementOnly = false) {
-        edited = true;
-        layers[selected] = normalizeEmblemLayer({ ...layers[selected], ...delta });
-        if (placementOnly)
-            drawPreview();
-        else
-            draw();
-    }
-    tabs.forEach((tab, index) => { tab.onclick = () => { if (layers[index]) {
-        selected = index;
-        draw();
-    } }; });
-    add.onclick = () => {
-        if (layers.length > 1)
-            return;
-        layers.push(normalizeEmblemLayer({ icon: 124, scale: 55, x: 18, y: 18 }));
-        selected = 1;
-        edited = true;
-        draw();
-        tabs[1].focus();
-    };
-    swap.onclick = () => {
-        if (layers.length < 2)
-            return;
-        layers = layers.slice().reverse();
-        selected = 1 - selected;
-        edited = true;
-        draw();
-    };
-    remove.onclick = () => {
-        if (layers.length < 2)
-            return;
-        layers.splice(selected, 1);
-        selected = 0;
-        edited = true;
-        draw();
-        tabs[0].focus();
-    };
-    fill.onchange = () => {
-        const icon = readEmblemIcon(layers[selected].icon);
-        if (icon)
-            changeLayer({ icon: emblemIconId(icon.id, fill.checked) });
-    };
-    showBorder.onchange = () => {
-        edited = true;
-        draft.ringColor = showBorder.checked ? ringColor : 'transparent';
-        draw();
-    };
-    symbols.forEach(b => {
-        b.onclick = () => changeLayer({ icon: emblemIconId(+b.dataset.symbol, fill.checked) });
+    const saved = readEmblemLayers(p);
+    const first = normalizeEmblemLayer({
+        icon: p.icon ?? canonicalGhostId,
+        color: validInk(p.iconColor, '#ffffff'),
     });
-    for (const { key, input } of ranges)
-        input.oninput = () => changeLayer({ [key]: Number(input.value) }, true);
-    let drag;
-    preview.onpointerdown = event => {
-        if (event.button !== 0 || drag)
+    let nextKey = 0;
+    const shapes = (saved.length ? saved : [first]).map(layer => ({ key: nextKey++, layer }));
+    let selected = shapes[0].key;
+    let editedShape = false;
+    let editedColors = false;
+    const hasRecovered = !saved.length && !!p.emblemRecoveredImage;
+    draft.color = validInk(p.color, '#8265bd');
+    if (!hasExplicitEmblemBorder(p.ringColor))
+        draft.ringColor = validInk(p.iconColor, '#ffffff');
+    let borderColor = validInk(p.ringColor === 'transparent' ? p.emblemSavedRingColor : p.ringColor, validInk(p.iconColor, '#ffffff'));
+    const q = v61dialog(`<h3 id="ppEmblemTitle">Edit Emblem</h3>
+    <div class="ppEmblemEditor">
+      <div class="ppEmblemPreview" id="pp645preview" aria-label="Emblem preview">
+        <div class="ppEmblemDisk"><svg viewBox="0 0 100 100" aria-hidden="true" data-emblem-art></svg>
+          <img alt="Saved emblem" data-emblem-recovered hidden></div>
+        <svg viewBox="0 0 100 100" aria-hidden="true" class="ppEmblemGuides" data-emblem-guides></svg>
+      </div>
+      <p class="ppEmblemHint muted">Tap a shape to select it. Drag to move, pinch or pull a corner to resize, and drag the round handle to rotate.</p>
+      <p class="ppEmblemHint muted" data-emblem-recovery-note hidden>Your saved emblem image is intact. If you edit it, you’ll start from its fallback shape.</p>
+      <div class="ppEmblemToolbar" role="group" aria-label="Emblem shapes">
+        <button type="button" class="pp-button pp-button--secondary ppEmblemTile" data-emblem-add aria-label="Add shape" title="Add shape">${emblemControlIcon('add')}</button>
+      </div>
+      <section class="ppEmblemSection" aria-labelledby="ppSelectedShape">
+        <h4 id="ppSelectedShape">Selected Shape</h4>
+        <p class="ppEmblemHint muted" data-no-selected hidden>Tap a shape or its thumbnail to edit it.</p>
+        <div class="ppEmblemSelected" data-shape-controls>
+          <div class="ppEmblemStyles" role="group" aria-label="Fill style">
+            <button type="button" class="pp-button pp-button--secondary" data-emblem-fill="outline">Outline</button>
+            <button type="button" class="pp-button pp-button--secondary" data-emblem-fill="filled">Filled</button>
+          </div>
+          ${colorPickerMarkup(first.color, 'Shape color')}
+          <div class="ppEmblemOrder" role="group" aria-label="Layer actions">
+            <button type="button" class="pp-button pp-button--secondary" data-emblem-back title="Send backward" aria-label="Send backward">${emblemControlIcon('backward')}<span>Backward</span></button>
+            <button type="button" class="pp-button pp-button--secondary" data-emblem-forward title="Bring forward" aria-label="Bring forward">${emblemControlIcon('forward')}<span>Forward</span></button>
+            <button type="button" class="pp-button pp-button--destructive" data-emblem-delete title="Delete shape" aria-label="Delete shape">${emblemControlIcon('delete')}<span>Delete</span></button>
+          </div>
+        </div>
+      </section>
+      <section class="ppEmblemSection" aria-labelledby="ppEmblemAppearance">
+        <h4 id="ppEmblemAppearance">Emblem Appearance</h4>
+        <div class="ppEmblemAppearance">
+          ${colorPickerMarkup(draft.color, 'Background color')}
+          ${colorPickerMarkup(borderColor, 'Border color')}
+          <label class="ppEmblemBorder"><span>Show border</span><input type="checkbox" data-emblem-border></label>
+        </div>
+      </section>
+    </div>
+    <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-cancel>Cancel</button>
+      <button type="button" class="pp-button pp-button--primary" data-save>Use Emblem</button></div>`);
+    q.classList.add('pp64dialog', 'pp645icon', 'pp-dialog');
+    q.setAttribute('aria-labelledby', 'ppEmblemTitle');
+    const get = (selector) => q.querySelector(selector);
+    const editor = get('.ppEmblemEditor');
+    const preview = get('#pp645preview');
+    const disk = get('.ppEmblemDisk');
+    const art = get('[data-emblem-art]');
+    const recoveredImage = get('[data-emblem-recovered]');
+    const recoveryNote = get('[data-emblem-recovery-note]');
+    const guides = get('[data-emblem-guides]');
+    const toolbar = get('.ppEmblemToolbar');
+    const add = get('[data-emblem-add]');
+    const back = get('[data-emblem-back]');
+    const forward = get('[data-emblem-forward]');
+    const remove = get('[data-emblem-delete]');
+    const controls = get('[data-shape-controls]');
+    const empty = get('[data-no-selected]');
+    const border = get('[data-emblem-border]');
+    const fills = [...q.querySelectorAll('[data-emblem-fill]')];
+    const picker = [...q.querySelectorAll('[data-pp-color-picker]')];
+    const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const byKey = new Map();
+    const groups = new Map();
+    for (const node of [art, guides])
+        node.setAttribute('focusable', 'false');
+    const index = () => shapes.findIndex(shape => shape.key === selected);
+    const focused = () => shapes[index()];
+    const useRecovered = () => hasRecovered && !editedShape && !editedColors;
+    const animate = (node, frames, ms) => reduced() || !node.animate ? undefined :
+        node.animate(frames, { duration: ms, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    if (hasRecovered && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.emblemRecoveredImage || ''))
+        recoveredImage.src = p.emblemRecoveredImage;
+    function paintAppearance() {
+        const recovery = useRecovered();
+        recoveryNote.hidden = recoveredImage.hidden = !recovery;
+        art.style.visibility = recovery ? 'hidden' : '';
+        disk.style.backgroundColor = draft.color;
+        disk.style.setProperty('--pp-emblem-ring', validInk(draft.ringColor, 'transparent'));
+        border.checked = draft.ringColor !== 'transparent';
+    }
+    function paintGuides(appear = false) {
+        const entry = focused();
+        if (!entry) {
+            guides.replaceChildren();
             return;
-        const size = preview.querySelector('.pp64avatar')?.getBoundingClientRect().width;
-        if (!size || !event.target.closest('.pp64avatar'))
+        }
+        if (!guides.childElementCount)
+            guides.innerHTML = outline + [handle('resize'), handle('resize'), handle('resize'), handle('rotate')].join('');
+        const { x, y, scale, rotation } = entry.layer;
+        const cx = 50 + x, cy = 50 + y, radius = scale * .3;
+        const angle = rotation * Math.PI / 180;
+        const frame = guides.querySelector('[data-emblem-outline]');
+        frame.setAttribute('x', String(cx - radius));
+        frame.setAttribute('y', String(cy - radius));
+        frame.setAttribute('width', String(radius * 2));
+        frame.setAttribute('height', String(radius * 2));
+        frame.setAttribute('transform', `rotate(${rotation} ${cx} ${cy})`);
+        const clamp = (value) => Math.min(101, Math.max(-1, value));
+        const corners = [[-radius, -radius], [-radius, radius], [radius, radius], [radius, -radius]];
+        guides.querySelectorAll('[data-emblem-handle]').forEach((node, i) => {
+            const [hx, hy] = corners[i];
+            node.setAttribute('transform', `translate(${clamp(cx + hx * Math.cos(angle) - hy * Math.sin(angle))} ${clamp(cy + hx * Math.sin(angle) + hy * Math.cos(angle))})`);
+        });
+        if (appear)
+            animate(guides, [{ opacity: 0 }, { opacity: 1 }], 150);
+    }
+    function paintArt() {
+        art.innerHTML = shapes.map(({ key, layer }) => layerArtwork([layer]).replace('<g color=', '<g data-emblem-hit="' + key + '" color=')).join('');
+        groups.clear();
+        art.querySelectorAll('[data-emblem-hit]').forEach(node => {
+            groups.set(Number(node.dataset.emblemHit), node);
+            const shapeSvg = node.querySelector('svg');
+            if (!shapeSvg)
+                return;
+            for (const path of [...shapeSvg.querySelectorAll('path')]) {
+                const target = path.cloneNode(false);
+                target.setAttribute('class', 'ppEmblemShapeHit');
+                shapeSvg.prepend(target);
+            }
+        });
+    }
+    function select(key, fromToolbar = false) {
+        if (key === selected)
             return;
-        const { x, y } = layers[selected];
-        drag = { pointer: event.pointerId, x, y, startX: event.clientX, startY: event.clientY, size };
-        preview.setPointerCapture(event.pointerId);
+        selected = key;
+        paintToolbar();
+        paintControls();
+        paintGuides(true);
+        if (fromToolbar && key !== null)
+            byKey.get(key)?.focus({ preventScroll: true });
+    }
+    function paintToolbar(newKey) {
+        let previous = add;
+        for (const { key, layer } of shapes) {
+            let button = byKey.get(key);
+            if (!button) {
+                button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'pp-button pp-button--secondary ppEmblemTile';
+                button.dataset.emblemShape = String(key);
+                button.onclick = () => select(key);
+                byKey.set(key, button);
+            }
+            if (button.dataset.icon !== String(layer.icon)) {
+                button.dataset.icon = String(layer.icon);
+                button.innerHTML = thumbnail(layer.icon);
+            }
+            const name = nameOf(layer.icon);
+            button.setAttribute('aria-label', name);
+            button.title = name;
+            button.style.setProperty('--pp-emblem-thumb', layer.color);
+            button.setAttribute('aria-pressed', String(key === selected));
+            // Keep existing nodes in place on selection/color edits so focus and
+            // pointer state survive. Reorder only when the actual layer order changes.
+            let after = previous.nextElementSibling;
+            while (after?.hasAttribute('data-emblem-exit'))
+                after = after.nextElementSibling;
+            if (after !== button)
+                toolbar.insertBefore(button, after);
+            previous = button;
+            if (key === newKey)
+                animate(button, [{ opacity: 0, scale: '.85' }, { opacity: 1, scale: '1' }], 220);
+        }
+        add.disabled = shapes.length >= layerLimit;
+    }
+    const color = attachColorPicker(picker[0], value => {
+        const shape = focused();
+        if (shape)
+            change(shape.key, { color: value });
+    });
+    attachColorPicker(picker[1], value => {
+        editedColors = true;
+        draft.color = value;
+        paintAppearance();
+    });
+    attachColorPicker(picker[2], value => {
+        editedColors = true;
+        borderColor = value;
+        if (border.checked)
+            draft.ringColor = value;
+        paintAppearance();
+    });
+    function paintControls() {
+        const i = index();
+        const entry = shapes[i];
+        controls.hidden = !entry;
+        empty.hidden = !!entry;
+        if (!entry)
+            return;
+        const symbol = readEmblemIcon(entry.layer.icon);
+        color.setValue(entry.layer.color);
+        for (const button of fills) {
+            const requested = button.dataset.emblemFill === 'filled';
+            button.disabled = !symbol && requested;
+            button.setAttribute('aria-pressed', String(requested === (symbol?.filled ?? false)));
+        }
+        back.disabled = i === 0;
+        forward.disabled = i === shapes.length - 1;
+        remove.disabled = shapes.length === 1;
+    }
+    function change(key, delta) {
+        const entry = shapes.find(shape => shape.key === key);
+        if (!entry)
+            return;
+        const limitCenter = (value) => Math.max(-48, Math.min(48, value));
+        const next = normalizeEmblemLayer({ ...entry.layer, ...delta,
+            ...(delta.x === undefined ? {} : { x: limitCenter(delta.x) }),
+            ...(delta.y === undefined ? {} : { y: limitCenter(delta.y) }),
+        });
+        if (Object.keys(next).every(k => next[k] === entry.layer[k]))
+            return;
+        const old = entry.layer;
+        entry.layer = next;
+        editedShape = true;
+        if (old.icon !== next.icon || old.color !== next.color) {
+            paintArt();
+            paintToolbar();
+            paintControls();
+        }
+        else {
+            groups.get(key)?.setAttribute('transform', `translate(${50 + next.x} ${50 + next.y}) rotate(${next.rotation}) scale(${next.scale / 40}) translate(-12 -12)`);
+        }
+        paintAppearance();
+        paintGuides();
+    }
+    const cleanup = attachEmblemGestures(preview, {
+        coordinateTarget: disk,
+        current: () => { const entry = focused(); return entry ? { index: entry.key, layer: entry.layer } : null; },
+        select: key => select(key),
+        change,
+    });
+    q.addEventListener('close', cleanup, { once: true });
+    for (const button of fills)
+        button.onclick = () => {
+            const entry = focused();
+            const symbol = readEmblemIcon(entry?.layer.icon);
+            if (entry && symbol)
+                change(entry.key, { icon: emblemIconId(symbol.id, button.dataset.emblemFill === 'filled') });
+        };
+    border.onchange = () => {
+        editedColors = true;
+        draft.ringColor = border.checked ? borderColor : 'transparent';
+        paintAppearance();
     };
-    preview.onpointermove = event => {
-        if (drag?.pointer !== event.pointerId)
+    function shift(step) {
+        const from = index(), target = from + step;
+        if (from < 0 || target < 0 || target >= shapes.length)
             return;
-        const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
-        if (Math.hypot(dx, dy) < 2)
+        const active = document.activeElement;
+        const entry = shapes.splice(from, 1)[0];
+        shapes.splice(target, 0, entry);
+        editedShape = true;
+        paintArt();
+        paintToolbar();
+        paintControls();
+        paintAppearance();
+        paintGuides();
+        if (active instanceof HTMLButtonElement && active.disabled)
+            byKey.get(entry.key)?.focus({ preventScroll: true });
+    }
+    back.onclick = () => shift(-1);
+    forward.onclick = () => shift(1);
+    remove.onclick = () => {
+        const i = index(), entry = shapes[i];
+        if (!entry || shapes.length === 1 || remove.disabled)
             return;
-        changeLayer({ x: drag.x + 100 * dx / drag.size, y: drag.y + 100 * dy / drag.size }, true);
+        const button = byKey.get(entry.key);
+        const before = new Map(shapes.map(shape => [shape.key, byKey.get(shape.key).getBoundingClientRect().left]));
+        const gap = button.getBoundingClientRect().width + 8;
+        shapes.splice(i, 1);
+        byKey.delete(entry.key);
+        editedShape = true;
+        selected = shapes[Math.min(i, shapes.length - 1)].key;
+        button.setAttribute('data-emblem-exit', '');
+        const ending = animate(button, [{ opacity: 1, scale: '1', marginInlineEnd: '0px' }, { opacity: 0, scale: '.8', marginInlineEnd: `-${gap}px` }], 220);
+        button.disabled = true;
+        button.setAttribute('aria-hidden', 'true');
+        if (ending)
+            void ending.finished.catch(() => { }).then(() => button.remove());
+        else
+            button.remove();
+        paintArt();
+        paintToolbar();
+        paintControls();
+        paintAppearance();
+        paintGuides(true);
+        for (const shape of shapes) {
+            const tile = byKey.get(shape.key);
+            const dx = before.get(shape.key) - tile.getBoundingClientRect().left;
+            if (Math.abs(dx) > 1)
+                animate(tile, [{ translate: `${dx}px 0` }, { translate: '0 0' }], 220);
+        }
+        byKey.get(selected)?.focus({ preventScroll: true });
     };
-    preview.onlostpointercapture = () => { drag = undefined; };
-    for (const [key] of fields) {
-        const picker = q.querySelector(`[data-emblem-paint="${key}"] [data-pp-color-picker]`);
-        if (!picker)
-            continue;
-        const { setValue } = attachColorPicker(picker, value => {
-            if (key === 'iconColor') {
-                changeLayer({ color: value });
+    add.onclick = () => {
+        if (shapes.length >= layerLimit)
+            return;
+        const menu = v61dialog(`<h3 id="ppAddEmblemTitle">Add a Shape</h3><div class="ppEmblemLibrary">${emblemShapeGroups.map(group => `<section><h4>${esc(group.name)}</h4><div role="group" aria-label="${esc(group.name)}">${group.shapes.map(({ id, name }) => `<button type="button" class="pp-button pp-button--secondary ppEmblemTile" data-emblem-preset="${id}" title="${esc(name)}" aria-label="${esc(name)}">${thumbnail(id)}</button>`).join('')}</div></section>`).join('')}</div>
+      <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-close>Cancel</button></div>`);
+        menu.classList.add('pp-dialog', 'ppEmblemLibraryDialog');
+        menu.setAttribute('aria-labelledby', 'ppAddEmblemTitle');
+        let added;
+        menu.addEventListener('close', () => {
+            (added === undefined ? add : byKey.get(added))?.focus({ preventScroll: true });
+        }, { once: true });
+        menu.onclick = event => {
+            const button = event.target.closest('button');
+            if (!button)
+                return;
+            if (button.hasAttribute('data-close')) {
+                menu.close();
                 return;
             }
-            edited = true;
-            draft[key] = value;
-            if (key === 'ringColor')
-                ringColor = value;
-            draw();
-        });
-        if (key === 'iconColor')
-            updateInk = setValue;
-    }
-    q.querySelector('[data-cancel]').onclick = () => q.close();
-    const save = q.querySelector('[data-save]');
+            if (!button.dataset.emblemPreset || shapes.length >= layerLimit)
+                return;
+            const [x, y] = [[0, 0], [17, 14], [-16, 14], [0, -19]][shapes.length];
+            const dark = parseInt(draft.color.slice(1), 16);
+            const lightBackground = .2126 * (dark >> 16) + .7152 * ((dark >> 8) & 255) + .0722 * (dark & 255) > 155;
+            added = nextKey++;
+            shapes.push({ key: added, layer: normalizeEmblemLayer({ icon: Number(button.dataset.emblemPreset),
+                    color: lightBackground ? '#171717' : '#ffffff', scale: 66, x, y }) });
+            selected = added;
+            editedShape = true;
+            paintArt();
+            paintToolbar(added);
+            paintControls();
+            paintAppearance();
+            paintGuides(true);
+            menu.close();
+        };
+    };
+    const save = get('[data-save]');
+    get('[data-cancel]').onclick = () => q.close();
     save.onclick = async () => {
         save.disabled = true;
-        q.querySelector('.ppEmblemEditor').inert = true;
+        editor.inert = true;
         try {
+            const layers = shapes.map(shape => shape.layer);
+            if (editedShape || (hasRecovered && editedColors)) {
+                draft.icon = layers[0].icon;
+                draft.iconColor = layers[0].color;
+                draft.emblemLayers = layers;
+                draft.emblemRecoveredImage = undefined;
+            }
             if (draft.emblemLayers?.length)
                 await renderPublishedEmblem(draft, draft.emblemLayers);
             if (!q.open)
                 return;
             if (p.image)
                 draft.savedImage = p.image;
-            if (draft.ringColor !== undefined)
-                draft.emblemSavedRingColor = ringColor;
+            draft.emblemSavedRingColor = borderColor;
             Object.assign(p, draft);
             refresh();
             q.close();
@@ -250,8 +434,12 @@ export function pp645icon(p, refresh) {
         }
         finally {
             save.disabled = false;
-            q.querySelector('.ppEmblemEditor').inert = false;
+            editor.inert = false;
         }
     };
-    draw();
+    paintArt();
+    paintToolbar();
+    paintControls();
+    paintAppearance();
+    paintGuides(true);
 }
