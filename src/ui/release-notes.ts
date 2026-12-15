@@ -1,6 +1,9 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.4.2', 'Browse the PlayPrint Guide as a guest', [
+    'You can open the Guide and try its walkthroughs before creating an account.',
+  ]],
   ['7.4.1', 'Clearer password reset', [
     'Password reset shows the same confirmation whether or not an account is found. Connection errors still give you a way to retry.',
   ]],

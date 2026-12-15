@@ -191,6 +191,8 @@ export function attachAuthActions() {
         b.hasAttribute('data-656back') ||
         b.hasAttribute('data-656game') ||
         b.hasAttribute('data-sign') ||
+        b.hasAttribute('data-help-guide') ||
+        b.matches('.ppTutorialDialog [data-help-topic], .ppTutorialDialog [data-help-action], .ppWalkthrough [data-walk-action]') ||
         b.hasAttribute('data-browse') ||
         b.hasAttribute('data-652gameview') ||
         b.matches('[data-feed-page], [data-689retry]') ||

@@ -2,7 +2,11 @@
 
 See the [public-launch roadmap](docs/V8_LAUNCH_ROADMAP.md) for milestone scope and approval gates.
 
-## Current release: V7.4.1
+## Current release: V7.4.2
+- Guests can open and browse the PlayPrint Guide. Account-only review, profile and publication actions still require sign-in.
+- Recovery checkpoint: `1f5fb5d51a75e1826e3831ddbccd5bf8375cd4df` (V7.4.1).
+
+## Previous release: V7.4.1
 - Password-reset confirmation no longer discloses a missing account in the app. Connection failures retain existing retry feedback. No Firebase Authentication configuration changed; provider-level protection and live delivery are separate verification items.
 - Recovery checkpoint: `6ea5c9e76b9f0ab05b90c9acbc771d02043c8b4e` (V7.4.0).
 

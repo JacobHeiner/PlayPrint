@@ -1,3 +1,4 @@
+import { session } from '../services/runtime.js';
 import { esc, v61dialog } from './dom.js';
 import { readPref, writePref } from '../services/preferences.js';
 import { contextualStep, guidedTour, type GuideTarget } from './guide-steps.js';
@@ -116,6 +117,8 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
 // the app’s existing draft handling; no guide step clicks a submit/follow control.
 function enterGuideStep(step: GuideTarget) {
   if (!step.entry) return;
+  // Guest readers can read guidance without programmatically opening account gates.
+  if (session.guest && (step.entry === 'profile' || step.entry === 'review')) return;
   const nav = document.querySelector<HTMLButtonElement>('.shellnav [data-shell="' + step.entry + '"]');
   if (nav && !nav.hasAttribute('aria-current')) nav.click();
   if (step.section) {
