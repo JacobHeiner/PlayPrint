@@ -1,5 +1,8 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.4.1', 'Clearer password reset', [
+            'Password reset shows the same confirmation whether or not an account is found. Connection errors still give you a way to retry.',
+        ]],
     ['7.4.0', 'Meet the PlayPrint Guide', [
             'See example profiles, reviews, rankings, and journals before exploring on your own.',
             'Take an optional walkthrough or replay a topic anytime from the question-mark button.',

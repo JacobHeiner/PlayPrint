@@ -2,7 +2,11 @@
 
 See the [public-launch roadmap](docs/V8_LAUNCH_ROADMAP.md) for milestone scope and approval gates.
 
-## Current release: V7.4.0
+## Current release: V7.4.1
+- Password-reset confirmation no longer discloses a missing account in the app. Connection failures retain existing retry feedback. No Firebase Authentication configuration changed; provider-level protection and live delivery are separate verification items.
+- Recovery checkpoint: `6ea5c9e76b9f0ab05b90c9acbc771d02043c8b4e` (V7.4.0).
+
+## Previous release: V7.4.0
 - A new account can preview a developed PlayPrint through nine isolated, actual-app snapshots, then take the contextual walkthrough or explore independently. The existing score-preference setup remains.
 - The permanent PlayPrint Guide offers categorized, replayable tips and progress. Removes the floating tip chips and adds a balance-scale icon to weighting controls without changing scoring.
 - Recovery checkpoint: `51799eff69eaba46846e8cca605585ec2975d5bb` (V7.3.0). See [PlayPrint Guide](docs/PLAYPRINT_GUIDE.md).

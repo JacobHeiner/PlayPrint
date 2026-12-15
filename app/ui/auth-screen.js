@@ -1,3 +1,4 @@
+import { isPasswordResetMissingAccount, passwordResetNotice } from '../domain/account-recovery.js';
 import { designConfirm, designNotice } from './design-dialog.js';
 import { api, auth, authState, gate, guest, scope, sessionSet, started, user } from '../services/auth.js';
 import { session } from '../services/runtime.js';
@@ -273,7 +274,7 @@ export function attachAuthActions() {
         try {
             if (authState.mode === 'reset') {
                 await api.sendPasswordResetEmail(auth, data.get('email'));
-                show('email', 'If an account exists, a reset email will be sent.');
+                show('email', passwordResetNotice);
             }
             else if (authState.mode === 'create') {
                 const c = await api.createUserWithEmailAndPassword(auth, data.get('email'), data.get('password'));
@@ -286,7 +287,10 @@ export function attachAuthActions() {
                 await api.signInWithEmailAndPassword(auth, data.get('email'), data.get('password'));
         }
         catch (e) {
-            error(message(e));
+            if (authState.mode === 'reset' && isPasswordResetMissingAccount(e))
+                show('email', passwordResetNotice);
+            else
+                error(message(e));
         }
         finally {
             authState.pending = false;
