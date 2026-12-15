@@ -1,9 +1,10 @@
 import { esc, v61dialog } from './dom.js';
 import { readPref, writePref } from '../services/preferences.js';
+import { contextualStep, guidedTour, type GuideTarget } from './guide-steps.js';
+import { showWalkthrough } from './walkthrough.js';
 import { tutorialFor, tutorialTopics } from './tutorial-topics.js';
 
 const seenKey = 'playprint.tutorialSeen.v1';
-const enabledKey = 'playprint.helpTipsEnabled.v1';
 const contextKey = 'playprint.tutorialContextSeen.v1';
 const welcomeKey = 'playprint.welcomeTourSeen.v1';
 const contextID = (topic: string, step: number) => `${topic}:${step}`;
@@ -36,7 +37,7 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
   let focus: string | undefined;
   const control = (value: string, label: string, primary = false) =>
     `<button type="button" class="pp-button pp-button--${primary ? 'primary' : 'secondary'}" data-help-action="${value}">${label}</button>`;
-  const title = 'Help & Tutorials';
+  const title = 'PlayPrint Guide';
   const heading = (value: string) => `<h3 class="pp-dialog__heading" id="ppTutorialHeading" tabindex="-1">${esc(value)}</h3>`;
   dialog.setAttribute('aria-labelledby','ppTutorialHeading');
 
@@ -55,7 +56,7 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
     } else {
       const seen = seenTopics();
       const groups = [...new Set(tutorialTopics.map(t => t.group))];
-      dialog.innerHTML = heading(title) + `<label class="ppTutorialToggle"><input type="checkbox" data-help-tips ${readPref(enabledKey,true) ? 'checked' : ''}> Show helpful tips</label>` +
+      dialog.innerHTML = '<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-help-action="close" aria-label="Close guide">×</button>' + heading(title) +
         '<div class="ppTutorialLibrary">' + groups.map(group => `<section class="ppTutorialGroup"><h4>${esc(group)}</h4><ul>${tutorialTopics.filter(t=>t.group===group).map(t=>
           `<li><button type="button" class="pp-button pp-button--secondary" data-help-topic="${esc(t.id)}">${esc(t.title)}${seen.has(t.id) ? ' <small>✓</small>' : ''}</button></li>`,
         ).join('')}</ul></section>`).join('') + '</div>' +
@@ -65,14 +66,21 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
     (target || dialog.querySelector<HTMLElement>('#ppTutorialHeading'))?.focus({ preventScroll: false });
     focus = undefined;
   }
-  dialog.addEventListener('change', event => {
-    const input = event.target as HTMLInputElement;
-    if (input.hasAttribute('data-help-tips')) writePref(enabledKey,input.checked);
-  });
   dialog.onclick = event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!button) return;
-    if (button.dataset.helpTopic) { topic = tutorialFor(button.dataset.helpTopic); step = 0; render(); return; }
+    if (button.dataset.helpTopic) {
+      const selected = tutorialFor(button.dataset.helpTopic);
+      if (!selected) return;
+      const steps = selected.id === 'welcome' ? guidedTour :
+        selected.steps.map(([title, copy]) => contextualStep(selected.id, title, copy));
+      dialog.addEventListener('close', () => showWalkthrough(steps, {
+        opener, enter: enterGuideStep,
+        onComplete: () => writePref(seenKey, [...seenTopics().add(selected.id)]),
+      }), { once: true });
+      dialog.close();
+      return;
+    }
     switch (button.dataset.helpAction) {
       case 'whole': contextual = false; step = 0; break;
       case 'next': if (topic && step + 1 < topic.steps.length) step++; break;
@@ -103,43 +111,59 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
   render();
 }
 
-export function showWelcomeTour(opener: HTMLElement) {
-  const welcome = tutorialFor('welcome');
-  if (!welcome || document.querySelector('dialog[open]') || readPref(welcomeKey,false)) return;
-  const dialog = v61dialog('');
-  dialog.classList.add('pp-dialog','ppTutorialDialog','ppWelcomeTour');
-  dialog.setAttribute('aria-labelledby','ppWelcomeTourHeading');
-  let step = 0;
-  function paint() {
-    const [title,copy] = welcome!.steps[step]!;
-    const finished = step === welcome!.steps.length - 1;
-    dialog.innerHTML = `<img src="./icon.svg" alt="" width="48" height="48" class="ppTourMark">
-      <h3 id="ppWelcomeTourHeading" class="pp-dialog__heading" tabindex="-1">${esc(title)}</h3>
-      <p class="pp-dialog__message">${esc(copy)}</p>
-      <p class="muted" aria-label="Step ${step + 1} of ${welcome!.steps.length}">${step + 1} of ${welcome!.steps.length}</p>
-      <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-skip-tour>Skip tour</button>
-      ${step ? '<button type="button" class="pp-button pp-button--secondary" data-back-tour>Back</button>' : ''}
-      <button type="button" class="pp-button pp-button--primary" data-next-tour>${finished ? 'Done' : 'Next'}</button></div>`;
-    dialog.querySelector<HTMLElement>('#ppWelcomeTourHeading')?.focus();
+
+// Route through real, non-publishing app navigation. Review navigation retains
+// the app’s existing draft handling; no guide step clicks a submit/follow control.
+function enterGuideStep(step: GuideTarget) {
+  if (!step.entry) return;
+  const nav = document.querySelector<HTMLButtonElement>('.shellnav [data-shell="' + step.entry + '"]');
+  if (nav && !nav.hasAttribute('aria-current')) nav.click();
+  if (step.section) {
+    // Only the fixed profile navigation destinations in GuideTarget are allowed.
+    const target = document.querySelector<HTMLButtonElement>('.profileview [data-section="' + step.section + '"]');
+    if (target?.isConnected) target.click();
   }
-  dialog.onclick = event => {
-    const button = (event.target as Element).closest('button');
-    if (!button) return;
-    if (button.hasAttribute('data-skip-tour')) dialog.close();
-    else if (button.hasAttribute('data-back-tour') && step) { step--; paint(); }
-    else if (button.hasAttribute('data-next-tour')) {
-      if (++step < welcome.steps.length) paint();
-      else {
-        writePref(seenKey,[...seenTopics().add('welcome')]);
-        dialog.close();
-      }
-    }
-  };
+}
+
+let welcomeGuidePending = false;
+
+export function startPendingWelcomeGuide() {
+  if (!welcomeGuidePending) return;
+  welcomeGuidePending = false;
+  showWalkthrough(guidedTour, {
+    enter: enterGuideStep, onComplete: () => writePref(seenKey, [...seenTopics().add('welcome')]),
+  });
+}
+
+const welcomePreviews = [
+  ['profile', 'A developed player profile'], ['playprint', 'Personal PlayPrint and levels'],
+  ['rankings', 'Game rankings and tier lists'], ['shelf', 'Game Shelf'],
+  ['journal', 'Gaming Journal and play activity'], ['achievements', 'Levels and achievements'],
+  ['emblem', 'Profile emblem editor'], ['review', 'Game reviews'], ['home', 'Friends and community'],
+] as const;
+
+export function showWelcomeTour(opener: HTMLElement) {
+  if (!opener.isConnected || document.querySelector('dialog[open]') || readPref(welcomeKey,false)) return;
+  const dialog = v61dialog('');
+  dialog.classList.add('pp-dialog', 'ppTutorialDialog', 'ppWelcomeTour');
+  dialog.setAttribute('aria-labelledby', 'ppWelcomeTourHeading');
+  dialog.innerHTML = `<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-welcome-choice="independent" aria-label="Close welcome">×</button>
+    <h3 id="ppWelcomeTourHeading" class="pp-dialog__heading" tabindex="-1">Welcome to PlayPrint</h3>
+    <p class="pp-dialog__message">See how a player’s reviews, rankings, Journal, and emblem come together. These are example screens, not posts or accounts in the live community.</p>
+    <div class="ppGuidePreviewRail" aria-label="Example PlayPrint screens" tabindex="0">${welcomePreviews.map(([file, title]) =>
+      `<figure><img src="./assets/guide/${file}.webp" alt="${esc(title)}"${file === 'profile' ? '' : ' loading="lazy"'}><figcaption>${esc(title)}</figcaption></figure>`).join('')}</div>
+    <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-welcome-choice="independent">Explore Independently</button>
+    <button type="button" class="pp-button pp-button--primary" data-welcome-choice="guided">Guided Tour</button></div>`;
+  dialog.querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.closest('figure')?.remove(), { once: true }));
+  dialog.querySelector<HTMLElement>('#ppWelcomeTourHeading')?.focus();
+  dialog.addEventListener('click', event => {
+    const choice = (event.target as Element).closest<HTMLElement>('[data-welcome-choice]')?.dataset.welcomeChoice;
+    if (!choice) return;
+    welcomeGuidePending = choice === 'guided';
+    dialog.close();
+  });
   dialog.addEventListener('close', () => {
-    writePref(welcomeKey,true);
-    const next = opener.parentElement?.querySelector<HTMLElement>('[data-663start]');
-    opener.remove();
-    next?.focus();
+    writePref(welcomeKey, true);
+    if (opener.isConnected) opener.click();
   }, { once: true });
-  paint();
 }

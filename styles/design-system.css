@@ -210,3 +210,64 @@ html[data-theme='light'] .pp-dialog {
   @keyframes ppTourArrive { from { opacity:.55; transform:scale(.94); } to { opacity:1; transform:scale(1); } }
 }
 .pp663welcome [data-help-welcome] { margin-block: 8px 0; }
+
+/* The walkthrough is non-modal: real controls stay usable throughout. */
+.ppWalkthrough {
+  position: fixed;
+  z-index: 10003;
+  inset: auto 12px max(calc(var(--guide-viewport-bottom, 0px) + 12px), env(safe-area-inset-bottom)) auto;
+  width: min(390px, calc(100vw - 24px));
+  max-height: min(46dvh, 290px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 16px;
+  color: var(--pp646ink, var(--ink, CanvasText));
+  background: var(--pp646card, var(--card, Canvas));
+  box-shadow: 0 8px 26px #0004;
+}
+.ppWalkthrough--top { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
+.ppWalkthrough .pp-dialog__actions { gap: 6px; }
+.ppWalkthroughProgress { margin: 0 36px 6px 0; }
+.ppWalkthroughClose { position: absolute; top: 7px; right: 7px; }
+.ppGuideEntry { min-inline-size: 36px; min-block-size: 36px; font-weight: 700; }
+.ppWalkthroughSpotlight {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 10002;
+  pointer-events: none;
+  border: 2px solid #e95353;
+  border-radius: 12px 9px 14px 8px;
+  box-shadow: 0 0 0 120vmax #0005;
+}
+.ppWalkthroughSpotlight::after {
+  content: '';
+  position: absolute;
+  right: -8px;
+  bottom: -12px;
+  width: 13px;
+  height: 13px;
+  border: solid #e95353;
+  border-width: 0 2px 2px 0;
+  transform: rotate(108deg);
+}
+.ppGuidePreviewRail {
+  display: flex;
+  gap: 12px;
+  margin-block: 10px;
+  overflow: auto;
+  scroll-snap-type: x proximity;
+}
+.ppGuidePreviewRail:empty { display: none; }
+.ppGuidePreviewRail figure {
+  flex: 0 0 min(76vw, 240px);
+  margin: 0;
+  scroll-snap-align: start;
+}
+.ppGuidePreviewRail img { display: block; width: 100%; height: min(40dvh, 275px); object-fit: contain; }
+.ppGuidePreviewRail figcaption { padding-block: 4px; font-weight: 600; }
+@media (forced-colors: active) {
+  .ppWalkthroughSpotlight { border-color: Highlight; box-shadow: none; }
+  .ppWalkthroughSpotlight::after { border-color: Highlight; }
+}

@@ -5,10 +5,10 @@ import { tutorialTopics, tutorialFor } from '../app/ui/tutorial-topics.js';
 import { calc, finalScore } from '../app/domain/scoring.js';
 
 test('tutorial IDs are stable and review guide covers the existing six steps', () => {
-  assert.equal(new Set(tutorialTopics.map(t=>t.id)).size,13);
+  assert.equal(new Set(tutorialTopics.map(t=>t.id)).size,20);
   assert.equal(tutorialFor('review').steps.length,6);
   assert.equal(tutorialFor('unknown'),undefined);
-  for (const t of tutorialTopics) assert.ok(t.steps.length >= 2 && t.steps.every(([title,copy])=>title.length && copy.length));
+  for (const t of tutorialTopics) assert.ok(t.steps.length >= 1 && t.steps.every(([title,copy])=>title.length && copy.length));
 });
 
 test('quick, weighted, excluded, and adjusted scores agree with the guide', () => {

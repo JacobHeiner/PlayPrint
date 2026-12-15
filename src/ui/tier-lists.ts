@@ -1291,12 +1291,11 @@ export function v624name() {
 }
 
 export function v624tipSetting() {
-  return `<div class="panel"><label><input type="checkbox" data-v624tips ${readPref('playprint.alwaysTips', false) ? 'checked' : ''}> Keep topic shortcuts visible</label><button type="button" class="pp-button pp-button--secondary" data-help-tutorials>Help &amp; Tutorials</button></div>`;
+  return `<div class="panel"><button type="button" class="pp-button pp-button--secondary" data-help-tutorials>PlayPrint Guide</button></div>`;
 }
 
 export function v624tips() {
   if (session.guest || settingsState.onboarding) return;
-  void import('./tutorial-context.js').then(x => x.refreshContextualHelp()).catch(() => {});
 }
 
 function v624shine() {

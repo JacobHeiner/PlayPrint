@@ -1,0 +1,7 @@
+# PlayPrint Guide
+
+This release keeps score preference setup, account data and the once-per-version update popup. The separate Welcome preview opens for eligible new accounts. The user can choose the guided tour or explore independently. Existing users can replay the Guide from the question-mark button or Settings; no forced walkthrough, persistent reminders or cloud progress writes. Topics cover Home, players, editions, status and Journal, reviews and weights, rankings and collections, sharing, profile, achievements and preferences. Reporting and blocking guidance is deferred until those controls actually exist.
+
+The ordered tour uses a nonmodal spotlight and hints over real controls. People can use the controls themselves, navigate when needed, skip individual steps, or exit. Safe navigation does not click submit, follow or share. Missing controls show a route hint rather than blocking progress. The guide restores focus and respects reduced motion. The balance scale uses the existing weighting action; scoring math is unchanged.
+
+Nine compact WebP previews in `assets/guide/` were captured at mobile width using the real interface with synthetic local Auth and Firestore fixtures. The browser was restricted to loopback; no production profiles, scores, activity or artwork fetches were created for this demo. Existing cover placeholders render where artwork is unavailable offline. Images are lazy except for the first shown preview, and the Guide modules are loaded on demand.

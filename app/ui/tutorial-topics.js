@@ -49,7 +49,7 @@ export const tutorialTopics = [
     {
         id: 'emblems', title: 'Photos and emblems', group: 'Your profile', steps: [
             ['Pick a photo or build an emblem', 'Tap your avatar on Profile, then choose Edit Photo or Edit Emblem. You can switch back to your saved photo without cropping it again.'],
-            ['Create a layered emblem', 'Choose an outline or filled icon, then optionally add a second layer. Use the sliders or drag in the preview to position the selected layer. Swap Order changes which one is in front. Save Profile to apply it.'],
+            ['Create a layered emblem', 'Choose an outline or filled icon and add up to four shapes. Drag, resize, and rotate the selected shape in the preview. Use the layer controls to reorder it. Select Use Emblem, then save your profile.'],
         ],
     },
     {
@@ -59,9 +59,15 @@ export const tutorialTopics = [
         ],
     },
     {
-        id: 'collections', title: 'Backlog, Game Shelf, and tier lists', group: 'Your profile', steps: [
+        id: 'collections', title: 'Managing the Game Shelf and Backlog', group: 'Your profile', steps: [
             ['Keep a list of games to try', 'From a game page, use Backlog to save it for later. Open Backlog from Profile to organize games you want to play.'],
-            ['Make your own collection', 'Use Game Shelf for themed collections. Open Rankings to compare your reviewed games or build a custom tier list.'],
+            ['Make your own collection', 'Use Game Shelf for themed collections. Create a collection, name it, and add games you want to keep together.'],
+        ],
+    },
+    {
+        id: 'rankings', title: 'Creating rankings and tier lists', group: 'Your profile', steps: [
+            ['See your reviewed games in order', 'Open Rankings from Profile. Your saved review scores determine your automatic tier list.'],
+            ['Build a custom tier list', 'Choose Create Tier List to arrange games yourself. Custom tiers do not change your review scores.'],
         ],
     },
     {
@@ -74,6 +80,36 @@ export const tutorialTopics = [
         id: 'fingerprint', title: 'Your PlayPrint', group: 'Your profile', steps: [
             ['A fingerprint of your gaming taste', 'My PlayPrint is a visual fingerprint shaped by your reviews, scores, and gaming preferences.'],
             ['See it change over time', 'Review more games to see your PlayPrint evolve. Find it on your profile.'],
+        ],
+    },
+    {
+        id: 'friends', title: 'Finding and following friends', group: 'Getting started', steps: [
+            ['Look up another player', 'Open Explore → Search → Users. Open the player’s profile to see their public activity. Follow a player only if you want their updates in Friends.'],
+        ],
+    },
+    {
+        id: 'editions', title: 'Identifying game editions', group: 'Getting started', steps: [
+            ['Check a game before using it', 'Search with the game name, release year, or platform. Open the edition you played so your activity and review apply to that specific release.'],
+        ],
+    },
+    {
+        id: 'reviewedit', title: 'Writing and editing reviews', group: 'Reviews', steps: [
+            ['Write about a game you played', 'Open Review to choose a game and start a draft. Use the edit action on a review you’ve saved to revise it. You do not need to publish to try the editor.'],
+        ],
+    },
+    {
+        id: 'weights', title: 'Adjusting review weights', group: 'Reviews', steps: [
+            ['Look for the balance scale', 'Open Scoring Preferences from your review and change how much the categories count for that game. Your category ratings stay separate from the weights.'],
+        ],
+    },
+    {
+        id: 'sharing', title: 'Sharing your PlayPrint', group: 'Your profile', steps: [
+            ['Choose what to share', 'Use the Share action on an eligible profile or ranking. Check its audience before sending it. The guide never shares anything for you.'],
+        ],
+    },
+    {
+        id: 'account', title: 'Account settings and privacy', group: 'Your profile', steps: [
+            ['Manage account visibility', 'Open Profile and Settings. Use Privacy to review who can see your activity and collections.'],
         ],
     },
     {

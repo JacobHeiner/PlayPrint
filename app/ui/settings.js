@@ -6,6 +6,7 @@ import { session } from '../services/runtime.js';
 import { reviewSession } from '../state/review-session.js';
 import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
 import { root } from './dom.js';
+import { pp633Icon } from './icons.js';
 export const settingsState = {
     onboarding: false,
     pp663Intro: false,
@@ -62,7 +63,7 @@ export function prioritySliders(values, kind) {
 }
 export function preferencesPanel(first = false) {
     let editing = first || settingsState.prefEditing;
-    return `<div class="panel preferencePanel"><h2>Score Preferences</h2><p><strong>Your default priorities for future reviews</strong></p><p class="muted">Give more scoring weight to the aspects of games that matter most to you. Categories you prioritize will contribute more points toward your overall game score. You can always adjust these preferences for individual reviews.</p><div id="prefpreview">${prefPreview()}</div>${editing ? `<div class="priorityControls"><p class="muted">What do you prioritize more?</p>${prioritySliders(settingsState.prefDraft, 'pref')}<button class="plain" data-prefbalanced>Balanced</button><button class="primary" data-prefsave>${first ? 'Save preferences' : 'Save scoring distribution'}</button></div>` : '<button class="plain priorityEdit" data-prefedit>Edit Preferences</button>'}</div>`;
+    return `<div class="panel preferencePanel"><h2 class="reviewWeightHeading">${pp633Icon('balance-scale')} Default Review Weights</h2><p><strong>Your default priorities for future reviews</strong></p><p class="muted">Give more scoring weight to the aspects of games that matter most to you. Categories you prioritize will contribute more points toward your overall game score. You can always adjust these preferences for individual reviews.</p><div id="prefpreview">${prefPreview()}</div>${editing ? `<div class="priorityControls"><p class="muted">What do you prioritize more?</p>${prioritySliders(settingsState.prefDraft, 'pref')}<button class="plain" data-prefbalanced>Balanced</button><button class="primary" data-prefsave>${first ? 'Save preferences' : 'Save scoring distribution'}</button></div>` : `<button class="plain priorityEdit reviewWeightControl" data-prefedit>${pp633Icon('balance-scale')}<span>Edit Weights</span></button>`}</div>`;
 }
 export function refreshPreferencePanel() {
     let old = root.querySelector('.preferencePanel');

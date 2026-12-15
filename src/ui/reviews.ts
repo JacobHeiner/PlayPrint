@@ -108,8 +108,12 @@ export function rating(k: string) {
   return `<p class="description">${descriptions[name(k)]}</p><div class="ratingDescription">${num(v) ? labels[v] : v === 'NA' ? 'Excluded from score' : 'Select your rating'}</div><div class="ratings">${colors.map((c, i) => `<button class="rating ${v === i ? 'selected' : ''}" data-r="${i}" style="background:${c};color:${i === 3 || i === 4 ? '#161616' : 'white'}">${i}</button>`).join('')}</div>${k !== 'o' ? btn('na', v === 'NA' ? '✓ Not relevant / No opinion' : 'Not relevant / No opinion', v === 'NA' ? 'plain excluded' : 'plain') : ''}<div class="points" id="points"></div>`;
 }
 
+export function reviewWeightsButton() {
+  return `<button type="button" class="tag reviewWeightControl" data-a="weights" data-review-weights aria-label="Adjust weights for this review">${pp633Icon('balance-scale')}<span>Weights</span></button>`;
+}
+
 export function weights() {
-  return `<div class="panel reveal"><h2>Scoring Preferences</h2><p>Adjust the sliders to prioritize what matters most to you. The higher priority a category has, the more influence it has on your overall score.</p><p class="muted">Applies to this review only.</p><div id="reviewPriorityWheel">${priorityWheel(reviewSession.d.weights)}</div>${prioritySliders(reviewSession.d.weights, 'w')}<p class="muted">Excluded ratings redistribute their points across all applicable parts of the review.</p>${btn('resetweights', 'Use profile preferences')}${btn('weights', 'Done', 'primary')}</div>`;
+  return `<div class="panel reveal"><h2 class="reviewWeightHeading">${pp633Icon('balance-scale')} Review Weights</h2><p>Adjust the sliders to prioritize what matters most to you. The higher priority a category has, the more influence it has on your overall score.</p><p class="muted">Applies to this review only.</p><div id="reviewPriorityWheel">${priorityWheel(reviewSession.d.weights)}</div>${prioritySliders(reviewSession.d.weights, 'w')}<p class="muted">Excluded ratings redistribute their points across all applicable parts of the review.</p>${btn('resetweights', 'Use profile preferences')}${btn('weights', 'Done', 'primary')}</div>`;
 }
 
 export function rankPreview() {

@@ -1,5 +1,10 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.4.0', 'Meet the PlayPrint Guide', [
+            'See example profiles, reviews, rankings, and journals before exploring on your own.',
+            'Take an optional walkthrough or replay a topic anytime from the question-mark button.',
+            'Look for the balance scale to find review weighting controls.',
+        ]],
     ['7.3.0', 'Find more reviews on Home', [
             'Switch between Friends and Global to find recent reviews from people you don’t already follow.',
             'Home loads activity in smaller batches and quietly retries temporary connection problems.',

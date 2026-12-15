@@ -2,7 +2,12 @@
 
 See the [public-launch roadmap](docs/V8_LAUNCH_ROADMAP.md) for milestone scope and approval gates.
 
-## Current release: V7.3.0
+## Current release: V7.4.0
+- A new account can preview a developed PlayPrint through nine isolated, actual-app snapshots, then take the contextual walkthrough or explore independently. The existing score-preference setup remains.
+- The permanent PlayPrint Guide offers categorized, replayable tips and progress. Removes the floating tip chips and adds a balance-scale icon to weighting controls without changing scoring.
+- Recovery checkpoint: `51799eff69eaba46846e8cca605585ec2975d5bb` (V7.3.0). See [PlayPrint Guide](docs/PLAYPRINT_GUIDE.md).
+
+## Previous release: V7.3.0
 - Home offers Friends and Global. Global is chronological, public reviews from accounts outside the viewer’s follows, and includes older reviews after recent ones. Friends retains catch-up, activity stacks, and the independent Friends Are Playing shelf.
 - Five eligible items per opened page; bounded transient retry, separate manual recovery and end states. Status cards use existing status colors and icons, with a distinct starting marker. See [Home V7.3](docs/HOME_FEED_V73.md).
 - Recovery checkpoint: `3e813350a051463bc1f2b8b4afcf24b6239c2dfb` (V7.2.0).

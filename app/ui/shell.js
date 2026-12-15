@@ -16,7 +16,7 @@ import { attachExploreHandlers, explorePage, mountExplorePage } from './explore.
 import { ico, ppMissingKeys } from './icons.js';
 import { profilePage } from './profile.js';
 import { pp635log, pp635welcome } from './release-notes.js';
-import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, saveDraft, savedReviewPage, stickyQuestions, summary, scoreAdjustment, scoreCalculation, scoreConfirmation, sync, weights, writing, writtenPage, } from './reviews.js';
+import { bars, bonusPage, btn, dashboardState, enterBonus, expActive, expDefault, expEnable, expJump, expToggle, expView, finalCount, fmt, lib, pointLabels, rating, renderScoring, reviewBack, reviewView, reviewWeightsButton, saveDraft, savedReviewPage, stickyQuestions, summary, scoreAdjustment, scoreCalculation, scoreConfirmation, sync, weights, writing, writtenPage, } from './reviews.js';
 import { mountAppearanceColorPicker, applyAccent, preferencesPanel, settingsState, themeAccent } from './settings.js';
 import { browserTierHistoryKey, restoreBrowserTierHistoryKey, v624tips } from './tier-lists.js';
 import { restoreExploreHistory } from './explore.js';
@@ -344,8 +344,13 @@ function renderPage(anim = '') {
     root.classList.toggle('pp663onboarding', settingsState.onboarding);
     if (settingsState.onboarding) {
         root.innerHTML = settingsState.pp663Intro
-            ? `<section class="pp663welcome"><img src="./icon.svg" alt="PlayPrint" width="88" height="88"><h1>Welcome to the PlayPrint community.</h1><p>Everyone values different things in games. Before we get started, let’s find out what matters most to you.</p><button class="primary" data-663start>Let’s get started →</button>${session.tourEligible && !readPref('playprint.welcomeTourSeen.v1', false) ? '<button type="button" class="pp-button pp-button--secondary" data-help-welcome>Take a quick tour</button>' : ''}</section>`
+            ? `<section class="pp663welcome"><img src="./icon.svg" alt="PlayPrint" width="88" height="88"><h1>Welcome to the PlayPrint community.</h1><p>Everyone values different things in games. Before we get started, let’s find out what matters most to you.</p><button class="primary" data-663start>Let’s get started →</button></section>`
             : '<section class="pp663preferences">' + preferencesPanel(true) + '</section>';
+        if (settingsState.pp663Intro && session.tourEligible && !readPref('playprint.welcomeTourSeen.v1', false)) {
+            const opener = root.querySelector('[data-663start]');
+            if (opener)
+                void import('./tutorials.js').then(guide => guide.showWelcomeTour(opener)).catch(() => { });
+        }
         if (settingsState.pp663Intro && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             let h = root.querySelector('.pp663welcome h1'), p = root.querySelector('.pp663welcome p');
             for (const [el, delay] of [
@@ -439,7 +444,7 @@ function renderPage(anim = '') {
     if (reviewSession.stage === 'summary')
         body = summary();
     renderScoring(nav +
-        `<div class="stickyScore"><div class="eyebrow">GAME SCORE</div><div class="score"><span id="score">${fmt(reviewView.displayed)}</span></div><div id="bars">${bars(anim)}</div>${stickyQuestions()}${!reviewSession.settings && expActive() ? `<div class="expToggleDock">${expToggle(true)}</div>` : ''}</div><div class="panel scoreMeta"><div class="row">${reviewSession.settings ? reviewBack() : ''}${reviewSession.d.name ? `<span class="pp662reviewcover">${pp654Cover(reviewSession.d.gameId || reviewSession.d.name)}</span>` : ''}<span class="muted" id="currentname">${esc(reviewSession.d.name || 'New game review')}</span>${btn('weights', '⚙', 'tag')}</div></div>` +
+        `<div class="stickyScore"><div class="eyebrow">GAME SCORE</div><div class="score"><span id="score">${fmt(reviewView.displayed)}</span></div><div id="bars">${bars(anim)}</div>${stickyQuestions()}${!reviewSession.settings && expActive() ? `<div class="expToggleDock">${expToggle(true)}</div>` : ''}</div><div class="panel scoreMeta"><div class="row">${reviewSession.settings ? reviewBack() : ''}${reviewSession.d.name ? `<span class="pp662reviewcover">${pp654Cover(reviewSession.d.gameId || reviewSession.d.name)}</span>` : ''}<span class="muted" id="currentname">${esc(reviewSession.d.name || 'New game review')}</span>${reviewWeightsButton()}</div></div>` +
         (reviewSession.settings ? weights() : body) +
         (reviewSession.warning
             ? `<div class="panel"><strong>Both bonus points have been used.</strong>${activeKeys(reviewSession.d)
@@ -463,7 +468,7 @@ function renderPage(anim = '') {
 function shell() {
     const find = navigation.page === 'browse' ? '' :
         '<button type="button" class="tag ppWideSearch" data-browse data-wide-search><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>Search games or players</button>';
-    return `<div class="row ppAppHeader">${brand}${find}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} ${pp635log[0][0].startsWith('7.') ? 'Beta' : 'Dev'}</button></div><div class="pp635notes" hidden></div><nav class="shellnav" aria-label="Main navigation">${['Home', 'Browse', 'Review', 'Profile'].map(n => {
+    return `<div class="row ppAppHeader">${brand}${find}${feedbackButton}${notificationBellMarkup()}<button type="button" class="tag ppGuideEntry" aria-label="PlayPrint Guide" title="PlayPrint Guide" data-help-guide>?</button><button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} ${pp635log[0][0].startsWith('7.') ? 'Beta' : 'Dev'}</button></div><div class="pp635notes" hidden></div><nav class="shellnav" aria-label="Main navigation">${['Home', 'Browse', 'Review', 'Profile'].map(n => {
         const active = navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') ||
             (['library', 'section', 'reviewdetail'].includes(navigation.page) && n === 'Profile');
         return `<button type="button" data-shell="${n.toLowerCase()}"${active ? ' class="active" aria-current="page"' : ''}>${ico(n)}${n === 'Browse' ? 'Explore' : n}</button>`;
@@ -590,6 +595,14 @@ export function attachShellHandlers(deferWelcome = false) {
     installBrowserHistory();
     attachExploreHandlers();
     attachFeedbackHandler();
+    root.addEventListener('click', event => {
+        const button = event.target.closest('[data-help-guide]');
+        if (button)
+            void import('./tutorials.js').then(guide => {
+                if (button.isConnected)
+                    guide.showHelpTutorials(button);
+            }).catch(() => { });
+    });
     window.visualViewport?.addEventListener('resize', ppKeyboard);
     document.addEventListener('focusin', () => setTimeout(ppKeyboard, 100));
     if (!deferWelcome)

@@ -131,3 +131,17 @@ html[data-theme='light'] .priorityWheel span {
     animation: none;
   }
 }
+
+.reviewWeightControl,
+.reviewWeightHeading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.reviewWeightControl .v623icon,
+.reviewWeightHeading .v623icon {
+  inline-size: 1em;
+  block-size: 1em;
+  flex: none;
+}
