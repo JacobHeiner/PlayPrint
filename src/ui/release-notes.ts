@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.3.0', 'Find more reviews on Home', [
+    'Switch between Friends and Global to find recent reviews from people you don’t already follow.',
+    'Home loads activity in smaller batches and quietly retries temporary connection problems.',
+    'Playing, completed, paused and dropped updates are easier to tell apart at a glance.',
+  ]],
   ['7.2.0', 'Design your PlayPrint emblem', [
     'Arrange up to four shapes on one canvas. Drag, pinch, resize, rotate and layer them right on the preview.',
     'Browse 36 matching outline and filled shapes. Existing emblems keep their original artwork.',

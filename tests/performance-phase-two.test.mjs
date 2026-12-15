@@ -107,3 +107,14 @@ test('artwork retry cache bounds only disposable active hints and retains the ne
   assert.equal(again.never,undefined);
   assert.deepEqual(boundedArtworkRetryHints(null,100,'known',110),{known:110});
 });
+
+test('Home Friends first page exposes five and uses no more reads than the old 20-item page', async () => {
+  const old = homeFixture(30,8), current = homeFixture(30,8);
+  const oldResult = await pages(old.make(), 1);
+  const data = new Map();
+  assert.equal(await current.make().page(data, () => true, 5), true);
+  assert.deepEqual([...data.keys()], oldResult.ids.slice(0,5));
+  assert.ok(current.counts.chargedMinimum <= old.counts.chargedMinimum);
+  console.log('Home Friends: 30 authors, 8 reviews each; first 20 vs. first 5',
+    JSON.stringify({previous:old.counts, current:current.counts}));
+});

@@ -7,8 +7,8 @@ import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySign
 import { invalidateGameReviews } from './game-reviews.js';
 import { pp654Community } from '../ui/game-community.js';
 import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, deletedKey, deletedStatusKey, eventsKey, receiptKey, reviewsKey, savedActivityStatusId, statusTextProjection } from './activity-sync.js';
-import { filterUnseenAdditionalReviews, globalRecentReviews, latestOwnReview, newest } from '../domain/feed-order.js';
-import { activityPost, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
+import { filterUnseenAdditionalReviews, latestOwnReview, newest } from '../domain/feed-order.js';
+import { activityPost, homeFeedPageSize, isGlobalHomeReview, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
 import { canAutoPageHomeFeed, isSharedHomeStatus } from '../domain/home-activity.js';
 import { beginHomeVisit, readHomeVisit } from './home-visit.js';
 import { homeActivityCutoff } from '../domain/home-activity-window.js';
@@ -23,12 +23,12 @@ import { auth, gate, scope } from './auth.js';
 import { catalogCanonicalId, canonical, catalog, gameFor, gameKey, pp660Register } from './catalog.js';
 import { pp660Search, pp661Rows } from '../ui/game-search.js';
 import { readPref, writePref } from './preferences.js';
-import { db, fs, pp651Refresh, isInitialFollowGraphSettled, pp651SearchRun, profileConnection, publicDisplayName, socialState, } from './profiles.js';
+import { db, fs, pp651Refresh, isInitialFollowGraphSettled, initialFollowGraphFailed, pp651SearchRun, profileConnection, publicDisplayName, socialState, } from './profiles.js';
 import { pp672Watch, pp677PickerInit } from './reactions.js';
 import { community, session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
-import { activityView, pp655Tab } from '../ui/activity.js';
+import { activityView, pp655Tab, syncHomeFeedDefault } from '../ui/activity.js';
 import { cartridgeLoading, homeFeedPending, replaceLoadingContent } from '../ui/cartridge-loading.js';
 import { communityReviewAchievementSignal, friendReviewComparisonSignal } from '../domain/social-achievements.js';
 import { recordAchievementActivity } from './achievement-store.js';
@@ -48,7 +48,6 @@ import { pp64events, pp64profile, pp64word } from '../ui/profile.js';
 import { render } from '../ui/shell.js';
 let sharedGames;
 export let publicFeed;
-let feedRows = [];
 const friendReviewEvidenceCache = new Map();
 /** Read only mutual friends' reviews that their current audience permits. */
 export function pp652PermittedFriendReviewsForGame(game, ids = reviewGameIds(game, catalog, canonical)) {
@@ -209,8 +208,11 @@ function resolveHomeVisit() {
 let initialFeedRetriedAt = -Infinity;
 const initialFeedWaiters = new Set();
 function waitingForInitialFriends(tab) {
-    return tab === 'Friends' && !!scope && (visitPending || (initialFeedWaiters.size > 0 &&
-        (!isInitialFollowGraphSettled() || initialSharingCheck)));
+    if (!scope || tab === 'Popular')
+        return false;
+    const waitingForGraph = !isInitialFollowGraphSettled() && !initialFollowGraphFailed();
+    return waitingForGraph || (tab === 'Friends' && (visitPending ||
+        (initialFeedWaiters.size > 0 && initialSharingCheck)));
 }
 export function waitForInitialHomeFeed(signal) {
     return new Promise(resolve => {
@@ -238,7 +240,7 @@ export function settleInitialHomeFeedFailure() {
 const arrivals = new Map();
 let recentActivity = [];
 const accepted = new Map();
-let friendKey = '';
+const feedGraphKeys = new Map();
 let contentObserver;
 const homeAutoPageAt = new WeakMap();
 const applying = new Set();
@@ -370,10 +372,11 @@ function selectHomeStack(button, close) {
     });
 }
 function cacheFor(tab) {
-    if (tab === 'Friends') {
-        const key = JSON.stringify([scope, hasStatusFeedSharing(), [...socialState.following].sort(), [...socialState.followers].sort()]);
-        if (key !== friendKey) {
-            friendKey = key;
+    if (tab !== 'Popular') {
+        const key = JSON.stringify([scope, [...socialState.following].sort(),
+            ...(tab === 'Friends' ? [hasStatusFeedSharing(), [...socialState.followers].sort()] : [])]);
+        if (key !== feedGraphKeys.get(tab)) {
+            feedGraphKeys.set(tab, key);
             caches.delete(tab);
             recentReviewPresentations.delete(tab);
         }
@@ -384,7 +387,7 @@ function cacheFor(tab) {
     return caches.get(tab);
 }
 function makeFeedCache(tab) {
-    return { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers, tab === 'Friends' && hasStatusFeedSharing(), tab === 'Friends' ? cutoffForHome() : undefined), rows: new Map(), loading: false, loaded: false, more: true, error: false, refreshedAt: null };
+    return { pager: new ReviewPager(tab, fs, publicFeed, scope, socialState.following, socialState.followers, tab === 'Friends' && hasStatusFeedSharing(), tab === 'Friends' ? cutoffForHome() : undefined, true), rows: new Map(), loading: false, loaded: false, more: true, error: false, refreshedAt: null };
 }
 let mixedRefresh;
 let lastMixedRefresh = 0;
@@ -510,6 +513,7 @@ function newReviews(tab, cache) {
             (row.type === 'review' || (tab === 'Friends' && hasStatusFeedSharing() &&
                 row.time >= cutoffForHome(now) && isSharedHomeStatus(row, now))) &&
             (tab !== 'Friends' || socialState.following.has(row.authorId)) &&
+            (tab !== 'Global' || isGlobalHomeReview(row, scope, socialState.following)) &&
             (tab !== 'Popular' || qualifiesForPopularUpdate(row, popularSort, now));
     });
 }
@@ -544,9 +548,11 @@ function paintFeedPageLoading() {
         return;
     nav.insertAdjacentHTML('beforeend', cartridgeLoading('Loading feed...', 'mini'));
     feedPageIndicator = nav.lastElementChild;
+    feedPageIndicator?.classList.add('ppHomePageIndicator');
 }
 async function loadFeedPage(tab, cache) {
-    if (!publicFeed || homePullTab === tab || cache.loading || !cache.more || cache === mixedRefresh)
+    if (!publicFeed || homePullTab === tab || cache.loading || !cache.more || cache === mixedRefresh ||
+        waitingForInitialFriends(tab))
         return;
     if (!navigator.onLine) {
         if (!cache.error) {
@@ -562,12 +568,22 @@ async function loadFeedPage(tab, cache) {
         paintFeedPageLoading();
     }
     try {
-        cache.more = await cache.pager.page(cache.rows, row => {
-            if (arrivals.has(row.postId) && !accepted.get(tab)?.has(row.postId)) {
-                return false;
+        const initialCount = cache.rows.size;
+        for (let attempt = 0;; attempt++) {
+            try {
+                cache.more = await cache.pager.page(cache.rows, row => !arrivals.has(row.postId) || !!accepted.get(tab)?.has(row.postId), homeFeedPageSize - (cache.rows.size - initialCount));
+                break;
             }
-            return true;
-        });
+            catch (error) {
+                if (attempt >= 2 || !['unavailable', 'deadline-exceeded', 'aborted', 'internal'].includes(errorCode(error) ?? ''))
+                    throw error;
+                await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
+                if (tab !== pp655Tab || navigation.page !== 'home' || caches.get(tab) !== cache)
+                    return;
+                if (!navigator.onLine)
+                    throw error;
+            }
+        }
         if (!cache.loaded)
             cache.refreshedAt = Date.now();
         cache.loaded = true;
@@ -575,8 +591,6 @@ async function loadFeedPage(tab, cache) {
     catch (error) {
         console.warn('Review feed page', tab, errorCode(error));
         cache.error = true;
-        if (tab === 'Friends')
-            watchDiscoveryActivity();
     }
     finally {
         cache.loading = false;
@@ -637,6 +651,7 @@ export function pp652FeedRender() {
     const el = document.querySelector('#pp652feed');
     if (!el)
         return;
+    syncHomeFeedDefault(scope, !scope || isInitialFollowGraphSettled(), socialState.following.size > 0);
     const tab = pp655Tab;
     if (!publicFeed) {
         if (initialFeedFallback === tab && el.dataset.feedMarkup !== feedUnavailable) {
@@ -662,10 +677,7 @@ export function pp652FeedRender() {
     let cards;
     let bottom = '';
     if (tab === 'Friends') {
-        // Keep a recent sample available while the Friends index is being built.
-        const fallback = cache.error && !rows.length;
-        const source = fallback ? feedRows.filter(row => row.type === 'review' &&
-            row.authorId !== scope && socialState.following.has(row.authorId)).slice(0, 20) : rows;
+        const source = rows;
         // Only build and score the card we actually show.
         const review = cache.loaded || source.length ? latestOwnReview(reviewLibrary.library, scope) : undefined;
         const finalScore = review && score(review);
@@ -697,14 +709,14 @@ export function pp652FeedRender() {
         bindHomeShuffle(el);
     }
     else if (tab === 'Global') {
-        const { primary, groups } = globalRecentReviews(rows, Date.now());
-        cards = primary.map(recentReviewCards(tab, groups).card).join('');
+        cards = rows.filter(row => isGlobalHomeReview(row, scope, socialState.following)).sort(newest)
+            .map(row => pp656Card(row, false, false, '', tab, false, true)).join('');
     }
     else {
         const ordered = popularSort === 'reactions' ? rows.sort(reactionOrder) : categoryOrder(rows, popularSort);
         cards = ordered.map(row => pp656Card(row, false, false, '', tab)).join('');
     }
-    const message = tab === 'Friends' ? (mixed ? 'Follow users to see their activity here.' : 'Follow users to see their reviews here.') :
+    const message = tab === 'Global' && cache.more ? 'No eligible reviews in this batch. Keep browsing.' : tab === 'Friends' ? (mixed ? 'Follow users to see their activity here.' : 'Follow users to see their reviews here.') :
         tab === 'Popular' && popularSort !== 'reactions' ? 'No recent reviews rated this category.' : 'No public reviews yet.';
     const activeSort = popularSorts.find(option => option.key === popularSort) ?? popularSorts[0];
     const sortButton = tab === 'Popular' ?
@@ -718,7 +730,8 @@ export function pp652FeedRender() {
     const html = sortButton + empty +
         (showError ? '<button type="button" data-feed-page>Try again</button>' :
             cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more ' + (mixed ? 'activity' : 'reviews') + '</button>' : bottom);
-    if (el.dataset.feedMarkup !== html) {
+    if (el.dataset.feedMarkup !== html || el.dataset.renderedFeedTab !== tab) {
+        el.dataset.renderedFeedTab = tab;
         replaceLoadingContent(el, html);
         el.dataset.feedMarkup = html;
         contentObserver?.disconnect();
@@ -729,7 +742,7 @@ export function pp652FeedRender() {
                     if (entry.isIntersecting && entry.target.isConnected && !applying.has(pp655Tab)) {
                         const active = pp655Tab;
                         const current = cacheFor(active);
-                        if (active === 'Friends') {
+                        if (active === 'Friends' || active === 'Global') {
                             const root = entry.target.closest('#pp652feed');
                             const scroll = Math.max(0, window.scrollY);
                             if (!root || current.loading || !current.more || !canAutoPageHomeFeed(homeAutoPageAt.get(root), scroll))
@@ -1113,8 +1126,6 @@ export function refreshPublishedActivity() {
     recentActivity = [];
     accepted.clear();
     recentReviewPresentations.clear();
-    feedRows = [];
-    discoveryRefresh = 0;
     invalidateGameReviews();
     refreshPublicExplore();
     refreshExploreReviews();
@@ -1183,7 +1194,6 @@ async function verifyExpandedReview() {
     }
 }
 function removeCachedPost(id) {
-    feedRows = feedRows.filter(row => row.postId !== id);
     arrivals.delete(id);
     recentActivity = recentActivity.filter(row => row.postId !== id);
     for (const cache of caches.values())
@@ -1194,7 +1204,6 @@ export function refreshOwnStatusDeletions(uid, ids, refreshView = true) {
     if (uid !== scope || !ids.length)
         return;
     const deletedPosts = new Set(ids.map(id => encodeURIComponent(uid + ':' + id)));
-    feedRows = feedRows.filter(row => !deletedPosts.has(row.postId || ''));
     recentActivity = recentActivity.filter(row => !deletedPosts.has(row.postId || ''));
     for (const id of deletedPosts) {
         arrivals.delete(id);
@@ -1208,17 +1217,6 @@ export function refreshOwnStatusDeletions(uid, ids, refreshView = true) {
         void pp654Community();
     if (navigation.page === 'profile' || navigation.page === 'section')
         render();
-}
-let discoveryRefresh = 0;
-function watchDiscoveryActivity() {
-    if (!publicFeed || document.hidden || Date.now() < discoveryRefresh)
-        return;
-    discoveryRefresh = Date.now() + 120000;
-    void fs.getDocs(fs.query(publicFeed, fs.orderBy('time', 'desc'), fs.limit(100))).then(snap => {
-        feedRows = snap.docs.map(activityPost);
-        if (pp655Tab === 'Friends' && caches.get('Friends')?.error)
-            pp652FeedRender();
-    }).catch(error => console.warn('Discovery activity unavailable', errorCode(error)));
 }
 const sharedQueries = new Map();
 function rememberSharedGame(data) {

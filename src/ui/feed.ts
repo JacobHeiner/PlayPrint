@@ -36,13 +36,14 @@ import { readPref, writePref } from '../services/preferences.js';
 import { community, session } from '../services/runtime.js';
 import { navigation } from '../state/navigation.js';
 import { reviewSession } from '../state/review-session.js';
-import { activityView, pp643slide, pp656Posts, pp657Burst } from './activity.js';
+import { activityView, homeFeedTabMarkup, pp643slide, pp656Posts, pp657Burst } from './activity.js';
 import { pp654Open } from './discovery.js';
 import { esc, pp64ago, v61dialog } from './dom.js';
 import { commentIcon, ico, pp633Icon, pp64svg } from './icons.js';
 import { pp645id } from './journal.js';
-import { pp64avatar, pp64mark, pp64profile, pp64word } from './profile.js';
+import { pp64avatar, pp64mark, pp64meta, pp64profile, pp64word } from './profile.js';
 import { friendGameStatus } from '../domain/friend-game-activity.js';
+import { homeStatusCardKind } from '../domain/status-update.js';
 import {
   expandedReviews,
   fmt,
@@ -392,10 +393,16 @@ export function pp656Card(x: ActivityPost, expanded = false, history = false, fo
   const status = homeStatus && x.type === 'status' ? friendGameStatus(x) : null;
   const platformLabel = platformContextLabel(x.platform, x.type === 'status' ? status || x.status || x.action : undefined);
   const playtimeLabel = postedHoursLabel(x.type === 'review' ? x.reviewHoursTenths : x.statusHoursTenths);
-  const statusIcon = status ? pp64mark(status === 'Stopped' ? 'Dropped' : status) : '';
+  const statusKind = homeStatusCardKind(status, x.action);
+  const paletteStatus = status === 'Stopped' ? 'Dropped' : status;
+  const statusColor = paletteStatus ? pp64meta(paletteStatus)[0] : '';
+  const statusIcon = statusKind === 'started'
+    ? '<span class="pp64mark" style="--status:' + statusColor + '">' + pp64svg('M4 5v14M8 4l13 8-13 8z') + '</span>'
+    : paletteStatus ? pp64mark(paletteStatus) : '';
   const allowSocial = x.type !== 'status' || x.local || x.feedShared !== false;
   return (
-    '<article ' + (homeAnchor && x.postId ? 'data-home-post="' + esc(x.postId) + '" ' : '') + 'class="pp64post pp656card ' +
+    '<article ' + (statusKind ? 'data-home-status="' + statusKind + '" style="--pp-home-status:' + statusColor + '" ' : '') +
+    (homeAnchor && x.postId ? 'data-home-post="' + esc(x.postId) + '" ' : '') + 'class="pp64post pp656card ' +
     (expanded ? 'pp665expanded' : 'pp665compact') +
     (!expanded && !history && highlightReview(x, id!, feedTab) ? ' pp686new" data-686new="' + esc(id) : '') +
     '"><div class="pp656head"><button class="pp656author" ' +
@@ -595,7 +602,7 @@ function pp656Refresh() {
 }
 
 export function pp64home() {
-  return `<div class="profileview pp642home">${friendsArePlayingMount()}<div data-home-pull-space></div><div class="pp655body"><div class="feed-new-wrap"><button data-feed-new type="button" hidden></button></div><div id="pp652feed">${homeFeedPending}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
+  return `<div class="profileview pp642home">${homeFeedTabMarkup()}${friendsArePlayingMount()}<div data-home-pull-space></div><div class="pp655body"><div class="feed-new-wrap"><button data-feed-new type="button" hidden></button></div><div id="pp652feed">${homeFeedPending}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
 }
 
 // Local social data boundary; future account integration belongs here.

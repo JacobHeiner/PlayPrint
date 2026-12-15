@@ -364,29 +364,58 @@ export function pp655Icon(t: string) {
   );
 }
 
-const feedScroll = new Map<string, number>();
+const homeFeedTabs = ['Friends', 'Global'] as const;
+type HomeFeedTab = typeof homeFeedTabs[number];
+const feedScroll = new Map<HomeFeedTab, number>();
+let feedViewer: string | null | undefined;
+let explicitFeedTab = false;
+
+export function syncHomeFeedDefault(viewer: string | null, followingKnown: boolean, hasFriends: boolean) {
+  if (viewer !== feedViewer) {
+    feedViewer = viewer;
+    feedScroll.clear();
+    explicitFeedTab = false;
+    pp655Tab = viewer ? 'Friends' : 'Global';
+  }
+  if (!explicitFeedTab && followingKnown) pp655Tab = hasFriends ? 'Friends' : 'Global';
+  paintHomeFeedTabs();
+}
+
+export function homeFeedTabMarkup() {
+  return '<div class="pp64tabs pp642feedtabs" role="group" aria-label="Home feed" style="--feed-tabs:2;--feed-index:' +
+    (pp655Tab === 'Global' ? 1 : 0) + '">' + homeFeedTabs.map(tab =>
+      '<button type="button" data-64="feed" data-id="' + tab + '" aria-controls="pp652feed" aria-pressed="' +
+      (tab === pp655Tab) + '"' + (tab === pp655Tab ? ' class="chosen"' : '') + '>' + pp655Icon(tab) + tab + '</button>').join('') + '</div>';
+}
+
+function paintHomeFeedTabs() {
+  const bar = document.querySelector<HTMLElement>('.pp642home .pp642feedtabs');
+  if (!bar) return;
+  bar.style.setProperty('--feed-index', pp655Tab === 'Global' ? '1' : '0');
+  bar.querySelectorAll('button').forEach(button => {
+    button.classList.toggle('chosen', button.dataset.id === pp655Tab);
+    button.setAttribute('aria-pressed', String(button.dataset.id === pp655Tab));
+  });
+}
 
 export function pp655Switch(id: string) {
-  const tabs = ['Friends', 'Popular', 'Global'];
-  const old = pp655Tab;
-  if (!tabs.includes(id) || old === id) return;
-  const home = document.querySelector<HTMLElement>('.pp642home');
-  const bar = home?.querySelector<HTMLElement>('.pp642feedtabs');
-  const body = home?.querySelector<HTMLElement>('.pp655body');
-  if (!body || !bar) return;
-  const dir = Math.sign(tabs.indexOf(id) - tabs.indexOf(old));
+  if (id !== 'Friends' && id !== 'Global') return;
+  const old = pp655Tab as HomeFeedTab;
+  const body = document.querySelector<HTMLElement>('.pp642home .pp655body');
+  if (!body) return;
+  explicitFeedTab = true;
+  if (old === id) return;
+  const dir = Math.sign(homeFeedTabs.indexOf(id) - homeFeedTabs.indexOf(old));
   feedScroll.set(old, window.scrollY);
   pp655Tab = id;
-  writePref('playprint.feed642', id);
-  bar.style.setProperty('--feed-index', String(tabs.indexOf(id)));
-  bar.querySelectorAll('button').forEach((button) => {
-    button.classList.toggle('chosen', button.dataset.id === id);
-    button.setAttribute('aria-selected', String(button.dataset.id === id));
-  });
-  const list = document.createElement('div');
-  list.id = 'pp652feed';
-  list.dataset.loaded = '1';
-  body.replaceChildren(list);
+  paintHomeFeedTabs();
+  // Preserve the shared new-post control; reset only the outgoing feed surface.
+  const list = body.querySelector('#pp652feed');
+  if (list) {
+    const next = document.createElement('div');
+    next.id = 'pp652feed';
+    list.replaceWith(next);
+  }
   community.refreshFeed?.();
   window.scrollTo({ top: feedScroll.get(id) ?? 0, behavior: 'instant' });
   body.getAnimations().forEach(animation => animation.cancel());

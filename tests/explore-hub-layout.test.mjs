@@ -23,17 +23,20 @@ test('Explore hub mounts discovery in order and retains the original game/player
   assert.match(html, /data-651tab="Users" class="chosen" aria-pressed="true"/);
 });
 
-test('Home keeps its Friends feed, carousel and status action, not the relocated review tabs', () => {
-  const markup = new Function('friendsArePlayingMount', 'homeFeedPending', 'pp633Icon',
+test('Home restores Friends and Global while keeping its carousel and status action', () => {
+  const markup = new Function('homeFeedTabMarkup', 'friendsArePlayingMount', 'homeFeedPending', 'pp633Icon',
     between(read('feed.js'), 'export function pp64home()', 'export function social(') + 'return pp64home();')(
+    () => '<button data-id="Friends">Friends</button><button data-id="Global">Global</button>',
     () => 'FRIENDS_CAROUSEL', 'FEED_PENDING', () => '');
-  assert.doesNotMatch(markup, /data-id="Friends"|ppHomeFriendsOnly/);
+  assert.match(markup, /data-id="Friends"/);
+  assert.match(markup, /data-id="Global"/);
+  assert.match(markup, /data-feed-new/);
   assert.ok(markup.indexOf('FRIENDS_CAROUSEL') < markup.indexOf('data-home-pull-space'));
   assert.ok(markup.indexOf('data-home-pull-space') < markup.indexOf('id="pp652feed"'));
   assert.match(markup, /FRIENDS_CAROUSEL/);
   assert.match(markup, /id="pp652feed"/);
   assert.match(markup, /Update Status/);
-  assert.doesNotMatch(markup, /Popular|Global/);
+  assert.doesNotMatch(markup, /Popular/);
 });
 
 test('disabled panel entry points cannot touch its host or construct a review reader', () => {

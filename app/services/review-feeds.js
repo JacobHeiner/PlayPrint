@@ -4,12 +4,16 @@ import { errorCode } from './firebase-types.js';
 import { newest } from '../domain/feed-order.js';
 import { isSharedHomeStatus } from '../domain/home-activity.js';
 export const popularActivitySampleSize = 30;
+export const homeFeedPageSize = 5;
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 const publicAuthorBatch = 12;
 const publicReviewPage = 4;
 const unindexedPublicBatches = new WeakSet();
 export function activityPost(doc) {
     return { ...sharedActivityWithoutHours(doc.data()), postId: doc.id };
+}
+export function isGlobalHomeReview(post, viewer, following) {
+    return post.type === 'review' && !!post.authorId && post.authorId !== viewer && !following?.has(post.authorId);
 }
 class Cursor {
     fs;
@@ -67,6 +71,7 @@ export class ReviewPager {
     followers;
     includeSharedStatuses;
     homeCutoff;
+    homePaging;
     global;
     authors = [];
     heads = [];
@@ -74,7 +79,7 @@ export class ReviewPager {
     friendsReady = false;
     fallbackReady = false;
     recentReviewAuthors = new Set();
-    constructor(tab, fs, activity, uid, following, followers = new Set(), includeSharedStatuses = false, homeCutoff) {
+    constructor(tab, fs, activity, uid, following, followers = new Set(), includeSharedStatuses = false, homeCutoff, homePaging = false) {
         this.tab = tab;
         this.fs = fs;
         this.activity = activity;
@@ -83,6 +88,7 @@ export class ReviewPager {
         this.followers = followers;
         this.includeSharedStatuses = includeSharedStatuses;
         this.homeCutoff = homeCutoff;
+        this.homePaging = homePaging;
     }
     chronological(author, type = 'review') {
         const { fs } = this;
@@ -235,14 +241,11 @@ export class ReviewPager {
     async next() {
         if (this.tab === 'Friends')
             return this.friend();
-        this.global ??= new Cursor(this.fs, this.chronological(), pageSize.Global);
-        while (await this.global.peek()) {
-            const row = activityPost(this.global.take());
-            if (row.type === 'review' && row.authorId !== this.uid)
-                return row;
-        }
+        this.global ??= new Cursor(this.fs, this.chronological(), this.homePaging ? homeFeedPageSize : pageSize.Global);
+        if (await this.global.peek())
+            return activityPost(this.global.take());
     }
-    async page(rows, onRow) {
+    async page(rows, onRow, remaining) {
         if (this.tab === 'Popular') {
             const { rankableReactions } = await import('./review-popularity.js');
             const snapshot = await this.fs.getDocsFromServer(this.fs.query(this.chronological(), this.fs.limit(popularActivitySampleSize)));
@@ -253,17 +256,17 @@ export class ReviewPager {
             return false;
         }
         let scanned = 0;
-        for (let added = 0; added < pageSize[this.tab];) {
+        const target = remaining ?? (this.homePaging ? homeFeedPageSize : pageSize[this.tab]);
+        const scanBudget = this.homePaging && this.tab === 'Global' ? 20 : 60;
+        for (let added = 0; added < target;) {
             const row = await this.next();
             if (!row)
                 return false;
-            if (this.tab === 'Friends' && this.includeSharedStatuses && row.type !== 'review' && !isSharedHomeStatus(row)) {
-                if (++scanned >= 60)
-                    return true;
-                continue;
-            }
-            if (rows.has(row.postId) || !onRow(row)) {
-                if (++scanned >= 60)
+            const outsideGlobal = this.tab === 'Global' && !isGlobalHomeReview(row, this.uid, this.homePaging ? this.following : undefined);
+            const unsharedStatus = this.tab === 'Friends' && this.includeSharedStatuses &&
+                row.type !== 'review' && !isSharedHomeStatus(row);
+            if (outsideGlobal || unsharedStatus || rows.has(row.postId) || !onRow(row)) {
+                if (++scanned >= scanBudget)
                     return true;
                 continue;
             }

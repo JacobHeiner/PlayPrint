@@ -1,6 +1,13 @@
 # PlayPrint project index
 
-## Current release: V7.2.0
+See the [public-launch roadmap](docs/V8_LAUNCH_ROADMAP.md) for milestone scope and approval gates.
+
+## Current release: V7.3.0
+- Home offers Friends and Global. Global is chronological, public reviews from accounts outside the viewer’s follows, and includes older reviews after recent ones. Friends retains catch-up, activity stacks, and the independent Friends Are Playing shelf.
+- Five eligible items per opened page; bounded transient retry, separate manual recovery and end states. Status cards use existing status colors and icons, with a distinct starting marker. See [Home V7.3](docs/HOME_FEED_V73.md).
+- Recovery checkpoint: `3e813350a051463bc1f2b8b4afcf24b6239c2dfb` (V7.2.0).
+
+## Previous release: V7.2.0
 - The unified emblem canvas adds four independent shapes, direct transformations, a curated SVG library and a compact shared color picker.
 - Preserves saved layers, photos, public avatar compatibility and profile privacy. See [Emblem vector library](docs/EMBLEM_VECTOR_LIBRARY.md).
 - Recovery checkpoint: `d597ef09eed6b34c0483a659fe8cad0240518b4b` (V7.1.25).

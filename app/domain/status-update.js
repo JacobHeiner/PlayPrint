@@ -37,3 +37,14 @@ export function activityStatusWording(status, prior) {
 export function statusFeedChoice(status, note, choice) {
     return choice === true && (isPlayingStatus({ status }) || status === 'Playing Regularly') && !note.trim() ? false : choice;
 }
+/** Presentation only: a historical start is not recast as a current status just because it aged. */
+export function homeStatusCardKind(status, action) {
+    switch (status) {
+        case 'Playing': return /^started (playing|replaying)\b/i.test(action?.trim() || '') ? 'started' : 'current';
+        case 'Playing Regularly': return 'regular';
+        case 'Completed': return 'completed';
+        case 'Paused': return 'paused';
+        case 'Stopped': return 'dropped';
+        default: return null;
+    }
+}

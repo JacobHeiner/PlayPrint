@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planStatusUpdate, statusFeedChoice } from '../app/domain/status-update.js';
+import { homeStatusCardKind, planStatusUpdate, statusFeedChoice } from '../app/domain/status-update.js';
 
 test('legacy Playing labels can renew without awarding a second activity transition', () => {
   for (const status of ['Playing', 'Currently Playing', ' currently   playing ']) {
@@ -19,4 +19,18 @@ test('only opt-in Playing with a real note can appear on Home; all other status 
   assert.equal(statusFeedChoice('Playing','note',false), false);
   assert.equal(statusFeedChoice('Playing','note',undefined), undefined);
   for (const status of ['Completed', 'Paused', 'Dropped']) assert.equal(statusFeedChoice(status,'',true), true);
+});
+
+test('Home status appearance differentiates all six kinds without treating reviews as statuses', () => {
+  for (const action of ['Started playing', 'Started playing again', ' Started replaying ']) {
+    assert.equal(homeStatusCardKind('Playing', action), 'started');
+  }
+  for (const action of ['Still playing', 'Currently playing', 'Resumed playing', undefined]) {
+    assert.equal(homeStatusCardKind('Playing', action), 'current');
+  }
+  assert.equal(homeStatusCardKind('Playing Regularly'), 'regular');
+  assert.equal(homeStatusCardKind('Completed'), 'completed');
+  assert.equal(homeStatusCardKind('Paused'), 'paused');
+  assert.equal(homeStatusCardKind('Stopped'), 'dropped');
+  assert.equal(homeStatusCardKind(null, 'Started playing'), null);
 });

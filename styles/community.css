@@ -1081,6 +1081,12 @@ html {
   transition: background-color 450ms ease;
 }
 
+#pp652feed .pp656card[data-home-status] {
+  --feed-card-background: color-mix(in srgb, var(--pp-home-status) 10%, var(--pp646card));
+  outline: 1px solid color-mix(in srgb, var(--pp-home-status) 65%, transparent);
+  outline-offset: -1px;
+}
+
 #pp652feed .pp656card.pp686new {
   --feed-card-background: var(--feed-highlight);
 }
@@ -1499,4 +1505,17 @@ html[data-theme='light'] .privacy-dialog {
     animation: none;
     background: color-mix(in srgb, currentColor 12%, transparent);
   }
+}
+
+/* The feed page indicator is smaller; the startup and other cartridge sizes stay unchanged. */
+.shellnav .ppHomePageIndicator svg {
+  width: 44px;
+  height: 35px;
+}
+.pp642home .pp642feedtabs button:focus-visible {
+  outline: 2px solid currentColor !important;
+  outline-offset: -3px;
+}
+.pp642home .pp642feedtabs button.chosen {
+  color: var(--theme-accent-ink, #101010) !important;
 }
