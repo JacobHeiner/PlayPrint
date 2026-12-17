@@ -1,5 +1,12 @@
 # PlayPrint project index
 
+## V7.4.9: Home performance and guided tour
+- Home resolves recent review decks before paint, retries temporary failures without clearing visible cards, and reuses the first eligible historical head instead of repeating its query.
+- Friends Are Playing groups by verified game, limits Home to eight tiles, and offers an on-demand page and red pull tab. Both continuation tabs reveal the destination layout.
+- Home decks clean up interrupted gestures, animate indicator navigation, and hide stray surfaces during Cover Flow.
+- The Guide and Welcome reuse isolated app captures; interactive tutorial steps advance on action, with the animated circle and no arrow.
+- See [December 17 Home validation](docs/DEC17_HOME_VALIDATION.md).
+
 ## V7.4.8: Rebuilt Welcome and PlayPrint Guide
 
 - Settings contains Help & Tutorials. Visual walkthroughs use isolated app screenshots and can open the real feature. The signed-out guide stays read-only. Welcome can replay or reset without touching reviews or release announcements.

@@ -13,7 +13,7 @@ function fixture({ friends = ['friend'], pageContents = [[]], graphReady = true,
   let timerId = 0;
   let index = -1;
   let html = '';
-  const rail = { classList: { add() {} }, scrollLeft: 0, addEventListener() {}, insertAdjacentHTML() {} };
+  const rail = { classList: { add() {} }, scrollLeft: 0, addEventListener() {}, querySelector() { return null; }, insertAdjacentHTML() {} };
   const host = {
     dataset: {}, hidden: true, isConnected: true,
     get innerHTML() { return html; },
@@ -35,7 +35,7 @@ function fixture({ friends = ['friend'], pageContents = [[]], graphReady = true,
       setTimeout: (work, duration) => { const id = ++timerId; timers.set(id, { work, duration }); return id; },
       clearTimeout: id => timers.delete(id),
     },
-    friendsArePlayingCandidates: xs => xs, shouldScanFriendsPlaying: (more, railInfo) => more && !railInfo,
+    friendsArePlayingCandidates: xs => xs, rankFriendsPlaying: xs => xs,
     FriendsArePlayingPages: class {
       get more() { return index + 1 < pageContents.length; }
       async next() { index++; }
@@ -73,13 +73,9 @@ test('empty intermediate batches retain the initial reservation until real tiles
   const { mod, host, published, timers } = fixture({ pageContents: [[], activeGame] });
   host.innerHTML = mod.friendsArePlayingMount();
   mod.paintFriendsArePlaying({});
-  await turn();
   assert.equal(host.hidden, false);
   assert.match(host.innerHTML, /ppFriendsPlayingSkeleton/);
   assert.equal(host.dataset.initialPlayingReady, undefined);
-  const scan = [...timers.values()].find(timer => timer.duration === 100);
-  assert.ok(scan, 'the placeholder rail does not pause paging');
-  scan.work();
   await turn();
   assert.equal(host.hidden, false);
   assert.equal(host.dataset.initialPlayingReady, 'true');

@@ -95,3 +95,24 @@ html.ppPullRefreshHome body { overscroll-behavior-y: none; }
   .ppPullRefresh .ppPullRefreshConsole,
   .ppPullRefresh .ppPullRefreshPop { animation: none !important; }
 }
+
+.ppHomeConnection { display: grid; justify-items: center; gap: 2px; padding: 16px 8px; text-align: center; }
+.ppHomeConnection svg, .ppHomeConnectionSuccess svg { display: block; width: min(160px, 100%); }
+.ppHomeConnection span { font-size: .8rem; }
+.ppHomeConnection .ppHomeConnectPlug { animation: ppHomeConnectTry 1.8s ease-in-out infinite; }
+.ppHomeConnection .ppHomeConnectCable { animation: ppHomeCableTry 1.8s ease-in-out infinite; transform-origin: 56px 34px; }
+.ppHomeConnection .ppHomeConnectStrike { animation: ppHomeConnectMiss 1.8s ease-in-out infinite; }
+.ppHomeConnection .ppHomeConnectCheck, .ppHomeConnectionSuccess .ppHomeConnectStrike { opacity: 0; }
+.ppHomeConnectionSuccess { position: fixed; z-index: 10; width: 160px; transform: translateX(-50%); pointer-events: none; animation: ppHomeConnectSuccess .24s ease-out both; }
+.ppHomeConnectionSuccess .ppHomeConnectPlug { transform: translateX(17px); }
+.ppHomeConnectionSuccess .ppHomeConnectCable { transform: scaleX(1.19); transform-origin: 56px 34px; }
+.ppHomePageIndicator.ppHomeConnection { width: 44px; padding: 0; }
+.ppHomePageIndicator.ppHomeConnection span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+@keyframes ppHomeConnectTry { 0%, 100% { transform: translate(0); } 30% { transform: translate(5px, 9px); } 47% { transform: translate(15px, 9px); } 53% { transform: translate(7px, 5px) rotate(-2deg); } }
+@keyframes ppHomeCableTry { 0%, 100% { transform: none; } 30% { transform: scaleX(1.05) skewY(6deg); } 47% { transform: scaleX(1.17) skewY(5deg); } 53% { transform: scaleX(1.08) skewY(3deg); } }
+@keyframes ppHomeConnectMiss { 0%, 42%, 58%, 100% { opacity: 0; } 47% { opacity: .85; } }
+@keyframes ppHomeConnectSuccess { 0% { opacity: .85; transform: translate(-50%, 0); } 34% { transform: translate(-50%, -4px); } 100% { opacity: 0; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ppHomeConnection svg *, .ppHomeConnectionSuccess { animation: none !important; }
+  .ppHomeConnection .ppHomeConnectStrike, .ppHomeConnectionSuccess { display: none; }
+}

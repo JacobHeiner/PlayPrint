@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  friendsArePlayingBatch, friendsArePlayingCandidates, FriendsArePlayingPages, shouldScanFriendsPlaying,
+  friendsArePlayingBatch, friendsArePlayingCandidates, rankFriendsPlaying, FriendsArePlayingPages, shouldScanFriendsPlaying,
 } from '../app/services/friends-are-playing.js';
 
 function status(authorId, gameId, eventId, time, state, eligible = true) {
@@ -302,4 +302,14 @@ test('deleting a newer entry must not revive an older recurring shelf tile', asy
   ],{supersededPlayingIds:guards})]]]),following).sources);
   await pages.next();
   assert.deepEqual(pages.visible(),[]);
+});
+
+test('shared games lead, then single-friend games diversify before extras', () => {
+  const tile = (gameId, time, ...uids) => ({ gameId, time, players: uids.map(uid => ({uid, time})) });
+  const ordered = rankFriendsPlaying([
+    tile('popular', 1, 'a', 'b', 'c', 'd'), tile('less-shared', 8, 'a', 'b'),
+    tile('loud-1', 15, 'a'), tile('loud-2', 11, 'a'), tile('quiet-1', 7, 'e'), tile('quiet-2', 3, 'f'),
+    tile('quiet-3', 4, 'e'),
+  ]);
+  assert.deepEqual(ordered.map(g => g.gameId), ['popular','less-shared','quiet-1','quiet-2','loud-1','loud-2','quiet-3']);
 });

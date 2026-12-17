@@ -63,6 +63,23 @@ export function groupPlayingByGame(groups: readonly FriendPlayingGroup[]) {
   }));
 }
 
+/** Shared games lead; one recent game per remaining friend comes before extras. */
+export function rankFriendsPlaying(games: readonly FriendsPlayingByGame[]) {
+  const newest = (game: FriendsPlayingByGame) => Math.max(game.time, ...game.players.map(player => player.time));
+  const recent = [...games].sort((a, b) => newest(b) - newest(a) || a.gameId.localeCompare(b.gameId));
+  const shared = recent.filter(game => game.players.length > 1)
+    .sort((a, b) => b.players.length - a.players.length);
+  const represented = new Set(shared.flatMap(game => game.players.map(player => player.uid)));
+  const distinct: FriendsPlayingByGame[] = [], extra: FriendsPlayingByGame[] = [];
+  for (const game of recent) {
+    if (game.players.length > 1) continue;
+    const uid = game.players[0]?.uid;
+    if (!uid || represented.has(uid)) extra.push(game);
+    else { represented.add(uid); distinct.push(game); }
+  }
+  return [...shared, ...distinct, ...extra];
+}
+
 function selectPlayingStatuses(uid: string, rows: readonly ActivityPost[], primary?: PrimaryGame, guards?: ReadonlySet<string>) {
   const source = rows.filter(row => row.type === 'status' && row.authorId === uid);
   const identity = (row: ActivityPost) => catalogCanonicalId(row.gameId, row.name);
@@ -132,9 +149,13 @@ export class FriendsArePlayingPages {
     this.pending.unshift(...retry.map(uid => ({ uid })));
   }
 
+  visibleGroups() {
+    return [...this.groups.values()].filter(group => this.sources.canView(group.uid, group.audience))
+      .sort((a,b) => Math.max(...b.games.map(game => game.time)) - Math.max(...a.games.map(game => game.time)));
+  }
+
   visible() {
-    return groupPlayingByGame([...this.groups.values()]
-      .filter(group => this.sources.canView(group.uid, group.audience)));
+    return groupPlayingByGame(this.visibleGroups());
   }
 
   next(): Promise<void> {

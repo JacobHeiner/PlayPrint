@@ -2,14 +2,14 @@ import type { CollectionReference } from '../services/firebase-types.js';
 import { scope } from '../services/auth.js';
 import { gameFor } from '../services/catalog.js';
 import { loadProfileStatusPage } from '../services/currently-playing-cursor.js';
-import { friendsArePlayingCandidates, FriendsArePlayingPages, shouldScanFriendsPlaying, type FriendsPlayingByGame } from '../services/friends-are-playing.js';
+import { friendsArePlayingCandidates, FriendsArePlayingPages, rankFriendsPlaying, type FriendsPlayingByGame } from '../services/friends-are-playing.js';
 import { db, fs, initialFollowGraphFailed, isInitialFollowGraphSettled, loadPublicProfile, pp651Avatar, socialState } from '../services/profiles.js';
 import { navigation } from '../state/navigation.js';
 import { pp655Tab } from './activity.js';
 import { pp654Open } from './discovery.js';
 import { esc } from './dom.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
-import { pp64mark } from './profile.js';
+
 import { pp651Open } from './public-profile.js';
 
 const mount = '[data-friends-playing-root]';
@@ -21,8 +21,12 @@ const loadingMarkup = `<section class="ppFriendsPlaying" aria-label="Friends Are
     ${'<div class="ppFriendsPlayingGroup"><div class="pp64gameTile ppFriendsPlayingGame"><span class="pp64gameCover"><span class="ppFriendsPlayingPlaceholder"></span></span><span class="pp64gameCaption"><span class="ppFriendsPlayingPlaceholder ppFriendsPlayingSkeletonTitle">&nbsp;</span></span></div><div class="ppFriendsPlayingPlayers"><span class="ppFriendsPlayingPlayer"><span class="ppFriendsPlayingPlaceholder ppFriendsPlayingSkeletonAvatar"></span><span class="ppFriendsPlayingPlaceholder ppFriendsPlayingSkeletonName">&nbsp;</span></span></div></div>'.repeat(5)}
   </div>
 </section>`;
-const failureNotice = '<div class="ppFriendsPlayingNotice"><span class="muted" role="status">Couldn’t check what friends are playing.</span> <button type="button" class="plain" data-playing-retry>Try again</button></div>';
-type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean; timer?: number; markup?: string };
+export const failureNotice = '<div class="ppFriendsPlayingNotice"><span class="muted" role="status">Couldn’t check what friends are playing.</span> <button type="button" class="plain" data-playing-retry>Try again</button></div>';
+const homeLimit = 8;
+const homePackets = 3;
+export type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean; markup?: string; ready?: boolean; savedAt: number };
+let cached: RailState | undefined;
+export const cachedFriendsPlaying = () => cached;
 const states = new WeakMap<HTMLElement, RailState>();
 let railPosition: { key: string; left: number } | undefined;
 let railViewer: string | null | undefined;
@@ -83,55 +87,69 @@ function friendGameName(gameId: string, fallback?: string) {
   return (exact?.id === gameId ? exact.name : fallback) || 'Untitled game';
 }
 
-export function friendsArePlayingMarkup(games: readonly FriendsPlayingByGame[]) {
+const chevron = '<span aria-hidden="true">›</span>';
+const heading = '<h3><button type="button" class="plain ppFriendsPageHeading" data-open-friends-playing>Friends Are Playing '+chevron+'</button></h3>';
+
+export function gameTile(game: {gameId: string; name?: string}) {
+  const title = friendGameName(game.gameId, game.name);
+  return `<button type="button" class="pp64gameTile ppFriendsPlayingGame" data-playing-game="${esc(game.gameId)}" data-playing-name="${esc(title)}" aria-label="View ${esc(title)}">
+    <span class="pp64gameCover" aria-hidden="true">${pp654Cover(game.gameId, title, true)}</span>
+    <span class="pp64gameCaption" aria-hidden="true">${gameTitle(game.gameId, title)}</span>
+  </button>`;
+}
+
+export function friendsArePlayingMarkup(games: readonly FriendsPlayingByGame[], hasMore = false) {
   if (!games.length) return '';
-  const rail = `<div class="ppFriendsPlayingRail" data-carousel-rail role="region" tabindex="0" aria-label="Scroll through games friends are playing">
-    ${games.map(game => {
-      const title = friendGameName(game.gameId, game.name);
-      return `<div class="ppFriendsPlayingGroup">
-        <button type="button" class="pp64gameTile ppFriendsPlayingGame" data-playing-game="${esc(game.gameId)}" aria-label="View ${esc(title)}">
-          <span class="pp64gameCover" aria-hidden="true">${pp654Cover(game.gameId, title, true)}</span>
-          <span class="pp64gameCaption" aria-hidden="true">${gameTitle(game.gameId, title)}</span>
-        </button>
+  return `<section class="ppFriendsPlaying" aria-label="Friends Are Playing">${heading}
+    <div class="ppFriendsPlayingRail" data-carousel-rail role="region" tabindex="0" aria-label="Scroll through games friends are playing">
+      ${games.map(game => `<div class="ppFriendsPlayingGroup">
+        ${gameTile(game)}
         <div class="ppFriendsPlayingPlayers">
-          ${game.players.map(({ uid, player, regularly }) => {
+          ${game.players.slice(0, 3).map(({ uid, player, regularly }) => {
             const name = player.displayName || 'Player';
             const status = regularly ? ' · Playing Regularly' : '';
             return `<button type="button" class="ppFriendsPlayingPlayer" data-playing-friend="${esc(uid)}" aria-label="View ${esc(name)}'s profile${status}" title="${esc(name)}${status}">
-              <span aria-hidden="true">${pp651Avatar(player)}</span><span class="ppFriendsPlayingName">${esc(name)}</span>${regularly ? `<span class="ppFriendsRegularlyMark" aria-hidden="true">${pp64mark('Playing Regularly')}</span>` : ''}
-            </button>`;
+              <span aria-hidden="true">${pp651Avatar(player)}</span></button>`;
           }).join('')}
+          ${game.players.length > 3 ? `<span class="ppFriendsPlayingCount" aria-label="${game.players.length - 3} additional friends">+${game.players.length - 3}</span>` : ''}
         </div>
-      </div>`;
-    }).join('')}
-  </div>`;
-  return `<section class="ppFriendsPlaying" aria-label="Friends Are Playing">
-    <h3>Friends Are Playing</h3>
-    ${rail}
+      </div>`).join('')}
+      ${hasMore ? '<div class="ppContinueFriends" data-friends-continuation><button type="button" class="ppContinueHandle" data-open-friends-playing><strong>More friends activity</strong><small>← Pull to continue</small></button></div>' : ''}
+    </div>
   </section>`;
+}
+
+export function openTile(event: Event) {
+  const button = (event.target as Element).closest<HTMLButtonElement>('button[data-playing-friend],button[data-playing-game]');
+  if (!button) return;
+  const uid = button.dataset.playingFriend;
+  if (uid && socialState?.following.has(uid)) { void pp651Open(uid); return; }
+  const id = button.dataset.playingGame;
+  if (!id) return;
+  const exact = gameFor(id);
+  pp654Open(exact?.id === id ? exact : { id, name: friendGameName(id, button.dataset.playingName) });
 }
 
 function wireRail(host: HTMLElement, state: RailState, onScroll: () => void) {
   const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
-  if (!rail) return;
-  rail.addEventListener('scroll', onScroll, { passive: true });
-  rail.addEventListener('click', event => {
-    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-playing-friend],button[data-playing-game]');
-    if (!button) return;
+  if (rail) {
+    rail.addEventListener('scroll', onScroll, { passive: true });
+    if (rail.querySelector('[data-friends-continuation]'))
+      void import('./friends-playing-continuation.js').then(module => {
+        if (rail.isConnected) module.wireFriendsContinuation(rail);
+      }).catch(() => { /* The ribbon still works as a button. */ });
+  }
+  host.onclick = event => {
     if (states.get(host) !== state || !host.isConnected) return;
-    const games = state.pages.visible();
-    const uid = button.dataset.playingFriend;
-    if (uid) {
-      if (games.some(game => game.players.some(player => player.uid === uid))) void pp651Open(uid);
+    const target = event.target as Element;
+    if (target.closest('[data-open-friends-playing]')) {
+      void import('./friends-playing-page.js').then(module => {
+        if (host.isConnected) module.openFriendsPlayingPage();
+      });
       return;
     }
-    const record = games.find(game => game.gameId === button.dataset.playingGame);
-    if (!record) return;
-    const exact = gameFor(record.gameId);
-    pp654Open(exact?.id === record.gameId ? exact : {
-      id: record.gameId, name: friendGameName(record.gameId, record.name),
-    });
-  });
+    openTile(event);
+  };
 }
 
 /** A bounded round-robin scan fills the first viewport, then follows horizontal demand. */
@@ -155,7 +173,6 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
     railPosition = undefined;
   }
   railViewer = viewer;
-  if (old?.timer !== undefined) window.clearTimeout(old.timer);
   const showing = viewingHome();
   const loading = showing && !graphFailed && !offline && (!followGraphReady || !!followIds.length);
   delete host.dataset.initialPlayingReady;
@@ -180,33 +197,35 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
     return;
   }
   const mounted = () => states.get(host) === state && viewingHome();
-  const pages = new FriendsArePlayingPages(friendsArePlayingCandidates(followIds, preferredAuthors), {
-    canView: (uid, audience) => mounted() && canView(uid, audience),
-    readPage: (uid, allowed, previous, signal) => loadProfileStatusPage(fs, db, publicFeed, uid, allowed, previous, signal),
-    readProfile: uid => loadPublicProfile(uid),
-  });
-  const state: RailState = { key, pages, loading: false };
-  states.set(host, state);
-  const schedule = () => {
-    if (!mounted() || state.loading || state.timer !== undefined || !pages.more) return;
-    const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail:not(.ppFriendsPlayingSkeleton)');
-    const hasActual = pages.visible().some(tile => !tile.regularly);
-    if (!shouldScanFriendsPlaying(pages.more, hasActual && rail ? {
-      viewport: rail.clientWidth, width: rail.scrollWidth, offset: Math.abs(rail.scrollLeft),
-    } : null)) return;
-    // Yield between packets, especially when traversing friends without active games.
-    state.timer = window.setTimeout(() => {
-      state.timer = undefined;
-      void advance();
-    }, 100);
+  const eligible = (uid: string, audience: 'public' | 'friends') => scope === viewer &&
+    !!socialState?.following.has(uid) && (audience === 'public' || socialState.followers.has(uid));
+  const state = !refresh && !cached?.loading && cached?.key === key && Date.now() - cached.savedAt < 2 * 60_000 ? cached : {
+    key, pages: new FriendsArePlayingPages(friendsArePlayingCandidates(followIds, preferredAuthors), {
+      canView: eligible,
+      readPage: (uid, allowed, previous, signal) => loadProfileStatusPage(fs, db, publicFeed, uid, allowed, previous, signal),
+      readProfile: uid => loadPublicProfile(uid),
+    }), loading: false, savedAt: Date.now(),
   };
+  cached = state;
+  const { pages } = state;
+  states.set(host, state);
+  let markupLast: string | undefined;
   const advance = async () => {
-    if (!mounted() || state.loading || !pages.more) return;
+    if (!mounted() || state.loading) return;
     state.loading = true;
-    try { await pages.next(); }
+    try {
+      if (!state.ready) {
+        for (let packet = 0; mounted() && pages.more && packet < homePackets; packet++) {
+          await pages.next();
+          if (packet >= 1 && pages.visible().length > homeLimit) break;
+        }
+        state.ready = mounted();
+      }
+    }
     finally { state.loading = false; }
     if (!mounted()) return;
-    const games = pages.visible();
+    const ranked = rankFriendsPlaying(pages.visible());
+    const games = ranked.slice(0, homeLimit);
     // An empty result is only silent if the reads succeeded or were not authorized.
     const failure = pages.hasFailures
       ? failureNotice
@@ -214,32 +233,27 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
     const legacy = !failure && !games.length && !pages.more && pages.hasUnverifiedPlaying
       ? '<p class="muted ppFriendsPlayingNotice" role="status">Friends Are Playing will appear as friends update Play Activity.</p>'
       : '';
-    if (!games.length && pages.more) {
-      // An empty batch is not a settled shelf. Reserve the same first rail until
-      // all eligible friend pages are exhausted or a populated rail can replace it.
-      showLoading(host);
-      schedule();
-      return;
-    }
     clearLoadingTimer(host);
-    const markup = friendsArePlayingMarkup(games) + failure + legacy;
+    const markup = (games.length ? friendsArePlayingMarkup(games, ranked.length > homeLimit) : pages.more ? `<section class="ppFriendsPlaying">${heading}<p class="muted">Open Friends Are Playing to check more friends.</p></section>` : "") + failure + legacy;
 
-    if (markup !== state.markup) {
+    if (markup !== markupLast) {
       const oldRail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
       const scroll = railPosition?.key === key ? railPosition.left : oldRail?.scrollLeft || 0;
       const active = document.activeElement as HTMLElement | null;
       const focused = active && oldRail?.contains(active);
       host.innerHTML = markup;
-      state.markup = markup;
+      markupLast = markup;
       host.hidden = !markup;
       const retry = host.querySelector<HTMLButtonElement>('[data-playing-retry]');
       retry?.addEventListener('click', () => {
         if (!mounted() || state.loading) return;
         retry.disabled = true;
         pages.retryFailed();
+        state.ready = false;
         void advance().finally(() => { if (retry.isConnected) retry.disabled = false; });
       });
       const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
+      if (!rail) wireRail(host, state, () => {});
       if (rail) {
         rail.scrollLeft = scroll;
         wireRail(host, state, () => {
@@ -249,7 +263,6 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
           const available = Math.max(0, rail.scrollWidth - rail.clientWidth);
           if (!pages.more || railPosition?.key !== key || Math.abs(railPosition.left) <= available + 1 ||
               Math.abs(rail.scrollLeft) < available - 1) railPosition = { key, left: rail.scrollLeft };
-          schedule();
         });
         if (focused) {
           const buttons = Array.from(rail.querySelectorAll<HTMLButtonElement>('button'));
@@ -262,8 +275,7 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
         }
       }
     }
-    if (games.length || !pages.more) host.dataset.initialPlayingReady = 'true';
-    schedule();
+    host.dataset.initialPlayingReady = 'true';
   };
   void advance();
 }

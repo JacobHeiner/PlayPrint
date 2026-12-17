@@ -14,12 +14,28 @@ export function showWalkthrough(steps, options = {}) {
     spotlight.className = 'ppWalkthroughSpotlight';
     spotlight.setAttribute('aria-hidden', 'true');
     spotlight.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path pathLength="1" d="M15 17 C26 4 47 1 68 5 C87 9 98 27 97 48 C97 74 83 94 59 96 C30 100 5 83 3 56 C0 37 9 22 22 12"/></svg>';
-    const marker = document.createElement('div');
-    marker.className = 'ppWalkthroughMarker';
-    marker.setAttribute('aria-hidden', 'true');
-    marker.innerHTML = '<svg><path pathLength="1" /></svg>';
-    const arrow = marker.querySelector('path');
-    document.body.append(spotlight, marker, stage);
+    document.body.append(spotlight, stage);
+    let pulseTimer = 0;
+    let hasPulsed = false;
+    let revisit = false;
+    let arrivedAt = 0;
+    const isInteractive = () => !revisit && Boolean(steps[index]?.ready);
+    function pulse() {
+        if (!anchor || hasPulsed || !isInteractive() || !arrived || performance.now() - arrivedAt < 1500)
+            return;
+        hasPulsed = true;
+        spotlight.classList.add('ppWalkthroughSpotlight--remind');
+    }
+    function advance() {
+        options.onStepDone?.(steps[index]);
+        revisit = false;
+        if (++index < steps.length) {
+            paint();
+            return;
+        }
+        options.onComplete?.();
+        close();
+    }
     const viewport = window.visualViewport;
     function position() {
         frame = 0;
@@ -31,8 +47,6 @@ export function showWalkthrough(steps, options = {}) {
             host.append(stage);
         if (spotlight.parentElement !== host)
             host.append(spotlight);
-        if (marker.parentElement !== host)
-            host.append(marker);
         const target = steps[index].targets.flatMap(selector => Array.from(host.querySelectorAll(selector))).find(node => {
             const r = node.getBoundingClientRect();
             return node.getClientRects().length > 0 && r.width > 0 && r.height > 0;
@@ -72,13 +86,6 @@ export function showWalkthrough(steps, options = {}) {
             stage.style.setProperty('--guide-visible-height', shownHeight + 'px');
             Object.assign(spotlight.style, { left: rect.left - 6 + 'px', top: rect.top - 6 + 'px',
                 width: rect.width + 12 + 'px', height: rect.height + 12 + 'px' });
-            const guideRect = stage.getBoundingClientRect();
-            const startX = Math.max(guideRect.left + 10, Math.min(guideRect.right - 10, rect.left + rect.width / 2 + 45));
-            const startY = above ? guideRect.bottom : guideRect.top;
-            const endX = rect.left + rect.width / 2, endY = above ? rect.top - 6 : rect.bottom + 6;
-            const tailY = endY + (above ? -8 : 8);
-            arrow.setAttribute('d', `M${startX},${startY} Q${startX - 6},${endY + (above ? -28 : 28)} ${endX},${endY} m-9,${tailY - endY} l9,${endY - tailY} l7,${tailY - endY}`);
-            marker.hidden = false;
             const availability = stage.querySelector('[data-walk-availability]');
             if (availability)
                 availability.hidden = true;
@@ -88,13 +95,20 @@ export function showWalkthrough(steps, options = {}) {
             const fallback = stage.querySelector('[data-walk-action="visual"]');
             if (fallback)
                 fallback.hidden = true;
+            const current = steps[index];
+            if (isInteractive() && current.ready?.() && (!current.finishOnBlur || document.activeElement !== target)) {
+                advance();
+                return;
+            }
             if (!arrived) {
                 arrived = true;
+                arrivedAt = performance.now();
+                clearTimeout(pulseTimer);
+                pulseTimer = window.setTimeout(pulse, 4500);
                 stage.querySelector('h3')?.focus({ preventScroll: true });
             }
         }
         else {
-            marker.hidden = true;
             if (dialog)
                 stage.hidden = true;
         }
@@ -109,19 +123,23 @@ export function showWalkthrough(steps, options = {}) {
         options.progress?.(index);
         arrived = false;
         scrollTarget = undefined;
+        clearTimeout(pulseTimer);
+        hasPulsed = false;
+        spotlight.hidden = true;
+        spotlight.classList.remove('ppWalkthroughSpotlight--remind');
         step.prepare?.();
         stage.hidden = true;
         const detail = step.detail?.();
         stage.innerHTML = `<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-walk-action="exit" aria-label="Exit walkthrough">×</button>
       <p class="muted ppWalkthroughProgress" aria-live="polite">Step ${index + 1} of ${steps.length}</p>
-      <h3 class="pp-dialog__heading" tabindex="-1">${esc(step.title)}</h3><p class="pp-dialog__message">${esc(step.copy)}</p>
+      <progress class="ppGuideProgress" value="${index + 1}" max="${steps.length}" aria-label="Tour progress"></progress>
+      <h3 class="pp-dialog__heading" tabindex="-1">${esc(step.title)}</h3><p class="pp-dialog__message${isInteractive() ? ' ppWalkthroughInstruction' : ''}">${esc(step.copy)}</p>
       ${detail ? `<div class="ppWalkthroughDetail"><strong>${esc(detail.game)}</strong><small>Calculated score: ${esc(detail.score)}</small>${detail.note ? `<p>${esc(detail.note)}</p>` : ''}</div>` : ''}
-      <p class="muted" data-walk-reminder hidden aria-live="polite">Try the highlighted action before continuing.</p>
       <p class="muted ppWalkthroughAvailability" data-walk-availability hidden>${esc(step.unavailable || 'This part isn’t available here right now. Return to the visual guide or close this walkthrough.')}</p>
       <div class="pp-dialog__actions">${index ? '<button type="button" class="pp-button pp-button--secondary" data-walk-action="back">Back</button>' : ''}
       ${options.backToVisual ? '<button type="button" class="pp-button pp-button--secondary" data-walk-action="visual" hidden>Visual guide</button>' : ''}
-      ${step.alternative ? `<button type="button" class="pp-button pp-button--secondary" data-walk-action="alternative">${esc(step.alternative)}</button>` : ''}
-      <button type="button" class="pp-button pp-button--primary" data-walk-action="next">${last ? 'Done' : 'Next'}</button></div>`;
+      ${isInteractive() && step.alternative ? `<button type="button" class="pp-button pp-button--secondary" data-walk-action="alternative">${esc(step.alternative)}</button>` : ''}
+      ${isInteractive() ? '' : `<button type="button" class="pp-button pp-button--primary" data-walk-action="next">${last ? 'Done' : 'Next'}</button>`}</div>`;
         options.enter?.(step);
         position();
         waitTimer = window.setTimeout(() => {
@@ -130,7 +148,7 @@ export function showWalkthrough(steps, options = {}) {
             stage.hidden = false;
             stage.classList.remove('ppWalkthrough--positioned');
             stage.querySelector('[data-walk-availability]').hidden = false;
-            stage.querySelector('[data-walk-action="next"]').hidden = true;
+            stage.querySelector('[data-walk-action="next"]')?.setAttribute('hidden', '');
             const fallback = stage.querySelector('[data-walk-action="visual"]');
             if (fallback)
                 fallback.hidden = false;
@@ -154,7 +172,9 @@ export function showWalkthrough(steps, options = {}) {
         anchor?.removeAttribute('data-guide-highlight');
         stage.remove();
         spotlight.remove();
-        marker.remove();
+        clearTimeout(pulseTimer);
+        for (const name of ['click', 'change', 'input', 'focusout'])
+            document.removeEventListener(name, actionChanged, true);
         document.dispatchEvent(new Event('playprint:walkthrough-closed'));
         (options.opener?.isConnected ? options.opener : document.querySelector('[data-help-tutorials]'))?.focus();
     }
@@ -181,25 +201,25 @@ export function showWalkthrough(steps, options = {}) {
         }
         if (action === 'back') {
             index--;
-            paint();
-            return;
-        }
-        if (action === 'next' && steps[index].ready && !steps[index].ready()) {
-            stage.querySelector('[data-walk-reminder]').hidden = false;
-            return;
-        }
-        options.onStepDone?.(steps[index]);
-        if (index + 1 < steps.length) {
-            index++;
+            revisit = true;
             paint();
             return;
         }
         if (action === 'next' || action === 'alternative')
-            options.onComplete?.();
-        close();
+            advance();
     });
+    function actionChanged(event) {
+        const target = event.target;
+        if (target instanceof Node && stage.contains(target))
+            return;
+        if (event.type === 'click' && target instanceof Node && anchor && !anchor.contains(target))
+            pulse();
+        schedule();
+    }
+    for (const name of ['click', 'change', 'input', 'focusout'])
+        document.addEventListener(name, actionChanged, true);
     const observer = new MutationObserver(records => {
-        if (records.some(record => record.target !== stage && record.target !== spotlight && record.target !== marker &&
+        if (records.some(record => record.target !== stage && record.target !== spotlight &&
             !stage.contains(record.target)))
             schedule();
     });

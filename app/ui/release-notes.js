@@ -1,5 +1,11 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.4.9', 'Smoother browsing on Home', [
+            'Friends Are Playing now groups friends by game. Open the heading or pull the red tab to see more.',
+            'Review stacks open with their recent cards ready. Tap a dot to slide to a card, or pull for more reviews when they’re available.',
+            'Home quietly retries temporary connection trouble. Swipes recover if interrupted.',
+            'The PlayPrint Guide is easier to resume. Guided steps advance when you use the highlighted control.',
+        ]],
     ['7.4.8', 'A clearer way to learn PlayPrint', [
             'Find Help & Tutorials in Settings. Browse example screens or choose Walk me through it for hands-on guidance.',
             'Replay the welcome any time. The guided review follows your progress, and publishing stays your choice.',

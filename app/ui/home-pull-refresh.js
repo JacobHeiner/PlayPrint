@@ -23,6 +23,14 @@ const releaseThreshold = homePullRefreshThreshold - 12;
 const refreshFeedbackDeadline = 12_000;
 const jackX = 120, jackY = 51;
 const selectorsToSkip = 'dialog, input, select, textarea, [contenteditable]:not([contenteditable="false"]), [draggable="true"], [data-v6drag], [data-pull-refresh-ignore]';
+const controllerBody = `<g class="ppPullRefreshControllerBody"><g transform="scale(.8 1.1)">
+      <path d="M-26-10Q-32-10-34-4l-5 15q-1 9 7 10 4 0 7-4l7-7h36l7 7q3 4 7 4 8-1 7-10L34-4q-2-6-8-6z" fill="#c6d1e0" stroke="#445c77" stroke-width="2"/>
+      <path d="M-22-2h4v-4h5v4h4v5h-4v4h-5V3h-4z" fill="#3c506c"/>
+      <circle cx="17" cy="2" r="3.2" fill="#2e8f81"/>
+      <circle cx="25" cy="-3" r="3.2" fill="#337cc0"/>
+      <path d="M-4 4h3m3 0h3" stroke="#677f9a" stroke-width="2" stroke-linecap="round"/>
+      <path d="M-5-10h10" stroke="#2d4562" stroke-width="2.5" stroke-linecap="round"/>
+    </g></g>`;
 const art = `
 <svg class="ppPullRefreshArt" viewBox="0 0 240 185" aria-hidden="true" focusable="false">
   <g class="ppPullRefreshConsole">
@@ -41,14 +49,7 @@ const art = `
   <path class="ppPullRefreshCable" fill="none" stroke-linecap="round" stroke-width="2.5"/>
   <rect class="ppPullRefreshPlug" x="-4" y="-3" width="8" height="7" rx="2" fill="#607c9d" stroke="#283c55" stroke-width="1.5"/>
   <g class="ppPullRefreshController">
-    <g class="ppPullRefreshControllerBody"><g transform="scale(.8 1.1)">
-      <path d="M-26-10Q-32-10-34-4l-5 15q-1 9 7 10 4 0 7-4l7-7h36l7 7q3 4 7 4 8-1 7-10L34-4q-2-6-8-6z" fill="#c6d1e0" stroke="#445c77" stroke-width="2"/>
-      <path d="M-22-2h4v-4h5v4h4v5h-4v4h-5V3h-4z" fill="#3c506c"/>
-      <circle cx="17" cy="2" r="3.2" fill="#2e8f81"/>
-      <circle cx="25" cy="-3" r="3.2" fill="#337cc0"/>
-      <path d="M-4 4h3m3 0h3" stroke="#677f9a" stroke-width="2" stroke-linecap="round"/>
-      <path d="M-5-10h10" stroke="#2d4562" stroke-width="2.5" stroke-linecap="round"/>
-    </g></g>
+    ${controllerBody}
   </g>
   <path class="ppPullRefreshPop" d="M-9 0h-4m22 0h4M-6-5l-3-4m15 4 3-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
   <g class="ppPullRefreshCheck" transform="translate(171 28)">
@@ -56,6 +57,21 @@ const art = `
     <path d="m-4 0 3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg><div class="ppPullRefreshMessage" aria-hidden="true"></div>`;
+/** The Home loader reuses the exact controller body from pull-to-refresh. */
+export const homeControllerConnectionArt = `<svg viewBox="0 0 200 66" aria-hidden="true" focusable="false">
+  <g transform="translate(42 34)">${controllerBody}</g>
+  <rect x="167" y="16" width="25" height="37" rx="5" fill="#a9b9cd" stroke="#506780" stroke-width="2"/>
+  <path d="M173 29v8m6-8v8" fill="none" stroke="#3c506c" stroke-width="2" stroke-linecap="round"/>
+  <path class="ppHomeConnectCable" d="M56 34c30 27 52-23 88 0" fill="none" stroke="#677f9a" stroke-width="3" stroke-linecap="round"/>
+  <g class="ppHomeConnectPlug">
+    <rect x="142" y="29" width="10" height="10" rx="2" fill="#607c9d" stroke="#283c55" stroke-width="1.5"/>
+    <path d="M152 32h5m-5 4h5" fill="none" stroke="#677f9a" stroke-width="1.7" stroke-linecap="round"/>
+  </g>
+  <path class="ppHomeConnectStrike" d="m162 40 4 3m-1-8 6-1m-8 13 2 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  <g class="ppHomeConnectCheck" transform="translate(182 13)">
+    <circle r="8" fill="#24834f"/><path d="m-3 0 2 2 4-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>`;
 function bounded(value, low, high) {
     return Math.max(low, Math.min(high, value));
 }

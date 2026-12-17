@@ -70,6 +70,8 @@ test('the pull tab requires the next exact authorized review and reads only six 
   const ids = f.rows.slice(0, 5).map(row => row.id);
   assert.equal(state.rows.length, 6);
   assert.equal(continuationReview(state, ids)?.postId, f.rows[5].id);
+  for (const count of [2, 3, 4]) assert.equal(continuationReview(state, ids.slice(0, count))?.postId, f.rows[count].id);
+  assert.equal(continuationReview(state, ids.slice(0, 1)), undefined);
   assert.equal(continuationReview(state, [...ids].reverse()), undefined);
   assert.equal(continuationReview(state, ids.slice(1)), undefined);
   assert.equal(continuationReview(state, [...ids.slice(0, 4), ids[3]]), undefined);

@@ -277,31 +277,43 @@ function pp689ActivityTabs() {
 export function profileReviewRow(post: ActivityPost, register = true) {
   const id = pp689PostKey(post), final = post.finalScore ?? post.score ?? 0;
   if (register) pp656Posts.set(id, post);
-  return `<article class="reviewentry"${register ? ` data-profile-review-id="${esc(post.postId || '')}"` : ''}><button class="reviewrow"${register ? ` data-656detail="${esc(id)}"` : ''} aria-label="Open review"><span class="reviewcover">${pp654Cover(post.gameId, post.name)}</span><span class="reviewtitle"><strong>${gameTitle(post.gameId, post.name || post.gameId)}</strong><small>${new Date(post.time).toLocaleDateString()}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(final)}">${fmt(final)}</span></span><strong class="tierletter">${tier(final)}</strong><span>›</span></button></article>`;
+  return `<article class="reviewentry" data-profile-review-id="${esc(post.postId || '')}"><button class="reviewrow"${register ? ` data-656detail="${esc(id)}"` : ''} aria-label="Open review"><span class="reviewcover">${pp654Cover(post.gameId, post.name)}</span><span class="reviewtitle"><strong>${gameTitle(post.gameId, post.name || post.gameId)}</strong><small>${new Date(post.time).toLocaleDateString()}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(final)}">${fmt(final)}</span></span><strong class="tierletter">${tier(final)}</strong><span>›</span></button></article>`;
 }
 
-function pp689ReviewHistory(posts: ActivityPost[], continued = false) {
+function pp689ReviewHistory(posts: ActivityPost[], continued = false, register = true) {
   const rows = posts.filter(post => post.type === 'review').slice().sort((a, b) => {
     const scoreA = a.finalScore ?? a.score ?? 0, scoreB = b.finalScore ?? b.score ?? 0;
     return !continued && pp689Sort === 'highest' ? scoreB - scoreA : !continued && pp689Sort === 'lowest' ? scoreA - scoreB : continued ? newest(a,b) : b.time - a.time;
   });
   const sort = continued ? '<span class="muted">Newest first</span>' : `<span class="sortcompact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg><select aria-label="Sort reviews" data-689sort-select><option value="recent" ${pp689Sort === 'recent' ? 'selected' : ''}>Newest first</option><option value="highest" ${pp689Sort === 'highest' ? 'selected' : ''}>Highest rated</option><option value="lowest" ${pp689Sort === 'lowest' ? 'selected' : ''}>Lowest rated</option></select></span>`;
-  return `<div class="row reviewtoolbar"><span class="muted">${rows.length} reviews${continued ? ' loaded' : ''}</span>${sort}</div>${rows.map(post => profileReviewRow(post)).join('') || '<p class="muted">No reviews yet.</p>'}`;
+  return `<div class="row reviewtoolbar"><span class="muted">${rows.length} reviews${continued ? ' loaded' : ''}</span>${sort}</div>${rows.map(post => profileReviewRow(post, register)).join('') || '<p class="muted">No reviews yet.</p>'}`;
 }
 
 function continuedRoute() {
   return pp689Section === 'Reviews' && navigation.routeKey.endsWith('/continued');
 }
 
-function continuedReviewBody(state: NonNullable<typeof pp689State>) {
+function continuedReviewBody(state: NonNullable<typeof pp689State>, register = true) {
   const view = state.continuedReviews;
   if (view?.restricted || (view?.viewer !== undefined && view.viewer !== scope) ||
       (view?.page && !pp689CanView(view.page.audience, state.id))) return '<p class="muted">These reviews aren’t available.</p>';
   const rows = view?.page?.rows;
   if (!rows && !view?.error) return pp689Loading('reviews');
-  return (rows ? pp689ReviewHistory(rows, true) : '') +
+  return (rows ? pp689ReviewHistory(rows, true, register) : '') +
     (view?.error ? '<p class="muted" role="status">Couldn’t load more reviews.</p>' : '') +
     (view?.page?.more || view?.error ? `<div class="ppContinuedPagination"><button type="button" class="pp-button pp-button--secondary" data-continued-more ${view.pending ? 'disabled aria-busy="true"' : ''}>${view.pending ? 'Loading…' : view.error ? 'Try again' : 'Load more reviews'}</button></div>` : '');
+}
+
+function reviewSectionLayout(title: string, body: string) {
+  return '<div class="profileview"><div class="sectionhead">' +
+    '<button class="profileback" data-689back aria-label="Back">' + ico('Back') +
+    '</button><h2>' + esc(title) + '</h2></div>' + body + '</div>';
+}
+
+export function continuedReviewDestination(author: string, page?: ProfileReviewPage) {
+  return reviewSectionLayout('Reviews', continuedReviewBody({
+    id: author, continuedReviews: { viewer: scope, page },
+  }, false));
 }
 
 function loadContinuedReviews(state: NonNullable<typeof pp689State>) {
@@ -407,6 +419,7 @@ function pp689Page() {
         }
       }
     } else if (pp689Section === 'Reviews') {
+      if (continuedRoute() && pp689CanViewState(s, 'reviews')) return reviewSectionLayout('Reviews', continuedReviewBody(s));
       if (!pp689CanViewState(s, 'reviews')) body = friendsOnlyMessage('reviews');
       else if (continuedRoute()) body = continuedReviewBody(s);
       else if (s.postLoading?.has('review')) body = pp689Loading('reviews');

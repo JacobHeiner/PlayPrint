@@ -74,9 +74,9 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
 
   function render() {
     if (reset) {
-      dialog.innerHTML = heading('Reset tutorial progress?') +
-        '<p class="pp-dialog__message">This clears the progress shown in Help & Tutorials on this device. It won’t change your reviews, settings, or update announcements.</p>' +
-        `<div class="pp-dialog__actions">${control('back','Cancel')}${control('confirm-reset','Reset progress',true)}</div>`;
+      dialog.innerHTML = exit + heading('Restart guided tour?') +
+        '<p class="pp-dialog__message">This restarts the tour and clears tutorial progress on this device. It won’t change your reviews, settings, achievements, or update announcements.</p>' +
+        `<div class="pp-dialog__actions">${control('back','Cancel')}${control('confirm-reset','Restart guided tour',true)}</div>`;
     } else if (topic) {
       const [stepTitle, description] = topic.steps[step]!;
       const last = step + 1 === topic.steps.length;
@@ -94,10 +94,13 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
       const seen = seenTopics();
       const groups = [...new Set(tutorialTopics.map(t => t.group))];
       dialog.innerHTML = exit + heading(title) +
+        `<p class="ppGuideCompletion">${seen.size} of ${tutorialTopics.length} lessons completed</p>
+        <progress class="ppGuideProgress" value="${seen.size}" max="${tutorialTopics.length}" aria-label="Lessons completed"></progress>` +
+        (options?.previewOnly ? '' : control('resume','Resume guided tour',true)) +
         '<div class="ppTutorialLibrary">' + groups.map(group => `<section class="ppTutorialGroup"><h4>${esc(group)}</h4><ul>${tutorialTopics.filter(t=>t.group===group).map(t=>
           `<li><button type="button" class="pp-button pp-button--secondary" data-help-topic="${esc(t.id)}">${esc(t.title)}${seen.has(t.id) ? ' <small>✓</small>' : ''}</button></li>`,
         ).join('')}</ul></section>`).join('') + '</div>' +
-        `<div class="pp-dialog__actions">${(options?.previewOnly ? '' : (resume().topic ? control('resume','Resume walkthrough',true) : '') + control('restart-tour','Restart guided tour') + control('replay-welcome','Replay welcome') + control('reset','Reset progress'))}${control('close','Close',true)}</div>`;
+        (options?.previewOnly ? '' : control('restart-tour','Restart guided tour'));
     }
     const target = focus ? Array.from(dialog.querySelectorAll<HTMLElement>('[data-help-topic]')).find(b => b.dataset.helpTopic === focus) : null;
     (target || dialog.querySelector<HTMLElement>('#ppTutorialHeading'))?.focus({ preventScroll: false });
@@ -125,14 +128,10 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
         return;
       case 'resume': {
         const id = resume().topic;
-        if (id && tutorialFor(id)) launch(id, false);
+        launch(id && tutorialFor(id) ? id : 'welcome', false);
         return;
       }
-      case 'restart-tour': launch('welcome'); return;
-      case 'replay-welcome':
-        dialog.onclick = null;
-        renderWelcomeTour(dialog, opener, false);
-        return;
+      case 'restart-tour': reset = true; break;
       case 'whole': contextual = false; step = 0; break;
       case 'next': if (topic && step + 1 < topic.steps.length) { step++; direction = 'ppTutorialStep--forward'; } break;
       case 'previous': if (step > 0) { step--; direction = 'ppTutorialStep--back'; } break;
@@ -140,7 +139,6 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
         if (topic) { writePref(seenKey,[...seenTopics().add(topic.id)]); focus = topic.id; }
         topic = undefined; break;
       case 'menu': focus = topic?.id; topic = undefined; break;
-      case 'reset': reset = true; break;
       case 'back': reset = false; break;
       case 'confirm-reset':
         writePref(seenKey, []);
@@ -148,8 +146,7 @@ export function showHelpTutorials(opener?: HTMLElement, options?: {
         writePref(resumeKey, {});
         writePref(welcomeKey, false);
         welcomeGuidePending = false;
-        dialog.onclick = null;
-        renderWelcomeTour(dialog, opener, false);
+        launch('welcome');
         return;
       case 'close': dialog.close(); return;
       default: return;
@@ -215,10 +212,15 @@ export function startPendingWelcomeGuide() {
 }
 
 const welcomePreviews = [
-  ['profile', 'A developed player profile'], ['playprint', 'Personal PlayPrint and levels'],
-  ['rankings', 'Game rankings and tier lists'], ['shelf', 'Game Shelf'],
-  ['journal', 'Gaming Journal and play activity'], ['achievements', 'Levels and achievements'],
-  ['emblem', 'Profile emblem editor'], ['review', 'Game reviews'], ['home', 'Friends and community'],
+  ['profile', 'Your player profile', 'Make your profile a home for the games and moments that matter to you.'],
+  ['playprint', 'Personal PlayPrint', 'See what you value most in the games you review.'],
+  ['rankings', 'Game rankings and tier lists', 'Rank the games you’ve played and make your own tier lists.'],
+  ['shelf', 'Game Shelf', 'Keep favorite games together in collections you can revisit.'],
+  ['journal', 'Gaming Journal', 'Save notes and look back on your play activity.'],
+  ['achievements', 'Levels and achievements', 'See your milestones as your gaming history grows.'],
+  ['emblem', 'Profile emblem editor', 'Design a profile icon that feels like yours.'],
+  ['review', 'Game reviews', 'Rate your experience and share what stood out.'],
+  ['home', 'Friends and community', 'See what friends are playing and discover more reviews.'],
 ] as const;
 
 export function showWelcomeTour(opener?: HTMLElement, onboarding = true) {
@@ -231,13 +233,24 @@ function renderWelcomeTour(dialog: HTMLDialogElement, opener: HTMLElement | unde
   dialog.setAttribute('aria-labelledby', 'ppWelcomeTourHeading');
   dialog.innerHTML = `<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-welcome-choice="independent" aria-label="Close welcome">×</button>
     <h3 id="ppWelcomeTourHeading" class="pp-dialog__heading" tabindex="-1">Welcome to PlayPrint</h3>
-    <p class="pp-dialog__message">See how a player’s reviews, rankings, Journal, and emblem come together. These are example screens, not posts or accounts in the live community.</p>
-    <div class="ppGuidePreviewRail" aria-label="Example PlayPrint screens" tabindex="0">${welcomePreviews.map(([file, title]) =>
-      `<figure><img src="./assets/guide/${file}.webp" alt="${esc(title)}"${file === 'profile' ? '' : ' loading="lazy"'}><figcaption>${esc(title)}</figcaption></figure>`).join('')}</div>
-    <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-welcome-choice="independent">Explore PlayPrint</button>
+    <p class="pp-dialog__message">Discover your gaming identity.</p>
+    <div class="ppGuidePreviewRail" aria-label="PlayPrint features" tabindex="0">${welcomePreviews.map(([file, title, copy]) =>
+      `<figure><img src="./assets/guide/${file}.webp" alt="${esc(title)}"${file === 'profile' ? '' : ' loading="lazy"'}><figcaption><strong>${esc(title)}</strong><p>${esc(copy)}</p></figcaption></figure>`).join('')}</div>
+    <div class="ppWelcomeDots" aria-label="Choose a feature">${welcomePreviews.map(([, title], i) =>
+      `<button type="button" data-welcome-slide="${i}" aria-label="${esc(title)}" aria-current="${i === 0}"></button>`).join('')}</div>
+    <div class="pp-dialog__actions">
     ${previewOnly ? '' : '<button type="button" class="pp-button pp-button--primary" data-welcome-choice="guided">Walk me through it</button>'}
     <button type="button" class="pp-button pp-button--secondary" data-welcome-choice="later">Maybe later</button></div>`;
-  dialog.querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.closest('figure')?.remove(), { once: true }));
+  const rail = dialog.querySelector<HTMLElement>('.ppGuidePreviewRail')!;
+  const dots = [...dialog.querySelectorAll<HTMLButtonElement>('[data-welcome-slide]')];
+  rail.addEventListener('scroll', () => {
+    const current = Math.round(rail.scrollLeft / Math.max(1,rail.clientWidth));
+    dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === current)));
+  }, {passive:true});
+  dots.forEach((dot, i) => dot.addEventListener('click', () => rail.scrollTo({
+    left: i * rail.clientWidth,
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+  })));
   dialog.querySelector<HTMLElement>('#ppWelcomeTourHeading')?.focus();
   dialog.addEventListener('click', event => {
     const choice = (event.target as Element).closest<HTMLElement>('[data-welcome-choice]')?.dataset.welcomeChoice;

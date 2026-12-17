@@ -6,7 +6,7 @@ import { initialGhostEmblem, isEligibleForNewAccountEmblem } from '../domain/emb
 import { packedEmblemIcon, readEmblemLayers, recoveredEmblemIcon, recoveredEmblemImage, renderPublishedEmblem } from '../ui/emblem-layers.js';
 import { auth, gate, scope } from './auth.js';
 import { cancelGameSearch } from '../ui/game-search.js';
-import { pp652EvaluateFriendReviewComparisons, pp652FeedRender, pp652GameSearch, pp652Init, refreshExploreDiscovery } from './community-feed.js';
+import { pp652FeedRender, pp652GameSearch, pp652Init, refreshExploreDiscovery } from './community-feed.js';
 import type { CollectionReference, Firestore, FirestoreApi } from './firebase-types.js';
 import { readPref, writePref } from './preferences.js';
 import { community, session } from './runtime.js';
@@ -518,7 +518,11 @@ function trackMutualFriends() {
     if (knownMutualFriends.has(uid)) continue;
     const signal = friendshipSignal(scope || '', uid, Date.now(), retroactive);
     if (signal) void recordAchievementActivity(signal);
-    void pp652EvaluateFriendReviewComparisons(uid, retroactive);
+    const viewer = scope;
+    void import('./friend-review-comparisons.js').then(worker => {
+      if (viewer === scope) worker.queueFriendReviewComparison(uid, retroactive);
+    })
+      .catch(error => console.warn('Friend review achievement setup', errorCode(error) || 'unavailable'));
   }
   knownMutualFriends = mutual;
   mutualBaselineEstablished = true;

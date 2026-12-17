@@ -41,6 +41,27 @@ export function groupPlayingByGame(groups) {
         players: tile.players.sort((a, b) => Number(Boolean(a.regularly)) - Number(Boolean(b.regularly)) || Number(b.primary) - Number(a.primary) || b.time - a.time || a.uid.localeCompare(b.uid)),
     }));
 }
+/** Shared games lead; one recent game per remaining friend comes before extras. */
+export function rankFriendsPlaying(games) {
+    const newest = (game) => Math.max(game.time, ...game.players.map(player => player.time));
+    const recent = [...games].sort((a, b) => newest(b) - newest(a) || a.gameId.localeCompare(b.gameId));
+    const shared = recent.filter(game => game.players.length > 1)
+        .sort((a, b) => b.players.length - a.players.length);
+    const represented = new Set(shared.flatMap(game => game.players.map(player => player.uid)));
+    const distinct = [], extra = [];
+    for (const game of recent) {
+        if (game.players.length > 1)
+            continue;
+        const uid = game.players[0]?.uid;
+        if (!uid || represented.has(uid))
+            extra.push(game);
+        else {
+            represented.add(uid);
+            distinct.push(game);
+        }
+    }
+    return [...shared, ...distinct, ...extra];
+}
 function selectPlayingStatuses(uid, rows, primary, guards) {
     const source = rows.filter(row => row.type === 'status' && row.authorId === uid);
     const identity = (row) => catalogCanonicalId(row.gameId, row.name);
@@ -109,9 +130,12 @@ export class FriendsArePlayingPages {
         this.failed.clear();
         this.pending.unshift(...retry.map(uid => ({ uid })));
     }
+    visibleGroups() {
+        return [...this.groups.values()].filter(group => this.sources.canView(group.uid, group.audience))
+            .sort((a, b) => Math.max(...b.games.map(game => game.time)) - Math.max(...a.games.map(game => game.time)));
+    }
     visible() {
-        return groupPlayingByGame([...this.groups.values()]
-            .filter(group => this.sources.canView(group.uid, group.audience)));
+        return groupPlayingByGame(this.visibleGroups());
     }
     next() {
         if (this.loading)

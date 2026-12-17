@@ -21,6 +21,8 @@ test('guide never activates highlighted controls and leaves the release popup se
   const shell = read('../src/ui/shell.ts');
   assert.doesNotMatch(engine, /\.click\s*\(|requestSubmit|Firestore|fetch\s*\(/);
   assert.match(engine, /target\.scrollIntoView/);
+  assert.doesNotMatch(engine, /ppWalkthroughMarker|data-walk-reminder/);
+  assert.match(engine, /isInteractive\(\) && current\.ready/);
   assert.match(engine, /event.key === 'Escape'/);
   assert.doesNotMatch(engine, /Go to screen|Focus control/);
   assert.doesNotMatch(engine, /Skip step|suggested control is not on this screen/);
@@ -47,7 +49,7 @@ test('review stack guide requires a real deck and the status demo never requires
   assert.equal(deck.friendsFeed, true);
   assert.deepEqual(deck.targets, ['.ppHomeReviewStack']);
   assert.match(deck.unavailable, /visual guide/);
-  assert.equal(guidedTour[4].alternative, 'Skip status practice');
+  assert.equal(guidedTour[4].alternative, undefined);
   assert.equal(typeof guidedTour[4].ready, 'function');
   assert.match(guidedTour[5].copy, /Cancel before continuing/);
   assert.equal(typeof guidedTour[5].ready, 'function');

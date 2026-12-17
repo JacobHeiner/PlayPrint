@@ -36,7 +36,7 @@ export class HomeReviewStacks {
   private appended: string[] = [];
   private hidden: string[] = [];
 
-  layout(rows: readonly ActivityPost[], viewer: string | null, cutoff?: number): HomeReviewLayout {
+  layout(rows: readonly ActivityPost[], viewer: string | null, cutoff?: number, reviewCutoff = cutoff): HomeReviewLayout {
     if (this.viewer !== viewer) {
       this.viewer = viewer;
       this.primarySeen.clear();
@@ -53,7 +53,7 @@ export class HomeReviewStacks {
       if (row.type === 'status') return row.time >= cutoff;
       const first = !topped.has(row.authorId!);
       topped.add(row.authorId!);
-      return first || row.time >= cutoff;
+      return first || row.time >= (reviewCutoff ?? cutoff);
     });
     const authorized = new Map(ordered.map(row => [row.postId!, row]));
     this.appended = this.appended.filter(id => {
@@ -149,7 +149,7 @@ export class HomeReviewStacks {
 
   continuationIds(author: string, expectedFront: string): readonly string[] | undefined {
     const deck = this.decks.get(author);
-    if (deck?.ids.length === 5 && deck.ids[4] === expectedFront &&
+    if (deck && deck.ids.length >= 2 && deck.ids.length <= 5 && deck.ids.at(-1) === expectedFront &&
         this.frontByAuthor.get(author)?.id === expectedFront) return deck.ids.slice();
   }
 

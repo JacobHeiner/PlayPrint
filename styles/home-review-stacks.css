@@ -234,3 +234,14 @@ html:has(.ppContinueLibraryPreview) { overflow-x: clip; }
   justify-content: center;
   margin-block: 16px;
 }
+
+/* Back surfaces belong to the physical stack, not the expanded fan. */
+.ppHomeReviewEdge { transition: opacity 160ms ease-out; }
+[data-home-review-stack]:has([data-cover-expanded]) .ppHomeReviewEdge { opacity: 0; }
+[data-cover-navigating] { overflow: clip; }
+.ppCoverDotPreview { position: absolute; inset: 0; display: flow-root; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ppHomeReviewEdge { transition: none; }
+}
+.ppContinueLibraryPreview { overflow-y: auto; overscroll-behavior: contain; padding-inline: 0; background: var(--bg, light-dark(#f8f9fb,#19202d)); }
+.ppContinueLibraryPreview { z-index: 115; }

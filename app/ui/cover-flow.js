@@ -9,6 +9,51 @@ export function bindCoverFlow(root, select, beforeAdvance) {
     let settling = false;
     let suppressUntil = 0;
     let lastTick = -Infinity;
+    let stopNavigation;
+    function navigateDot(stage, from, to) {
+        if (!Number.isInteger(to) || to < 0 || stage.hasAttribute('data-cover-expanded'))
+            return;
+        cancelNavigation();
+        if (from === to)
+            return;
+        const front = stage.querySelector('[data-card-shuffle-front]');
+        const template = stage.querySelector(`template[data-cover-card="${to}"]`);
+        if (!front || !template || reduced() || typeof front.animate !== 'function') {
+            select(stage, to);
+            return;
+        }
+        const preview = root.ownerDocument.createElement('div');
+        preview.className = 'ppCoverDotPreview';
+        preview.inert = true;
+        preview.setAttribute('aria-hidden', 'true');
+        preview.append(template.content.cloneNode(true));
+        preview.querySelectorAll('[data-home-post]').forEach(node => node.removeAttribute('data-home-post'));
+        stage.dataset.coverNavigating = '';
+        stage.append(preview);
+        const direction = Math.sign(to - from);
+        const duration = 175 + Math.min(4, Math.abs(to - from)) * 18;
+        const options = { duration, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' };
+        const animations = [
+            front.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-direction * 100}%)` }], options),
+            preview.animate([{ transform: `translateX(${direction * 100}%)` }, { transform: 'translateX(0)' }], options),
+        ];
+        const cleanup = () => {
+            animations.forEach(animation => animation.cancel());
+            preview.remove();
+            delete stage.dataset.coverNavigating;
+            view.removeEventListener('blur', cancelNavigation);
+        };
+        stopNavigation = cleanup;
+        view.addEventListener('blur', cancelNavigation);
+        void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+            if (stopNavigation !== cleanup)
+                return;
+            stopNavigation = undefined;
+            cleanup();
+            if (stage.isConnected)
+                select(stage, to);
+        });
+    }
     const buttons = (dots) => Array.from(dots.querySelectorAll('[data-cover-dot]'));
     const stageFor = (dots) => dots.closest('[data-home-review-stack]')?.querySelector('[data-card-shuffle]');
     function paint(drag, open) {
@@ -53,6 +98,9 @@ export function bindCoverFlow(root, select, beforeAdvance) {
         if (!drag)
             return;
         active = undefined;
+        view.removeEventListener('pointerup', cancelOutside, true);
+        view.removeEventListener('pointercancel', cancelOutside, true);
+        view.removeEventListener('blur', cancelGesture);
         view.clearTimeout(drag.timer);
         if (!drag.overlay) {
             if (!commit)
@@ -73,11 +121,13 @@ export function bindCoverFlow(root, select, beforeAdvance) {
         }, reduced() ? 0 : 240);
     }
     root.addEventListener('pointerdown', event => {
+        if (active && !active.stage.isConnected)
+            finish(false);
         if (active || settling || !event.isPrimary || event.button !== 0)
             return;
         const dots = event.target.closest('[data-cover-dots]');
         const stage = dots && stageFor(dots);
-        if (!dots || !stage || stage.hasAttribute('data-card-shuffle-active'))
+        if (!dots || !stage || (stage.hasAttribute('data-card-shuffle-active') || stage.hasAttribute('data-cover-navigating')))
             return;
         const all = buttons(dots);
         const original = all.findIndex(button => button.hasAttribute('aria-current'));
@@ -87,6 +137,9 @@ export function bindCoverFlow(root, select, beforeAdvance) {
         const drag = { dots, stage, id: event.pointerId, x: event.clientX, y: event.clientY, original, index: original,
             timer: 0, items: [], centers: all.map(button => { const b = button.getBoundingClientRect(); return b.left + b.width / 2; }) };
         active = drag;
+        view.addEventListener('pointerup', cancelOutside, true);
+        view.addEventListener('pointercancel', cancelOutside, true);
+        view.addEventListener('blur', cancelGesture);
         drag.timer = view.setTimeout(() => expand(drag), 150);
     });
     root.addEventListener('pointermove', event => {
@@ -122,6 +175,16 @@ export function bindCoverFlow(root, select, beforeAdvance) {
             if (event.pointerId === active?.id)
                 finish(eventName === 'pointerup');
         });
+    function cancelOutside(event) {
+        if (event.pointerId === active?.id && event.target instanceof Node && !root.contains(event.target))
+            finish(false);
+    }
+    function cancelGesture() { finish(false); }
+    function cancelNavigation() {
+        const stop = stopNavigation;
+        stopNavigation = undefined;
+        stop?.();
+    }
     root.addEventListener('pointerleave', () => { if (active && !active.overlay)
         finish(false); });
     root.addEventListener('lostpointercapture', event => {
@@ -131,7 +194,7 @@ export function bindCoverFlow(root, select, beforeAdvance) {
     root.addEventListener('keydown', event => {
         if (settling || active || event.key !== 'ArrowRight' || event.altKey || event.ctrlKey || event.metaKey)
             return;
-        const dot = event.target.closest('[data-cover-dot="4"][aria-current][aria-keyshortcuts]');
+        const dot = event.target.closest('[data-cover-dot][aria-current][aria-keyshortcuts]');
         const stage = dot && stageFor(dot);
         if (!stage || stage.hasAttribute('data-card-shuffle-active') || stage.hasAttribute('data-cover-expanded'))
             return;
@@ -162,7 +225,8 @@ export function bindCoverFlow(root, select, beforeAdvance) {
         }
         const dots = button.closest('[data-cover-dots]');
         const stage = dots && stageFor(dots);
-        if (stage && !stage.hasAttribute('data-card-shuffle-active'))
-            select(stage, Number(button.dataset.coverDot));
+        if (stage && dots && !stage.hasAttribute('data-card-shuffle-active')) {
+            navigateDot(stage, buttons(dots).findIndex(item => item.hasAttribute('aria-current')), Number(button.dataset.coverDot));
+        }
     });
 }

@@ -8,6 +8,7 @@ export interface GuideTarget {
   targets: readonly string[];
   entry?: 'home' | 'browse' | 'review' | 'profile';
   ready?: () => boolean;
+  finishOnBlur?: boolean;
   prepare?: () => void;
   alternative?: string;
   search?: 'games' | 'users';
@@ -26,7 +27,7 @@ export const reviewWalkthrough: readonly GuideTarget[] = [
   { title: 'Find a game', copy: 'Try searching for Ocarina of Time, or choose any game you’ve played. Check the platform and release year to select the right edition.', targets:['#gameresults [data-pickgame]','#gamesearch','#currentname','#richEditor'], entry:'review', ready:reviewStarted },
   { title: 'Category weights', copy: 'Open Weights using the balance scale. More weight gives a category more influence on detailed reviews. Adjust a weight or keep what you already have.', targets:['#imp0','[data-review-weights]','#richEditor'], context:['weights',0], entry:'review', prepare:() => { initialWeights = reviewSession.d.weights.join(','); }, ready:() => reviewSession.d.weights.join(',') !== initialWeights, alternative:'Keep as is' },
   { title: 'Review scoring', copy: 'Rate your overall experience, or choose Dive Deeper for Gameplay, Content, and Presentation. Follow the review’s Continue controls through optional bonus points to Written Review.', targets:['.questionBody .choices','.questionBody','.pp652review [data-a="expandOverall"]','.pp652review .expView','.bonusPage [data-a="bonusnext"]','#richEditor'], entry:'review', ready:() => reviewSession.stage === 'writing', context:['review',0] },
-  { title: 'Written review', copy: 'Tell other players what stood out to you, or leave this blank. Your draft is not published by the walkthrough.', targets:['#richEditor'], entry:'review', ready:() => Boolean(reviewSession.d.note?.trim()), alternative:'Continue without text', context:['reviewedit',0] },
+  { title: 'Written review', copy: 'Tell other players what stood out to you, or leave this blank. When you’re done typing, tap outside the editor to continue. Your draft will not be published.', targets:['#richEditor'], entry:'review', ready:() => Boolean(reviewSession.d.note?.trim()), finishOnBlur:true, alternative:'Continue without text', context:['reviewedit',0] },
   { title: 'Review preview', copy: 'Your card brings together the game, rating, and any thoughts you choose to add. This is a draft preview. It won’t publish anything.', targets:['#richEditor'], entry:'review', detail:() => {
     const provisional = calculatedScore(reviewSession.d);
     return { game: reviewSession.d.name, score: provisional === null ? 'Not rated' : provisional.toFixed(1),
@@ -41,7 +42,7 @@ export const guidedTour: readonly GuideTarget[] = [
   { title: 'Find other players', copy: 'Open Explore, tap Search, then switch to Users. Open someone’s profile and choose Follow only if you want to.', targets: ['[data-651tab="Users"]','#pp651query'], entry: 'browse', search:'users', context:['friends',0] },
   { title: 'Search for a game', copy: 'In Explore, choose Games and search for a game you recently played.', targets: ['#pp651query'], entry: 'browse', search:'games', context:['explore',0] },
   { title: 'Pick the right edition', copy: 'Compare the release year and platform before opening the result. The original and a remake can have separate reviews and history.', targets: ['#pp651results','#pp651query'], entry: 'browse', search:'games', context:['editions',0] },
-  { title: 'Update your status', copy: 'Tap Update Status, choose a game, and open the status editor. Nothing is posted by this guide.', targets: ['.pp64states', statusLauncher], entry: 'home', ready: statusOpen, alternative: 'Skip status practice' },
+  { title: 'Update your status', copy: 'Tap Update Status, choose a game, and open the status editor. Nothing is posted by this guide.', targets: ['.pp64states', statusLauncher], entry: 'home', ready: statusOpen },
   { title: 'Platform and sharing', copy: 'Choose an optional platform. Share to Feed controls whether an eligible status appears on Home. If you opened the editor to practice, select Cancel before continuing. You don’t have to post.', targets: ['[data-status-share-to-feed]', '.pp64states', statusLauncher], entry: 'home', ready: () => !statusOpen() },
   { title: 'Your gaming Journal', copy: 'Go to Profile → Play Activity → Journal to revisit your status history or write a personal note.', targets: ['[data-64="tab"][data-id="Journal"]'], entry: 'profile', section:'Play Activity', context:['journal',0] },
   ...reviewWalkthrough,

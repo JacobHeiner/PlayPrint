@@ -2,6 +2,7 @@ import type { Favorite } from './favorites.js';
 
 export type Page =
   | 'home'
+  | 'friendsplaying'
   | 'browse'
   | 'explore'
   | 'review'

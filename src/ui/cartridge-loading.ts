@@ -1,10 +1,12 @@
+import { homeControllerConnectionArt } from './home-pull-refresh.js';
 import { esc } from './dom.js';
 
 let instance = 0;
 
 // Startup owns the only full-size Home cartridge. A later Home mount can
 // still be busy, without starting a second animation at a different position.
-export const homeFeedPending = '<p class="muted ppHomeFeedPending" role="status">Loading feed…</p>';
+export const homeFeedPending = '<div class="muted ppHomeFeedPending ppHomeConnection" role="status">' +
+  homeControllerConnectionArt + '<span>Connecting to the feed…</span></div>';
 
 /** Both loading sizes use the same approved V3 cartridge artwork and keyframes. */
 export function cartridgeLoading(label = 'Loading', size: 'standard' | 'mini' = 'standard') {
@@ -95,6 +97,23 @@ export function prepareLoadingExit(active: HTMLElement, rect = active.getBoundin
     });
     fade.addEventListener('finish', () => snapshot.remove(), { once: true });
   };
+}
+
+/** Hand off immediately to real feed content; only the inert success badge
+ * overlaps the first painted frame. It never delays network results. */
+export function finishHomeFeedConnection(host: HTMLElement) {
+  const loader = host.querySelector<HTMLElement>('.ppHomeConnection');
+  if (!loader || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const rect = loader.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const badge = document.createElement('div');
+  badge.className = 'ppHomeConnectionSuccess';
+  badge.setAttribute('aria-hidden', 'true');
+  badge.style.left = rect.left + rect.width / 2 + 'px';
+  badge.style.top = rect.top + 20 + 'px';
+  badge.innerHTML = homeControllerConnectionArt;
+  document.body.append(badge);
+  setTimeout(() => badge.remove(), 240);
 }
 
 /** Replace content immediately while fading a frozen, non-animated snapshot of the old loader. */

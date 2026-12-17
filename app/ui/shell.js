@@ -373,6 +373,14 @@ function renderPage(anim = '') {
         return;
     }
     let nav = shell();
+    if (navigation.page === 'friendsplaying') {
+        root.innerHTML = nav;
+        void import('./friends-playing-page.js').then(module => {
+            if (navigation.page === 'friendsplaying' && !root.querySelector('.ppFriendsPlayingPage'))
+                module.mountFriendsPlayingRoute(root);
+        });
+        return;
+    }
     if (navigation.page !== 'review' || reviewSession.stage !== 'group')
         reviewView.previousPrimaryIndex = null;
     if (navigation.page === 'review' && reviewSession.stage === 'select') {

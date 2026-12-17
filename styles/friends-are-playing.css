@@ -138,3 +138,70 @@
 .ppFriendsRegularlyMark { flex: 0 0 auto; display: inline-flex; }
 .ppFriendsRegularlyMark .pp64mark { width: 13px; height: 13px; margin: 0; padding: 1px; }
 .ppFriendsRegularlyMark .pp64mark svg { width: 100%; height: 100%; }
+
+.ppFriendsPageHeading, .ppFriendsPlayingFriend {
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  font-weight: 700;
+}
+.ppFriendsPageHeading span { font-size: 1.25em; opacity: .75; }
+.ppFriendsPlayingRail:not(.ppFriendsPlayingSkeleton) .ppFriendsPlayingPlayers {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding-inline-start: 3px;
+}
+.ppFriendsPlayingRail:not(.ppFriendsPlayingSkeleton) .ppFriendsPlayingPlayer { padding: 0; }
+.ppFriendsPlayingPlayer + .ppFriendsPlayingPlayer { margin-inline-start: -3px; }
+.ppFriendsPlayingCount { margin-inline-start: 3px; font-size: 11px; }
+.ppFriendsPlayingFriend .pp64avatar { width: 26px; height: 26px; }
+.ppFriendsPlayingPage .ppFriendsPlayingRow { margin-block: 12px; }
+.ppFriendsPlaying .ppContinueFriends {
+  flex: 0 0 100px;
+  scroll-snap-align: end;
+  align-self: stretch;
+}
+.ppFriendsPlaying .ppContinueFriends .ppContinueHandle {
+  position: relative;
+  inset: auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  text-align: center;
+  background: light-dark(#a92f3b,#922c3a);
+  color: white;
+  border: 1px solid light-dark(#891e28,#dc6475);
+  border-radius: 10px 0 0 10px;
+  box-shadow: -3px 5px 10px #0003;
+  transform: none;
+}
+.ppContinueFriends .ppContinueHandle { touch-action: pan-y pinch-zoom; transform: translateX(calc(-45% * var(--friends-pull, 0))); }
+.ppContinueFriendsPage { overflow-y: auto; overscroll-behavior: contain; }
+.ppFriendsPlayingPage .sectionhead {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.ppFriendsPlayingPage .sectionhead h2 {
+  font-size: clamp(20px, 5vw, 26px);
+  margin: 0;
+}
+.ppFriendsPlayingPage .sectionhead [data-playing-back] {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 24px;
+}
+.ppFriendsPlaying .ppContinueFriends .ppContinueHandle { transform: translateX(calc(-45% * var(--friends-pull, 0))); }

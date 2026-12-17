@@ -110,3 +110,43 @@ test('Friends Home spreads authors before repeat cards and stops each busy strea
   assert.equal(busy.length, 10);
   assert.ok(busy.every(query => query.constraints.some(item => item.limit === 1)));
 });
+
+test('first admitted review stack is complete when the first page resolves and stops at the cutoff', async () => {
+  const {fs} = setup(true);
+  const pager = new ReviewPager('Friends', fs, {path:'apps/playprint/activity', firestore:{}}, 'viewer',
+    new Set(['public', 'one-way', 'hidden']), new Set(), true, 0, true, 998);
+  const rows = new Map();
+  await pager.page(rows, () => true, 1);
+  assert.deepEqual([...rows.values()].map(post => post.time), [1000,999,998]);
+});
+
+test('Home reuses the authorized historical head instead of querying the same post twice', async () => {
+  const {fs, fetched, section} = setup();
+  const pager = new ReviewPager('Friends', fs, {path:'apps/playprint/activity', firestore:{}}, 'viewer',
+    new Set(['public','mutual']), new Set(['mutual']), false, 800, true, 800);
+  const rows = new Map();
+  assert.equal(await pager.page(rows, () => true), false);
+  assert.deepEqual([...rows.values()].map(row => row.time), [400,250]);
+  assert.equal(fetched.length, 3);
+  assert.equal(fetched.filter(query => query.path === section('mutual','reviews') + '/posts').length, 1);
+});
+
+test('Home retry does not repeat an already successful review head query', async () => {
+  const {fs, fetched} = setup();
+  const original = fs.getDocsFromServer;
+  let fail = true;
+  fs.getDocsFromServer = query => {
+    if (fail && query.constraints.some(c => c.key === 'authorId' && c.value === 'one-way')) {
+      fail = false;
+      throw Error('temporary test failure');
+    }
+    return original(query);
+  };
+  const pager = new ReviewPager('Friends', fs, {path:'apps/playprint/activity', firestore:{}}, 'viewer',
+    new Set(['public','one-way']), new Set(), false, 1000, true);
+  const rows = new Map();
+  await assert.rejects(pager.page(rows, () => true), /temporary test failure/);
+  await pager.page(rows, () => true);
+  assert.equal(fetched.filter(query => query.constraints.some(c => c.key === 'authorId' && c.value === 'public')).length, 1);
+  assert.equal(rows.get('400')?.authorId, 'public');
+});

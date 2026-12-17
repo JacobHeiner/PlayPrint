@@ -87,16 +87,19 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     const front = frontOf(stage);
     if (!front || !stage.isConnected) return;
     busy = true;
-    const width = stage.getBoundingClientRect().width;
-    const reverse = dx > 0;
-    // Only a committed forward gesture can request a continuation. Dot
-    // scrubbing, preview rendering and cancelled gestures never reach this.
-    const continuation = commit && !reverse && velocity !== null ? beforeAdvance?.(stage) : undefined;
-    const pulled = continuation ? await continuation : false;
-    const under = commit && !pulled && !reduced() ? preview(stage, reverse) : stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
-    const window = under?.parentElement;
+    stage.dataset.cardShuffleActive = '';
     const animations: Animation[] = [];
     try {
+      const width = stage.getBoundingClientRect().width;
+      const reverse = dx > 0;
+      // Continuation failures must not leave the shuffle permanently locked.
+      let pulled = false;
+      if (commit && !reverse && velocity !== null && beforeAdvance) {
+        try { const continuation = beforeAdvance(stage); if (continuation) pulled = await continuation; } catch { /* Restore ordinary swipe navigation. */ }
+        if (!stage.isConnected) return;
+      }
+      const under = commit && !pulled && !reduced() ? preview(stage, reverse) : stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
+      const window = under?.parentElement;
       if (!reduced() && typeof front.animate === 'function') {
         const from = front.style.transform || idle;
         if (commit && !pulled && reverse && under && window) {
@@ -185,25 +188,29 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
   }
 
   root.addEventListener('pointerdown', event => {
+    if (gesture && !gesture.stage.isConnected) clearGesture();
     if (gesture || !event.isPrimary || event.button !== 0) return;
     const stage = (event.target as Element).closest<HTMLElement>(stageSelector);
-    if (!stage || (event.target as Element).closest('[data-review-continuation], input, textarea, select, [contenteditable=true]')) return;
+    if (!stage || stage.dataset.coverExpanded !== undefined || stage.dataset.coverNavigating !== undefined || (event.target as Element).closest('[data-review-continuation], input, textarea, select, [contenteditable=true]')) return;
     gesture = { stage, id: event.pointerId, x: event.clientX, y: event.clientY,
       samples: [{ x: event.clientX, at: event.timeStamp }], dx: 0, claimed: false, blocked: busy };
+    view.addEventListener?.('pointerup', cancelOutside, true);
+    view.addEventListener?.('pointercancel', cancelOutside, true);
+    view.addEventListener?.('blur', cancelBlur);
     suppress = undefined;
   });
   root.addEventListener('pointermove', event => {
     const drag = gesture;
     if (!drag || drag.id !== event.pointerId) return;
     if (!drag.stage.isConnected) {
-      if (!drag.claimed && !drag.blocked) { gesture = undefined; return; }
+      if (!drag.claimed && !drag.blocked) { clearGesture(); return; }
       drag.blocked = true;
     }
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (!drag.claimed) {
       const intent = shuffleIntent(dx, dy);
-      if (intent === 'vertical') { gesture = undefined; return; }
+      if (intent === 'vertical') { clearGesture(); return; }
       if (intent === 'pending') return;
       drag.claimed = true;
       try { drag.stage.setPointerCapture?.(event.pointerId); } catch { /* A cancelled or synthetic stream cannot be captured. */ }
@@ -219,7 +226,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
   function end(event: PointerEvent, cancelled: boolean) {
     const drag = gesture;
     if (!drag || event.pointerId !== drag.id) return;
-    gesture = undefined;
+    clearGesture();
     if (!drag.claimed) return;
     const dx = cancelled ? drag.dx : event.clientX - drag.x;
     if (!cancelled) suppress = { until: performance.now() + 650, x: event.clientX, y: event.clientY };
@@ -236,6 +243,21 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     // emits lostpointercapture on that child, not on the active stage.
     if (event.target === gesture?.stage) end(event, true);
   });
+  // A rerender or pointer released outside the feed no longer bubbles here.
+  function cancelOutside(event: PointerEvent) {
+    if (event.target instanceof Node && !root.contains(event.target)) end(event, true);
+  }
+  function clearGesture() {
+    gesture = undefined;
+    view.removeEventListener?.('pointerup', cancelOutside, true);
+    view.removeEventListener?.('pointercancel', cancelOutside, true);
+    view.removeEventListener?.('blur', cancelBlur);
+  }
+  function cancelBlur() {
+    const drag = gesture;
+    clearGesture();
+    if (drag?.claimed && !drag.blocked && !busy) void finish(drag.stage, drag.dx, false);
+  }
   root.addEventListener('pointerleave', event => { if (!gesture?.claimed) end(event, true); });
   root.addEventListener('dragstart', event => {
     if ((event.target as Element).closest(stageSelector)) event.preventDefault();
@@ -250,6 +272,6 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     }
     const button = (event.target as Element).closest('[data-card-shuffle-advance]');
     const stage = button?.parentElement?.querySelector<HTMLElement>(stageSelector);
-    if (stage && !busy && !gesture) void finish(stage, -1, true);
+    if (stage && !busy && !gesture && stage.dataset.coverExpanded === undefined && stage.dataset.coverNavigating === undefined) void finish(stage, -1, true);
   }, true);
 }

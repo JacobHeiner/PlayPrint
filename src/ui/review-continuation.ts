@@ -1,10 +1,11 @@
 import { navigation } from '../state/navigation.js';
 import { scope } from '../services/auth.js';
 import { db, fs, loadPublicProfile, socialState } from '../services/profiles.js';
+import { readActivityAudience } from '../services/activity-visibility.js';
 import { publicFeed } from '../services/community-feed.js';
 import { continuationReview, loadProfileReviewPage, type ProfileReviewPage } from '../services/profile-review-cursor.js';
 
-import { openPublicReviewContinuation, profileReviewRow } from './public-profile.js';
+import { openPublicReviewContinuation, continuedReviewDestination } from './public-profile.js';
 import { shuffleIntent } from './card-shuffle.js';
 
 function pulse(duration: number) {
@@ -33,7 +34,7 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
     (audience === 'public' || (socialState.following.has(author) && socialState.followers.has(author)));
   if (!db || !publicFeed || !viewer || !isCurrent()) return false;
   if (stage.querySelector('[data-review-continuation]')) return true;
-  const firstPage = (signal: AbortSignal, size = 6) => loadProfileReviewPage(fs, db, publicFeed, author, canView, undefined, signal, size);
+  const firstPage = (signal: AbortSignal, size = deck.length + 1) => loadProfileReviewPage(fs, db, publicFeed, author, canView, undefined, signal, size);
   let post;
   try { post = continuationReview(await limitedWait(firstPage, 1400), deck); } catch { return false; }
   if (!post || !isCurrent()) return false;
@@ -44,7 +45,7 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
   preview.className = 'ppContinueLibraryPreview';
   preview.inert = true;
   preview.setAttribute('aria-hidden', 'true');
-  preview.innerHTML = '<div class="sectionhead"><h2>Reviews</h2></div>' + profileReviewRow(post, false);
+  preview.innerHTML = continuedReviewDestination(author);
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'ppContinueHandle';
@@ -56,13 +57,44 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
   overlay.append(button, status);
   stage.append(overlay);
   pulse(13);
+  let prepared: Promise<readonly [ProfileReviewPage | null, Awaited<ReturnType<typeof loadPublicProfile>>]> | undefined;
+  let preparation = new AbortController();
+  const prepare = () => prepared ??= limitedWait(signal => Promise.all([
+    firstPage(AbortSignal.any([signal, preparation.signal]), 12), loadPublicProfile(author, true),
+  ]), 5500).then(result => {
+    const [page, profile] = result;
+    const audience = profile?.visibility?.reviews || 'public';
+    if (!page || !profile || continuationReview(page, deck)?.postId !== target ||
+          audience === 'private' || audience !== page.audience || !canView(audience)) return [null, profile] as const;
+    if (isCurrent() && !preparation.signal.aborted) {
+      preview.innerHTML = continuedReviewDestination(author, page);
+      positionReviewPreview();
+    }
+    return result;
+  }).catch(error => { prepared = undefined; throw error; });
+  const positionReviewPreview = () => {
+    const anchor = [...preview.querySelectorAll<HTMLElement>('[data-profile-review-id]')].find(el => el.dataset.profileReviewId === target);
+    if (preview.isConnected && anchor) {
+      anchor.setAttribute('data-continuation-anchor', '');
+      preview.scrollTop += anchor.getBoundingClientRect().top - preview.getBoundingClientRect().top - 16;
+    }
+  };
+  const visibility = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting) {
+      if (preparation.signal.aborted) preparation = new AbortController();
+      void prepare().catch(() => {});
+    } else if (!drag?.claimed && !busy && !preview.isConnected && !preview.querySelector('[data-profile-review-id]')) {
+      preparation.abort();
+    }
+  }, { threshold: .15 });
+  visibility.observe(button);
   let paintTimer = 0;
   const observer = new MutationObserver(() => {
-    if (!overlay.isConnected) discardPreview();
+    if (!overlay.isConnected) { preparation.abort(); visibility.disconnect(); observer.disconnect(); discardPreview(); }
   });
+  observer.observe(document.getElementById('app') || stage, { childList: true, subtree: true });
   function discardPreview() {
     window.clearTimeout(paintTimer);
-    observer.disconnect();
     preview.remove();
   }
   function mountPreview() {
@@ -74,7 +106,9 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
     preview.style.setProperty('--continuation-bottom', `${wide ? 0 : Math.max(0, window.innerHeight - (nav?.top ?? window.innerHeight))}px`);
     preview.style.setProperty('--continuation-left', `${wide ? Math.max(0,nav.right) : 0}px`);
     document.body.append(preview);
-    observer.observe(document.getElementById('app') || stage, { childList: true, subtree: true });
+    positionReviewPreview();
+    if (preparation.signal.aborted) preparation = new AbortController();
+    void prepare().catch(() => {});
   }
   let drag: { id: number; x: number; y: number; claimed: boolean } | undefined;
   let busy = false, ignoreClick = 0;
@@ -99,20 +133,24 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
       // or audience invalidates the handle without exposing retained rows.
       const animation = preview.isConnected && !matchMedia('(prefers-reduced-motion: reduce)').matches
         ? new Promise(resolve => window.setTimeout(resolve, 220)) : Promise.resolve();
-      const [[page, profile]] = await Promise.all([
-        limitedWait(signal => Promise.all([firstPage(signal, 12), loadPublicProfile(author, true)]), 5500), animation,
+      if (preparation.signal.aborted) preparation = new AbortController();
+      const [[page, profile], currentAudience] = await Promise.all([
+        prepare(), limitedWait(signal => readActivityAudience(fs, db, author, 'reviews').then(value => {
+          signal.throwIfAborted();
+          return value;
+        }), 3500), animation,
       ]);
       if (!isCurrent()) return;
       const audience = profile?.visibility?.reviews || 'public';
       if (!profile || !page || continuationReview(page, deck)?.postId !== target ||
-          audience === 'private' || audience !== page.audience || !canView(audience)) {
+          audience === 'private' || currentAudience.moving || currentAudience.audience !== audience ||
+          audience !== page.audience || !canView(audience)) {
         overlay.remove();
         discardPreview();
         return;
       }
-      discardPreview();
       openPublicReviewContinuation(author, profile, page);
-      scrollToContinuationReview(target);
+      scrollToContinuationReview(target, discardPreview);
       pulse(22);
     } catch {
       if (isCurrent()) status.textContent = 'Couldn’t open reviews. Try again.';
@@ -196,9 +234,10 @@ export async function loadAdditionalReviews(
   }
 }
 
-function scrollToContinuationReview(target: string) {
+function scrollToContinuationReview(target: string, complete: () => void) {
   requestAnimationFrame(() => {
     const row = [...document.querySelectorAll<HTMLElement>('[data-profile-review-id]')].find(el => el.dataset.profileReviewId === target);
+    complete();
     if (!row || navigation.page !== 'publicprofile' || !navigation.routeKey.endsWith('/continued')) return;
     row.setAttribute('data-continuation-anchor', '');
     row.scrollIntoView({ block: 'start', behavior: 'instant' });

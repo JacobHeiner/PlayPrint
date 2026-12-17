@@ -18,7 +18,7 @@ test('card shuffle motion prefers horizontal input without taking ordinary verti
 
 import { bindCardShuffle } from '../app/ui/card-shuffle.js';
 
-function fixture(reduced = false) {
+function fixture(reduced = false, beforeAdvance) {
   const handlers = new Map(), effects = [], commits = [];
   let preview, previewWindow;
   const styles = () => ({ removeProperty(key) { delete this[key]; } });
@@ -52,7 +52,7 @@ function fixture(reduced = false) {
       }),
     },
   };
-  bindCardShuffle(root, (element, step) => commits.push([element, step]));
+  bindCardShuffle(root, (element, step) => commits.push([element, step]), beforeAdvance);
   let time = 0;
   function fire(name, dx, dy = 0, at = target, detail = 1, elapsed = 20) {
     const event = { target: at, pointerId: 1, isPrimary: true, button: 0, detail,
@@ -170,4 +170,33 @@ test('reduced motion skips animations but supports swipe and keyboard dot activa
   await f.settle();
   assert.equal(f.effects.length, 0);
   assert.deepEqual(f.commits.map(c => c[1]), [1,-1,1]);
+});
+
+test('continuation callback throws or rejects without permanently locking swipes', async () => {
+  for (const fail of [() => { throw Error('unavailable'); }, () => Promise.reject(Error('unavailable'))]) {
+    const f = fixture(true, fail);
+    f.fire('pointerdown', 0);
+    f.fire('pointermove', -120);
+    f.fire('pointerup', -120);
+    await f.settle();
+    assert.equal(f.stage.dataset.cardShuffleActive, undefined);
+    f.fire('pointerdown', 0);
+    f.fire('pointermove', 120);
+    f.fire('pointerup', 120);
+    await f.settle();
+    assert.deepEqual(f.commits.map(c => c[1]), [1,-1]);
+  }
+});
+
+test('a missed terminal event on a detached swipe stage cannot lock its replacement', async () => {
+  const f = fixture(true);
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -120);
+  f.stage.isConnected = false;
+  const g = fixture(true);
+  f.fire('pointerdown', 0, 0, g.target);
+  f.fire('pointermove', 120, 0, g.target);
+  f.fire('pointerup', 120, 0, g.target);
+  await f.settle();
+  assert.deepEqual(f.commits, [[g.stage,-1]]);
 });

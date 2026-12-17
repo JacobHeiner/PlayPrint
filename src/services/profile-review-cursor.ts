@@ -63,7 +63,7 @@ export async function loadProfileReviewPage(
  * latest five in the canonical library. Refuse ambiguous or stale matches instead of
  * skipping reviews across a publication, deletion or visibility change. */
 export function continuationReview(page: ProfileReviewPage | null, deckIds: readonly string[]) {
-  if (!page || deckIds.length !== 5 || new Set(deckIds).size !== 5) return undefined;
+  if (!page || deckIds.length < 2 || deckIds.length > 5 || new Set(deckIds).size !== deckIds.length) return undefined;
   if (deckIds.some((id, index) => page.rows[index]?.postId !== id)) return undefined;
-  return page.rows[5]?.postId ? page.rows[5] : undefined;
+  return page.rows[deckIds.length]?.postId ? page.rows[deckIds.length] : undefined;
 }
