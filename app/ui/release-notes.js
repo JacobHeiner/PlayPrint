@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.4.4', 'Fan out your Home card stacks', [
+            'Tap a dot to jump straight to a review or status update.',
+            'Hold or drag across the dots to fan out the stack and browse its cards. Swipe the cards as before to shuffle one at a time.',
+        ]],
     ['7.4.3', 'See more people on Home', [
             'Friends and Global make room for more players before showing more from the same person.',
             'Home shows up to five reviews and five status updates per person. Their full activity is still available from their profile.',

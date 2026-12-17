@@ -9,6 +9,7 @@ export type HomeReviewStack = {
   next?: ActivityPost;
   previous?: ActivityPost;
   index?: number;
+  deck?: ActivityPost[];
 };
 export type HomeReviewLayout = {
   primary: ActivityPost[];
@@ -103,6 +104,7 @@ export class HomeReviewStacks {
         stack.expanded = rows.filter(row => row !== stack.front);
       } else if (stack.available.length) {
         stack.index = index;
+        stack.deck = rows;
         stack.next = rows[(index + 1) % rows.length];
         stack.previous = rows[(index + rows.length - 1) % rows.length];
         this.decks.set(author, { leader: leader.postId!, ids });
@@ -131,7 +133,14 @@ export class HomeReviewStacks {
     if (expectedFront !== current) return false;
     const index = deck.ids.indexOf(current);
     if (index < 0) return false;
-    const next = deck.ids[(index + step + deck.ids.length) % deck.ids.length];
+    return this.select(author, expectedFront, (index + step + deck.ids.length) % deck.ids.length);
+  }
+
+  select(author: string, expectedFront: string, index: number): boolean {
+    const deck = this.decks.get(author);
+    if (!deck || this.opened.has(author) || (this.frontByAuthor.get(author)?.id ?? deck.leader) !== expectedFront) return false;
+    const next = deck.ids[index];
+    if (!next || next === expectedFront) return false;
     this.frontByAuthor.set(author, { leader: deck.leader, id: next });
     this.shuffledSeen.add(next);
     this.hidden = this.hidden.filter(id => id !== next);

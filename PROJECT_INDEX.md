@@ -1,5 +1,11 @@
 # PlayPrint project index
 
+## V7.4.4: Home deck Cover Flow
+
+- Friends review and status stacks fan out from their existing dots. Tap a dot to select a card directly, or hold/drag to preview up to five already-loaded cards. Normal card swipes and vertical scrolling stay separate.
+- Cover Flow uses inert previews and does not fetch feed data during expansion or scrubbing. Reduced-motion settings disable the fan transition; optional haptic ticks are rate-limited. Review continuation is not part of this release.
+- Recovery checkpoint: `f2b50b3edf1226e069698e98b840ce88753ed3c2` (V7.4.3).
+
 See the [public-launch roadmap](docs/V8_LAUNCH_ROADMAP.md) for milestone scope and approval gates.
 
 ## Current release: V7.4.3

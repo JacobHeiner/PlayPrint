@@ -191,3 +191,14 @@ test('a longer catch-up shows more of both types without duplicating or mixing t
   assert.deepEqual(view.stacks.get('a').available.map(x => x.time), [35]);
   assert.deepEqual(state.layout(rows.slice(0,4), 'me', 20).stacks.get('a').available.map(x => x.time), [35]);
 });
+
+test('cover flow can select a loaded card directly without marking skipped cards as seen', () => {
+  const model = new HomeReviewStacks();
+  const a = review('friend', 30), b = review('friend', 20), c = review('friend', 10);
+  assert.equal(model.layout([a,b,c], 'viewer').stacks.get('friend').deck.length, 3);
+  assert.equal(model.select('friend', a.postId, 3), false);
+  assert.equal(model.select('friend', a.postId, 2), true);
+  const result = model.layout([a,b,c], 'viewer');
+  assert.equal(result.stacks.get('friend').front.postId, c.postId);
+  assert.deepEqual(result.hidden.map(row => row.postId), [b.postId]);
+});

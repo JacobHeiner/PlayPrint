@@ -3,7 +3,7 @@ import { esc } from './dom.js';
 /** Reuse full review-card markup. Only the card edges and Close are deck actions. */
 export function homeReviewStackMarkup(
   author: string, lead: string, availableCount: number, expandedCards: readonly string[] = [],
-  shuffle?: { frontId: string; nextCard: string; previousCard: string; index: number },
+  shuffle?: { frontId: string; nextCard: string; previousCard: string; index: number; deckCards?: readonly string[] },
   kind: 'review' | 'status' = 'review',
 ) {
   const count = Number.isFinite(availableCount) ? Math.max(0, Math.floor(availableCount)) : 0;
@@ -14,8 +14,9 @@ export function homeReviewStackMarkup(
   const title = kind === 'status' ? 'Status update' : 'Review';
   const edges = count ? `<button type="button" class="ppHomeReviewEdges" data-home-review-stack-open="${key}" aria-expanded="false" aria-label="Show ${count} more ${count === 1 ? label : plural}"><span class="ppHomeReviewEdge" aria-hidden="true"></span>${count > 1 ? '<span class="ppHomeReviewEdge" aria-hidden="true"></span>' : ''}</button>` : '';
   const expanded = expandedCards.length ? `<div class="ppHomeReviewDealt" data-home-review-stack-dealt>${expandedCards.map(card => `<div data-home-review-stack-card>${card}</div>`).join('')}<button type="button" class="plain ppHomeReviewClose" data-home-review-stack-close="${key}" aria-label="Close additional ${plural}">Close</button></div>` : '';
-  const front = shuffle ? `<div class="ppCardShuffleStage" data-card-shuffle="${esc(shuffle.frontId)}"><div data-card-shuffle-front>${lead}</div><template data-card-shuffle-next>${shuffle.nextCard}</template><template data-card-shuffle-previous>${shuffle.previousCard}</template></div>` : lead;
-  const dots = shuffle ? `<button type="button" class="plain ppCardShuffleDots" data-card-shuffle-advance aria-label="${title} ${shuffle.index + 1} of ${count + 1}. Show next ${label}.">${Array.from({ length: count + 1 }, (_, index) => `<span aria-hidden="true"${index === shuffle.index ? ' data-active' : ''}></span>`).join('')}</button>` : '';
+  const previews = shuffle?.deckCards?.map((card, index) => `<template data-cover-card="${index}">${card}</template>`).join('') ?? '';
+  const front = shuffle ? `<div class="ppCardShuffleStage" data-card-shuffle="${esc(shuffle.frontId)}"><div data-card-shuffle-front>${lead}</div><template data-card-shuffle-next>${shuffle.nextCard}</template><template data-card-shuffle-previous>${shuffle.previousCard}</template>${previews}</div>` : lead;
+  const dots = shuffle?.deckCards ? `<div class="ppCardShuffleDots ppCoverDots" data-cover-dots role="group" aria-label="${title} navigation">${shuffle.deckCards.map((_, index) => `<button type="button" class="plain" data-cover-dot="${index}" ${index === shuffle.index ? 'data-active aria-current="true"' : ''} aria-label="Show ${label} ${index + 1} of ${shuffle.deckCards!.length}"><span aria-hidden="true"></span></button>`).join('')}</div>` : shuffle ? `<button type="button" class="plain ppCardShuffleDots" data-card-shuffle-advance aria-label="${title} ${shuffle.index + 1} of ${count + 1}. Show next ${label}.">${Array.from({ length: count + 1 }, (_, index) => `<span aria-hidden="true"${index === shuffle.index ? ' data-active' : ''}></span>`).join('')}</button>` : '';
   return `<div class="ppHomeReviewStack" data-home-review-stack="${key}">${front}${expanded || edges}${dots}</div>`;
 }
 

@@ -307,28 +307,45 @@ function bindHomeBottom(element) {
     });
     homeRevealBinding = { element, cleanup };
 }
-const shuffleMounts = new WeakSet();
+const shuffleMounts = new WeakMap();
+const coverMounts = new WeakSet();
+let coverFlow;
+let pendingCover;
+function prepareHomeCover() {
+    pendingCover ??= import('../ui/cover-flow.js').then(module => {
+        coverFlow = module;
+        if (navigation.page === 'home' && pp655Tab === 'Friends')
+            pp652FeedRender();
+    }).catch(() => { pendingCover = undefined; });
+}
 function bindHomeShuffle(element) {
-    if (shuffleMounts.has(element))
-        return;
-    shuffleMounts.add(element);
-    bindCardShuffle(element, (stage, step) => {
-        const wrapper = stage.closest('[data-home-review-stack]');
-        const author = wrapper?.dataset.homeReviewStack;
-        const front = stage.dataset.cardShuffle;
-        const session = homeReviewSession;
-        if (!author || !front || navigation.page !== 'home' || pp655Tab !== 'Friends' ||
-            homeReviewMount !== element || !session || session.viewer !== scope)
-            return;
-        const focused = wrapper?.querySelector('[data-card-shuffle-advance]') === document.activeElement;
-        if (!session.model.rotate(author, front, step))
-            return;
-        pp652FeedRender();
-        if (focused)
-            [...element.querySelectorAll('[data-home-review-stack]')]
-                .find(node => node.dataset.homeReviewStack === author)
-                ?.querySelector('[data-card-shuffle-advance]')?.focus({ preventScroll: true });
-    });
+    let change = shuffleMounts.get(element);
+    if (!change) {
+        change = (stage, step, index) => {
+            const wrapper = stage.closest('[data-home-review-stack]');
+            const author = wrapper?.dataset.homeReviewStack;
+            const front = stage.dataset.cardShuffle;
+            const session = homeReviewSession;
+            if (!author || !front || navigation.page !== 'home' || pp655Tab !== 'Friends' ||
+                homeReviewMount !== element || !session || session.viewer !== scope)
+                return;
+            const focused = wrapper?.contains(document.activeElement) && document.activeElement?.matches('[data-card-shuffle-advance], [data-cover-dot]');
+            if (!(index === undefined ? session.model.rotate(author, front, step) : session.model.select(author, front, index)))
+                return;
+            pp652FeedRender();
+            if (focused)
+                [...element.querySelectorAll('[data-home-review-stack]')]
+                    .find(node => node.dataset.homeReviewStack === author)
+                    ?.querySelector('[data-cover-dot][aria-current=true], [data-card-shuffle-advance]')?.focus({ preventScroll: true });
+        };
+        shuffleMounts.set(element, change);
+        bindCardShuffle(element, change);
+    }
+    if (coverFlow && !coverMounts.has(element)) {
+        coverMounts.add(element);
+        const select = change;
+        coverFlow.bindCoverFlow(element, (stage, index) => select(stage, 1, index));
+    }
 }
 function selectHomeStack(button, close) {
     const element = button.closest('#pp652feed');
@@ -692,6 +709,8 @@ export function pp652FeedRender() {
             ...source.filter(row => row.type !== 'status' || (mixed && cache !== mixedRefresh)), ...(scope ? ownRecent : []),
         ], scope, cutoffForHome());
         const card = (post) => pp656Card(post, false, false, '', tab, mixed && post.type === 'status', true);
+        if (!coverFlow && [...layout.stacks.values()].some(stack => stack.deck && stack.deck.length <= 5))
+            prepareHomeCover();
         cards = layout.primary.map(row => {
             const key = homeStackKey(row);
             const stack = key ? layout.stacks.get(key) : undefined;
@@ -699,6 +718,7 @@ export function pp652FeedRender() {
             return stack && row.authorId && (stack.available.length || stack.expanded.length)
                 ? homeReviewStackMarkup(key, card(stack.front ?? row), stack.available.length, stack.expanded.map(card), stack.next && stack.previous && stack.front?.postId ? {
                     frontId: stack.front.postId, nextCard: card(stack.next), previousCard: card(stack.previous), index: stack.index ?? 0,
+                    deckCards: coverFlow && stack.deck && stack.deck.length <= 5 ? stack.deck.map(card) : undefined,
                 } : undefined, row.type === 'status' ? 'status' : 'review') : card(row);
         }).join('') + (scope ? '' : ownRecent.map(card).join('')) + homeReviewAppendedMarkup(layout.appended.map(card));
         const end = cache.loaded && !cache.more && !cache.loading && !showError &&
