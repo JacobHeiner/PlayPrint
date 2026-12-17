@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.4.7', 'Keep reading reviews from a friend', [
+            'When a friend has more reviews, a red pull tab appears after the fifth card. Pull it left or activate it to pick up at the next review.',
+            'Go back to Home to find the same stack where you left it.',
+        ]],
     ['7.4.6', 'Pick up where you left off on Home', [
             'Returning to Home keeps your feed, selected card, and Friends Are Playing scroll position.',
             'Header controls wrap on narrow screens instead of sliding out of view.',

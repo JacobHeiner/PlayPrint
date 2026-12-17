@@ -1,5 +1,11 @@
 # PlayPrint project index
 
+## V7.4.7: Friend review continuation
+
+- An intentional forward swipe beyond the fifth review checks whether that author has a sixth in the same order. If eligible, a half-width pull tab lets you open the existing Reviews library at that review. Short pulls cancel; keyboard activation works without dragging.
+- [Continuation, privacy, and bounded retrieval](docs/HOME_REVIEW_CONTINUATION.md) and [controlled startup baseline](docs/DEC16_POLISH_PERFORMANCE_BASELINE.md).
+- Recovery checkpoint: `14235b3f05fa0cc177d3272605951bafbe7e4247` (V7.4.6).
+
 ## V7.4.6: Mobile framing and Home return
 
 - The compact header wraps only when it runs out of space. Intentional horizontal rails and accessibility zoom are unchanged.

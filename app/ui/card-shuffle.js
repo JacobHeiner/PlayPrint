@@ -19,7 +19,7 @@ export function shuffleTransform(distance, width) {
     const angle = Math.max(-45, Math.min(45, distance / Math.max(1, width * .72) * 45));
     return `translateX(${distance}px) rotate(${angle}deg)`;
 }
-export function bindCardShuffle(root, advance) {
+export function bindCardShuffle(root, advance, beforeAdvance) {
     let gesture;
     let busy = false;
     let suppress;
@@ -73,22 +73,26 @@ export function bindCardShuffle(root, advance) {
     function reverseFront(dx, width) {
         return `translateX(${Math.min(dx * .65, width * .19, 76)}px) rotate(0deg)`;
     }
-    async function finish(stage, dx, commit, velocity = 0) {
+    async function finish(stage, dx, commit, velocity = null) {
         const front = frontOf(stage);
         if (!front || !stage.isConnected)
             return;
         busy = true;
         const width = stage.getBoundingClientRect().width;
         const reverse = dx > 0;
-        const under = commit && !reduced() ? preview(stage, reverse) : stage.querySelector('[data-card-shuffle-preview]');
+        // Only a committed forward gesture can request a continuation. Dot
+        // scrubbing, preview rendering and cancelled gestures never reach this.
+        const continuation = commit && !reverse && velocity !== null ? beforeAdvance?.(stage) : undefined;
+        const pulled = continuation ? await continuation : false;
+        const under = commit && !pulled && !reduced() ? preview(stage, reverse) : stage.querySelector('[data-card-shuffle-preview]');
         const window = under?.parentElement;
         const animations = [];
         try {
             if (!reduced() && typeof front.animate === 'function') {
                 const from = front.style.transform || idle;
-                if (commit && reverse && under && window) {
+                if (commit && !pulled && reverse && under && window) {
                     const turn = .34;
-                    const duration = Math.max(400, cardShuffleDuration - Math.round(Math.max(0, velocity - .53) * 90));
+                    const duration = Math.max(400, cardShuffleDuration - Math.round(Math.max(0, (velocity ?? 0) - .53) * 90));
                     const primaryHeight = stage.getBoundingClientRect().height;
                     const incomingHeight = under.offsetHeight;
                     const changeHeight = incomingHeight && Math.abs(incomingHeight - primaryHeight) > 1;
@@ -116,7 +120,7 @@ export function bindCardShuffle(root, advance) {
                         { ...after, offset: 1 },
                     ], { duration, fill: 'forwards' }));
                 }
-                else if (commit && under && !reverse) {
+                else if (commit && !pulled && under && !reverse) {
                     const primaryHeight = stage.getBoundingClientRect().height;
                     const incomingHeight = under.getBoundingClientRect().height;
                     const out = shuffleTransform(-width * .78, width);
@@ -155,7 +159,7 @@ export function bindCardShuffle(root, advance) {
                 }
                 await Promise.allSettled(animations.map(animation => animation.finished));
             }
-            if (commit && stage.isConnected)
+            if (commit && !pulled && stage.isConnected)
                 advance(stage, reverse ? -1 : 1);
         }
         finally {
@@ -170,7 +174,7 @@ export function bindCardShuffle(root, advance) {
         if (gesture || !event.isPrimary || event.button !== 0)
             return;
         const stage = event.target.closest(stageSelector);
-        if (!stage || event.target.closest('input, textarea, select, [contenteditable=true]'))
+        if (!stage || event.target.closest('[data-review-continuation], input, textarea, select, [contenteditable=true]'))
             return;
         gesture = { stage, id: event.pointerId, x: event.clientX, y: event.clientY,
             samples: [{ x: event.clientX, at: event.timeStamp }], dx: 0, claimed: false, blocked: busy };

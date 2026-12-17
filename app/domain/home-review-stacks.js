@@ -141,6 +141,12 @@ export class HomeReviewStacks {
         this.hidden = this.hidden.filter(id => id !== next);
         return true;
     }
+    continuationIds(author, expectedFront) {
+        const deck = this.decks.get(author);
+        if (deck?.ids.length === 5 && deck.ids[4] === expectedFront &&
+            this.frontByAuthor.get(author)?.id === expectedFront)
+            return deck.ids.slice();
+    }
     open(author) {
         const ids = this.available.get(author);
         if (!ids?.length)

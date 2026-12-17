@@ -2,7 +2,7 @@ import { shuffleIntent } from './card-shuffle.js';
 export function coverTransform(offset, expanded) {
     return `translate(-50%,-50%) translateX(${offset * (expanded ? 66 : 9)}px) translateY(${Math.abs(offset) * (expanded ? 4 : 2)}px) rotateY(${expanded ? -Math.sign(offset) * 28 : 0}deg) rotate(${offset * (expanded ? 3 : 2)}deg) scale(${offset === 0 ? (expanded ? .69 : 1) : expanded ? .56 : .95})`;
 }
-export function bindCoverFlow(root, select) {
+export function bindCoverFlow(root, select, beforeAdvance) {
     const view = root.ownerDocument.defaultView;
     const reduced = () => view.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let active;
@@ -127,6 +127,30 @@ export function bindCoverFlow(root, select) {
     root.addEventListener('lostpointercapture', event => {
         if (event.pointerId === active?.id && event.target === active?.dots)
             finish(false);
+    });
+    root.addEventListener('keydown', event => {
+        if (settling || active || event.key !== 'ArrowRight' || event.altKey || event.ctrlKey || event.metaKey)
+            return;
+        const dot = event.target.closest('[data-cover-dot="4"][aria-current][aria-keyshortcuts]');
+        const stage = dot && stageFor(dot);
+        if (!stage || stage.hasAttribute('data-card-shuffle-active') || stage.hasAttribute('data-cover-expanded'))
+            return;
+        if (event.repeat) {
+            event.preventDefault();
+            return;
+        }
+        const open = beforeAdvance?.(stage);
+        if (!open)
+            return;
+        event.preventDefault();
+        void open.then(shown => {
+            if (!stage.isConnected)
+                return;
+            if (shown)
+                stage.querySelector('.ppContinueHandle')?.focus({ preventScroll: true });
+            else
+                select(stage, 0);
+        });
     });
     root.addEventListener('click', event => {
         const button = event.target.closest('[data-cover-dot]');

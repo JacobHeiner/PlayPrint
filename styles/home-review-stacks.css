@@ -150,3 +150,87 @@
 @media (prefers-reduced-motion: reduce) {
   .ppCoverFlow > div { transition: none; }
 }
+
+/* After the fifth card, the red handle pulls an inert view of the real library
+ * over the deck. Clip only this transition surface; normal shuffle card motion
+ * can still cross the physical deck's edges. */
+[data-review-continuation] {
+  --pull: 0;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+}
+.ppContinueLibraryPreview, #pp652feed .ppContinueHandle {
+  transition: transform 220ms cubic-bezier(.2,.8,.2,1);
+}
+.ppContinueLibraryPreview {
+  position: fixed;
+  inset: var(--continuation-top, 0px) 0 var(--continuation-bottom, 0px) var(--continuation-left, 0px);
+  z-index: 12;
+  overflow: clip;
+  pointer-events: none;
+  padding: 13px max(12px, calc((100vw - 680px) / 2));
+  background: light-dark(#f8f9fb,#19202d);
+  border-left: 1px solid light-dark(#d3d8df,#344155);
+  transform: translateX(calc(100% * (1 - var(--pull, 0))));
+}
+html:has(.ppContinueLibraryPreview) { overflow-x: clip; }
+.ppContinueLibraryPreview[data-dragging] { transition: none; }
+#pp652feed .ppContinueHandle {
+  position: absolute;
+  pointer-events: auto;
+  right: 0;
+  top: 50%;
+  width: 50%;
+  min-height: 54px;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  text-align: center;
+  background: light-dark(#a92f3b,#922c3a);
+  color: white;
+  border: 1px solid light-dark(#891e28,#dc6475);
+  border-radius: 10px 0 0 10px;
+  box-shadow: -3px 5px 10px #0003;
+  touch-action: pan-y pinch-zoom;
+  transform: translate(-2px,-50%) translateX(calc(-205% * var(--pull)));
+  cursor: grab;
+  animation: ppContinueReveal 220ms cubic-bezier(.2,.8,.2,1);
+}
+.ppContinueHandle small { display: flex; align-items: center; gap: 5px; color: inherit; }
+.ppContinueStatus {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  color: var(--text);
+  background: var(--card, light-dark(#f8f9fb,#19202d));
+  border-radius: 5px;
+  padding: 5px;
+}
+.ppContinueStatus:empty { display: none; }
+[data-review-continuation][data-dragging] :is(.ppContinueLibraryPreview,.ppContinueHandle) {
+  transition: none !important;
+  cursor: grabbing;
+}
+@keyframes ppContinueReveal { from { transform: translate(100%,-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ppContinueLibraryPreview, #pp652feed .ppContinueHandle { animation: none; transition: none; }
+}
+
+[data-continuation-anchor] {
+  scroll-margin-block-start: max(16px, env(safe-area-inset-top));
+}
+[data-continuation-anchor] .reviewrow {
+  background: light-dark(#eef8f6,#233a40);
+  border-radius: 8px;
+}
+
+.ppContinuedPagination {
+  display: flex;
+  justify-content: center;
+  margin-block: 16px;
+}

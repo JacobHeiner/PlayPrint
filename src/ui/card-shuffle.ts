@@ -27,7 +27,9 @@ type Gesture = {
   dx: number; claimed: boolean; blocked: boolean;
 };
 
-export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement, step: 1 | -1) => void) {
+export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement, step: 1 | -1) => void,
+  beforeAdvance?: (stage: HTMLElement) => Promise<boolean> | undefined,
+) {
   let gesture: Gesture | undefined;
   let busy = false;
   let suppress: { until: number; x: number; y: number } | undefined;
@@ -81,21 +83,25 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     return `translateX(${Math.min(dx * .65, width * .19, 76)}px) rotate(0deg)`;
   }
 
-  async function finish(stage: HTMLElement, dx: number, commit: boolean, velocity = 0) {
+  async function finish(stage: HTMLElement, dx: number, commit: boolean, velocity: number | null = null) {
     const front = frontOf(stage);
     if (!front || !stage.isConnected) return;
     busy = true;
     const width = stage.getBoundingClientRect().width;
     const reverse = dx > 0;
-    const under = commit && !reduced() ? preview(stage, reverse) : stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
+    // Only a committed forward gesture can request a continuation. Dot
+    // scrubbing, preview rendering and cancelled gestures never reach this.
+    const continuation = commit && !reverse && velocity !== null ? beforeAdvance?.(stage) : undefined;
+    const pulled = continuation ? await continuation : false;
+    const under = commit && !pulled && !reduced() ? preview(stage, reverse) : stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
     const window = under?.parentElement;
     const animations: Animation[] = [];
     try {
       if (!reduced() && typeof front.animate === 'function') {
         const from = front.style.transform || idle;
-        if (commit && reverse && under && window) {
+        if (commit && !pulled && reverse && under && window) {
           const turn = .34;
-          const duration = Math.max(400, cardShuffleDuration - Math.round(Math.max(0, velocity - .53) * 90));
+          const duration = Math.max(400, cardShuffleDuration - Math.round(Math.max(0, (velocity ?? 0) - .53) * 90));
           const primaryHeight = stage.getBoundingClientRect().height;
           const incomingHeight = under.offsetHeight;
           const changeHeight = incomingHeight && Math.abs(incomingHeight - primaryHeight) > 1;
@@ -127,7 +133,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
               { ...after, offset: 1 },
             ], { duration, fill: 'forwards' }),
           );
-        } else if (commit && under && !reverse) {
+        } else if (commit && !pulled && under && !reverse) {
           const primaryHeight = stage.getBoundingClientRect().height;
           const incomingHeight = under.getBoundingClientRect().height;
           const out = shuffleTransform(-width * .78, width);
@@ -168,7 +174,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
         }
         await Promise.allSettled(animations.map(animation => animation.finished));
       }
-      if (commit && stage.isConnected) advance(stage, reverse ? -1 : 1);
+      if (commit && !pulled && stage.isConnected) advance(stage, reverse ? -1 : 1);
     } finally {
       animations.forEach(animation => animation.cancel());
       front.style.removeProperty('transform');
@@ -181,7 +187,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
   root.addEventListener('pointerdown', event => {
     if (gesture || !event.isPrimary || event.button !== 0) return;
     const stage = (event.target as Element).closest<HTMLElement>(stageSelector);
-    if (!stage || (event.target as Element).closest('input, textarea, select, [contenteditable=true]')) return;
+    if (!stage || (event.target as Element).closest('[data-review-continuation], input, textarea, select, [contenteditable=true]')) return;
     gesture = { stage, id: event.pointerId, x: event.clientX, y: event.clientY,
       samples: [{ x: event.clientX, at: event.timeStamp }], dx: 0, claimed: false, blocked: busy };
     suppress = undefined;

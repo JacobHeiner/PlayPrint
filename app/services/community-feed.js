@@ -317,6 +317,17 @@ function prepareHomeCover() {
             pp652FeedRender();
     }).catch(() => { pendingCover = undefined; });
 }
+function beforeHomeContinuation(element, stage) {
+    const author = stage.closest('[data-home-review-stack]')?.dataset.homeReviewStack;
+    const front = stage.dataset.cardShuffle;
+    if (!author || author.startsWith('status:') || !front || !scope || pp655Tab !== 'Friends' ||
+        homeReviewMount !== element || homeReviewSession?.viewer !== scope)
+        return;
+    const deck = homeReviewSession.model.continuationIds(author, front);
+    if (!deck)
+        return;
+    return import('../ui/review-continuation.js').then(({ revealReviewContinuation }) => revealReviewContinuation(stage, author, deck)).catch(() => false);
+}
 function bindHomeShuffle(element) {
     let change = shuffleMounts.get(element);
     if (!change) {
@@ -338,12 +349,12 @@ function bindHomeShuffle(element) {
                     ?.querySelector('[data-cover-dot][aria-current=true], [data-card-shuffle-advance]')?.focus({ preventScroll: true });
         };
         shuffleMounts.set(element, change);
-        bindCardShuffle(element, change);
+        bindCardShuffle(element, change, stage => beforeHomeContinuation(element, stage));
     }
     if (coverFlow && !coverMounts.has(element)) {
         coverMounts.add(element);
         const select = change;
-        coverFlow.bindCoverFlow(element, (stage, index) => select(stage, 1, index));
+        coverFlow.bindCoverFlow(element, (stage, index) => select(stage, 1, index), stage => beforeHomeContinuation(element, stage));
     }
 }
 function selectHomeStack(button, close) {

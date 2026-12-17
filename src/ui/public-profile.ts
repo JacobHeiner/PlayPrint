@@ -5,6 +5,8 @@ import { groups, tier } from '../domain/scoring.js';
 import { catalogCanonicalId } from '../services/catalog.js';
 import { latestActivityByGame } from '../domain/currently-playing.js';
 import { scope } from '../services/auth.js';
+import { newest } from '../domain/feed-order.js';
+import type { ProfileReviewPage } from '../services/profile-review-cursor.js';
 import { gameTitle, pp654Cover } from './game-artwork.js';
 import { pp63Stage } from './artwork.js';
 import { brand } from './brand.js';
@@ -25,7 +27,7 @@ import { keepSharedCurrentStatus } from '../services/current-status-policy.js';
 import { readActivityAudience } from '../services/activity-visibility.js';
 import { isDeletionAwareStatusPost } from '../services/activity-sync.js';
 import { loadProfileStatusPage, type ProfileStatusPage } from '../services/currently-playing-cursor.js';
-import { navigateBrowserBack, render } from './shell.js';
+import { navigateBrowserBack, pushNextBrowserRoute, render } from './shell.js';
 import { v6cover, v6game, v6SharedCollections, v6SharedRank, v6SharedRankLoading, resetSharedRank, resetSharedCollections, selectSharedCollection, selectSharedRank, openSharedCategoryDialog, shareTierList, setTierListLibraryLayout } from './tier-lists.js';
 import { fmt, scoreStyle } from './reviews.js';
 import { cartridgeLoading } from './cartridge-loading.js';
@@ -49,6 +51,7 @@ let pp689State: {
   statusPreviewError?: boolean;
   statusPreviewRequest?: Promise<ActivityPost[]>;
   counts?: number[];
+  continuedReviews?: { viewer: string | null; page?: ProfileReviewPage; pending?: boolean; restricted?: boolean; error?: boolean };
   error?: string;
   shared?: Awaited<ReturnType<typeof readSharedSection>>;
   sharedError?: boolean;
@@ -271,16 +274,55 @@ function pp689ActivityTabs() {
   return `<div class="pp64tabs pp689PublicActivityTabs" role="tablist" aria-label="Play Activity">${tabs.map(([label, icon]) => `<button type="button" role="tab" data-689activity-tab="${label}" class="${pp689ActivityTab === label ? 'chosen' : ''}" aria-selected="${pp689ActivityTab === label}" aria-pressed="${pp689ActivityTab === label}">${pp64svg(icon)}${label}</button>`).join('')}</div>`;
 }
 
-function pp689ReviewHistory(posts: ActivityPost[]) {
+export function profileReviewRow(post: ActivityPost, register = true) {
+  const id = pp689PostKey(post), final = post.finalScore ?? post.score ?? 0;
+  if (register) pp656Posts.set(id, post);
+  return `<article class="reviewentry"${register ? ` data-profile-review-id="${esc(post.postId || '')}"` : ''}><button class="reviewrow"${register ? ` data-656detail="${esc(id)}"` : ''} aria-label="Open review"><span class="reviewcover">${pp654Cover(post.gameId, post.name)}</span><span class="reviewtitle"><strong>${gameTitle(post.gameId, post.name || post.gameId)}</strong><small>${new Date(post.time).toLocaleDateString()}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(final)}">${fmt(final)}</span></span><strong class="tierletter">${tier(final)}</strong><span>›</span></button></article>`;
+}
+
+function pp689ReviewHistory(posts: ActivityPost[], continued = false) {
   const rows = posts.filter(post => post.type === 'review').slice().sort((a, b) => {
     const scoreA = a.finalScore ?? a.score ?? 0, scoreB = b.finalScore ?? b.score ?? 0;
-    return pp689Sort === 'highest' ? scoreB - scoreA : pp689Sort === 'lowest' ? scoreA - scoreB : b.time - a.time;
+    return !continued && pp689Sort === 'highest' ? scoreB - scoreA : !continued && pp689Sort === 'lowest' ? scoreA - scoreB : continued ? newest(a,b) : b.time - a.time;
   });
-  return `<div class="row reviewtoolbar"><span class="muted">${rows.length} reviews</span><span class="sortcompact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg><select aria-label="Sort reviews" data-689sort-select><option value="recent" ${pp689Sort === 'recent' ? 'selected' : ''}>Newest first</option><option value="highest" ${pp689Sort === 'highest' ? 'selected' : ''}>Highest rated</option><option value="lowest" ${pp689Sort === 'lowest' ? 'selected' : ''}>Lowest rated</option></select></span></div>${rows.map((post) => {
-    const id = pp689PostKey(post), final = post.finalScore ?? post.score ?? 0;
-    pp656Posts.set(id, post);
-    return `<article class="reviewentry"><button class="reviewrow" data-656detail="${esc(id)}" aria-label="Open review"><span class="reviewcover">${pp654Cover(post.gameId, post.name)}</span><span class="reviewtitle"><strong>${gameTitle(post.gameId, post.name || post.gameId)}</strong><small>${new Date(post.time).toLocaleDateString()}</small></span><span class="reviewscore"><span class="scoretile" style="${scoreStyle(final)}">${fmt(final)}</span></span><strong class="tierletter">${tier(final)}</strong><span>›</span></button></article>`;
-  }).join('') || '<p class="muted">No reviews yet.</p>'}`;
+  const sort = continued ? '<span class="muted">Newest first</span>' : `<span class="sortcompact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg><select aria-label="Sort reviews" data-689sort-select><option value="recent" ${pp689Sort === 'recent' ? 'selected' : ''}>Newest first</option><option value="highest" ${pp689Sort === 'highest' ? 'selected' : ''}>Highest rated</option><option value="lowest" ${pp689Sort === 'lowest' ? 'selected' : ''}>Lowest rated</option></select></span>`;
+  return `<div class="row reviewtoolbar"><span class="muted">${rows.length} reviews${continued ? ' loaded' : ''}</span>${sort}</div>${rows.map(post => profileReviewRow(post)).join('') || '<p class="muted">No reviews yet.</p>'}`;
+}
+
+function continuedRoute() {
+  return pp689Section === 'Reviews' && navigation.routeKey.endsWith('/continued');
+}
+
+function continuedReviewBody(state: NonNullable<typeof pp689State>) {
+  const view = state.continuedReviews;
+  if (view?.restricted || (view?.viewer !== undefined && view.viewer !== scope) ||
+      (view?.page && !pp689CanView(view.page.audience, state.id))) return '<p class="muted">These reviews aren’t available.</p>';
+  const rows = view?.page?.rows;
+  if (!rows && !view?.error) return pp689Loading('reviews');
+  return (rows ? pp689ReviewHistory(rows, true) : '') +
+    (view?.error ? '<p class="muted" role="status">Couldn’t load more reviews.</p>' : '') +
+    (view?.page?.more || view?.error ? `<div class="ppContinuedPagination"><button type="button" class="pp-button pp-button--secondary" data-continued-more ${view.pending ? 'disabled aria-busy="true"' : ''}>${view.pending ? 'Loading…' : view.error ? 'Try again' : 'Load more reviews'}</button></div>` : '');
+}
+
+function loadContinuedReviews(state: NonNullable<typeof pp689State>) {
+  const viewer = scope;
+  const view = state.continuedReviews?.viewer === viewer ? (state.continuedReviews ?? { viewer }) : { viewer };
+  state.continuedReviews = view;
+  const current = () => pp689State === state && scope === viewer && navigation.page === 'publicprofile' && continuedRoute();
+  return import('./review-continuation.js').then(({ loadAdditionalReviews }) =>
+    loadAdditionalReviews(state.id, view, current, audience => pp689CanView(audience, state.id), render));
+}
+
+export function openPublicReviewContinuation(id: string, profile: PublicPlayerProfile, page: ProfileReviewPage) {
+  pp689Origin = { page: 'home', scroll: window.scrollY };
+  ++pp689Epoch;
+  pp689State = { id, v: profile, continuedReviews: { viewer: scope, page } };
+  pp689Section = 'Reviews';
+  pp689Sort = 'recent';
+  pushNextBrowserRoute();
+  navigation.page = 'publicprofile';
+  navigation.routeKey = `user:${id}/Reviews/continued`;
+  render();
 }
 
 function pp689SharedTierLists(value: unknown): TierList[] {
@@ -366,6 +408,7 @@ function pp689Page() {
       }
     } else if (pp689Section === 'Reviews') {
       if (!pp689CanViewState(s, 'reviews')) body = friendsOnlyMessage('reviews');
+      else if (continuedRoute()) body = continuedReviewBody(s);
       else if (s.postLoading?.has('review')) body = pp689Loading('reviews');
       else if (s.postErrors?.has('review')) body = '<p class="muted">Unable to load reviews right now. ' + pp689Retry('Reviews') + '</p>';
       else body = pp689ReviewHistory(s.postsByType?.review || []);
@@ -554,7 +597,10 @@ export function restorePublicProfileHistory(key: string) {
   }
   if (sameProfile) {
     if (!pp689Section) refreshVisibleProfile();
-    else render();
+    else {
+      render();
+      if (continuedRoute() && !pp689State?.continuedReviews?.page && pp689State) return loadContinuedReviews(pp689State);
+    }
     return;
   }
   const opening = pp651Open(id);
@@ -576,7 +622,10 @@ export function restorePublicProfileHistory(key: string) {
 
 function pp689LoadSection(state: NonNullable<typeof pp689State>, section: string) {
   const jobs: Promise<unknown>[] = [];
-  if (section === 'Reviews' && pp689CanViewState(state, 'reviews')) jobs.push(pp689LoadPosts(state, 'review'));
+  if (section === 'Reviews' && pp689CanViewState(state, 'reviews')) {
+    if (continuedRoute()) jobs.push(loadContinuedReviews(state));
+    else jobs.push(pp689LoadPosts(state, 'review'));
+  }
   if (section === 'Rankings') {
     if (pp689CanViewState(state, 'tierLists')) jobs.push(pp689LoadShared(state, 'tierLists'));
     if (pp689CanViewState(state, 'reviews')) jobs.push(pp689LoadPosts(state, 'review'));
@@ -598,6 +647,14 @@ function pp689LoadSection(state: NonNullable<typeof pp689State>, section: string
 export function attachPublicProfileActions() {
   community.publicProfile = pp689Page;
   attachAchievementActions(render, 'public');
+  document.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-continued-more]');
+    if (!button || button.disabled || navigation.page !== 'publicprofile' || !continuedRoute() || !pp689State) return;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = 'Loading…';
+    void loadContinuedReviews(pp689State);
+  });
   window.addEventListener('focus', () => {
     const state = pp689State;
     if (navigation.page === 'publicprofile' && !pp689Section && state?.v && !state.statusPreviewRequest)
