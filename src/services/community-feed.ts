@@ -10,7 +10,7 @@ import { applyActivityChange, isDeletionAwareStatusPost, removePublishedStatus, 
   receiptKey, reviewsKey, savedActivityStatusId, statusTextProjection } from './activity-sync.js';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { filterUnseenAdditionalReviews, latestOwnReview, newest } from '../domain/feed-order.js';
-import { activityPost, homeFeedPageSize, isGlobalHomeReview, popularActivitySampleSize, ReviewPager } from './review-feeds.js';
+import { activityPost, homeFeedPageSize, isGlobalHomeReview, popularActivitySampleSize, ReviewPager, trimHomeFeedRows } from './review-feeds.js';
 import { canAutoPageHomeFeed, isSharedHomeStatus } from '../domain/home-activity.js';
 import { beginHomeVisit, readHomeVisit, type HomeVisit } from './home-visit.js';
 import { homeActivityCutoff } from '../domain/home-activity-window.js';
@@ -845,6 +845,7 @@ async function applyNewReviews() {
         if (!rows.some(item => item.postId === id)) rows.push(row);
       }
     }
+    if (tab !== 'Popular') trimHomeFeedRows(cache.rows);
     if (fading.length) await Promise.allSettled(fading.map(animation => animation.finished));
     if (pp655Tab !== tab || navigation.page !== 'home') return;
     const activeList = document.getElementById('pp652feed');

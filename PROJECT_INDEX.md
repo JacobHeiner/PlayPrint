@@ -2,7 +2,11 @@
 
 See the [public-launch roadmap](docs/V8_LAUNCH_ROADMAP.md) for milestone scope and approval gates.
 
-## Current release: V7.4.2
+## Current release: V7.4.3
+- Friends and Global limit each author’s Home contribution to five reviews and five status updates, with a bounded scan and priority for accounts not already represented. Global remains review-only.
+- Recovery checkpoint: `a378bd6225a0147f3452a0f219ae27d0c0d156d2` (V7.4.2).
+
+## Previous release: V7.4.2
 - Guests can open and browse the PlayPrint Guide. Account-only review, profile and publication actions still require sign-in.
 - Recovery checkpoint: `1f5fb5d51a75e1826e3831ddbccd5bf8375cd4df` (V7.4.1).
 

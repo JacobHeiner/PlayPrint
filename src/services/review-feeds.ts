@@ -10,11 +10,25 @@ import type { CollectionReference, FirestoreApi } from './firebase-types.js';
 export type FeedTab = 'Friends' | 'Popular' | 'Global';
 export const popularActivitySampleSize = 30;
 export const homeFeedPageSize = 5;
+export const homeAuthorTypeLimit = 5;
+const homeAuthorKey = (post: ActivityPost) => JSON.stringify([post.authorId, post.type]);
 export const pageSize = { Friends: 20, Global: 15, Popular: 10 };
 type Snapshot = QueryDocumentSnapshot<DocumentData>;
 const publicAuthorBatch = 12;
 const publicReviewPage = 4;
 const unindexedPublicBatches = new WeakSet<object>();
+
+/** For explicit new-post refresh only: keep the latest eligible five without
+ * letting a bulk arrival bypass the pager quota. Normal paging never prunes. */
+export function trimHomeFeedRows(rows: Map<string, ActivityPost>) {
+  const count = new Map<string, number>();
+  for (const row of [...rows.values()].sort(newest)) {
+    const key = homeAuthorKey(row);
+    const prior = count.get(key) ?? 0;
+    if (prior >= homeAuthorTypeLimit) rows.delete(row.postId!);
+    else count.set(key, prior + 1);
+  }
+}
 
 export function activityPost(doc: Snapshot): ActivityPost {
   return { ...sharedActivityWithoutHours(doc.data()), postId: doc.id } as ActivityPost;
@@ -66,6 +80,8 @@ async function inGroups<T>(items: T[], work: (item: T) => Promise<unknown>) {
 export class ReviewPager {
   private global?: Cursor;
   private authors: Cursor[] = [];
+  private readonly homeStreams = new Map<Cursor, string>();
+  private readonly globalDeferred = new Map<string, ActivityPost>();
   private heads: ActivityPost[] = [];
   private older = new Map<Cursor, ActivityPost>();
   private friendsReady = false;
@@ -96,11 +112,11 @@ export class ReviewPager {
       }
     };
     const audience = await readAudience();
-    if (audience === 'public') return new Cursor(fs, this.chronological(author, 'status'), 4, true,
+    if (audience === 'public') return new Cursor(fs, this.chronological(author, 'status'), this.homePaging ? 1 : 4, true,
       async () => await readAudience() === 'public', this.homeCutoff);
     if (audience === 'friends' && this.followers.has(author)) {
       const archive = fs.collection(activitySectionRef(fs, db, author, 'activity'), 'posts');
-      return new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 4, true,
+      return new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), this.homePaging ? 1 : 4, true,
         async () => await readAudience() === 'friends', this.homeCutoff);
     }
     return null;
@@ -140,17 +156,24 @@ export class ReviewPager {
     const authors = [...this.following].filter(uid => uid !== this.uid);
     const cursors: Cursor[] = [];
     const heads: ActivityPost[] = [];
+    const registerHome = (cursor: Cursor, authorId: string, type: string) => {
+      this.homeStreams.set(cursor, JSON.stringify([authorId, type]));
+      return cursor;
+    };
     const privateAndStatusWork = inGroups(authors, async uid => {
       const { fs } = this;
-      const streams = this.includeSharedStatuses ? [] : [new Cursor(fs, this.chronological(uid), 1, false, undefined, this.homeCutoff)];
+      const publicReview = () => new Cursor(fs, this.chronological(uid), 1, false, undefined, this.homeCutoff);
+      const streams = this.homePaging ? [registerHome(publicReview(), uid, 'review')] :
+        this.includeSharedStatuses ? [] : [publicReview()];
       if (this.followers.has(uid)) {
         const archive = fs.collection(activitySectionRef(fs, this.activity.firestore, uid, 'reviews'), 'posts');
-        streams.push(new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true, undefined, this.homeCutoff));
+        const archived = new Cursor(fs, fs.query(archive, fs.orderBy('time', 'desc')), 1, true, undefined, this.homeCutoff);
+        streams.push(this.homePaging ? registerHome(archived, uid, 'review') : archived);
       }
       if (this.includeSharedStatuses || this.homeCutoff !== undefined) {
-        // Mixed Home uses a strict chronological merge, not one review per author first.
+        // Home keeps independent streams when enforcing per-author caps.
         const status = this.includeSharedStatuses && await this.statusCursor(uid);
-        if (status) streams.push(status);
+        if (status) streams.push(this.homePaging ? registerHome(status, uid, 'status') : status);
         cursors.push(...streams);
         return;
       }
@@ -166,7 +189,7 @@ export class ReviewPager {
       cursors.push(...streams);
     });
     const [publicStreams] = await Promise.all([
-      this.includeSharedStatuses ? this.mixedPublicReviews(authors) : [],
+      this.includeSharedStatuses && !this.homePaging ? this.mixedPublicReviews(authors) : [],
       privateAndStatusWork,
     ]);
     cursors.push(...publicStreams);
@@ -197,16 +220,20 @@ export class ReviewPager {
     return this.friendsReady && !this.heads.length;
   }
 
-  private async friend() {
+  private async friend(counts?: ReadonlyMap<string, number>, authorCounts?: ReadonlyMap<string, number>) {
     if (!this.friendsReady) await this.primeFriends();
     if (this.heads.length) return this.heads.shift();
-    await inGroups(this.authors.filter(cursor => !this.older.has(cursor)), async cursor => {
+    const capped = (cursor: Cursor) => (counts?.get(this.homeStreams.get(cursor) ?? '') ?? 0) >= homeAuthorTypeLimit;
+    await inGroups(this.authors.filter(cursor => !capped(cursor) && !this.older.has(cursor)), async cursor => {
       const next = await cursor.peek();
       if (next) this.older.set(cursor, activityPost(next));
     });
     let next: [Cursor, ActivityPost] | undefined;
     for (const entry of this.older) {
-      if (!next || newest(entry[1], next[1]) < 0) next = entry;
+      if (capped(entry[0])) continue;
+      const priority = (post: ActivityPost) => authorCounts?.get(post.authorId ?? '') ?? 0;
+      if (!next || priority(entry[1]) < priority(next[1]) ||
+          (priority(entry[1]) === priority(next[1]) && newest(entry[1], next[1]) < 0)) next = entry;
     }
     if (!next) {
       if (this.homeCutoff !== undefined && !this.fallbackReady) {
@@ -228,6 +255,71 @@ export class ReviewPager {
     if (await this.global.peek()) return activityPost(this.global.take());
   }
 
+  private async homePage(rows: Map<string, ActivityPost>, onRow: (row: ActivityPost) => boolean, target: number) {
+    const counts = new Map<string, number>();
+    const byAuthor = new Map<string, number>();
+    const increment = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
+    const track = (post: ActivityPost) => {
+      increment(counts, homeAuthorKey(post));
+      increment(byAuthor, post.authorId ?? '');
+    };
+    rows.forEach(track);
+    const admit = (post: ActivityPost) => {
+      rows.set(post.postId!, post);
+      track(post);
+    };
+    let added = 0;
+    let scanned = 0;
+    const eligible = (post: ActivityPost) => !rows.has(post.postId!) && onRow(post) &&
+      (counts.get(homeAuthorKey(post)) ?? 0) < homeAuthorTypeLimit;
+    if (this.tab === 'Friends') {
+      while (added < target && scanned++ < 60) {
+        const post = await this.friend(counts, byAuthor);
+        if (!post) return false;
+        if (!eligible(post) || (this.includeSharedStatuses && post.type !== 'review' && !isSharedHomeStatus(post))) continue;
+        admit(post);
+        added++;
+      }
+      return true;
+    }
+    // Global has only a chronological query in production. Look ahead within an existing
+    // 20-candidate budget, deferring repeat authors before filling with repeats.
+    let exhausted = false;
+    const represented = new Set(byAuthor.keys());
+    try {
+      while (added < target && scanned++ < 20) {
+        const post = await this.next();
+        if (!post) {
+          exhausted = true;
+          break;
+        }
+        if (!eligible(post) || !isGlobalHomeReview(post, this.uid, this.following)) continue;
+        if (represented.has(post.authorId!)) {
+          // Keep only the newest remaining contribution per eligible slot.
+          const buffered = [...this.globalDeferred.values()].filter(row => row.authorId === post.authorId).length;
+          if (buffered + (counts.get(homeAuthorKey(post)) ?? 0) < homeAuthorTypeLimit)
+            this.globalDeferred.set(post.postId!, post);
+          if (this.globalDeferred.size >= 20) break;
+        } else {
+          admit(post);
+          represented.add(post.authorId!);
+          added++;
+        }
+      }
+    } finally {
+      for (const [id, post] of this.globalDeferred) {
+        if (!eligible(post)) {
+          this.globalDeferred.delete(id);
+        } else if (added < target) {
+          this.globalDeferred.delete(id);
+          admit(post);
+          added++;
+        }
+      }
+    }
+    return !exhausted || this.globalDeferred.size > 0;
+  }
+
   async page(rows: Map<string, ActivityPost>, onRow: (row: ActivityPost) => boolean, remaining?: number) {
     if (this.tab === 'Popular') {
       const { rankableReactions } = await import('./review-popularity.js');
@@ -237,6 +329,7 @@ export class ReviewPager {
       for (const row of await rankableReactions(sample)) rows.set(row.postId!, row);
       return false;
     }
+    if (this.homePaging) return this.homePage(rows, onRow, remaining ?? homeFeedPageSize);
     let scanned = 0;
     const target = remaining ?? (this.homePaging ? homeFeedPageSize : pageSize[this.tab]);
     const scanBudget = this.homePaging && this.tab === 'Global' ? 20 : 60;

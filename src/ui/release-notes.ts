@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.4.3', 'See more people on Home', [
+    'Friends and Global make room for more players before showing more from the same person.',
+    'Home shows up to five reviews and five status updates per person. Their full activity is still available from their profile.',
+  ]],
   ['7.4.2', 'Browse the PlayPrint Guide as a guest', [
     'You can open the Guide and try its walkthroughs before creating an account.',
   ]],

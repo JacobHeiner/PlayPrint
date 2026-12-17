@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ReviewPager } from '../app/services/review-feeds.js';
 
-function setup() {
+function setup(bulk = false) {
   const root = 'apps/playprint/activity', firestore = {};
   const rows = new Map();
   const audience = new Map([['public', 'public'], ['mutual', 'friends'], ['one-way', 'friends'], ['hidden', 'private']]);
@@ -20,6 +20,11 @@ function setup() {
   list(section('mutual', 'activity') + '/posts', status('mutual', 350, true));
   list(section('mutual', 'reviews') + '/posts', review('mutual', 250));
   list(section('one-way', 'activity') + '/posts', status('one-way', 801, true));
+  if (bulk) {
+    list(root, ...Array.from({ length: 14 }, (_, i) => review('public', 1000 - i)),
+      ...Array.from({ length: 14 }, (_, i) => status('public', 900 - i, true)),
+      review('one-way', 600), review('mutual', 500), review('hidden', 400));
+  }
   const fs = {
     doc: (_, ...parts) => ({ path: parts.join('/') }),
     collection: (base, leaf) => ({ path: base.path + '/' + leaf }),
@@ -87,4 +92,21 @@ test('cutoff stops old status streams and never pages through old review history
   assert.deepEqual([...data.values()].map(({time,type})=>[time,type]), [[400,'review'],[350,'status'],[250,'review']]);
   assert.equal(fetched.filter(x=>x.path===section('mutual','reviews')+'/posts').length, 2);
   assert.ok(fetched.every(q=>!q.constraints.some(item=>item.after==='100')));
+});
+
+
+test('Friends Home spreads authors before repeat cards and stops each busy stream at five', async () => {
+  const {fs, fetched} = setup(true);
+  const pager = new ReviewPager('Friends', fs, {path:'apps/playprint/activity', firestore:{}}, 'viewer',
+    new Set(['public', 'one-way', 'hidden']), new Set(), true, 0, true);
+  const rows = new Map();
+  assert.equal(await pager.page(rows, () => true), true);
+  assert.deepEqual([...rows.values()].slice(0, 3).map(post => post.authorId), ['public', 'one-way', 'hidden']);
+  while (await pager.page(rows, () => true)) {}
+  const busyRows = [...rows.values()].filter(post => post.authorId === 'public');
+  assert.equal(busyRows.filter(post => post.type === 'review').length, 5);
+  assert.equal(busyRows.filter(post => post.type === 'status').length, 5);
+  const busy = fetched.filter(query => query.constraints.some(item => item.key === 'authorId' && item.value === 'public'));
+  assert.equal(busy.length, 10);
+  assert.ok(busy.every(query => query.constraints.some(item => item.limit === 1)));
 });
