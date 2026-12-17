@@ -517,7 +517,7 @@ function renderPage(anim = '') {
 function shell() {
   const find = navigation.page === 'browse' ? '' :
     '<button type="button" class="tag ppWideSearch" data-browse data-wide-search><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>Search games or players</button>';
-  return `<div class="row ppAppHeader">${brand}${find}${feedbackButton}${notificationBellMarkup()}<button type="button" class="tag ppGuideEntry" aria-label="PlayPrint Guide" title="PlayPrint Guide" data-help-guide>?</button><button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} ${pp635log[0][0].startsWith('7.') ? 'Beta' : 'Dev'}</button></div><div class="pp635notes" hidden></div><nav class="shellnav" aria-label="Main navigation">${['Home', 'Browse', 'Review', 'Profile'].map(n => {
+  return `<div class="row ppAppHeader">${brand}${find}${feedbackButton}${notificationBellMarkup()}<button class="tag pp635version" type="button" aria-expanded="false">V${esc(pp635log[0][0])} ${pp635log[0][0].startsWith('7.') ? 'Beta' : 'Dev'}</button></div><div class="pp635notes" hidden></div><nav class="shellnav" aria-label="Main navigation">${['Home', 'Browse', 'Review', 'Profile'].map(n => {
     const active = navigation.page === n.toLowerCase() || (navigation.page === 'explore' && n === 'Browse') ||
       (['library','section','reviewdetail'].includes(navigation.page) && n === 'Profile');
     return `<button type="button" data-shell="${n.toLowerCase()}"${active ? ' class="active" aria-current="page"' : ''}>${ico(n)}${n === 'Browse' ? 'Explore' : n}</button>`;
@@ -631,6 +631,8 @@ export async function ppDrawBrand(
   }
 }
 
+const scheduleVersionWelcome = () => setTimeout(showVersionWelcome, 0);
+
 export function showVersionWelcome() {
   if (session.guest || settingsState.onboarding) return;
   let version = pp635log[0][0];
@@ -640,6 +642,15 @@ export function showVersionWelcome() {
     document.querySelector<HTMLDialogElement>('dialog.ppWelcome')
   )
     return;
+  const guideDialog = document.querySelector('dialog.ppTutorialDialog[open]');
+  if (guideDialog) {
+    guideDialog.addEventListener('close', scheduleVersionWelcome, { once: true });
+    return;
+  }
+  if (document.querySelector('.ppWalkthrough')) {
+    document.addEventListener('playprint:walkthrough-closed', scheduleVersionWelcome, { once: true });
+    return;
+  }
   let message = welcome
     ? '<h3>' + esc(welcome.title) + '</h3>' + welcome.message.map((text) => '<p>' + esc(text) + '</p>').join('')
     : '<h3>Welcome back!</h3><p>What’s new in V' + esc(version) + '</p><ul>' +
@@ -670,12 +681,6 @@ export function attachShellHandlers(deferWelcome = false) {
   installBrowserHistory();
   attachExploreHandlers();
   attachFeedbackHandler();
-  root.addEventListener('click', event => {
-    const button = (event.target as Element).closest<HTMLButtonElement>('[data-help-guide]');
-    if (button) void import('./tutorials.js').then(guide => {
-      if (button.isConnected) guide.showHelpTutorials(button);
-    }).catch(() => {});
-  });
   window.visualViewport?.addEventListener('resize', ppKeyboard);
   document.addEventListener('focusin', () => setTimeout(ppKeyboard, 100));
   if (!deferWelcome) setTimeout(showVersionWelcome, 50);

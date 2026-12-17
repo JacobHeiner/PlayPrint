@@ -1291,7 +1291,7 @@ export function v624name() {
 }
 
 export function v624tipSetting() {
-  return `<div class="panel"><button type="button" class="pp-button pp-button--secondary" data-help-tutorials>PlayPrint Guide</button></div>`;
+  return `<div class="panel"><button type="button" class="pp-button pp-button--secondary" data-help-tutorials>Help &amp; Tutorials</button></div>`;
 }
 
 export function v624tips() {

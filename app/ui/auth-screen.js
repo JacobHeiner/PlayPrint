@@ -70,12 +70,12 @@ export function show(m = 'welcome', notice = '') {
                     ? '<button data-auth="create">Create Account</button><button class="pp650link" data-auth="reset">Forgot password?</button>'
                     : '') +
                 '<button class="pp650link" data-auth="welcome">Back</button>'
-            : '<button data-auth="google"><span style="color:#4285f4;font-size:23px;font-weight:800">G</span>Continue with Google</button><button data-auth="apple"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 12c0-2 1-3 3-4-1-2-3-3-5-3-1 0-2 1-3 1s-2-1-4-1c-3 0-5 3-5 6 0 5 3 10 6 10 1 0 2-1 3-1s2 1 3 1c2 0 4-3 5-6-2-1-3-2-3-3zM12 5c0-3 2-4 4-5 0 3-2 5-4 5z"/></svg>Continue with Apple</button><button data-auth="email">Continue with Email</button><button class="pp650link" data-auth="guest">Continue as Guest</button>') +
+            : '<button data-auth="google"><span style="color:#4285f4;font-size:23px;font-weight:800">G</span>Continue with Google</button><button data-auth="apple"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 12c0-2 1-3 3-4-1-2-3-3-5-3-1 0-2 1-3 1s-2-1-4-1c-3 0-5 3-5 6 0 5 3 10 6 10 1 0 2-1 3-1s2 1 3 1c2 0 4-3 5-6-2-1-3-2-3-3zM12 5c0-3 2-4 4-5 0 3-2 5-4 5z"/></svg>Continue with Apple</button><button data-auth="email">Continue with Email</button><button class="pp650link" data-auth="guest">Continue as Guest</button><button type="button" class="pp650link" data-auth="guide">Preview PlayPrint</button>') +
         '</div></div>');
     error(notice);
     if (!auth)
         screen
-            .querySelectorAll('button:not([data-auth="guest"])')
+            .querySelectorAll('button:not([data-auth="guest"]):not([data-auth="guide"])')
             .forEach((b) => (b.disabled = true));
 }
 export function showStartupScreen() {
@@ -189,8 +189,8 @@ export function attachAuthActions() {
             b.hasAttribute('data-656back') ||
             b.hasAttribute('data-656game') ||
             b.hasAttribute('data-sign') ||
-            b.hasAttribute('data-help-guide') ||
-            b.matches('.ppTutorialDialog [data-help-topic], .ppTutorialDialog [data-help-action], .ppWalkthrough [data-walk-action]') ||
+            b.hasAttribute('data-help-tutorials') ||
+            b.matches('.ppTutorialDialog [data-help-topic], .ppTutorialDialog [data-help-action], .ppWelcomeTour [data-welcome-choice], .ppWalkthrough [data-walk-action]') ||
             b.hasAttribute('data-browse') ||
             b.hasAttribute('data-652gameview') ||
             b.matches('[data-feed-page], [data-689retry]') ||
@@ -238,6 +238,13 @@ export function attachAuthActions() {
         if (!b || authState.pending)
             return;
         const a = b.dataset.auth;
+        if (a === 'guide') {
+            void import('./tutorials.js').then(guide => {
+                if (b.isConnected)
+                    guide.showHelpTutorials(b, { previewOnly: true });
+            }).catch(() => { });
+            return;
+        }
         if (a === 'guest') {
             guest();
             return;

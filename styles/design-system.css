@@ -227,7 +227,6 @@ html[data-theme='light'] .pp-dialog {
   background: var(--pp646card, var(--card, Canvas));
   box-shadow: 0 8px 26px #0004;
 }
-.ppWalkthrough--top { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
 .ppWalkthrough .pp-dialog__actions { gap: 6px; }
 .ppWalkthroughProgress { margin: 0 36px 6px 0; }
 .ppWalkthroughClose { position: absolute; top: 7px; right: 7px; }
@@ -271,3 +270,33 @@ html[data-theme='light'] .pp-dialog {
   .ppWalkthroughSpotlight { border-color: Highlight; box-shadow: none; }
   .ppWalkthroughSpotlight::after { border-color: Highlight; }
 }
+
+.ppTutorialDialog .pp-dialog__heading { padding-inline-end: 35px; }
+.ppTutorialDialog .ppTutorialStep figure { margin: 8px 0; text-align: center; }
+.ppTutorialDialog .ppTutorialStep img { display:block; width:100%; height:min(30dvh, 230px); object-fit:contain; }
+.ppTutorialDialog .ppTutorialStep figcaption { font-size:.75rem; opacity:.75; }
+@media (prefers-reduced-motion:no-preference) {
+  .ppTutorialStep--forward { animation: ppTutorialPage 200ms ease-out both; --guide-page-shift:18px; }
+  .ppTutorialStep--back { animation: ppTutorialPage 200ms ease-out both; --guide-page-shift:-18px; }
+  @keyframes ppTutorialPage { from { opacity:0; transform:translateX(var(--guide-page-shift)); } }
+}
+.ppWalkthrough--positioned { top: max(var(--guide-position, 12px), env(safe-area-inset-top)); bottom:auto; max-height:min(46dvh, 290px, var(--guide-visible-height, 290px)); }
+.ppWalkthroughSpotlight { border: 0; }
+.ppWalkthroughSpotlight::after { content: none; }
+.ppWalkthroughSpotlight svg, .ppWalkthroughMarker svg { display:block; overflow:visible; width:100%; height:100%; }
+.ppWalkthroughSpotlight path, .ppWalkthroughMarker path {
+  fill:none; stroke:#f04348; stroke-width:2.6; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke;
+}
+.ppWalkthroughMarker { position:fixed; pointer-events:none; z-index:10002; inset:0; }
+@media (prefers-reduced-motion:no-preference) {
+  .ppWalkthrough:not([hidden]) { animation:ppTutorialPage 280ms ease-out both; --guide-page-shift:10px; }
+  .ppWalkthroughMarker:not([hidden]) path { animation:ppGuideDraw 230ms 140ms ease-out backwards; }
+  .ppWalkthroughSpotlight:not([hidden]) path { animation:ppGuideDraw 470ms 350ms ease-out backwards; }
+  @keyframes ppGuideDraw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+}
+.ppWalkthroughDetail { padding:8px 10px; margin:8px 0; border:1px solid color-mix(in srgb,currentColor 22%,transparent); border-radius:10px; }
+.ppWalkthroughDetail small { display:block; opacity:.8; }
+.ppWalkthroughDetail p { margin:4px 0 0; overflow-wrap:anywhere; }
+.ppWalkthrough { pointer-events:none; }
+.ppWalkthrough button { pointer-events:auto; }
+.ppWalkthrough--compressed { pointer-events:auto; overscroll-behavior:contain; }

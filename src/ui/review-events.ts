@@ -139,6 +139,31 @@ function remembersScroll(page: Page) {
   return page === 'home' || page === 'browse' || page === 'profile';
 }
 
+export function navigateShell(target: Page, wideSearch = false) {
+  if (!wideSearch && navigation.page === 'explore' && target === 'browse') {
+    returnToFind();
+    return;
+  }
+  if (
+    navigation.page === 'section' &&
+    navigation.section === 'Rankings' &&
+    tierLists.v6tab === 'custom'
+  ) {
+    v625stash();
+    tierLists.v6tab = 'auto';
+    tierLists.v6pick = null;
+  }
+  if (remembersScroll(navigation.page))
+    tabScroll.set(navigation.page, window.scrollY);
+  navigation.page = target;
+  navigation.section = '';
+  navigation.routeKey = '';
+  if (wideSearch) setExploreSearchRoute(true);
+  sync();
+  window.scrollTo(0, wideSearch ? 0 : tabScroll.get(target) ?? 0);
+  if (wideSearch) root.querySelector<HTMLInputElement>('#pp651query')?.focus({preventScroll:true});
+}
+
 export function attachReviewEventHandlers() {
   root.addEventListener(
     'click',
@@ -317,29 +342,7 @@ export function attachReviewEventHandlers() {
       } else if (b.dataset.shell || b.hasAttribute('data-wide-search')) {
         e.stopImmediatePropagation();
         const wideSearch = b.hasAttribute('data-wide-search');
-        if (!wideSearch && navigation.page === 'explore' && b.dataset.shell === 'browse') {
-          returnToFind();
-          return;
-        }
-        if (
-          navigation.page === 'section' &&
-          navigation.section === 'Rankings' &&
-          tierLists.v6tab === 'custom'
-        ) {
-          v625stash();
-          tierLists.v6tab = 'auto';
-          tierLists.v6pick = null;
-        }
-        const target: Page = wideSearch ? 'browse' : b.dataset.shell as Page;
-        if (remembersScroll(navigation.page))
-          tabScroll.set(navigation.page, window.scrollY);
-        navigation.page = target;
-        navigation.section = '';
-        navigation.routeKey = '';
-        if (wideSearch) setExploreSearchRoute(true);
-        sync();
-        window.scrollTo(0, wideSearch ? 0 : tabScroll.get(target) ?? 0);
-        if (wideSearch) root.querySelector<HTMLInputElement>('#pp651query')?.focus({preventScroll:true});
+        navigateShell(wideSearch ? 'browse' : b.dataset.shell as Page, wideSearch);
       } else if (b.dataset.section) {
         e.stopImmediatePropagation();
         if (b.dataset.section === 'Reviews') {

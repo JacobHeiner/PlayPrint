@@ -1,5 +1,9 @@
 import { esc, root } from './dom.js';
 export const pp635log = [
+    ['7.4.8', 'A clearer way to learn PlayPrint', [
+            'Find Help & Tutorials in Settings. Browse example screens or choose Walk me through it for hands-on guidance.',
+            'Replay the welcome any time. The guided review follows your progress, and publishing stays your choice.',
+        ]],
     ['7.4.7', 'Keep reading reviews from a friend', [
             'When a friend has more reviews, a red pull tab appears after the fifth card. Pull it left or activate it to pick up at the next review.',
             'Go back to Home to find the same stack where you left it.',

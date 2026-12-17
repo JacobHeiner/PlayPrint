@@ -1,5 +1,11 @@
 # PlayPrint project index
 
+## V7.4.8: Rebuilt Welcome and PlayPrint Guide
+
+- Settings contains Help & Tutorials. Visual walkthroughs use isolated app screenshots and can open the real feature. The signed-out guide stays read-only. Welcome can replay or reset without touching reviews or release announcements.
+- The guided review waits on actual inputs and never publishes automatically. Focused targets, marker animations and keyboard/short viewport placement are covered in [PlayPrint Guide](docs/PLAYPRINT_GUIDE.md).
+- Recovery checkpoint: `af20a32ab368ae142114ad3549b67e39eba3656a` (V7.4.7).
+
 ## V7.4.7: Friend review continuation
 
 - An intentional forward swipe beyond the fifth review checks whether that author has a sixth in the same order. If eligible, a half-width pull tab lets you open the existing Reviews library at that review. Short pulls cancel; keyboard activation works without dragging.

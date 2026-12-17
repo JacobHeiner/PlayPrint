@@ -1,11 +1,14 @@
+import { replaceBrowserOverlayOnNextRoute } from './shell.js';
+import { navigateShell } from './review-events.js';
 import { session } from '../services/runtime.js';
 import { esc, v61dialog } from './dom.js';
 import { readPref, writePref } from '../services/preferences.js';
-import { contextualStep, guidedTour } from './guide-steps.js';
+import { guidedTour, walkthroughForTopic } from './guide-steps.js';
 import { showWalkthrough } from './walkthrough.js';
 import { tutorialFor, tutorialTopics } from './tutorial-topics.js';
 const seenKey = 'playprint.tutorialSeen.v1';
 const contextKey = 'playprint.tutorialContextSeen.v1';
+const resumeKey = 'playprint.tutorialResume.v1';
 const welcomeKey = 'playprint.welcomeTourSeen.v1';
 const contextID = (topic, step) => `${topic}:${step}`;
 function seenContext() {
@@ -15,12 +18,16 @@ function seenContext() {
 export function hasSeenContext(topic, step) {
     return seenTopics().has(topic) || seenContext().has(contextID(topic, step));
 }
+function markGuideContext(step) {
+    if (step.context)
+        writePref(contextKey, [...seenContext().add(contextID(...step.context))].slice(-150));
+}
 function seenTopics() {
     const seen = readPref(seenKey, []);
     return new Set(Array.isArray(seen) ? seen.filter((value) => typeof value === 'string' && Boolean(tutorialFor(value))) : []);
 }
 export function showHelpTutorials(opener, options) {
-    if (document.querySelector('dialog[open]'))
+    if (document.querySelector('dialog[open], .ppWalkthrough'))
         return;
     const dialog = v61dialog('');
     dialog.classList.add('pp-dialog', 'ppTutorialDialog');
@@ -29,6 +36,29 @@ export function showHelpTutorials(opener, options) {
     let contextual = Boolean(options?.contextual && topic);
     const opened = contextual ? contextID(topic.id, step) : undefined;
     let reset = false;
+    let direction = '';
+    const topicAssets = {
+        home: 'home', deck: 'home', notifications: 'notifications', friends: 'players', explore: 'search', editions: 'search',
+        review: 'review', reviewedit: 'review', weights: 'review', status: 'journal', journal: 'journal',
+        achievements: 'achievements', emblems: 'emblem', collections: 'shelf', rankings: 'rankings',
+        stats: 'stats', fingerprint: 'playprint', sharing: 'profile',
+    };
+    const exit = '<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-help-action="close" aria-label="Close guide">×</button>';
+    const resume = () => readPref(resumeKey, {});
+    function launch(id, restart = true) {
+        const pending = resume();
+        const initialStep = !restart && pending.topic === id && Number.isSafeInteger(pending.step) ? pending.step : 0;
+        const steps = walkthroughForTopic(id);
+        replaceBrowserOverlayOnNextRoute(dialog);
+        dialog.close();
+        showWalkthrough(steps, {
+            opener, enter: enterGuideStep, initialStep,
+            progress: step => writePref(resumeKey, { topic: id, step }),
+            onStepDone: markGuideContext,
+            backToVisual: () => showHelpTutorials(opener, { topicId: id }),
+            onComplete: () => { writePref(resumeKey, {}); writePref(seenKey, [...seenTopics().add(id)]); },
+        });
+    }
     let focus;
     const control = (value, label, primary = false) => `<button type="button" class="pp-button pp-button--${primary ? 'primary' : 'secondary'}" data-help-action="${value}">${label}</button>`;
     const title = 'PlayPrint Guide';
@@ -43,17 +73,23 @@ export function showHelpTutorials(opener, options) {
         else if (topic) {
             const [stepTitle, description] = topic.steps[step];
             const last = step + 1 === topic.steps.length;
-            dialog.innerHTML = heading(topic.title) +
-                `<div class="ppTutorialStep"><p class="muted">Step ${step + 1} of ${topic.steps.length}</p><h4>${esc(stepTitle)}</h4><p>${esc(description)}</p></div>` +
+            const asset = topic.id === 'explore' && step === 1 ? 'players' : topic.id === 'emblems' && step === 2 ? 'emblem-precision' : topicAssets[topic.id];
+            dialog.innerHTML = exit + heading(topic.title) +
+                (!contextual && !options?.previewOnly ? control('live', 'Walk me through it', true) : '') +
+                `<div class="ppTutorialStep ${direction}"><p class="muted" aria-live="polite">Step ${step + 1} of ${topic.steps.length}</p><h4>${esc(stepTitle)}</h4>
+        ${asset && !contextual ? `<figure><img src="./assets/guide/${asset}.webp" alt="Example PlayPrint screen"><figcaption>Example screen</figcaption></figure>` : ''}
+        <p>${esc(description)}</p></div>` +
                 `<div class="pp-dialog__actions">${contextual ? control('whole', 'Full guide') + control('close', 'Done', true) :
                     control(step ? 'previous' : 'menu', step ? 'Back' : 'All topics') + control(last ? 'done' : 'next', last ? 'Done' : 'Next', true)}</div>`;
+            dialog.querySelector('img')?.addEventListener('error', event => event.target.closest('figure')?.remove(), { once: true });
+            direction = '';
         }
         else {
             const seen = seenTopics();
             const groups = [...new Set(tutorialTopics.map(t => t.group))];
-            dialog.innerHTML = '<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-help-action="close" aria-label="Close guide">×</button>' + heading(title) +
+            dialog.innerHTML = exit + heading(title) +
                 '<div class="ppTutorialLibrary">' + groups.map(group => `<section class="ppTutorialGroup"><h4>${esc(group)}</h4><ul>${tutorialTopics.filter(t => t.group === group).map(t => `<li><button type="button" class="pp-button pp-button--secondary" data-help-topic="${esc(t.id)}">${esc(t.title)}${seen.has(t.id) ? ' <small>✓</small>' : ''}</button></li>`).join('')}</ul></section>`).join('') + '</div>' +
-                `<div class="pp-dialog__actions">${control('reset', 'Reset progress')}${control('close', 'Close', true)}</div>`;
+                `<div class="pp-dialog__actions">${(options?.previewOnly ? '' : (resume().topic ? control('resume', 'Resume walkthrough', true) : '') + control('restart-tour', 'Restart guided tour') + control('replay-welcome', 'Replay welcome') + control('reset', 'Reset progress'))}${control('close', 'Close', true)}</div>`;
         }
         const target = focus ? Array.from(dialog.querySelectorAll('[data-help-topic]')).find(b => b.dataset.helpTopic === focus) : null;
         (target || dialog.querySelector('#ppTutorialHeading'))?.focus({ preventScroll: false });
@@ -67,27 +103,50 @@ export function showHelpTutorials(opener, options) {
             const selected = tutorialFor(button.dataset.helpTopic);
             if (!selected)
                 return;
-            const steps = selected.id === 'welcome' ? guidedTour :
-                selected.steps.map(([title, copy]) => contextualStep(selected.id, title, copy));
-            dialog.addEventListener('close', () => showWalkthrough(steps, {
-                opener, enter: enterGuideStep,
-                onComplete: () => writePref(seenKey, [...seenTopics().add(selected.id)]),
-            }), { once: true });
-            dialog.close();
+            contextual = false;
+            if (selected.id === 'welcome') {
+                dialog.onclick = null;
+                renderWelcomeTour(dialog, opener, false, options?.previewOnly);
+                return;
+            }
+            topic = selected;
+            step = 0;
+            render();
             return;
         }
         switch (button.dataset.helpAction) {
+            case 'live':
+                if (topic)
+                    launch(topic.id);
+                return;
+            case 'resume': {
+                const id = resume().topic;
+                if (id && tutorialFor(id))
+                    launch(id, false);
+                return;
+            }
+            case 'restart-tour':
+                launch('welcome');
+                return;
+            case 'replay-welcome':
+                dialog.onclick = null;
+                renderWelcomeTour(dialog, opener, false);
+                return;
             case 'whole':
                 contextual = false;
                 step = 0;
                 break;
             case 'next':
-                if (topic && step + 1 < topic.steps.length)
+                if (topic && step + 1 < topic.steps.length) {
                     step++;
+                    direction = 'ppTutorialStep--forward';
+                }
                 break;
             case 'previous':
-                if (step > 0)
+                if (step > 0) {
                     step--;
+                    direction = 'ppTutorialStep--back';
+                }
                 break;
             case 'done':
                 if (topic) {
@@ -109,8 +168,12 @@ export function showHelpTutorials(opener, options) {
             case 'confirm-reset':
                 writePref(seenKey, []);
                 writePref(contextKey, []);
-                reset = false;
-                break;
+                writePref(resumeKey, {});
+                writePref(welcomeKey, false);
+                welcomeGuidePending = false;
+                dialog.onclick = null;
+                renderWelcomeTour(dialog, opener, false);
+                return;
             case 'close':
                 dialog.close();
                 return;
@@ -142,14 +205,32 @@ function enterGuideStep(step) {
     // Guest readers can read guidance without programmatically opening account gates.
     if (session.guest && (step.entry === 'profile' || step.entry === 'review'))
         return;
-    const nav = document.querySelector('.shellnav [data-shell="' + step.entry + '"]');
-    if (nav && !nav.hasAttribute('aria-current'))
-        nav.click();
-    if (step.section) {
-        // Only the fixed profile navigation destinations in GuideTarget are allowed.
-        const target = document.querySelector('.profileview [data-section="' + step.section + '"]');
-        if (target?.isConnected)
-            target.click();
+    const currentSection = document.querySelector('.profileScreen .sectionhead h2')?.textContent;
+    const correctSection = step.section && currentSection === (step.section === 'Playprint' ? 'My PlayPrint' : step.section);
+    const nav = document.querySelector('[data-shell="' + step.entry + '"]');
+    if (nav && (!nav.hasAttribute('aria-current') ||
+        (step.entry === 'profile' && !correctSection && !document.querySelector('.profileview [data-section]'))))
+        navigateShell(step.entry);
+    if (step.friendsFeed) {
+        const friends = document.querySelector('[data-64=feed][data-id=Friends]');
+        if (friends && friends.getAttribute('aria-pressed') !== 'true')
+            friends.click();
+    }
+    if (step.search) {
+        const query = document.querySelector('#pp651query');
+        if (query?.closest('[hidden]'))
+            document.querySelector('[data-explore-search-open]')?.click();
+        const tab = document.querySelector('[data-651tab="' + (step.search === 'users' ? 'Users' : 'Games') + '"]');
+        if (tab && !tab.classList.contains('chosen'))
+            tab.click();
+    }
+    if (step.section && !correctSection) {
+        document.querySelector('.profileview [data-section="' + step.section + '"]')?.click();
+    }
+    if (step.section === 'Play Activity') {
+        const journal = document.querySelector('[data-64=tab][data-id=Journal]');
+        if (journal && !journal.classList.contains('chosen'))
+            journal.click();
     }
 }
 let welcomeGuidePending = false;
@@ -158,7 +239,9 @@ export function startPendingWelcomeGuide() {
         return;
     welcomeGuidePending = false;
     showWalkthrough(guidedTour, {
-        enter: enterGuideStep, onComplete: () => writePref(seenKey, [...seenTopics().add('welcome')]),
+        enter: enterGuideStep, onStepDone: markGuideContext, progress: step => writePref(resumeKey, { topic: 'welcome', step }),
+        backToVisual: () => showHelpTutorials(undefined, { topicId: 'welcome' }),
+        onComplete: () => { writePref(resumeKey, {}); writePref(seenKey, [...seenTopics().add('welcome')]); },
     });
 }
 const welcomePreviews = [
@@ -167,30 +250,48 @@ const welcomePreviews = [
     ['journal', 'Gaming Journal and play activity'], ['achievements', 'Levels and achievements'],
     ['emblem', 'Profile emblem editor'], ['review', 'Game reviews'], ['home', 'Friends and community'],
 ];
-export function showWelcomeTour(opener) {
-    if (!opener.isConnected || document.querySelector('dialog[open]') || readPref(welcomeKey, false))
+export function showWelcomeTour(opener, onboarding = true) {
+    if ((onboarding && !opener?.isConnected) || document.querySelector('dialog[open]') || readPref(welcomeKey, false))
         return;
-    const dialog = v61dialog('');
+    renderWelcomeTour(v61dialog(''), opener, onboarding);
+}
+function renderWelcomeTour(dialog, opener, onboarding, previewOnly = false) {
     dialog.classList.add('pp-dialog', 'ppTutorialDialog', 'ppWelcomeTour');
     dialog.setAttribute('aria-labelledby', 'ppWelcomeTourHeading');
     dialog.innerHTML = `<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-welcome-choice="independent" aria-label="Close welcome">×</button>
     <h3 id="ppWelcomeTourHeading" class="pp-dialog__heading" tabindex="-1">Welcome to PlayPrint</h3>
     <p class="pp-dialog__message">See how a player’s reviews, rankings, Journal, and emblem come together. These are example screens, not posts or accounts in the live community.</p>
     <div class="ppGuidePreviewRail" aria-label="Example PlayPrint screens" tabindex="0">${welcomePreviews.map(([file, title]) => `<figure><img src="./assets/guide/${file}.webp" alt="${esc(title)}"${file === 'profile' ? '' : ' loading="lazy"'}><figcaption>${esc(title)}</figcaption></figure>`).join('')}</div>
-    <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-welcome-choice="independent">Explore Independently</button>
-    <button type="button" class="pp-button pp-button--primary" data-welcome-choice="guided">Guided Tour</button></div>`;
+    <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-welcome-choice="independent">Explore PlayPrint</button>
+    ${previewOnly ? '' : '<button type="button" class="pp-button pp-button--primary" data-welcome-choice="guided">Walk me through it</button>'}
+    <button type="button" class="pp-button pp-button--secondary" data-welcome-choice="later">Maybe later</button></div>`;
     dialog.querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.closest('figure')?.remove(), { once: true }));
     dialog.querySelector('#ppWelcomeTourHeading')?.focus();
     dialog.addEventListener('click', event => {
         const choice = event.target.closest('[data-welcome-choice]')?.dataset.welcomeChoice;
         if (!choice)
             return;
-        welcomeGuidePending = choice === 'guided';
+        if (onboarding)
+            welcomeGuidePending = choice === 'guided';
+        else if (choice === 'guided') {
+            replaceBrowserOverlayOnNextRoute(dialog);
+            dialog.close();
+            showWalkthrough(guidedTour, {
+                opener, enter: enterGuideStep, onStepDone: markGuideContext,
+                backToVisual: () => showHelpTutorials(opener, { topicId: 'welcome' }),
+                progress: step => writePref(resumeKey, { topic: 'welcome', step }),
+                onComplete: () => { writePref(resumeKey, {}); writePref(seenKey, [...seenTopics().add('welcome')]); },
+            });
+            return;
+        }
         dialog.close();
     });
     dialog.addEventListener('close', () => {
-        writePref(welcomeKey, true);
-        if (opener.isConnected)
+        if (!previewOnly)
+            writePref(welcomeKey, true);
+        if (onboarding && opener?.isConnected)
             opener.click();
+        else if (opener?.isConnected)
+            opener.focus();
     }, { once: true });
 }

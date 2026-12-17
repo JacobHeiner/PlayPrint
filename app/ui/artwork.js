@@ -302,16 +302,10 @@ export function observeArtworkScreen() {
         const button = event.target.closest('[data-pp63info]');
         if (!button)
             return;
-        const dialog = document.createElement('dialog');
-        dialog.className = 'v61dialog pp63infoDialog';
-        dialog.innerHTML = '<h3>What is my PlayPrint?</h3><p>Your PlayPrint is a unique visual representation of how you experience and review games.</p><p>Your individual review scores are used as data points that influence the shape, patterns and formation of your PlayPrint. As you reach new review milestones, your PlayPrint grows and develops new petals and formations.</p><p>Every review helps shape your PlayPrint. Have fun making it your own!</p><form method="dialog"><button type="submit">Close</button></form>';
-        document.body.append(dialog);
-        dialog.addEventListener('click', (click) => {
-            if (click.target === dialog)
-                dialog.close();
-        });
-        dialog.addEventListener('close', () => dialog.remove(), { once: true });
-        dialog.showModal();
+        void import('./tutorials.js').then(guide => {
+            if (button.isConnected)
+                guide.showHelpTutorials(button, { topicId: 'fingerprint', contextual: true });
+        }).catch(() => { });
     });
     pp63Mount();
 }

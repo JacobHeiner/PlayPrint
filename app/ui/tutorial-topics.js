@@ -36,8 +36,8 @@ export const tutorialTopics = [
     },
     {
         id: 'deck', title: 'Browsing review stacks', group: 'Getting started', steps: [
-            ['Go forward or back', 'Swipe left on a stack to see the next review from that person, or swipe right for the previous one. The dots show where you are in the stack.'],
-            ['Read one review or open the stack', 'Tap the front review to open it. Tap the stack edges to expand it. At the end of Home, pull up or use the button to reveal more unseen reviews when there are any.'],
+            ['Go forward or back', 'Swipe left on a stack to see the next review from that person, or swipe right for the previous one. Tap a dot to jump to that card, or hold and drag along the dots to fan out the stack.'],
+            ['Read one review or open the stack', 'Tap the front review to open it. Tap the stack edges to expand it. If a red tab appears after the fifth review, pull it left to keep reading in that person’s review library.'],
         ],
     },
     {
@@ -50,6 +50,7 @@ export const tutorialTopics = [
         id: 'emblems', title: 'Photos and emblems', group: 'Your profile', steps: [
             ['Pick a photo or build an emblem', 'Tap your avatar on Profile, then choose Edit Photo or Edit Emblem. You can switch back to your saved photo without cropping it again.'],
             ['Create a layered emblem', 'Choose an outline or filled icon and add up to four shapes. Drag, resize, and rotate the selected shape in the preview. Use the layer controls to reorder it. Select Use Emblem, then save your profile.'],
+            ['Fine-tune a shape', 'Open Move for small adjustments to position, size, or rotation. Reset restores the selected shape’s position and transform. The X closes the controls without undoing edits.'],
         ],
     },
     {
@@ -79,7 +80,7 @@ export const tutorialTopics = [
     {
         id: 'fingerprint', title: 'Your PlayPrint', group: 'Your profile', steps: [
             ['A fingerprint of your gaming taste', 'My PlayPrint is a visual fingerprint shaped by your reviews, scores, and gaming preferences.'],
-            ['See it change over time', 'Review more games to see your PlayPrint evolve. Find it on your profile.'],
+            ['See it change over time', 'New reviews shape your PlayPrint. As you reach review milestones, it develops new petals and patterns. Find it on your profile.'],
         ],
     },
     {
@@ -99,7 +100,7 @@ export const tutorialTopics = [
     },
     {
         id: 'weights', title: 'Adjusting review weights', group: 'Reviews', steps: [
-            ['Look for the balance scale', 'Open Scoring Preferences from your review and change how much the categories count for that game. Your category ratings stay separate from the weights.'],
+            ['Look for the balance scale', 'Open Scoring Preferences in Settings for your default weights. Use the balance scale inside a review to change weights for that game only. Category ratings stay separate from weights.'],
         ],
     },
     {

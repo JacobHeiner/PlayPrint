@@ -5,11 +5,16 @@ let stopActive: (() => void) | undefined;
 export function showWalkthrough(steps: readonly GuideTarget[], options: {
   opener?: HTMLElement;
   enter?: (step: GuideTarget) => void;
+  initialStep?: number;
+  progress?: (step: number) => void;
+  onStepDone?: (step: GuideTarget) => void;
+  backToVisual?: () => void;
   onComplete?: () => void;
 } = {}) {
   if (!steps.length) return;
   stopActive?.();
-  let index = 0, frame = 0, ended = false;
+  let index = Math.min(steps.length - 1, Math.max(0, options.initialStep || 0)), frame = 0, ended = false;
+  let waitTimer = 0, scrollTarget: HTMLElement | undefined, arrived = false;
   let anchor: HTMLElement | undefined;
   const stage = document.createElement('section');
   stage.className = 'ppWalkthrough pp-dialog';
@@ -17,7 +22,13 @@ export function showWalkthrough(steps: readonly GuideTarget[], options: {
   const spotlight = document.createElement('div');
   spotlight.className = 'ppWalkthroughSpotlight';
   spotlight.setAttribute('aria-hidden', 'true');
-  document.body.append(spotlight, stage);
+  spotlight.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path pathLength="1" d="M15 17 C26 4 47 1 68 5 C87 9 98 27 97 48 C97 74 83 94 59 96 C30 100 5 83 3 56 C0 37 9 22 22 12"/></svg>';
+  const marker = document.createElement('div');
+  marker.className = 'ppWalkthroughMarker';
+  marker.setAttribute('aria-hidden','true');
+  marker.innerHTML = '<svg><path pathLength="1" /></svg>';
+  const arrow = marker.querySelector('path')!;
+  document.body.append(spotlight, marker, stage);
   const viewport = window.visualViewport;
 
   function position() {
@@ -27,12 +38,20 @@ export function showWalkthrough(steps: readonly GuideTarget[], options: {
     const host = dialog || document.body;
     if (stage.parentElement !== host) host.append(stage);
     if (spotlight.parentElement !== host) host.append(spotlight);
+    if (marker.parentElement !== host) host.append(marker);
     const target = steps[index]!.targets.flatMap(selector =>
       Array.from(host.querySelectorAll<HTMLElement>(selector))).find(node => {
       const r = node.getBoundingClientRect();
-      return node.getClientRects().length > 0 && r.width > 0 && r.height > 0 &&
-        r.bottom > (viewport?.offsetTop || 0) && r.top < (viewport?.offsetTop || 0) + (viewport?.height || innerHeight);
+      return node.getClientRects().length > 0 && r.width > 0 && r.height > 0;
     });
+    if (target && scrollTarget !== target) {
+      scrollTarget = target;
+      const rect = target.getBoundingClientRect();
+      const top = viewport?.offsetTop || 0;
+      if (rect.bottom > top + (viewport?.height || innerHeight) - 55 || rect.top < top + 12) {
+        target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      }
+    }
     if (anchor !== target) {
       anchor?.removeAttribute('data-guide-highlight');
       anchor = target;
@@ -41,30 +60,78 @@ export function showWalkthrough(steps: readonly GuideTarget[], options: {
     const rect = target?.getBoundingClientRect();
     spotlight.hidden = !rect;
     if (rect) {
-      Object.assign(spotlight.style, { left: rect.left - 4 + 'px', top: rect.top - 4 + 'px',
-        width: rect.width + 8 + 'px', height: rect.height + 8 + 'px' });
+      const top = viewport?.offsetTop || 0;
+      stage.hidden = false;
+      const viewBottom = top + (viewport?.height || innerHeight);
+      const nav = document.querySelector<HTMLElement>('.shellnav')?.getBoundingClientRect();
+      const safeBottom = nav && nav.top > top && nav.width > innerWidth * .55 ? Math.min(nav.top, viewBottom) : viewBottom;
+      stage.classList.remove('ppWalkthrough--compressed');
+      stage.style.setProperty('--guide-visible-height', Math.max(90, safeBottom - top - 24) + 'px');
+      const height = stage.offsetHeight;
+      const availableAbove = rect.top - top - 32, availableBelow = safeBottom - rect.bottom - 32;
+      const above = availableBelow < height && availableAbove > availableBelow;
+      const space = Math.max(74, above ? availableAbove : availableBelow);
+      const shownHeight = Math.min(height, space);
+      if (shownHeight < height) stage.classList.add('ppWalkthrough--compressed');
+      stage.classList.add('ppWalkthrough--positioned');
+      stage.style.setProperty('--guide-position', Math.max(top + 8, above ? rect.top - shownHeight - 20 : rect.bottom + 20) + 'px');
+      stage.style.setProperty('--guide-visible-height', shownHeight + 'px');
+      Object.assign(spotlight.style, { left: rect.left - 6 + 'px', top: rect.top - 6 + 'px',
+        width: rect.width + 12 + 'px', height: rect.height + 12 + 'px' });
+      const guideRect = stage.getBoundingClientRect();
+      const startX = Math.max(guideRect.left + 10, Math.min(guideRect.right - 10, rect.left + rect.width / 2 + 45));
+      const startY = above ? guideRect.bottom : guideRect.top;
+      const endX = rect.left + rect.width / 2, endY = above ? rect.top - 6 : rect.bottom + 6;
+      const tailY = endY + (above ? -8 : 8);
+      arrow.setAttribute('d', `M${startX},${startY} Q${startX - 6},${endY + (above ? -28 : 28)} ${endX},${endY} m-9,${tailY-endY} l9,${endY-tailY} l7,${tailY-endY}`);
+      marker.hidden = false;
+      const availability = stage.querySelector<HTMLElement>('[data-walk-availability]');
+      if (availability) availability.hidden = true;
+      const next = stage.querySelector<HTMLButtonElement>('[data-walk-action="next"]');
+      if (next) next.hidden = false;
+      const fallback = stage.querySelector<HTMLButtonElement>('[data-walk-action="visual"]');
+      if (fallback) fallback.hidden = true;
+      if (!arrived) {
+        arrived = true;
+        stage.querySelector('h3')?.focus({ preventScroll: true });
+      }
+    } else {
+      marker.hidden = true;
+      if (dialog) stage.hidden = true;
     }
-    const availability = stage.querySelector<HTMLElement>('[data-walk-availability]');
-    if (availability) availability.hidden = !!rect;
-    const route = stage.querySelector<HTMLButtonElement>('[data-walk-action="route"]');
-    if (route) route.hidden = !!rect || !options.enter || !steps[index]!.entry || !!dialog;
-    const focusTarget = stage.querySelector<HTMLButtonElement>('[data-walk-action="focus"]');
-    if (focusTarget) focusTarget.hidden = !target?.matches('button, input, select, textarea, a[href], [tabindex]');
-    stage.classList.toggle('ppWalkthrough--top', Boolean(rect && rect.top > innerHeight * .56));
     stage.style.setProperty('--guide-viewport-bottom', Math.max(0, innerHeight - (viewport?.height || innerHeight) - (viewport?.offsetTop || 0)) + 'px');
   }
   function schedule() { if (!frame && !ended) frame = requestAnimationFrame(position); }
   function paint() {
     const step = steps[index]!, last = index + 1 === steps.length;
+    if (waitTimer) clearTimeout(waitTimer);
+    options.progress?.(index);
+    arrived = false; scrollTarget = undefined;
+    step.prepare?.();
+    stage.hidden = true;
+    const detail = step.detail?.();
     stage.innerHTML = `<button type="button" class="ppWalkthroughClose pp-button pp-button--icon" data-walk-action="exit" aria-label="Exit walkthrough">×</button>
       <p class="muted ppWalkthroughProgress" aria-live="polite">Step ${index + 1} of ${steps.length}</p>
       <h3 class="pp-dialog__heading" tabindex="-1">${esc(step.title)}</h3><p class="pp-dialog__message">${esc(step.copy)}</p>
-      <p class="muted ppWalkthroughAvailability" data-walk-availability hidden>The suggested control is not on this screen. Open the relevant page, or skip this step.</p>
-      <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-walk-action="focus" hidden>Focus control</button><button type="button" class="pp-button pp-button--secondary" data-walk-action="route" hidden>Go to screen</button>${index ? '<button type="button" class="pp-button pp-button--secondary" data-walk-action="back">Back</button>' : ''}
-      <button type="button" class="pp-button pp-button--secondary" data-walk-action="skip">Skip step</button>
+      ${detail ? `<div class="ppWalkthroughDetail"><strong>${esc(detail.game)}</strong><small>Calculated score: ${esc(detail.score)}</small>${detail.note ? `<p>${esc(detail.note)}</p>` : ''}</div>` : ''}
+      <p class="muted" data-walk-reminder hidden aria-live="polite">Try the highlighted action before continuing.</p>
+      <p class="muted ppWalkthroughAvailability" data-walk-availability hidden>${esc(step.unavailable || 'This part isn’t available here right now. Return to the visual guide or close this walkthrough.')}</p>
+      <div class="pp-dialog__actions">${index ? '<button type="button" class="pp-button pp-button--secondary" data-walk-action="back">Back</button>' : ''}
+      ${options.backToVisual ? '<button type="button" class="pp-button pp-button--secondary" data-walk-action="visual" hidden>Visual guide</button>' : ''}
+      ${step.alternative ? `<button type="button" class="pp-button pp-button--secondary" data-walk-action="alternative">${esc(step.alternative)}</button>` : ''}
       <button type="button" class="pp-button pp-button--primary" data-walk-action="next">${last ? 'Done' : 'Next'}</button></div>`;
+    options.enter?.(step);
     position();
-    stage.querySelector('h3')?.focus({ preventScroll: true });
+    waitTimer = window.setTimeout(() => {
+      if (arrived || ended) return;
+      stage.hidden = false;
+      stage.classList.remove('ppWalkthrough--positioned');
+      stage.querySelector<HTMLElement>('[data-walk-availability]')!.hidden = false;
+      stage.querySelector<HTMLButtonElement>('[data-walk-action="next"]')!.hidden = true;
+      const fallback = stage.querySelector<HTMLButtonElement>('[data-walk-action="visual"]');
+      if (fallback) fallback.hidden = false;
+      stage.querySelector('h3')?.focus({preventScroll:true});
+    }, 2200);
   }
   function close() {
     if (ended) return;
@@ -72,6 +139,7 @@ export function showWalkthrough(steps: readonly GuideTarget[], options: {
     stopActive = undefined;
     observer.disconnect();
     if (frame) cancelAnimationFrame(frame);
+    clearTimeout(waitTimer);
     window.removeEventListener('resize', schedule);
     window.removeEventListener('scroll', schedule, true);
     viewport?.removeEventListener('resize', schedule);
@@ -80,7 +148,9 @@ export function showWalkthrough(steps: readonly GuideTarget[], options: {
     anchor?.removeAttribute('data-guide-highlight');
     stage.remove();
     spotlight.remove();
-    (options.opener?.isConnected ? options.opener : document.querySelector<HTMLElement>('[data-help-guide]'))?.focus();
+    marker.remove();
+    document.dispatchEvent(new Event('playprint:walkthrough-closed'));
+    (options.opener?.isConnected ? options.opener : document.querySelector<HTMLElement>('[data-help-tutorials]'))?.focus();
   }
   function key(event: KeyboardEvent) {
     if (event.key === 'Escape' && !event.defaultPrevented &&
@@ -92,16 +162,20 @@ export function showWalkthrough(steps: readonly GuideTarget[], options: {
     const action = (event.target as Element).closest<HTMLElement>('[data-walk-action]')?.dataset.walkAction;
     if (!action) return;
     event.stopPropagation();
-    if (action === 'route') { options.enter?.(steps[index]!); position(); stage.querySelector('h3')?.focus(); return; }
-    if (action === 'focus') { anchor?.focus(); return; }
+    if (action === 'visual') { close(); options.backToVisual?.(); return; }
     if (action === 'exit') { close(); return; }
     if (action === 'back') { index--; paint(); return; }
+    if (action === 'next' && steps[index]!.ready && !steps[index]!.ready!()) {
+      stage.querySelector<HTMLElement>('[data-walk-reminder]')!.hidden = false;
+      return;
+    }
+    options.onStepDone?.(steps[index]!);
     if (index + 1 < steps.length) { index++; paint(); return; }
-    if (action === 'next') options.onComplete?.();
+    if (action === 'next' || action === 'alternative') options.onComplete?.();
     close();
   });
   const observer = new MutationObserver(records => {
-    if (records.some(record => record.target !== stage && record.target !== spotlight &&
+    if (records.some(record => record.target !== stage && record.target !== spotlight && record.target !== marker &&
       !stage.contains(record.target))) schedule();
   });
   observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open'] });
@@ -111,6 +185,5 @@ export function showWalkthrough(steps: readonly GuideTarget[], options: {
   viewport?.addEventListener('scroll', schedule);
   document.addEventListener('keydown', key);
   stopActive = close;
-  options.enter?.(steps[0]!);
   paint();
 }
