@@ -138,9 +138,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Keep the very small header operable without shrinking the version pill
-   past its label or making the mobile document horizontally scrollable. */
-@media (max-width: 380px) {
+/* The logo and action labels have intrinsic widths (and can grow with text
+   settings). Let the mobile/tablet header wrap only when they actually need it,
+   without making the entire document scroll sideways. */
+@media (width < 1024px) {
   #app > .ppAppHeader {
     flex-wrap: wrap;
     justify-content: flex-start;

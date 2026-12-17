@@ -21,6 +21,8 @@ const loadingMarkup = `<section class="ppFriendsPlaying" aria-label="Friends Are
 </section>`;
 const failureNotice = '<div class="ppFriendsPlayingNotice"><span class="muted" role="status">Couldn’t check what friends are playing.</span> <button type="button" class="plain" data-playing-retry>Try again</button></div>';
 const states = new WeakMap();
+let railPosition;
+let railViewer;
 /** Observe only the initial paint; the ordinary page owns retrieval and retries. */
 export function waitForInitialFriendsPlaying(signal) {
     return new Promise(resolve => {
@@ -155,6 +157,10 @@ export function paintFriendsArePlaying(publicFeed, preferredAuthors = [], refres
     // A privacy or explicit refresh must revoke even a still-pending old scan.
     if (old?.key === key && !refresh)
         return;
+    if (railViewer !== viewer || (viewingHome() && followGraphReady && !graphFailed && !offline && railPosition?.key !== key)) {
+        railPosition = undefined;
+    }
+    railViewer = viewer;
     if (old?.timer !== undefined)
         window.clearTimeout(old.timer);
     const showing = viewingHome();
@@ -237,7 +243,7 @@ export function paintFriendsArePlaying(publicFeed, preferredAuthors = [], refres
         const markup = friendsArePlayingMarkup(games) + failure + legacy;
         if (markup !== state.markup) {
             const oldRail = host.querySelector('.ppFriendsPlayingRail');
-            const scroll = oldRail?.scrollLeft || 0;
+            const scroll = railPosition?.key === key ? railPosition.left : oldRail?.scrollLeft || 0;
             const active = document.activeElement;
             const focused = active && oldRail?.contains(active);
             host.innerHTML = markup;
@@ -255,7 +261,17 @@ export function paintFriendsArePlaying(publicFeed, preferredAuthors = [], refres
             const rail = host.querySelector('.ppFriendsPlayingRail');
             if (rail) {
                 rail.scrollLeft = scroll;
-                wireRail(host, state, schedule);
+                wireRail(host, state, () => {
+                    if (!mounted())
+                        return;
+                    // A smaller first packet may temporarily clamp the restored offset.
+                    // Keep the desired offset until later packets can reach it.
+                    const available = Math.max(0, rail.scrollWidth - rail.clientWidth);
+                    if (!pages.more || railPosition?.key !== key || Math.abs(railPosition.left) <= available + 1 ||
+                        Math.abs(rail.scrollLeft) < available - 1)
+                        railPosition = { key, left: rail.scrollLeft };
+                    schedule();
+                });
                 if (focused) {
                     const buttons = Array.from(rail.querySelectorAll('button'));
                     const replacement = buttons.find(button => active.dataset.playingGame

@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.4.6', 'Pick up where you left off on Home', [
+    'Returning to Home keeps your feed, selected card, and Friends Are Playing scroll position.',
+    'Header controls wrap on narrow screens instead of sliding out of view.',
+  ]],
   ['7.4.5', 'More control over your emblem', [
     'Fine-tune the selected shape with Move, adjust the border thickness, or remove saved emblems you no longer want.',
     'Browse shapes in one compact grid. Existing emblems keep their original artwork.',

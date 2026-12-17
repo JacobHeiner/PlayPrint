@@ -202,3 +202,15 @@ test('cover flow can select a loaded card directly without marking skipped cards
   assert.equal(result.stacks.get('friend').front.postId, c.postId);
   assert.deepEqual(result.hidden.map(row => row.postId), [b.postId]);
 });
+
+test('rerendering Home from the current rows preserves the selected review and open deck until revoked', () => {
+  const state = new HomeReviewStacks();
+  state.layout(rows, 'me', 0);
+  assert.ok(state.rotate('a', a.postId));
+  assert.equal(state.layout(rows, 'me', 0).stacks.get('a').front, a2);
+  assert.ok(state.open('a'));
+  const reopened = state.layout(rows, 'me', 0).stacks.get('a');
+  assert.equal(reopened.front, a2);
+  assert.deepEqual(ids(reopened.expanded), ids([a,a3]));
+  assert.equal(state.layout(rows.filter(row => row !== a2), 'me', 0).stacks.get('a').front, a);
+});

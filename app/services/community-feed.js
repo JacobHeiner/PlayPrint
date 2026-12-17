@@ -242,6 +242,7 @@ let recentActivity = [];
 const accepted = new Map();
 const feedGraphKeys = new Map();
 let contentObserver;
+// Scroll demand belongs to the feed cursor, not to a disposable Home mount.
 const homeAutoPageAt = new WeakMap();
 const applying = new Set();
 let homePullTab;
@@ -253,11 +254,9 @@ const closingHomeStacks = new WeakSet();
 function homeReviewModel(element) {
     if (!homeReviewSession || homeReviewSession.viewer !== scope)
         homeReviewSession = { viewer: scope, model: new HomeReviewStacks() };
-    // Cards explored through a stack don't reopen as new when the route remounts.
-    if (element !== homeReviewMount) {
-        homeReviewSession.model.collapseAll();
-        homeReviewMount = element;
-    }
+    // A route remount reuses the viewer’s in-memory deck state. layout() still
+    // discards selections and expanded cards no longer present in authorized rows.
+    homeReviewMount = element;
     return homeReviewSession.model;
 }
 function homeBottomReady(element, model) {
@@ -765,9 +764,9 @@ export function pp652FeedRender() {
                         if (active === 'Friends' || active === 'Global') {
                             const root = entry.target.closest('#pp652feed');
                             const scroll = Math.max(0, window.scrollY);
-                            if (!root || current.loading || !current.more || !canAutoPageHomeFeed(homeAutoPageAt.get(root), scroll))
+                            if (!root || current.loading || !current.more || !canAutoPageHomeFeed(homeAutoPageAt.get(current), scroll))
                                 continue;
-                            homeAutoPageAt.set(root, scroll);
+                            homeAutoPageAt.set(current, scroll);
                         }
                         void loadFeedPage(active, current);
                     }

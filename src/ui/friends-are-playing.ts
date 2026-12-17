@@ -24,6 +24,8 @@ const loadingMarkup = `<section class="ppFriendsPlaying" aria-label="Friends Are
 const failureNotice = '<div class="ppFriendsPlayingNotice"><span class="muted" role="status">Couldn’t check what friends are playing.</span> <button type="button" class="plain" data-playing-retry>Try again</button></div>';
 type RailState = { key: string; pages: FriendsArePlayingPages; loading: boolean; timer?: number; markup?: string };
 const states = new WeakMap<HTMLElement, RailState>();
+let railPosition: { key: string; left: number } | undefined;
+let railViewer: string | null | undefined;
 
 /** Observe only the initial paint; the ordinary page owns retrieval and retries. */
 export function waitForInitialFriendsPlaying(signal: AbortSignal): Promise<void> {
@@ -149,6 +151,10 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
   const old = states.get(host);
   // A privacy or explicit refresh must revoke even a still-pending old scan.
   if (old?.key === key && !refresh) return;
+  if (railViewer !== viewer || (viewingHome() && followGraphReady && !graphFailed && !offline && railPosition?.key !== key)) {
+    railPosition = undefined;
+  }
+  railViewer = viewer;
   if (old?.timer !== undefined) window.clearTimeout(old.timer);
   const showing = viewingHome();
   const loading = showing && !graphFailed && !offline && (!followGraphReady || !!followIds.length);
@@ -220,7 +226,7 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
 
     if (markup !== state.markup) {
       const oldRail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
-      const scroll = oldRail?.scrollLeft || 0;
+      const scroll = railPosition?.key === key ? railPosition.left : oldRail?.scrollLeft || 0;
       const active = document.activeElement as HTMLElement | null;
       const focused = active && oldRail?.contains(active);
       host.innerHTML = markup;
@@ -236,7 +242,15 @@ export function paintFriendsArePlaying(publicFeed: CollectionReference | undefin
       const rail = host.querySelector<HTMLElement>('.ppFriendsPlayingRail');
       if (rail) {
         rail.scrollLeft = scroll;
-        wireRail(host, state, schedule);
+        wireRail(host, state, () => {
+          if (!mounted()) return;
+          // A smaller first packet may temporarily clamp the restored offset.
+          // Keep the desired offset until later packets can reach it.
+          const available = Math.max(0, rail.scrollWidth - rail.clientWidth);
+          if (!pages.more || railPosition?.key !== key || Math.abs(railPosition.left) <= available + 1 ||
+              Math.abs(rail.scrollLeft) < available - 1) railPosition = { key, left: rail.scrollLeft };
+          schedule();
+        });
         if (focused) {
           const buttons = Array.from(rail.querySelectorAll<HTMLButtonElement>('button'));
           const replacement = buttons.find(button => active.dataset.playingGame

@@ -1,5 +1,11 @@
 # PlayPrint project index
 
+## V7.4.6: Mobile framing and Home return
+
+- The compact header wraps only when it runs out of space. Intentional horizontal rails and accessibility zoom are unchanged.
+- Keep the selected Home card and Friends Are Playing offset on return. The automatic page checkpoint follows the cached feed rather than the disposable feed element. Cache invalidation and privacy boundaries are unchanged.
+- Recovery checkpoint: `b2acdeabdbe99a6ee62e3c34ce82efab535af56b` (V7.4.5).
+
 ## V7.4.5: Emblem editing polish
 
 - Add optional precision controls, adjust ring thickness, and manage saved emblems. The selected layer keeps editing priority in overlaps; Move closes without discarding changes.
