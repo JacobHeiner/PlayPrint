@@ -1070,11 +1070,6 @@ html {
   margin: 8px 0;
 }
 
-.feed-next-page {
-  display: block;
-  margin: 16px auto;
-}
-
 #pp652feed .pp656card {
   --feed-highlight: color-mix(in srgb, #4186ed 14%, var(--pp646card));
   --feed-pulse: color-mix(in srgb, #4186ed 34%, var(--pp646card));
@@ -1507,11 +1502,6 @@ html[data-theme='light'] .privacy-dialog {
   }
 }
 
-/* The feed page indicator is smaller; the startup and other cartridge sizes stay unchanged. */
-.shellnav .ppHomePageIndicator svg {
-  width: 44px;
-  height: 35px;
-}
 .pp642home .pp642feedtabs button:focus-visible {
   outline: 2px solid currentColor !important;
   outline-offset: -3px;

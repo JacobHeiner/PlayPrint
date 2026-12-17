@@ -96,23 +96,44 @@ html.ppPullRefreshHome body { overscroll-behavior-y: none; }
   .ppPullRefresh .ppPullRefreshPop { animation: none !important; }
 }
 
-.ppHomeConnection { display: grid; justify-items: center; gap: 2px; padding: 16px 8px; text-align: center; }
-.ppHomeConnection svg, .ppHomeConnectionSuccess svg { display: block; width: min(160px, 100%); }
+/* Feed loading is part of the scroll flow. Reserve action clearance in a
+   compact viewport, including the fixed Update Status control on the right. */
+.ppHomeConnection { display: grid; justify-items: center; gap: 2px; padding: 8px; text-align: center; }
+.ppHomeConnection svg { display: block; width: min(120px, 100%); }
 .ppHomeConnection span { font-size: .8rem; }
-.ppHomeConnection .ppHomeConnectPlug { animation: ppHomeConnectTry 1.8s ease-in-out infinite; }
-.ppHomeConnection .ppHomeConnectCable { animation: ppHomeCableTry 1.8s ease-in-out infinite; transform-origin: 56px 34px; }
-.ppHomeConnection .ppHomeConnectStrike { animation: ppHomeConnectMiss 1.8s ease-in-out infinite; }
-.ppHomeConnection .ppHomeConnectCheck, .ppHomeConnectionSuccess .ppHomeConnectStrike { opacity: 0; }
-.ppHomeConnectionSuccess { position: fixed; z-index: 10; width: 160px; transform: translateX(-50%); pointer-events: none; animation: ppHomeConnectSuccess .24s ease-out both; }
-.ppHomeConnectionSuccess .ppHomeConnectPlug { transform: translateX(17px); }
-.ppHomeConnectionSuccess .ppHomeConnectCable { transform: scaleX(1.19); transform-origin: 56px 34px; }
-.ppHomePageIndicator.ppHomeConnection { width: 44px; padding: 0; }
-.ppHomePageIndicator.ppHomeConnection span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
-@keyframes ppHomeConnectTry { 0%, 100% { transform: translate(0); } 30% { transform: translate(5px, 9px); } 47% { transform: translate(15px, 9px); } 53% { transform: translate(7px, 5px) rotate(-2deg); } }
-@keyframes ppHomeCableTry { 0%, 100% { transform: none; } 30% { transform: scaleX(1.05) skewY(6deg); } 47% { transform: scaleX(1.17) skewY(5deg); } 53% { transform: scaleX(1.08) skewY(3deg); } }
-@keyframes ppHomeConnectMiss { 0%, 42%, 58%, 100% { opacity: 0; } 47% { opacity: .85; } }
-@keyframes ppHomeConnectSuccess { 0% { opacity: .85; transform: translate(-50%, 0); } 34% { transform: translate(-50%, -4px); } 100% { opacity: 0; transform: translate(-50%, 0); } }
+[data-home-page-loading], [data-home-connection-success] { overflow-anchor: none; }
+[data-home-page-loading]:not([hidden]) { min-height: 145px; }
+.ppHomeConnectPlug { transform: translate(111px, 68px); }
+.ppHomeConnection:not(.ppHomeConnectionSuccess) .ppHomeConnectPlug { animation: ppHomeConnectTry 1.8s ease-in-out infinite; }
+.ppHomeConnection:not(.ppHomeConnectionSuccess) .ppHomeConnectWire path { animation: ppHomeConnectWire 1.8s ease-in-out infinite; }
+.ppHomeConnection:not(.ppHomeConnectionSuccess) .ppPullRefreshPop { animation: ppHomeConnectMiss 1.8s ease-in-out infinite; }
+.ppHomeConnectionSuccess { animation: ppPullRefreshTuck 220ms 30ms ease-in both; }
+.ppHomeConnectionSuccess .ppHomeConnectPlug { transform: translate(120px, 51px); }
+.ppHomeConnectionSuccess .ppHomeConnectWire path { d: path("M120 95C120 77 120 68 120 51"); }
+.ppHomeConnectionSuccess .ppPullRefreshCheck { opacity: 1; }
+.ppHomeConnectionSuccess .ppPullRefreshControllerBody { animation: ppPullRefreshBounce 210ms cubic-bezier(.2,.75,.45,1) both; }
+.ppHomeConnectionSuccess .ppPullRefreshConsole { animation: ppPullRefreshConsolePop 180ms ease-out both; }
+@keyframes ppHomeConnectTry {
+  0%, 100% { transform: translate(111px, 68px); }
+  29% { transform: translate(130px, 66px); }
+  47% { transform: translate(133px, 53px); }
+  55% { transform: translate(128px, 65px); }
+  72% { transform: translate(117px, 60px); }
+}
+@keyframes ppHomeConnectWire {
+  0%, 100% { d: path("M120 95C120 79 111 73 111 68"); }
+  29% { d: path("M120 95C124 81 132 75 130 66"); }
+  47% { d: path("M120 95C125 80 135 71 133 53"); }
+  55% { d: path("M120 95C123 81 130 73 128 65"); }
+  72% { d: path("M120 95C121 79 115 71 117 60"); }
+}
+@keyframes ppHomeConnectMiss { 0%, 43%, 56%, 100% { opacity: 0; } 47% { opacity: .85; } }
+@media (max-width: 600px) {
+  [data-home-page-loading] .ppHomeConnection { margin-inline-end: 160px; }
+}
+@media (max-width: 600px) and (max-height: 540px) {
+  .pp642home .ppHomeConnection { margin-inline-end: 160px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .ppHomeConnection svg *, .ppHomeConnectionSuccess { animation: none !important; }
-  .ppHomeConnection .ppHomeConnectStrike, .ppHomeConnectionSuccess { display: none; }
+  .ppHomeConnection, .ppHomeConnection svg * { animation: none !important; }
 }

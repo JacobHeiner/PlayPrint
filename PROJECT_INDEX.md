@@ -1,5 +1,11 @@
 # PlayPrint project index
 
+## V7.4.10: Home loading and physical shuffle
+- Home reuses the approved pull-to-refresh console and controller. Initial and incremental loading are in flow; the bottom dock no longer hosts a loading widget.
+- Friends and Global page automatically near the end. A single active request, cursor-scoped scroll demand, and a preserved visible anchor prevent duplicate loading and unexpected jumps.
+- Physical decks adapt to swipe speed and accept the next gesture while a card settles. Cover Flow, dots and continuation ribbons remain available. Guided tour sources are unchanged.
+- See [December 17 Home loading and shuffle](docs/DEC17_HOME_LOADING.md).
+
 ## V7.4.9: Home performance and guided tour
 - Home resolves recent review decks before paint, retries temporary failures without clearing visible cards, and reuses the first eligible historical head instead of repeating its query.
 - Friends Are Playing groups by verified game, limits Home to eight tiles, and offers an on-demand page and red pull tab. Both continuation tabs reveal the destination layout.

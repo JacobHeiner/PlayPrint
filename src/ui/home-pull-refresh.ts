@@ -48,9 +48,7 @@ const controllerBody = `<g class="ppPullRefreshControllerBody"><g transform="sca
       <path d="M-5-10h10" stroke="#2d4562" stroke-width="2.5" stroke-linecap="round"/>
     </g></g>`;
 
-const art = `
-<svg class="ppPullRefreshArt" viewBox="0 0 240 185" aria-hidden="true" focusable="false">
-  <g class="ppPullRefreshConsole">
+const consoleArt = `<g class="ppPullRefreshConsole">
     <rect x="83" y="5" width="74" height="49" rx="8" fill="#a9b9cd" stroke="#506780" stroke-width="2"/>
     <path d="M91 12h58v5H91z" fill="#5c718a"/>
     <rect x="106" y="0" width="27" height="21" rx="3" fill="#426fae" stroke="#26364e" stroke-width="2"/>
@@ -61,34 +59,38 @@ const art = `
     <rect x="91" y="25" width="37" height="3" rx="1.5" fill="#7b90a9"/>
     <rect x="91" y="32" width="29" height="3" rx="1.5" fill="#7b90a9"/>
     <rect x="137" y="24" width="13" height="12" rx="2" fill="#637b96"/>
-  </g>
+  </g>`;
+const plugArt = `<rect class="ppPullRefreshPlug" x="-4" y="-3" width="8" height="7" rx="2" fill="#607c9d" stroke="#283c55" stroke-width="1.5"/>`;
+const sparkArt = `<path class="ppPullRefreshPop" d="M-9 0h-4m22 0h4M-6-5l-3-4m15 4 3-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
+const checkArt = `<g class="ppPullRefreshCheck" transform="translate(171 28)">
+    <circle r="9" fill="#24834f"/>
+    <path d="m-4 0 3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>`;
+
+const art = `
+<svg class="ppPullRefreshArt" viewBox="0 0 240 185" aria-hidden="true" focusable="false">
+  ${consoleArt}
   <path class="ppPullRefreshCableOutline" fill="none" stroke-linecap="round" stroke-width="5"/>
   <path class="ppPullRefreshCable" fill="none" stroke-linecap="round" stroke-width="2.5"/>
-  <rect class="ppPullRefreshPlug" x="-4" y="-3" width="8" height="7" rx="2" fill="#607c9d" stroke="#283c55" stroke-width="1.5"/>
+  ${plugArt}
   <g class="ppPullRefreshController">
     ${controllerBody}
   </g>
-  <path class="ppPullRefreshPop" d="M-9 0h-4m22 0h4M-6-5l-3-4m15 4 3-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-  <g class="ppPullRefreshCheck" transform="translate(171 28)">
-    <circle r="9" fill="#24834f"/>
-    <path d="m-4 0 3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+  ${sparkArt}
+  ${checkArt}
 </svg><div class="ppPullRefreshMessage" aria-hidden="true"></div>`;
 
-/** The Home loader reuses the exact controller body from pull-to-refresh. */
-export const homeControllerConnectionArt = `<svg viewBox="0 0 200 66" aria-hidden="true" focusable="false">
-  <g transform="translate(42 34)">${controllerBody}</g>
-  <rect x="167" y="16" width="25" height="37" rx="5" fill="#a9b9cd" stroke="#506780" stroke-width="2"/>
-  <path d="M173 29v8m6-8v8" fill="none" stroke="#3c506c" stroke-width="2" stroke-linecap="round"/>
-  <path class="ppHomeConnectCable" d="M56 34c30 27 52-23 88 0" fill="none" stroke="#677f9a" stroke-width="3" stroke-linecap="round"/>
-  <g class="ppHomeConnectPlug">
-    <rect x="142" y="29" width="10" height="10" rx="2" fill="#607c9d" stroke="#283c55" stroke-width="1.5"/>
-    <path d="M152 32h5m-5 4h5" fill="none" stroke="#677f9a" stroke-width="1.7" stroke-linecap="round"/>
+/** The inline loader and pull-to-refresh share all five original artwork fragments. */
+export const homeControllerConnectionArt = `<svg viewBox="68 0 134 128" aria-hidden="true" focusable="false">
+  ${consoleArt}
+  <g class="ppHomeConnectWire">
+    <path class="ppPullRefreshCableOutline" d="M120 95C120 79 111 73 111 68" fill="none" stroke-linecap="round" stroke-width="5"/>
+    <path class="ppPullRefreshCable" d="M120 95C120 79 111 73 111 68" fill="none" stroke-linecap="round" stroke-width="2.5"/>
   </g>
-  <path class="ppHomeConnectStrike" d="m162 40 4 3m-1-8 6-1m-8 13 2 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-  <g class="ppHomeConnectCheck" transform="translate(182 13)">
-    <circle r="8" fill="#24834f"/><path d="m-3 0 2 2 4-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+  <g class="ppHomeConnectPlug">${plugArt}</g>
+  <g transform="translate(120 106)">${controllerBody}</g>
+  <g transform="translate(133 53)">${sparkArt}</g>
+  ${checkArt}
 </svg>`;
 
 function bounded(value: number, low: number, high: number) {

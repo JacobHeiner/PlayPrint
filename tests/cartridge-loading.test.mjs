@@ -49,13 +49,17 @@ test('exit fades never surface a hidden startup prepaint', async () => {
 
 
 test('Home mounts and refreshes without a second full-size startup cartridge', async () => {
-  const { homeFeedPending } = await import('../app/ui/cartridge-loading.js');
+  const { homeFeedPending, homePagePending } = await import('../app/ui/cartridge-loading.js');
   assert.match(homeFeedPending, /role="status"[\s\S]*ppHomeConnectPlug[\s\S]*Connecting to the feed…/);
   assert.doesNotMatch(homeFeedPending, /pp6112loader/);
   const source = name => readFileSync(new URL('../app/' + name, import.meta.url), 'utf8');
   assert.match(source('ui/feed.js'), /id="pp652feed">\$\{homeFeedPending\}/);
   assert.match(source('services/community-feed.js'), /cards \|\| \(!cache.loaded && !showError\s*\? homeFeedPending/);
-  assert.match(source('services/community-feed.js'), /insertAdjacentHTML\('beforeend', homeFeedPending\)/);
+  assert.match(homeFeedPending, /ppPullRefreshConsole[\s\S]*playprint-symbol\.png[\s\S]*ppPullRefreshPlug[\s\S]*ppPullRefreshCheck/);
+  assert.match(homePagePending, /Loading more activity/);
+  assert.match(source('ui/feed.js'), /id="pp652feed">\$\{homeFeedPending\}<\/div><div data-home-page-loading hidden>/);
+  assert.match(source('services/community-feed.js'), /slot\.innerHTML = homePagePending/);
+  assert.doesNotMatch(source('services/community-feed.js'), /shellnav|ppHomePageIndicator/);
   assert.match(source('ui/auth-screen.js'), /if \(!screen.querySelector\('\.pp650checking \.pp6112loader'\)\)/);
   assert.match(source('services/auth.js'), /await startupDeadline\(waitForInitialHomeFeed, initialPageMs\)/);
 });

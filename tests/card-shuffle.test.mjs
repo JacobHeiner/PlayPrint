@@ -16,17 +16,18 @@ test('card shuffle motion prefers horizontal input without taking ordinary verti
   assert.ok(cardShuffleDuration >= 400 && cardShuffleDuration <= 600);
 });
 
-import { bindCardShuffle } from '../app/ui/card-shuffle.js';
+import { bindCardShuffle, shuffleDuration } from '../app/ui/card-shuffle.js';
 
-function fixture(reduced = false, beforeAdvance) {
+function fixture(reduced = false, beforeAdvance, key) {
   const handlers = new Map(), effects = [], commits = [];
   let preview, previewWindow;
   const styles = () => ({ removeProperty(key) { delete this[key]; } });
   const animate = (frames, options) => {
     let finish;
     const finished = new Promise(resolve => { finish = resolve; });
-    effects.push({ frames, options, finish });
-    return { finished, cancel() {} };
+    const effect = { frames, options, finish, rate: 1 };
+    effects.push(effect);
+    return { finished, cancel() {}, updatePlaybackRate(rate) { effect.rate = rate; } };
   };
   const front = { style: styles(), animate };
   const template = side => ({ content: { cloneNode: () => ({ side }) } });
@@ -38,10 +39,13 @@ function fixture(reduced = false, beforeAdvance) {
       return selector.includes('front') ? front : selector.includes('template') ? template(selector.includes('previous') ? 'previous' : 'next') : selector.includes('window') ? previewWindow : preview;
     },
   };
+  const wrapper = { dataset: { homeReviewStack: key }, querySelector: () => stage };
+  if (key !== undefined) stage.closest = () => wrapper;
   const target = { closest: selector => selector === '[data-card-shuffle]' ? stage : null };
   const dot = { closest: selector => selector === '[data-card-shuffle-advance]' ? dot : null,
     parentElement: { querySelector: () => stage } };
   const root = {
+    querySelectorAll: () => [wrapper],
     addEventListener: (name, handler) => handlers.set(name, handler),
     ownerDocument: {
       defaultView: { matchMedia: () => ({ matches: reduced }) },
@@ -76,7 +80,7 @@ test('left swipe preserves the outward rotation and synchronized handoff', async
   assert.equal(f.stage.querySelector('preview').inert, true);
   assert.equal(f.stage.querySelector('preview').child.side, 'next');
   f.fire('lostpointercapture', -110);
-  f.fire('pointerup', -110);
+  f.fire('pointerup', -110, 0, f.target, 1, 180);
   assert.equal(f.fire('click', -110).stopped, true);
   assert.deepEqual(f.effects[0].frames.map(k => k.zIndex), [2,2,0,0]);
   assert.deepEqual(f.effects[2].frames.map(k => k.zIndex), [8,8,0,0]);
@@ -199,4 +203,55 @@ test('a missed terminal event on a detached swipe stage cannot lock its replacem
   f.fire('pointerup', 120, 0, g.target);
   await f.settle();
   assert.deepEqual(f.commits, [[g.stage,-1]]);
+});
+
+test('animation remains deliberate at low speed and accelerates evenly in both directions', () => {
+  assert.equal(shuffleDuration(.2), 520);
+  assert.equal(shuffleDuration(-2), shuffleDuration(2));
+  assert.ok(shuffleDuration(2) < shuffleDuration(.8));
+  assert.equal(shuffleDuration(99), 225);
+});
+
+test('three rapid committed gestures accelerate the first transition and replay in order', async () => {
+  const f = fixture(false, undefined, 'author');
+  for (const dx of [-120, 120, -120]) {
+    f.fire('pointerdown', 0);
+    f.fire('pointermove', dx);
+    f.fire('pointerup', dx);
+  }
+  assert.equal(f.effects[0].rate, 2.75);
+  assert.equal(f.commits.length, 0);
+  for (let i = 0; i < 3; i++) await f.settle();
+  assert.deepEqual(f.commits.map(c => c[1]), [1, -1, 1]);
+});
+
+test('vertical and cancelled rapid input never enqueue a second shuffle', async () => {
+  const f = fixture(false, undefined, 'author');
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -120);
+  f.fire('pointerup', -120);
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', 8, 50);
+  f.fire('pointerup', 8, 50);
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', 120);
+  f.fire('pointercancel', 120);
+  await f.settle();
+  assert.deepEqual(f.commits.map(c => c[1]), [1]);
+});
+
+test('a fresh touch on the review ribbon is not mistaken for the swipe-generated click', async () => {
+  const f = fixture(true, () => Promise.resolve(true), 'author');
+  const ribbon = { closest: selector => selector === '[data-review-continuation]' ? ribbon : null };
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -120);
+  f.fire('pointerup', -120);
+  await f.settle();
+  assert.equal(f.fire('click', -120, 0, ribbon).stopped, true, 'swipe-generated click is still suppressed');
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -120);
+  f.fire('pointerup', -120);
+  await f.settle();
+  f.fire('pointerdown', -120, 0, ribbon);
+  assert.equal(f.fire('click', -120, 0, ribbon).stopped, undefined, 'second intentional touch activates the ribbon');
 });

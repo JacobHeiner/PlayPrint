@@ -1,7 +1,6 @@
 import { designConfirm, designNotice } from '../ui/design-dialog.js';
 import { checkPostedHoursPublication } from './posted-hours-capability.js';
 import { publishedHoursField, statusOffersPlayedHours } from '../domain/playtime.js';
-import { bindCardShuffle } from '../ui/card-shuffle.js';
 import { checkPlayPlatformPublication, publishedPlayPlatform } from './play-platform-capability.js';
 import { activitySectionRef, activityVisibilityAvailable, activityVisibilitySignal, readActivityAudience } from './activity-visibility.js';
 import { invalidateGameReviews } from './game-reviews.js';
@@ -29,7 +28,7 @@ import { community, session } from './runtime.js';
 import { navigation } from '../state/navigation.js';
 import { persist, reviewLibrary } from '../state/review-library.js';
 import { activityView, pp655Tab, syncHomeFeedDefault } from '../ui/activity.js';
-import { finishHomeFeedConnection, homeFeedPending, replaceLoadingContent } from '../ui/cartridge-loading.js';
+import { finishHomeFeedConnection, homeFeedPending, homePagePending, replaceLoadingContent } from '../ui/cartridge-loading.js';
 import { communityReviewAchievementSignal, friendReviewComparisonSignal } from '../domain/social-achievements.js';
 import { recordAchievementActivity } from './achievement-store.js';
 import { reviewGameIds } from '../domain/game-reviews.js';
@@ -275,11 +274,13 @@ function bindHomeBottom(element) {
 }
 const shuffleMounts = new WeakMap();
 const coverMounts = new WeakSet();
+let shuffle;
 let coverFlow;
 let pendingCover;
 function prepareHomeCover() {
-    pendingCover ??= import('../ui/cover-flow.js').then(module => {
-        coverFlow = module;
+    pendingCover ??= Promise.all([import('../ui/card-shuffle.js'), import('../ui/cover-flow.js')]).then(([deck, cover]) => {
+        shuffle = deck;
+        coverFlow = cover;
         if (navigation.page === 'home' && pp655Tab === 'Friends')
             pp652FeedRender();
     }).catch(() => { pendingCover = undefined; });
@@ -296,6 +297,8 @@ function beforeHomeContinuation(element, stage) {
     return import('../ui/review-continuation.js').then(({ revealReviewContinuation }) => revealReviewContinuation(stage, author, deck)).catch(() => false);
 }
 function bindHomeShuffle(element) {
+    if (!shuffle)
+        return;
     let change = shuffleMounts.get(element);
     if (!change) {
         change = (stage, step, index) => {
@@ -316,7 +319,7 @@ function bindHomeShuffle(element) {
                     ?.querySelector('[data-cover-dot][aria-current=true], [data-card-shuffle-advance]')?.focus({ preventScroll: true });
         };
         shuffleMounts.set(element, change);
-        bindCardShuffle(element, change, stage => beforeHomeContinuation(element, stage));
+        shuffle.bindCardShuffle(element, change, stage => beforeHomeContinuation(element, stage));
     }
     if (coverFlow && !coverMounts.has(element)) {
         coverMounts.add(element);
@@ -525,33 +528,81 @@ function paintReviewButton(tab, cache) {
             ? (count === 1 ? '1 new post available' : count + ' new posts available')
             : (count === 1 ? '1 new review available' : count + ' new reviews available');
 }
-/** A single passive status in the existing navigation dock, only beyond the first feed page. */
-let feedPageIndicator = null;
+/** Keep the request state in the feed, never inside the navigation dock. */
 function paintFeedPageLoading() {
-    const cache = caches.get(pp655Tab);
-    if (navigation.page !== 'home' || !cache?.loaded || !cache.loading ||
-        !document.getElementById('pp652feed')) {
-        feedPageIndicator?.remove();
-        feedPageIndicator = null;
+    const slot = document.querySelector('#app [data-home-page-loading]');
+    if (!slot)
         return;
+    const tab = pp655Tab;
+    const cache = caches.get(tab);
+    if (navigation.page === 'home' && cache?.loaded && cache.loading) {
+        if (slot.dataset.loadingTab !== tab) {
+            slot.innerHTML = homePagePending;
+            slot.dataset.loadingTab = tab;
+        }
+        slot.hidden = false;
     }
-    if (feedPageIndicator?.isConnected)
+    else if (slot.dataset.loadingTab) {
+        const succeeded = slot.dataset.loadingTab === tab && cache?.loaded && !cache.error;
+        delete slot.dataset.loadingTab;
+        if (succeeded)
+            finishHomeFeedConnection(slot, true);
+        else {
+            slot.hidden = true;
+            slot.replaceChildren();
+        }
+    }
+}
+function requestHomePage(sentinel, explicit = false) {
+    if (!sentinel.isConnected || navigation.page !== 'home' || document.hidden)
         return;
-    const nav = document.querySelector('#app > .shellnav');
-    if (!nav)
+    const tab = pp655Tab;
+    if (tab !== 'Friends' && tab !== 'Global')
         return;
-    nav.insertAdjacentHTML('beforeend', homeFeedPending);
-    feedPageIndicator = nav.lastElementChild;
-    feedPageIndicator?.classList.add('ppHomePageIndicator');
+    const current = cacheFor(tab);
+    if (!current.loaded || current.error || current.loading || !current.more || applying.has(tab) ||
+        !publicFeed || homePullTab === tab || current === mixedRefresh || waitingForInitialFriends(tab))
+        return;
+    const scroll = Math.max(0, window.scrollY);
+    const last = homeAutoPageAt.get(current);
+    if (!canAutoPageHomeFeed(last?.scroll, scroll) && (!explicit || Date.now() - (last?.time ?? 0) < 750))
+        return;
+    homeAutoPageAt.set(current, { scroll, time: Date.now() });
+    void loadFeedPage(tab, current);
+}
+let homeDemandFrame = 0;
+function observeHomeDemand(explicit = false) {
+    if (homeDemandFrame || navigation.page !== 'home')
+        return;
+    homeDemandFrame = requestAnimationFrame(() => {
+        homeDemandFrame = 0;
+        const sentinel = document.querySelector('[data-home-feed-sentinel]');
+        if (!sentinel)
+            return;
+        const bounds = sentinel.getBoundingClientRect();
+        if (bounds.bottom >= 0 && bounds.top <= window.innerHeight + 180)
+            requestHomePage(sentinel, explicit);
+    });
 }
 // A completed background page must not replace the pointer-captured deck.
 function paintSettledFeed(tab, cache) {
     if (navigation.page !== 'home' || pp655Tab !== tab || caches.get(tab) !== cache)
         return;
     const list = document.querySelector('#pp652feed');
-    const selectors = '[data-card-shuffle-active],[data-cover-expanded],[data-cover-navigating],[data-review-continuation][data-dragging]';
+    const paint = () => {
+        if (!list || !cache.loaded || window.scrollY <= 0) {
+            pp652FeedRender();
+            return;
+        }
+        const anchor = [...list.querySelectorAll('[data-home-post]')].find(card => {
+            const rect = card.getBoundingClientRect();
+            return !card.closest('[inert]') && rect.bottom > 0 && rect.top < window.innerHeight;
+        });
+        holdHomePosition(list, anchor, pp652FeedRender);
+    };
+    const selectors = '[data-card-shuffle-active],[data-cover-expanded],[data-cover-navigating],[data-review-continuation][data-dragging],[data-review-continuation]:has([aria-busy="true"])';
     if (!list?.querySelector(selectors)) {
-        pp652FeedRender();
+        paint();
         return;
     }
     const root = document.querySelector('#app');
@@ -562,10 +613,10 @@ function paintSettledFeed(tab, cache) {
             return;
         observer.disconnect();
         if (list.isConnected && navigation.page === 'home' && pp655Tab === tab && caches.get(tab) === cache)
-            pp652FeedRender();
+            paint();
     });
     observer.observe(root, { subtree: true, childList: true, attributes: true,
-        attributeFilter: ['data-card-shuffle-active', 'data-cover-expanded', 'data-cover-navigating', 'data-dragging'] });
+        attributeFilter: ['data-card-shuffle-active', 'data-cover-expanded', 'data-cover-navigating', 'data-dragging', 'aria-busy'] });
 }
 async function loadFeedPage(tab, cache) {
     if (!publicFeed || homePullTab === tab || cache.loading || !cache.more || cache === mixedRefresh ||
@@ -772,7 +823,8 @@ export function pp652FeedRender() {
             : '<p class="muted">' + message + '</p>');
     const html = sortButton + empty +
         (showError ? '<button type="button" data-feed-page>Try again</button>' :
-            cache.more && cache.loaded ? '<button class="feed-next-page" data-feed-page>Load more ' + (mixed ? 'activity' : 'reviews') + '</button>' : bottom);
+            cache.more && cache.loaded && (tab === 'Friends' || tab === 'Global')
+                ? '<div data-home-feed-sentinel aria-hidden="true" style="height:1px"></div>' : bottom);
     if (el.dataset.feedMarkup !== html || el.dataset.renderedFeedTab !== tab) {
         el.dataset.renderedFeedTab = tab;
         if (cache.loaded && !showError)
@@ -780,22 +832,12 @@ export function pp652FeedRender() {
         replaceLoadingContent(el, html);
         el.dataset.feedMarkup = html;
         contentObserver?.disconnect();
-        const sentinel = el.querySelector('[data-feed-page]');
+        const sentinel = el.querySelector('[data-home-feed-sentinel]');
         if (sentinel && !showError) {
             contentObserver ??= new IntersectionObserver(entries => {
                 for (const entry of entries) {
-                    if (entry.isIntersecting && entry.target.isConnected && !applying.has(pp655Tab)) {
-                        const active = pp655Tab;
-                        const current = cacheFor(active);
-                        if (active === 'Friends' || active === 'Global') {
-                            const root = entry.target.closest('#pp652feed');
-                            const scroll = Math.max(0, window.scrollY);
-                            if (!root || current.loading || !current.more || !canAutoPageHomeFeed(homeAutoPageAt.get(current), scroll))
-                                continue;
-                            homeAutoPageAt.set(current, scroll);
-                        }
-                        void loadFeedPage(active, current);
-                    }
+                    if (entry.isIntersecting)
+                        requestHomePage(entry.target);
                 }
             }, { rootMargin: '0px 0px 180px 0px' });
             contentObserver.observe(sentinel);
@@ -846,6 +888,25 @@ function watchNewReviews() {
     };
     window.setInterval(probe, 10000);
     document.addEventListener('visibilitychange', probe);
+    window.addEventListener('scroll', () => observeHomeDemand(), { passive: true });
+    window.addEventListener('wheel', event => {
+        if (!event.defaultPrevented && event.deltaY > Math.abs(event.deltaX) && !event.ctrlKey)
+            observeHomeDemand(true);
+    }, { passive: true });
+    let homeDemandTouchY;
+    window.addEventListener('touchstart', event => {
+        homeDemandTouchY = event.touches.length === 1 ? event.touches[0].clientY : undefined;
+    }, { passive: true });
+    window.addEventListener('touchend', event => {
+        if (homeDemandTouchY !== undefined && homeDemandTouchY - event.changedTouches[0]?.clientY > 30)
+            observeHomeDemand(true);
+        homeDemandTouchY = undefined;
+    }, { passive: true });
+    window.addEventListener('keydown', event => {
+        if (!event.defaultPrevented && ['PageDown', 'End', 'ArrowDown'].includes(event.key) &&
+            !event.target?.closest('input, textarea, select, [contenteditable], dialog'))
+            observeHomeDemand(true);
+    });
     window.addEventListener('online', probe);
 }
 async function scrollToFeedTop(tab, list) {

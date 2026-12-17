@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.4.10', 'Smoother loading and faster card swipes', [
+    'The original controller reconnects to its console while Home loads. The animation stays in the feed, not the navigation bar.',
+    'Home loads the next batch as you scroll. Keep your place and browse the Friends Are Playing shelf without a visible scrollbar.',
+    'Quick swipes move faster through stacked cards. Swipe again or change direction without waiting for the previous shuffle to finish.',
+  ]],
   ['7.4.9', 'Smoother browsing on Home', [
     'Friends Are Playing now groups friends by game. Open the heading or pull the red tab to see more.',
     'Review stacks open with their recent cards ready. Tap a dot to slide to a card, or pull for more reviews when they’re available.',

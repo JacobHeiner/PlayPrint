@@ -110,7 +110,7 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
     if (preparation.signal.aborted) preparation = new AbortController();
     void prepare().catch(() => {});
   }
-  let drag: { id: number; x: number; y: number; claimed: boolean } | undefined;
+  let drag: { id: number; x: number; y: number; at: number; claimed: boolean } | undefined;
   let busy = false, ignoreClick = 0;
   const paint = (progress: number) => {
     overlay.style.setProperty('--pull', String(progress));
@@ -166,7 +166,7 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
   });
   button.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || busy) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, claimed: false };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, claimed: false };
   });
   button.addEventListener('pointermove', event => {
     if (!drag || drag.id !== event.pointerId) return;
@@ -189,7 +189,18 @@ export async function revealReviewContinuation(stage: HTMLElement, author: strin
     if (drag?.id !== event.pointerId) return;
     const current = drag;
     drag = undefined;
-    if (!current?.claimed) return;
+    if (!current?.claimed) {
+      // Browsers can suppress a synthetic click for a deliberate tap just
+      // after a captured swipe. Recognize that fresh short touch directly;
+      // mouse and keyboard still activate through the native button click.
+      if (event.type === 'pointerup' && event.pointerType === 'touch' &&
+          event.timeStamp - current.at <= 550 &&
+          Math.hypot(event.clientX - current.x, event.clientY - current.y) < 8) {
+        ignoreClick = performance.now() + 450;
+        void enter();
+      }
+      return;
+    }
     ignoreClick = performance.now() + 450;
     delete overlay.dataset.dragging;
     delete preview.dataset.dragging;

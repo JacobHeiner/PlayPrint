@@ -3,10 +3,29 @@ import { esc } from './dom.js';
 
 let instance = 0;
 
-// Startup owns the only full-size Home cartridge. A later Home mount can
-// still be busy, without starting a second animation at a different position.
+// Startup retains its branded cartridge; the Home feed has its own in-flow state.
 export const homeFeedPending = '<div class="muted ppHomeFeedPending ppHomeConnection" role="status">' +
   homeControllerConnectionArt + '<span>Connecting to the feed…</span></div>';
+export const homePagePending = homeFeedPending.replace('Connecting to the feed…', 'Loading more activity…');
+
+function showHomeConnectionSuccess(slot: HTMLElement) {
+  slot.hidden = false;
+  slot.innerHTML = '<div class="ppHomeConnection ppHomeConnectionSuccess" aria-hidden="true">' + homeControllerConnectionArt + '</div>';
+  const success = slot.firstElementChild;
+  setTimeout(() => {
+    if (slot.firstElementChild !== success) return;
+    slot.hidden = true;
+    slot.replaceChildren();
+  }, 220);
+}
+
+/** New content paints immediately; acknowledgement occupies its own flow slot. */
+export function finishHomeFeedConnection(host: HTMLElement, pagination = false) {
+  const slot = pagination ? host : host.previousElementSibling;
+  if (!(slot instanceof HTMLElement) || (!pagination && (!slot.hasAttribute('data-home-connection-success') ||
+      !host.querySelector('.ppHomeConnection')))) return;
+  showHomeConnectionSuccess(slot);
+}
 
 /** Both loading sizes use the same approved V3 cartridge artwork and keyframes. */
 export function cartridgeLoading(label = 'Loading', size: 'standard' | 'mini' = 'standard') {
@@ -97,23 +116,6 @@ export function prepareLoadingExit(active: HTMLElement, rect = active.getBoundin
     });
     fade.addEventListener('finish', () => snapshot.remove(), { once: true });
   };
-}
-
-/** Hand off immediately to real feed content; only the inert success badge
- * overlaps the first painted frame. It never delays network results. */
-export function finishHomeFeedConnection(host: HTMLElement) {
-  const loader = host.querySelector<HTMLElement>('.ppHomeConnection');
-  if (!loader || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const rect = loader.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const badge = document.createElement('div');
-  badge.className = 'ppHomeConnectionSuccess';
-  badge.setAttribute('aria-hidden', 'true');
-  badge.style.left = rect.left + rect.width / 2 + 'px';
-  badge.style.top = rect.top + 20 + 'px';
-  badge.innerHTML = homeControllerConnectionArt;
-  document.body.append(badge);
-  setTimeout(() => badge.remove(), 240);
 }
 
 /** Replace content immediately while fading a frozen, non-animated snapshot of the old loader. */

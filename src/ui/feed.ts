@@ -602,7 +602,7 @@ function pp656Refresh() {
 }
 
 export function pp64home() {
-  return `<div class="profileview pp642home">${homeFeedTabMarkup()}${friendsArePlayingMount()}<div data-home-pull-space></div><div class="pp655body"><div class="feed-new-wrap"><button data-feed-new type="button" hidden></button></div><div id="pp652feed">${homeFeedPending}</div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
+  return `<div class="profileview pp642home">${homeFeedTabMarkup()}${friendsArePlayingMount()}<div data-home-pull-space></div><div class="pp655body"><div class="feed-new-wrap"><button data-feed-new type="button" hidden></button></div><div data-home-connection-success hidden></div><div id="pp652feed">${homeFeedPending}</div><div data-home-page-loading hidden></div></div><button class="v624maker pp643float" data-64="status">${pp633Icon('play')} Update Status</button></div>`;
 }
 
 // Local social data boundary; future account integration belongs here.

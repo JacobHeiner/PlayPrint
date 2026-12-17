@@ -150,3 +150,7 @@
   #app > .ppAppHeader > :is(.brand, .pp635version) { flex: none; }
   #app > .ppAppHeader .pp635version { margin-inline-start: auto; }
 }
+
+/* Native chrome only; scrolling, focused rail controls and deck dots are unaffected. */
+:is(.ppProfileShelfRail, .pp662rail)[data-carousel-rail] { scrollbar-width: none; }
+:is(.ppProfileShelfRail, .pp662rail)[data-carousel-rail]::-webkit-scrollbar { display: none; }
