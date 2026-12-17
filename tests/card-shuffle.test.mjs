@@ -255,3 +255,40 @@ test('a fresh touch on the review ribbon is not mistaken for the swipe-generated
   f.fire('pointerdown', -120, 0, ribbon);
   assert.equal(f.fire('click', -120, 0, ribbon).stopped, undefined, 'second intentional touch activates the ribbon');
 });
+
+test('final-card forward nudge checks once and never paints the first card underneath', async () => {
+  const probes = [];
+  const f = fixture(false, (_, signal) => { probes.push(signal); return Promise.resolve(true); });
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -20);
+  assert.equal(f.stage.dataset.continuationNudge, 'left');
+  assert.equal(f.stage.dataset.cardShuffleActive, '');
+  assert.equal(f.stage.querySelector('preview'), undefined);
+  assert.match(f.front.style.transform, /^translateX\(-[0-9.]+px\) rotate\(0deg\)$/);
+  f.fire('pointermove', -120);
+  assert.equal(f.front.style.transform, 'translateX(-24px) rotate(0deg)');
+  f.fire('pointerup', -120);
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+  await f.settle();
+  assert.equal(probes.length, 1);
+  assert.equal(probes[0].aborted, false);
+  assert.equal(f.commits.length, 0);
+  assert.equal(f.stage.dataset.continuationNudge, undefined);
+});
+
+test('short or vertical gestures never keep a provisional continuation', async () => {
+  const probes = [];
+  const f = fixture(false, (_, signal) => { probes.push(signal); return Promise.resolve(true); });
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -12, 35);
+  f.fire('pointerup', -12, 35);
+  assert.equal(probes.length, 0);
+  f.fire('pointerdown', 0);
+  f.fire('pointermove', -18);
+  f.fire('pointerup', -18, 0, f.target, 1, 180);
+  await f.settle();
+  assert.equal(probes.length, 1);
+  assert.equal(probes[0].aborted, true);
+  assert.equal(f.commits.length, 0);
+  assert.equal(f.stage.dataset.continuationNudge, undefined);
+});

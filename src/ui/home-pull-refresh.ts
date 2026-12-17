@@ -81,7 +81,7 @@ const art = `
 </svg><div class="ppPullRefreshMessage" aria-hidden="true"></div>`;
 
 /** The inline loader and pull-to-refresh share all five original artwork fragments. */
-export const homeControllerConnectionArt = `<svg viewBox="68 0 134 128" aria-hidden="true" focusable="false">
+export const homeControllerConnectionArt = `<svg viewBox="53 0 134 128" aria-hidden="true" focusable="false">
   ${consoleArt}
   <g class="ppHomeConnectWire">
     <path class="ppPullRefreshCableOutline" d="M120 95C120 79 111 73 111 68" fill="none" stroke-linecap="round" stroke-width="5"/>

@@ -30,11 +30,13 @@ export function shuffleDuration(velocity: number, queued = false) {
 type Gesture = {
   stage: HTMLElement; id: number; x: number; y: number;
   samples: { x: number; at: number }[];
+  continuationChecked?: boolean;
+  continuation?: { request: Promise<boolean>; controller: AbortController };
   dx: number; visualOrigin: number; claimed: boolean; key?: string; blocked: boolean;
 };
 
 export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement, step: 1 | -1) => void,
-  beforeAdvance?: (stage: HTMLElement) => Promise<boolean> | undefined,
+  beforeAdvance?: (stage: HTMLElement, signal?: AbortSignal) => Promise<boolean> | undefined,
 ) {
   let gesture: Gesture | undefined;
   type Transition = { key?: string; animations: Animation[]; accelerated: boolean };
@@ -119,7 +121,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     return `translateX(${Math.min(dx * .65, width * .19, 76)}px) rotate(0deg)`;
   }
 
-  async function finish(stage: HTMLElement, dx: number, commit: boolean, velocity: number | null = null, queuedSwipe = false) {
+  async function finish(stage: HTMLElement, dx: number, commit: boolean, velocity: number | null = null, queuedSwipe = false, continuationDrag?: Gesture['continuation']) {
     const front = frontOf(stage);
     if (!front || !stage.isConnected) return;
     const transition: Transition = { key: keyOf(stage), animations: [], accelerated: false };
@@ -133,7 +135,9 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
       // Continuation failures must not leave the shuffle permanently locked.
       let pulled = false;
       if (commit && !reverse && velocity !== null && beforeAdvance) {
-        try { const continuation = beforeAdvance(stage); if (continuation) pulled = await continuation; } catch { /* Restore ordinary swipe navigation. */ }
+        try { const continuation = continuationDrag?.request ?? beforeAdvance(stage); if (continuation) pulled = await continuation; } catch { /* Restore ordinary swipe navigation. */ }
+        delete stage.dataset.continuationNudge;
+        stage.dispatchEvent?.(new Event('continuation-nudge-end'));
         if (!stage.isConnected) { abandoned = true; return; }
       }
       const under = commit && !pulled && !reduced() ? preview(stage, reverse) : stage.querySelector<HTMLElement>('[data-card-shuffle-preview]');
@@ -254,6 +258,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     const drag = gesture;
     if (!drag || drag.id !== event.pointerId) return;
     if (!drag.stage.isConnected) {
+      cancelNudge(drag);
       const stage = replacement(drag.key);
       if (stage) drag.stage = stage;
       else { clearGesture(); return; }
@@ -274,6 +279,22 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     drag.samples.push({ x: event.clientX, at: event.timeStamp });
     if (drag.blocked || running) return;
     const relative = dx - drag.visualOrigin;
+    if (dx < 0 && !drag.continuationChecked && beforeAdvance) {
+      drag.continuationChecked = true;
+      const controller = new AbortController();
+      try {
+        const request = beforeAdvance(drag.stage, controller.signal);
+        if (request) drag.continuation = { request: request.catch(() => false), controller };
+      } catch { /* Fall through to ordinary shuffle. */ }
+    }
+    if (dx < 0 && drag.continuation) {
+      drag.stage.dataset.continuationNudge = 'left';
+      drag.stage.dataset.cardShuffleActive = '';
+      drag.stage.querySelector('[data-card-shuffle-preview-window]')?.remove();
+      if (!reduced()) frontOf(drag.stage).style.transform = `translateX(${-Math.min(24, Math.abs(relative) * .38)}px) rotate(0deg)`;
+      return;
+    }
+    if (drag.continuation) drag.stage.dataset.continuationNudge = 'away';
     paint(drag.stage, Math.sign(relative) === Math.sign(dx) ? relative : 0, drag.stage.offsetWidth);
   });
 
@@ -284,7 +305,7 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     if (!drag.claimed) return;
     const dx = cancelled ? drag.dx : event.clientX - drag.x;
     if (!cancelled) suppress = { until: performance.now() + 650, x: event.clientX, y: event.clientY };
-    if (drag.blocked || !drag.stage.isConnected) return;
+    if (drag.blocked || !drag.stage.isConnected) { cancelNudge(drag); return; }
     const recent = drag.samples.find(sample => event.timeStamp - sample.at <= 100);
     const velocity = recent ? (event.clientX - recent.x) / Math.max(8, event.timeStamp - recent.at) : 0;
     const commit = !cancelled && commitsShuffle(dx, drag.stage.offsetWidth, velocity);
@@ -296,7 +317,9 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
       }
       return;
     }
-    void finish(drag.stage, dx, commit, velocity);
+    const continuation = commit && dx < 0 ? drag.continuation : undefined;
+    if (!continuation) cancelNudge(drag);
+    void finish(drag.stage, dx, commit, velocity, false, continuation);
   }
 
   root.addEventListener('pointerup', event => end(event, false));
@@ -316,10 +339,17 @@ export function bindCardShuffle(root: HTMLElement, advance: (stage: HTMLElement,
     view.removeEventListener?.('pointercancel', cancelOutside, true);
     view.removeEventListener?.('blur', cancelBlur);
   }
+  function cancelNudge(drag: Gesture) {
+    drag.continuation?.controller.abort();
+    drag.continuation = undefined;
+    drag.continuationChecked = false;
+    delete drag.stage.dataset.continuationNudge;
+  }
   function cancelBlur() {
     const drag = gesture;
     queued.length = 0;
     clearGesture();
+    if (drag) cancelNudge(drag);
     if (drag?.claimed && !drag.blocked && !running) void finish(drag.stage, drag.dx, false);
   }
   root.addEventListener('pointerleave', event => { if (!gesture?.claimed) end(event, true); });

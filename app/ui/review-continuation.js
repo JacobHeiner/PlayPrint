@@ -28,9 +28,9 @@ async function limitedWait(operation, ms) {
         window.clearTimeout(timer);
     }
 }
-export async function revealReviewContinuation(stage, author, deck) {
+export async function revealReviewContinuation(stage, author, deck, nudgeSignal) {
     const viewer = scope;
-    const isCurrent = () => stage.isConnected && scope === viewer && navigation.page === 'home' && stage.closest('#pp652feed')?.getAttribute('data-feed-tab') === 'Friends';
+    const isCurrent = () => !nudgeSignal?.aborted && stage.isConnected && scope === viewer && navigation.page === 'home' && stage.closest('#pp652feed')?.getAttribute('data-feed-tab') === 'Friends';
     const canView = (audience) => isCurrent() &&
         (audience === 'public' || (socialState.following.has(author) && socialState.followers.has(author)));
     if (!db || !publicFeed || !viewer || !isCurrent())
@@ -40,7 +40,7 @@ export async function revealReviewContinuation(stage, author, deck) {
     const firstPage = (signal, size = deck.length + 1) => loadProfileReviewPage(fs, db, publicFeed, author, canView, undefined, signal, size);
     let post;
     try {
-        post = continuationReview(await limitedWait(firstPage, 1400), deck);
+        post = continuationReview(await limitedWait(signal => firstPage(nudgeSignal ? AbortSignal.any([signal, nudgeSignal]) : signal), 1400), deck);
     }
     catch {
         return false;
@@ -64,8 +64,23 @@ export async function revealReviewContinuation(stage, author, deck) {
     status.className = 'ppContinueStatus';
     status.setAttribute('role', 'status');
     overlay.append(button, status);
+    if (nudgeSignal) {
+        overlay.inert = true;
+        overlay.dataset.continuationProvisional = '';
+        nudgeSignal.addEventListener('abort', () => overlay.remove(), { once: true });
+        stage.addEventListener('continuation-nudge-end', () => {
+            if (!overlay.isConnected)
+                return;
+            delete overlay.dataset.continuationProvisional;
+            overlay.inert = false;
+            pulse(13);
+            visibility.unobserve(button);
+            visibility.observe(button);
+        }, { once: true, signal: nudgeSignal });
+    }
     stage.append(overlay);
-    pulse(13);
+    if (!nudgeSignal)
+        pulse(13);
     let prepared;
     let preparation = new AbortController();
     const prepare = () => prepared ??= limitedWait(signal => Promise.all([
@@ -90,6 +105,8 @@ export async function revealReviewContinuation(stage, author, deck) {
         }
     };
     const visibility = new IntersectionObserver(([entry]) => {
+        if (overlay.dataset.continuationProvisional !== undefined)
+            return;
         if (entry?.isIntersecting) {
             if (preparation.signal.aborted)
                 preparation = new AbortController();

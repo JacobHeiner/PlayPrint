@@ -1,6 +1,11 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.4.11', 'A more compact Home feed', [
+    'The loading indicator is smaller and centered beneath the feed.',
+    'Stacked reviews and status updates sit closer together, with less empty space around the dots.',
+    'Swipe the last review to nudge the card aside and start revealing the red ribbon when there are more reviews to see.',
+  ]],
   ['7.4.10', 'Smoother loading and faster card swipes', [
     'The original controller reconnects to its console while Home loads. The animation stays in the feed, not the navigation bar.',
     'Home loads the next batch as you scroll. Keep your place and browse the Friends Are Playing shelf without a visible scrollbar.',

@@ -96,13 +96,20 @@ html.ppPullRefreshHome body { overscroll-behavior-y: none; }
   .ppPullRefresh .ppPullRefreshPop { animation: none !important; }
 }
 
-/* Feed loading is part of the scroll flow. Reserve action clearance in a
-   compact viewport, including the fixed Update Status control on the right. */
-.ppHomeConnection { display: grid; justify-items: center; gap: 2px; padding: 8px; text-align: center; }
-.ppHomeConnection svg { display: block; width: min(120px, 100%); }
-.ppHomeConnection span { font-size: .8rem; }
+/* A compact centered status in the feed, separate from the floating action and dock. */
+.ppHomeConnection { display: grid; place-content: center; justify-items: center; gap: 2px; padding: 4px 0; text-align: center; }
+.ppHomeConnection svg { display: block; inline-size: 60px; max-inline-size: 100%; block-size: auto; }
+.ppHomeConnection span { font-size: .75rem; }
 [data-home-page-loading], [data-home-connection-success] { overflow-anchor: none; }
-[data-home-page-loading]:not([hidden]) { min-height: 145px; }
+[data-home-page-loading]:not([hidden]) { display: grid; place-items: center; }
+[data-home-page-loading] .ppHomeConnection span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .ppHomeConnectPlug { transform: translate(111px, 68px); }
 .ppHomeConnection:not(.ppHomeConnectionSuccess) .ppHomeConnectPlug { animation: ppHomeConnectTry 1.8s ease-in-out infinite; }
 .ppHomeConnection:not(.ppHomeConnectionSuccess) .ppHomeConnectWire path { animation: ppHomeConnectWire 1.8s ease-in-out infinite; }
@@ -128,12 +135,6 @@ html.ppPullRefreshHome body { overscroll-behavior-y: none; }
   72% { d: path("M120 95C121 79 115 71 117 60"); }
 }
 @keyframes ppHomeConnectMiss { 0%, 43%, 56%, 100% { opacity: 0; } 47% { opacity: .85; } }
-@media (max-width: 600px) {
-  [data-home-page-loading] .ppHomeConnection { margin-inline-end: 160px; }
-}
-@media (max-width: 600px) and (max-height: 540px) {
-  .pp642home .ppHomeConnection { margin-inline-end: 160px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .ppHomeConnection, .ppHomeConnection svg * { animation: none !important; }
 }

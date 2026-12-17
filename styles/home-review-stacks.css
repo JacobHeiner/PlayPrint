@@ -89,7 +89,7 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  margin: -12px auto -2px;
+  margin: -14px auto -12px;
   min-height: 18px;
   padding: 2px 10px;
   border: 0;
@@ -97,6 +97,7 @@
   box-shadow: none;
 }
 .ppCardShuffleDots span {
+  transform: translateY(-5px);
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -245,3 +246,8 @@ html:has(.ppContinueLibraryPreview) { overflow-x: clip; }
 }
 .ppContinueLibraryPreview { overflow-y: auto; overscroll-behavior: contain; padding-inline: 0; background: var(--bg, light-dark(#f8f9fb,#19202d)); }
 .ppContinueLibraryPreview { z-index: 115; }
+
+/* Only the verified handle may appear during a final-card nudge. The same
+   captured pointer still owns the card, not the destination pull. */
+[data-continuation-provisional] .ppContinueHandle { pointer-events: none !important; }
+[data-continuation-nudge="away"] [data-continuation-provisional] { visibility: hidden; }

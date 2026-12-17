@@ -1,5 +1,9 @@
 # PlayPrint project index
 
+## V7.4.11: Compact Home spacing
+- The centered console loader uses half its previous artwork width. Pagination keeps its status label for assistive technology without adding an extra visible line.
+- Review and status decks use tighter spacing around the dots. A swipe on the last review nudges the card aside and reveals verified continuation during the gesture. Ordinary shuffles and pagination are unchanged.
+
 ## V7.4.10: Home loading and physical shuffle
 - Home reuses the approved pull-to-refresh console and controller. Initial and incremental loading are in flow; the bottom dock no longer hosts a loading widget.
 - Friends and Global page automatically near the end. A single active request, cursor-scoped scroll demand, and a preserved visible anchor prevent duplicate loading and unexpected jumps.
