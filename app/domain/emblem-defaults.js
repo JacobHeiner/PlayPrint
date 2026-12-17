@@ -12,3 +12,14 @@ export function initialGhostEmblem(name) {
 export function hasExplicitEmblemBorder(value) {
     return value === 'transparent' || /^#[0-9a-f]{6}$/i.test(value || '');
 }
+export function clearedEmblemFields(profile) {
+    return {
+        emblemCleared: true,
+        emblemLayers: undefined,
+        emblemRecoveredImage: undefined,
+        emblemBorderThickness: undefined,
+        emblemSavedRingColor: undefined,
+        icon: 0, color: '#8265bd', iconColor: '#ffffff', ringColor: '#ffffff',
+        image: profile.image || profile.savedImage || '',
+    };
+}

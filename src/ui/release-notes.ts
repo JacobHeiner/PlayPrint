@@ -1,6 +1,10 @@
 import { esc, root } from './dom.js';
 
 export const pp635log: [string, string, string[]][] = [
+  ['7.4.5', 'More control over your emblem', [
+    'Fine-tune the selected shape with Move, adjust the border thickness, or remove saved emblems you no longer want.',
+    'Browse shapes in one compact grid. Existing emblems keep their original artwork.',
+  ]],
   ['7.4.4', 'Fan out your Home card stacks', [
     'Tap a dot to jump straight to a review or status update.',
     'Hold or drag across the dots to fan out the stack and browse its cards. Swipe the cards as before to shuffle one at a time.',

@@ -60,7 +60,10 @@ export function attachEmblemGestures(root: HTMLElement, opts: Options) {
       const target = event.target as Element | null;
       const handle = target?.closest('[data-emblem-handle]')?.getAttribute('data-emblem-handle');
       const hit = target?.closest('[data-emblem-hit]')?.getAttribute('data-emblem-hit');
-      if (handle !== 'resize' && handle !== 'rotate') opts.select(hit == null ? null : Number(hit));
+      if (handle !== 'resize' && handle !== 'rotate') {
+        if (hit == null) opts.select(null);
+        else if (!opts.current()) opts.select(Number(hit));
+      }
       pointers.set(event.pointerId, { point: position(event), isTouch });
       arm(handle === 'rotate' || handle === 'resize' ? handle : 'move');
     } else {

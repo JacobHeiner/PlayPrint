@@ -56,6 +56,11 @@ test('controller selects hit shapes, suppresses accidental taps, captures pinch,
   send('pointermove',1,135,70);
   assert.equal(draft.x,20);
   send('pointerup',1,135,70);
+  send("pointerdown",4,60,70,1,false);
+  assert.equal(selected,2);
+  send("pointermove",4,80,70);
+  assert.equal(draft.x,30);
+  send("pointerup",4,80,70);
   send('pointerdown',3,25,35);
   assert.equal(selected,null);
   detach();

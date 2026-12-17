@@ -117,7 +117,7 @@ dialog.pp645icon {
   margin: 0 0 7px;
   font-size: .88rem;
 }
-.pp645icon :is(.ppEmblemSelected,.ppEmblemAppearance) { display: grid; gap: 7px; }
+.pp645icon :is(.ppEmblemSelected,.ppEmblemAppearance) { display: grid; grid-template-columns: minmax(0,1fr); min-inline-size: 0; gap: 7px; }
 .pp645icon [hidden] { display: none !important; }
 .pp645icon :is(.ppEmblemStyles,.ppEmblemOrder) { display: flex; gap: 8px; }
 .pp645icon :is(.ppEmblemStyles,.ppEmblemOrder) > button {
@@ -130,6 +130,14 @@ dialog.pp645icon {
 .pp645icon .ppEmblemStyles [aria-pressed="true"] {
   --pp-button-border: var(--pp-emblem-accent);
   --pp-button-background: color-mix(in srgb,var(--pp-emblem-accent) 19%,var(--card));
+}
+.pp645icon .ppEmblemOrder { min-inline-size: 0; }
+.pp645icon .ppEmblemOrder > button { padding-inline: 1px; }
+.pp645icon .ppEmblemOrder > button:disabled {
+  opacity: 1;
+  color: color-mix(in srgb, currentColor 47%, transparent);
+  background: color-mix(in srgb, var(--pp-button-background) 55%, transparent);
+  border-color: color-mix(in srgb, var(--pp-button-border) 50%, transparent);
 }
 .pp645icon .ppEmblemOrder .pp-button--destructive {
   --pp-button-background: light-dark(#aa233316,#ef637924);
@@ -163,8 +171,8 @@ dialog.ppEmblemLibraryDialog {
   gap: 6px;
   justify-items: center;
 }
-@media (max-width: 360px) {
-  .pp645icon .ppEmblemOrder > button { flex-direction: column; }
+@media (max-width: 450px) {
+  .pp645icon .ppEmblemOrder > button { flex-direction: column; padding-inline: 1px; font-size: clamp(.67rem, 2.9vw, .77rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.pp645icon,.ppEmblemLibraryDialog) button.ppEmblemTile, dialog.ppEmblemLibraryDialog {
@@ -178,4 +186,34 @@ dialog.ppEmblemLibraryDialog {
   stroke: transparent;
   stroke-width: 4;
   pointer-events: visiblePainted;
+}
+.ppEmblemDisk > [data-emblem-ring-preview] { position: absolute; inset: 0; pointer-events: none; }
+.pp645icon .ppEmblemBorder input[type="range"] { width: min(45%, 150px); height: 30px; }
+.ppEmblemLibrary {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  justify-items: center;
+}
+.ppEmblemPrecision { display: grid; gap: 6px; padding-block-start: 7px; border-top: 1px solid #8885; }
+.ppEmblemPrecisionHead { display: flex; align-items: center; justify-content: space-between; }
+.ppEmblemPrecisionHead h4 { margin: 0; }
+.ppEmblemPrecisionBody { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 10px; }
+.ppEmblemNudge { display: grid; grid-template-areas: ". up ." "left center right" ". down ."; grid-template-columns: repeat(3, 44px); gap: 2px; }
+.ppEmblemNudge button { inline-size: 44px; block-size: 44px; min-inline-size: 44px; min-block-size: 44px; padding: 0; border-radius: 999px; }
+.ppEmblemNudge [data-precision="left"] { grid-area: left; }
+.ppEmblemNudge [data-precision="up"] { grid-area: up; }
+.ppEmblemNudge [data-precision="down"] { grid-area: down; }
+.ppEmblemNudge [data-precision="right"] { grid-area: right; }
+.ppEmblemNudge [data-precision="center"] { grid-area: center; }
+.ppEmblemPrecisionSliders { display: grid; gap: 8px; min-inline-size: 0; }
+.ppEmblemPrecisionSliders label { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin: 0; font-size: .8rem; }
+.ppEmblemPrecisionSliders input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--themeAccent); height: 28px; }
+.ppEmblemLibrary { grid-template-columns: repeat(6, 1fr); }
+.ppEmblemLibraryDialog { --pp-library-gap: 5px; }
+.ppEmblemLibraryDialog .ppEmblemLibrary { gap: var(--pp-library-gap); }
+.ppEmblemLibraryDialog .ppCardDialogHead h3 { flex: 1; text-align: center; margin-inline-start: 34px; }
+.ppEmblemPrecisionHead h4 { margin-inline-end: auto; }
+.ppEmblemPrecisionHead { gap: 5px; }
+@media (max-width: 365px) {
+  dialog.ppEmblemLibraryDialog { --pp-library-gap: 2px; padding-inline: 7px; width: min(390px, calc(100vw - 16px)); }
 }

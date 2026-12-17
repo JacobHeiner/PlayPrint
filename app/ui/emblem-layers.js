@@ -47,12 +47,20 @@ export function layeredEmblemSvg(layers) {
     return `<svg viewBox="0 0 100 100" aria-hidden="true" data-layer-art>${layerArtwork(layers)}</svg>`;
 }
 let lastRaster;
+export function readEmblemBorderThickness(value) {
+    return typeof value === 'number' && Number.isFinite(value) ? bounded(value, 1, 14, 5) : undefined;
+}
+export function emblemBorderCircle(width) {
+    return `<circle cx="50" cy="50" r="${50 - width / 2}" fill="none" stroke="currentColor" stroke-width="${width}"/>`;
+}
 export function renderPublishedEmblem(profile, layers) {
     const background = hex(profile.color, '#8265bd');
     const ring = hex(profile.ringColor, '');
-    const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="160" height="160"><rect width="100" height="100" fill="${background}"/>${layerArtwork(layers)}${ring ? `<circle cx="50" cy="50" r="47.5" fill="none" stroke="${ring}" stroke-width="5"/>` : ''}</svg>`;
-    if (lastRaster?.markup === markup)
+    const width = readEmblemBorderThickness(profile.emblemBorderThickness) ?? 5;
+    const key = JSON.stringify([background, ring, width, layers.map(normalizeEmblemLayer)]);
+    if (lastRaster?.markup === key)
         return lastRaster.image;
+    const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="160" height="160"><rect width="100" height="100" fill="${background}"/>${layerArtwork(layers)}${ring ? emblemBorderCircle(width).replace('currentColor', ring) : ''}</svg>`;
     const image = (async () => {
         const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
         try {
@@ -74,7 +82,7 @@ export function renderPublishedEmblem(profile, layers) {
             URL.revokeObjectURL(url);
         }
     })();
-    lastRaster = { markup, image };
+    lastRaster = { markup: key, image };
     void image.catch(() => { if (lastRaster?.image === image)
         lastRaster = undefined; });
     return image;

@@ -1,5 +1,11 @@
 # PlayPrint project index
 
+## V7.4.5: Emblem editing polish
+
+- Add optional precision controls, adjust ring thickness, and manage saved emblems. The selected layer keeps editing priority in overlaps; Move closes without discarding changes.
+- One compact library uses versioned Lucide geometry while existing saved artwork, borders and photos remain compatible. See [Emblem vector library](docs/EMBLEM_VECTOR_LIBRARY.md).
+- Recovery checkpoint: `9a8a54c8289da76f4cdeb3b05ff3989bb55a197d` (V7.4.4).
+
 ## V7.4.4: Home deck Cover Flow
 
 - Friends review and status stacks fan out from their existing dots. Tap a dot to select a card directly, or hold/drag to preview up to five already-loaded cards. Normal card swipes and vertical scrolling stay separate.

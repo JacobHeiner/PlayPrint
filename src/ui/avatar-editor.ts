@@ -1,11 +1,11 @@
-import { designNotice } from './design-dialog.js';
+import { designConfirm, designNotice } from './design-dialog.js';
 import { attachColorPicker, colorPickerMarkup } from './color-picker.js';
 import type { EmblemLayer, PlayerProfile } from '../domain/models.js';
-import { hasExplicitEmblemBorder } from '../domain/emblem-defaults.js';
+import { clearedEmblemFields, hasExplicitEmblemBorder } from '../domain/emblem-defaults.js';
 import { esc, v61dialog } from './dom.js';
 import { pp641image } from './activity.js';
-import { emblemShapeGroups, canonicalGhostId, emblemIconId, emblemSvg, readEmblemIcon } from './emblem-icons.js';
-import { layerArtwork, normalizeEmblemLayer, readEmblemLayers, renderPublishedEmblem } from './emblem-layers.js';
+import { emblemShapeGroups, canonicalGhostId, emblemIconId, emblemLibraryChoice, emblemLibraryThumbnail, emblemSvg, readEmblemIcon } from './emblem-icons.js';
+import { emblemBorderCircle, layerArtwork, normalizeEmblemLayer, readEmblemBorderThickness, readEmblemLayers, renderPublishedEmblem } from './emblem-layers.js';
 import { pp64icons, pp64svg } from './icons.js';
 import { attachEmblemGestures } from './emblem-gestures.js';
 import { emblemControlIcon, emblemRotationArrow } from './emblem-editor-controls.js';
@@ -72,6 +72,7 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
   let selected: number | null = shapes[0]!.key;
   let editedShape = false;
   let editedColors = false;
+  const hasSavedEmblem = !p.emblemCleared && (saved.length > 0 || typeof p.icon === 'number' || !!p.emblemRecoveredImage);
   const hasRecovered = !saved.length && !!p.emblemRecoveredImage;
   draft.color = validInk(p.color, '#8265bd');
   if (!hasExplicitEmblemBorder(p.ringColor)) draft.ringColor = validInk(p.iconColor, '#ffffff');
@@ -82,10 +83,10 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
     <div class="ppEmblemEditor">
       <div class="ppEmblemPreview" id="pp645preview" aria-label="Emblem preview">
         <div class="ppEmblemDisk"><svg viewBox="0 0 100 100" aria-hidden="true" data-emblem-art></svg>
-          <img alt="Saved emblem" data-emblem-recovered hidden></div>
+          <img alt="Saved emblem" data-emblem-recovered hidden><svg viewBox="0 0 100 100" aria-hidden="true" data-emblem-ring-preview hidden></svg></div>
         <svg viewBox="0 0 100 100" aria-hidden="true" class="ppEmblemGuides" data-emblem-guides></svg>
       </div>
-      <p class="ppEmblemHint muted">Tap a shape to select it. Drag to move, pinch or pull a corner to resize, and drag the round handle to rotate.</p>
+      <p class="ppEmblemHint muted">Use the thumbnails to switch shapes or tap empty space to deselect. Drag to move, pinch or pull a corner to resize, and drag the round handle to rotate.</p>
       <p class="ppEmblemHint muted" data-emblem-recovery-note hidden>Your saved emblem image is intact. If you edit it, you’ll start from its fallback shape.</p>
       <div class="ppEmblemToolbar" role="group" aria-label="Emblem shapes">
         <button type="button" class="pp-button pp-button--secondary ppEmblemTile" data-emblem-add aria-label="Add shape" title="Add shape">${emblemControlIcon('add')}</button>
@@ -102,7 +103,18 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
           <div class="ppEmblemOrder" role="group" aria-label="Layer actions">
             <button type="button" class="pp-button pp-button--secondary" data-emblem-back title="Send backward" aria-label="Send backward">${emblemControlIcon('backward')}<span>Backward</span></button>
             <button type="button" class="pp-button pp-button--secondary" data-emblem-forward title="Bring forward" aria-label="Bring forward">${emblemControlIcon('forward')}<span>Forward</span></button>
+            <button type="button" class="pp-button pp-button--secondary" data-emblem-precision aria-expanded="false" aria-controls="ppEmblemPrecision"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20m-5-3 3 3-3 3M7 9l-3 3 3 3m2-8 3-3 3 3m-6 10 3 3 3-3"/></svg><span>Move</span></button>
             <button type="button" class="pp-button pp-button--destructive" data-emblem-delete title="Delete shape" aria-label="Delete shape">${emblemControlIcon('delete')}<span>Delete</span></button>
+          </div>
+          <div class="ppEmblemPrecision" id="ppEmblemPrecision" hidden>
+            <div class="ppEmblemPrecisionHead"><h4>Precision controls</h4><button type="button" class="pp-button pp-button--secondary" data-precision="reset">Reset</button><button type="button" class="ppCardClose" data-precision="close" aria-label="Close precision controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18"/></svg></button></div>
+            <div class="ppEmblemPrecisionBody">
+              <div class="ppEmblemNudge" role="group" aria-label="Position">${[['left','‹'],['up','⌃'],['down','⌄'],['right','›'],['center','⊕']].map(([key,label]) => `<button type="button" class="pp-button pp-button--secondary" data-precision="${key}" aria-label="${key === 'center' ? 'Center shape' : 'Move ' + key}">${label}</button>`).join('')}</div>
+              <div class="ppEmblemPrecisionSliders">
+                <label>Size <output data-size-value></output><input type="range" min="35" max="160" step="1" data-precision-size></label>
+                <label>Rotation <output data-rotation-value></output><input type="range" min="-180" max="180" step="1" data-precision-rotation></label>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -112,6 +124,8 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
           ${colorPickerMarkup(draft.color, 'Background color')}
           ${colorPickerMarkup(borderColor, 'Border color')}
           <label class="ppEmblemBorder"><span>Show border</span><input type="checkbox" data-emblem-border></label>
+          <label class="ppEmblemBorder" data-emblem-thickness-row><span>Border thickness</span><input type="range" min="1" max="14" value="${readEmblemBorderThickness(p.emblemBorderThickness) ?? 5}" data-emblem-thickness></label>
+          ${hasSavedEmblem ? '<button type="button" class="pp-button pp-button--destructive" data-delete-saved>Delete saved emblem</button>' : ''}
         </div>
       </section>
     </div>
@@ -135,6 +149,9 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
   const controls = get<HTMLElement>('[data-shape-controls]');
   const empty = get<HTMLElement>('[data-no-selected]');
   const border = get<HTMLInputElement>('[data-emblem-border]');
+  const thickness = get<HTMLInputElement>('[data-emblem-thickness]');
+  const thicknessRow = get<HTMLElement>('[data-emblem-thickness-row]');
+  const ringPreview = get<SVGSVGElement>('[data-emblem-ring-preview]');
   const fills = [...q.querySelectorAll<HTMLButtonElement>('[data-emblem-fill]')];
   const picker = [...q.querySelectorAll<HTMLElement>('[data-pp-color-picker]')];
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -155,8 +172,17 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
     recoveryNote.hidden = recoveredImage.hidden = !recovery;
     art.style.visibility = recovery ? 'hidden' : '';
     disk.style.backgroundColor = draft.color;
-    disk.style.setProperty('--pp-emblem-ring', validInk(draft.ringColor, 'transparent'));
+    const width = readEmblemBorderThickness(draft.emblemBorderThickness);
     border.checked = draft.ringColor !== 'transparent';
+    thicknessRow.hidden = !border.checked;
+    ringPreview.toggleAttribute('hidden', !border.checked || width === undefined);
+    disk.style.setProperty('--pp-emblem-ring', width === undefined ? validInk(draft.ringColor, 'transparent') : 'transparent');
+    ringPreview.style.color = validInk(draft.ringColor, 'transparent');
+    const stroke = width === undefined ? '' : String(width);
+    if (ringPreview.dataset.width !== stroke) {
+      ringPreview.dataset.width = stroke;
+      ringPreview.innerHTML = width === undefined ? '' : emblemBorderCircle(width);
+    }
   }
 
   function paintGuides(appear = false) {
@@ -167,6 +193,11 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
     }
     if (!guides.childElementCount) guides.innerHTML = outline + [handle('resize'), handle('resize'), handle('resize'), handle('rotate')].join('');
     const { x, y, scale, rotation } = entry.layer;
+    const signed = rotation > 180 ? rotation - 360 : rotation;
+    get<HTMLInputElement>('[data-precision-size]').value = String(scale);
+    get<HTMLInputElement>('[data-precision-rotation]').value = String(signed);
+    get<HTMLOutputElement>('[data-size-value]').value = scale + '%';
+    get<HTMLOutputElement>('[data-rotation-value]').value = signed + '°';
     const cx = 50 + x, cy = 50 + y, radius = scale * .3;
     const angle = rotation * Math.PI / 180;
     const frame = guides.querySelector<SVGRectElement>('[data-emblem-outline]')!;
@@ -190,8 +221,8 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
       groups.set(Number(node.dataset.emblemHit), node);
       const shapeSvg = node.querySelector('svg');
       if (!shapeSvg) return;
-      for (const path of [...shapeSvg.querySelectorAll('path')]) {
-        const target = path.cloneNode(false) as SVGPathElement;
+      for (const path of [...shapeSvg.querySelectorAll('path,circle,rect,line,polyline,polygon')].filter(node => !node.closest('defs'))) {
+        const target = path.cloneNode(false) as SVGElement;
         target.setAttribute('class', 'ppEmblemShapeHit');
         shapeSvg.prepend(target);
       }
@@ -316,6 +347,46 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
     paintAppearance();
   };
 
+  thickness.oninput = () => {
+    editedColors = true;
+    draft.emblemBorderThickness = thickness.valueAsNumber;
+    paintAppearance();
+  };
+
+  const deleteSaved = q.querySelector<HTMLButtonElement>('[data-delete-saved]');
+  if (deleteSaved) deleteSaved.onclick = async () => {
+    if (!await designConfirm('Delete saved emblem?', 'Your saved photo won’t change. If you don’t have one, your profile will use the default avatar. Save Profile to apply this change.', 'Delete emblem', true) || !q.open) return;
+    Object.assign(p, clearedEmblemFields(p));
+    refresh();
+    q.close();
+  };
+
+  const precision = get<HTMLElement>('#ppEmblemPrecision');
+  const move = get<HTMLButtonElement>('[data-emblem-precision]');
+  move.onclick = () => {
+    precision.hidden = !precision.hidden;
+    move.setAttribute('aria-expanded', String(!precision.hidden));
+  };
+  precision.onclick = event => {
+    const entry = focused();
+    const action = (event.target as Element).closest<HTMLButtonElement>('[data-precision]')?.dataset.precision;
+    if (action === 'close') { move.click(); move.focus({preventScroll:true}); return; }
+    if (!entry || !action) return;
+    const {x, y} = entry.layer;
+    const moves: Record<string, Partial<EmblemLayer>> = {
+      left:{x:x-1}, right:{x:x+1}, up:{y:y-1}, down:{y:y+1}, center:{x:0,y:0},
+      reset:{x:0,y:0,scale:100,rotation:0},
+    };
+    if (moves[action]) change(entry.key, moves[action]!);
+  };
+
+  precision.oninput = event => {
+    const entry = focused(), input = event.target;
+    if (!entry || !(input instanceof HTMLInputElement)) return;
+    if (input.hasAttribute('data-precision-size')) change(entry.key, {scale:input.valueAsNumber});
+    if (input.hasAttribute('data-precision-rotation')) change(entry.key, {rotation:(input.valueAsNumber+360)%360});
+  };
+
   function shift(step: number) {
     const from = index(), target = from + step;
     if (from < 0 || target < 0 || target >= shapes.length) return;
@@ -356,10 +427,11 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
 
   add.onclick = () => {
     if (shapes.length >= layerLimit) return;
-    const menu = v61dialog(`<h3 id="ppAddEmblemTitle">Add a Shape</h3><div class="ppEmblemLibrary">${emblemShapeGroups.map(group =>
-      `<section><h4>${esc(group.name)}</h4><div role="group" aria-label="${esc(group.name)}">${group.shapes.map(({id,name}) =>
-        `<button type="button" class="pp-button pp-button--secondary ppEmblemTile" data-emblem-preset="${id}" title="${esc(name)}" aria-label="${esc(name)}">${thumbnail(id)}</button>`).join('')}</div></section>`).join('')}</div>
-      <div class="pp-dialog__actions"><button type="button" class="pp-button pp-button--secondary" data-close>Cancel</button></div>`);
+    const menu = v61dialog(`<div class="ppCardDialogHead"><h3 id="ppAddEmblemTitle">Add a Shape</h3><button type="button" class="ppCardClose" data-close aria-label="Close shape library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18"/></svg></button></div><div class="ppEmblemLibrary">${emblemShapeGroups.flatMap(group => group.shapes).map(shape => {
+      const id = emblemLibraryChoice(shape.id);
+      const name = nameOf(id);
+      return `<button type="button" class="pp-button pp-button--secondary ppEmblemTile" data-emblem-preset="${id}" title="${esc(name)}" aria-label="${esc(name)}">${emblemLibraryThumbnail(id)}</button>`;
+    }).join('')}</div>`);
     menu.classList.add('pp-dialog', 'ppEmblemLibraryDialog');
     menu.setAttribute('aria-labelledby', 'ppAddEmblemTitle');
     let added: number | undefined;
@@ -391,7 +463,7 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
     editor.inert = true;
     try {
       const layers = shapes.map(shape => shape.layer);
-      if (editedShape || (hasRecovered && editedColors)) {
+      if (editedShape || (hasRecovered && editedColors) || draft.emblemBorderThickness !== undefined || p.emblemCleared) {
         draft.icon = layers[0]!.icon;
         draft.iconColor = layers[0]!.color;
         draft.emblemLayers = layers;
@@ -400,6 +472,7 @@ export function pp645icon(p: PlayerProfile, refresh: () => void) {
       if (draft.emblemLayers?.length) await renderPublishedEmblem(draft, draft.emblemLayers);
       if (!q.open) return;
       if (p.image) draft.savedImage = p.image;
+      draft.emblemCleared = false;
       draft.emblemSavedRingColor = borderColor;
       Object.assign(p, draft);
       refresh();

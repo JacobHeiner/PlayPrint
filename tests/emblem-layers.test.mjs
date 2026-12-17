@@ -5,8 +5,8 @@ import vm from 'node:vm';
 
 const js = readFileSync(new URL('../app/ui/emblem-layers.js', import.meta.url), 'utf8')
   .replace(/^import .*;$/gm, '').replaceAll('export function ', 'function ');
-const { normalizeEmblemLayer, readEmblemLayers, packedEmblemIcon, recoveredEmblemIcon, recoveredEmblemImage, layeredEmblemSvg } =
-  vm.runInNewContext(js + ';({ normalizeEmblemLayer, readEmblemLayers, packedEmblemIcon, recoveredEmblemIcon, recoveredEmblemImage, layeredEmblemSvg })', {
+const { normalizeEmblemLayer, readEmblemLayers, packedEmblemIcon, recoveredEmblemIcon, recoveredEmblemImage, layeredEmblemSvg, readEmblemBorderThickness, emblemBorderCircle } =
+  vm.runInNewContext(js + ';({ normalizeEmblemLayer, readEmblemLayers, packedEmblemIcon, recoveredEmblemIcon, recoveredEmblemImage, layeredEmblemSvg, readEmblemBorderThickness, emblemBorderCircle })', {
     readEmblemIcon: id => [105,124,129,234,300,312,320,400,412].includes(id),
     emblemSvg: id => [105,124,129,234,300,312,320,400,412].includes(id) ? '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M0 0h4v4z"/></svg>' : '',
     pp64icons: () => ['M1 1h4'], pp64svg: path => `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>`,
@@ -34,4 +34,12 @@ test('four mixed legacy and canonical shapes retain their properties in save ord
   assert.deepEqual(JSON.parse(JSON.stringify(read)), wanted);
   assert.match(layeredEmblemSvg(read), /rotate\(26\)/);
   assert.doesNotMatch(layeredEmblemSvg(read), /handle|outline-offset/);
+});
+
+test('custom ring thickness is bounded and kept inside the avatar disk', async () => {
+  assert.equal(readEmblemBorderThickness(undefined), undefined);
+  assert.equal(readEmblemBorderThickness(NaN), undefined);
+  assert.equal(readEmblemBorderThickness(-4), 1);
+  assert.equal(readEmblemBorderThickness(99), 14);
+  assert.match(emblemBorderCircle(14), /r="43".*stroke-width="14"/);
 });

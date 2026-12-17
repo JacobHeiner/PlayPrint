@@ -46,8 +46,12 @@ export function attachEmblemGestures(root, opts) {
             const target = event.target;
             const handle = target?.closest('[data-emblem-handle]')?.getAttribute('data-emblem-handle');
             const hit = target?.closest('[data-emblem-hit]')?.getAttribute('data-emblem-hit');
-            if (handle !== 'resize' && handle !== 'rotate')
-                opts.select(hit == null ? null : Number(hit));
+            if (handle !== 'resize' && handle !== 'rotate') {
+                if (hit == null)
+                    opts.select(null);
+                else if (!opts.current())
+                    opts.select(Number(hit));
+            }
             pointers.set(event.pointerId, { point: position(event), isTouch });
             arm(handle === 'rotate' || handle === 'resize' ? handle : 'move');
         }

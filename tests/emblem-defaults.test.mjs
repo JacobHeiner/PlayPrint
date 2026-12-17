@@ -22,3 +22,19 @@ test('default ghost does not award profile customization XP and explicit border 
   assert.equal(hasExplicitEmblemBorder('#8265bd'), true);
   assert.equal(hasExplicitEmblemBorder(undefined), false);
 });
+
+test('clearing the final emblem restores a photo or default without changing profile metadata', async () => {
+  const { clearedEmblemFields } = await import('../app/domain/emblem-defaults.js');
+  const previous = { name: 'Tester', bio: 'Bio', image: '', savedImage: 'photo', emblemLayers: [{}],
+    emblemRecoveredImage: 'raster', emblemBorderThickness: 8, ringColor: '#123456' };
+  const deleted = { ...previous, ...clearedEmblemFields(previous) };
+  assert.equal(deleted.name,'Tester');
+  assert.equal(deleted.bio,'Bio');
+  assert.equal(deleted.image,'photo');
+  assert.equal(deleted.savedImage,'photo');
+  assert.equal(deleted.emblemCleared,true);
+  assert.equal(deleted.emblemLayers,undefined);
+  assert.equal(deleted.emblemRecoveredImage,undefined);
+  assert.equal(deleted.emblemBorderThickness,undefined);
+  assert.equal(clearedEmblemFields({ name: 'Other' }).icon,0);
+});

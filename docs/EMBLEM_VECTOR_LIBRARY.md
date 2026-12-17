@@ -47,3 +47,22 @@ deletion, independent colors, cancellation, saving and reopening four
 shapes, preserving the previous photo, and the once-per-version popup.
 A separate signed-out browser displayed the published emblem image.
 No physical devices, production account edits, or rule changes.
+
+## Editor refinement compatibility
+
+- A selected layer keeps manipulation priority even when an overlapping layer is
+  above it. An empty-canvas tap deselects it.
+- Custom ring thickness is optional; existing emblems without it keep their
+  original rendering. When set, its 1–14% relative width is applied in the
+  editor, the owner's avatar, and the existing public PNG projection.
+- Confirming deletion clears the saved emblem from the profile draft, not the
+  user's saved photo. The draft uses the active or saved photo, or the default
+  ghost. Save Profile commits the draft; Cancel keeps the original profile.
+- New library selections use the vendored Lucide 0.468.0 outline geometry,
+  with IDs 500–535 / 600–635 for new variants and the original trophy pair in
+  its existing position. Artwork IDs previously stored remain unchanged.
+  Filled interiors use the same drawing elements and transparent luminance
+  masks where marks would otherwise disappear. Stroke-only marks stay strokes.
+- Move opens optional precision controls using the same live shape transform
+  as direct gestures. Close collapses the panel without reverting edits; Reset
+  changes only the selected shape’s position, scale and rotation.

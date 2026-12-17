@@ -1,3 +1,4 @@
+import { designNotice } from './design-dialog.js';
 import { openPrivacy } from './privacy.js';
 import { gameTitle } from './game-artwork.js';
 import { profileCardStats } from '../domain/profile-card-stats.js';
@@ -23,8 +24,7 @@ import { esc, v61dialog } from './dom.js';
 import { pp64home, pp656Expanded } from './feed.js';
 import { ico, pp64icons, pp64svg } from './icons.js';
 import { emblemSvg } from './emblem-icons.js';
-import { layeredEmblemSvg, readEmblemLayers, recoveredEmblemImage } from './emblem-layers.js';
-import { pp645icon, pp645imageMenu } from './avatar-editor.js';
+import { emblemBorderCircle, layeredEmblemSvg, readEmblemBorderThickness, readEmblemLayers, recoveredEmblemImage } from './emblem-layers.js';
 import { activateJournalFilter, openJournalActions, pp64journal, toggleJournalBookmark } from './journal.js';
 import { expPreference } from './reviews.js';
 import { favoriteView } from './favorites.js';
@@ -49,8 +49,8 @@ export function pp64profile() {
     });
 }
 export function pp64avatar(p) {
-    let hex = (v, f) => (/^#[0-9a-f]{6}$/i.test(v) ? v : f), c = hex(p.color, '#8265bd'), n = parseInt(c.slice(1), 16), l = 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255), img = /^data:image\/(png|jpeg|webp);base64,/.test(p.image || ''), layers = img ? [] : readEmblemLayers(p), recovered = !img && !layers.length ? recoveredEmblemImage(p.emblemRecoveredImage) : '', ring = img || recovered ? '' : hex(p.ringColor, '');
-    return `<span class="pp64avatar"${ring ? ' data-emblem-ring' : ''}${layers.length ? ' data-layered-emblem' : ''} style="background:${c};color:${hex(p.iconColor, l > 150 ? '#171717' : '#ffffff')};${ring ? `--pp-emblem-ring:${ring};` : ''}">${img ? `<img src="${esc(p.image)}" alt="Avatar">` : recovered ? `<img src="${recovered}" alt="Emblem">` : layers.length ? layeredEmblemSvg(layers) : emblemSvg(p.icon) || pp64svg(pp64icons()[p.icon] || pp64icons()[0])}</span>`;
+    let hex = (v, f) => (/^#[0-9a-f]{6}$/i.test(v) ? v : f), c = hex(p.color, '#8265bd'), n = parseInt(c.slice(1), 16), l = 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255), img = /^data:image\/(png|jpeg|webp);base64,/.test(p.image || ''), layers = img ? [] : readEmblemLayers(p), recovered = !img && !layers.length ? recoveredEmblemImage(p.emblemRecoveredImage) : '', ring = img || recovered ? '' : hex(p.ringColor, ''), thickness = ring ? readEmblemBorderThickness(p.emblemBorderThickness) : undefined;
+    return `<span class="pp64avatar"${ring && thickness === undefined ? ' data-emblem-ring' : ''}${layers.length ? ' data-layered-emblem' : ''} style="background:${c};color:${hex(p.iconColor, l > 150 ? '#171717' : '#ffffff')};${ring ? `--pp-emblem-ring:${ring};` : ''}">${img ? `<img src="${esc(p.image)}" alt="Avatar">` : recovered ? `<img src="${recovered}" alt="Emblem">` : layers.length ? layeredEmblemSvg(layers) : emblemSvg(p.icon) || pp64svg(pp64icons()[p.icon] || pp64icons()[0])}${thickness === undefined ? '' : `<svg class="ppAvatarRingOverride" viewBox="0 0 100 100" aria-hidden="true" style="color:${ring}">${emblemBorderCircle(thickness)}</svg>`}</span>`;
 }
 function pp64edit() {
     const p = { ...pp64profile() };
@@ -60,12 +60,31 @@ function pp64edit() {
     const refresh = () => { preview.innerHTML = pp64avatar(p); };
     const editPhoto = dlg.querySelector('#pp641editimg');
     const editEmblem = dlg.querySelector('#pp644toggle');
-    editEmblem.onclick = () => pp645icon(p, refresh);
-    editPhoto.onclick = () => pp645imageMenu(p, img => {
-        p.image = img;
-        p.savedImage = img;
-        refresh();
-    });
+    const openAvatarEditor = async (mode, button) => {
+        button.disabled = true;
+        try {
+            const editor = await import('./avatar-editor.js');
+            if (!dlg.open)
+                return;
+            if (mode === 'emblem')
+                editor.pp645icon(p, refresh);
+            else
+                editor.pp645imageMenu(p, img => {
+                    p.image = img;
+                    p.savedImage = img;
+                    refresh();
+                });
+        }
+        catch {
+            if (dlg.open)
+                designNotice('Could not open editor', 'Try opening the editor again.');
+        }
+        finally {
+            button.disabled = false;
+        }
+    };
+    editEmblem.onclick = () => void openAvatarEditor('emblem', editEmblem);
+    editPhoto.onclick = () => void openAvatarEditor('photo', editPhoto);
     const name = dlg.querySelector('#pp64name');
     name.required = true;
     dlg.querySelector('[data-close]').onclick = () => dlg.close();

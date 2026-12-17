@@ -626,7 +626,7 @@ html:not([data-theme='light']) .pp64status strong {
   margin-bottom: 12px;
 }
 .ppCardDialogHead h3 { margin: 0; }
-.ppCardDialog .ppCardClose {
+:is(.ppCardDialog, .ppEmblemLibraryDialog, .ppEmblemPrecisionHead) .ppCardClose {
   width: 34px;
   height: 34px;
   flex: none;
@@ -1817,4 +1817,13 @@ html:has(.pp642home, .pp644activity, .v6shelves, .v62collectiongrid, .v61saved) 
 .pp64avatar[data-layered-emblem] > svg svg {
   width: 24px;
   height: 24px;
+}
+
+.pp64avatar:has(> .ppAvatarRingOverride) { position: relative; }
+.pp64avatar > svg.ppAvatarRingOverride {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }

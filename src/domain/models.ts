@@ -163,6 +163,8 @@ export interface PlayerProfile {
   ringColor?: string;
   emblemLayers?: EmblemLayer[];
   emblemRecoveredImage?: string;
+  emblemBorderThickness?: number;
+  emblemCleared?: boolean;
   emblemSavedRingColor?: string; // Private: remembered color when the public ring is hidden.
   online?: boolean;
   savedImage?: string;

@@ -1,3 +1,4 @@
+import { lucideEmblemArtwork, lucideEmblemBase, lucideEmblemShapes } from './emblem-lucide-library.js';
 import { vectors } from './emblem-vector-library.js';
 export { canonicalGhostId, emblemShapeGroups } from './emblem-vector-library.js';
 
@@ -48,6 +49,15 @@ const filledOffset = 100;
 type EmblemIcon = { id: number; name: string; outline: string; solid: string; filled: boolean; outer?: string; inner?: string; accents?: string };
 export function readEmblemIcon(value: number | undefined): EmblemIcon | null {
   const id = value ?? 0;
+  if (id >= lucideEmblemBase) {
+    const filled = id >= lucideEmblemBase + filledOffset;
+    const base = filled ? id - filledOffset : id;
+    const shape = lucideEmblemShapes[base - lucideEmblemBase];
+    const existing = vectors.get(300 + base - lucideEmblemBase);
+    if (!shape || !existing) return null;
+    const name = shape[0] === 'hammer' ? 'Hammer' : existing[1];
+    return { id:base, name, filled, outline:'', solid:'' };
+  }
   if (id >= 300) {
     const filled = id >= 400;
     const vector = vectors.get(filled ? id - filledOffset : id);
@@ -67,6 +77,7 @@ export function emblemIconId(base: number, filled: boolean) {
 export function emblemSvg(id: number | undefined) {
   const icon = readEmblemIcon(id);
   if (!icon) return '';
+  if (icon.id >= lucideEmblemBase) return lucideEmblemArtwork(icon.id - lucideEmblemBase, icon.filled);
   if (typeof icon.outer === 'string') {
     const cutout = icon.filled ? `<path fill="currentColor" fill-rule="evenodd" d="${icon.solid}" stroke="none"/>` : '';
     const strokes = icon.outer + (icon.filled ? '' : icon.inner ?? '') + (icon.accents ?? '');
@@ -74,4 +85,15 @@ export function emblemSvg(id: number | undefined) {
   }
   if (!icon.filled) return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icon.outline}"/></svg>`;
   return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${icon.solid}"/></svg>`;
+}
+
+export function emblemLibraryChoice(oldId: number) {
+  // Existing trophy artwork is intentionally retained, alongside every other
+  // legacy ID in persisted profiles. Only new picks use the new geometry.
+  const index = oldId - 300;
+  return lucideEmblemShapes[index] ? lucideEmblemBase + index : oldId;
+}
+
+export function emblemLibraryThumbnail(id: number) {
+  return emblemSvg(id === lucideEmblemBase ? emblemIconId(id, true) : id);
 }
